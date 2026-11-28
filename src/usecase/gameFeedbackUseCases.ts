@@ -13,7 +13,8 @@ export const TIMER_CRITICAL_SECONDS = 10;
 // Feedback tátil e sonoro dos jogos de 1 celular (issues #77 e #84, specs 026 e 027).
 // Cronômetro:
 //   - tátil: um pulso leve por segundo nos 10 finais (salvo com "Reduzir movimento") e uma vibração forte ao zerar.
-//   - sonoro (se som ligado): um bipe a cada segundo nos 10 finais (10s -> 1s) e um som de tempo esgotado ao zerar (1 -> 0).
+//   - sonoro (se som ligado): tic-tac suave a cada segundo acima de 10s (spec 034, sem vibrar),
+//     um bipe a cada segundo nos 10 finais (10s -> 1s) e um som de tempo esgotado ao zerar (1 -> 0).
 // Resposta e letra:
 //   - acerto: vibração de sucesso + som de acerto;
 //   - erro: vibração de erro + som de erro;
@@ -59,6 +60,14 @@ export class GameFeedbackUseCases implements IGameFeedbackUseCases {
       ]);
       if (this.soundService && soundEnabled) {
         await this.soundService.playTimerExpired();
+      }
+      return;
+    }
+
+    if (currentSeconds > TIMER_CRITICAL_SECONDS) {
+      // Tempo correndo: só o tic-tac suave, sem vibrar, para não cansar o grupo.
+      if (this.soundService && (await this.isSoundEnabled())) {
+        await this.soundService.playTimerCalmTick();
       }
       return;
     }

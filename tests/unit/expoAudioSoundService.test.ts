@@ -13,19 +13,20 @@ const TEST_SOURCES: SoundSourcesMap = {
   wrong: 'src-wrong',
   letterWrong: 'src-letter-wrong',
   pass: 'src-pass',
+  timerCalmTick: 'src-timer-calm-tick',
   timerTick: 'src-timer-tick',
   timerCritical: 'src-timer-critical',
   timerExpired: 'src-timer-expired',
 };
 
-describe('ExpoAudioSoundService (#84, #92)', () => {
+describe('ExpoAudioSoundService (#84, #92, spec 034)', () => {
   beforeEach(() => {
     createAudioPlayer.mockClear();
     preload.mockClear();
     setAudioModeAsync.mockClear();
   });
 
-  it('pré-carrega os 7 sons, configura modo silencioso do iOS e reproduz cada efeito', async () => {
+  it('pré-carrega os 8 sons, configura modo silencioso do iOS e reproduz cada efeito', async () => {
     const service = new ExpoAudioSoundService(TEST_SOURCES);
     await Promise.resolve();
     await Promise.resolve();
@@ -36,13 +37,14 @@ describe('ExpoAudioSoundService (#84, #92)', () => {
         interruptionMode: 'mixWithOthers',
       })
     );
-    expect(preload).toHaveBeenCalledTimes(7);
-    expect(createAudioPlayer).toHaveBeenCalledTimes(7);
+    expect(preload).toHaveBeenCalledTimes(8);
+    expect(createAudioPlayer).toHaveBeenCalledTimes(8);
 
     await service.playCorrect();
     await service.playWrong();
     await service.playLetterWrong();
     await service.playPass();
+    await service.playTimerCalmTick();
     await service.playTimerTick();
     await service.playTimerCritical();
     await service.playTimerExpired();
@@ -67,6 +69,7 @@ describe('ExpoAudioSoundService (#84, #92)', () => {
     await expect(service.playWrong()).resolves.toBeUndefined();
     await expect(service.playLetterWrong()).resolves.toBeUndefined();
     await expect(service.playPass()).resolves.toBeUndefined();
+    await expect(service.playTimerCalmTick()).resolves.toBeUndefined();
     await expect(service.playTimerTick()).resolves.toBeUndefined();
     await expect(service.playTimerCritical()).resolves.toBeUndefined();
     await expect(service.playTimerExpired()).resolves.toBeUndefined();

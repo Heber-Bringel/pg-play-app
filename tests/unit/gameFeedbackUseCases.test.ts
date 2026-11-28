@@ -104,7 +104,7 @@ describe('GameFeedbackUseCases — vibração de acerto e erro (#77)', () => {
 });
 
 describe('GameFeedbackUseCases — sons de jogo, contagem regressiva e preferência de som (#84, #92)', () => {
-  it('toca som ritmado (playTimerTick) a cada segundo nos 10s finais (10s → 1s) e apito de tempo esgotado em 0s', async () => {
+  it('toca tic-tac suave acima de 10s, som ritmado (playTimerTick) nos 10s finais (10s → 1s) e apito de tempo esgotado em 0s (#92, spec 034)', async () => {
     const haptic = new MemoryHapticService();
     const sound = new MemorySoundService();
     const pref = new MemorySoundPreferenceDataSource({ enabled: true });
@@ -112,12 +112,14 @@ describe('GameFeedbackUseCases — sons de jogo, contagem regressiva e preferên
 
     await runCountdown(useCases, 15, false);
 
+    // 14, 13, 12 e 11 tocam o tic-tac suave, sem vibrar.
     expect(haptic.getFeedbackCounts()).toMatchObject({ pulses: 10, expired: 1 });
     expect(sound.getSoundCounts()).toEqual({
       correct: 0,
       wrong: 0,
       letterWrong: 0,
       pass: 0,
+      timerCalmTick: 4,
       timerTick: 10,
       timerCritical: 10,
       timerExpired: 1,
@@ -134,9 +136,24 @@ describe('GameFeedbackUseCases — sons de jogo, contagem regressiva e preferên
 
     expect(haptic.getFeedbackCounts()).toMatchObject({ pulses: 0, expired: 1 });
     expect(sound.getSoundCounts()).toMatchObject({
+      timerCalmTick: 1,
       timerTick: 10,
       timerExpired: 1,
     });
+  });
+
+  it('não repete o tic-tac suave quando o mesmo segundo é reavisado (spec 034)', async () => {
+    const haptic = new MemoryHapticService();
+    const sound = new MemorySoundService();
+    const pref = new MemorySoundPreferenceDataSource({ enabled: true });
+    const useCases = new GameFeedbackUseCases(haptic, sound, pref);
+
+    await useCases.notifyTimerTick(60, 60, { reduceMotion: false });
+    await useCases.notifyTimerTick(60, 59, { reduceMotion: false });
+    await useCases.notifyTimerTick(59, 59, { reduceMotion: true });
+
+    expect(sound.getSoundCounts().timerCalmTick).toBe(1);
+    expect(haptic.getFeedbackCounts()).toMatchObject({ pulses: 0, expired: 0 });
   });
 
   it('toca os sons de acerto, erro, letra errada e passe quando o som está ligado', async () => {
@@ -156,6 +173,7 @@ describe('GameFeedbackUseCases — sons de jogo, contagem regressiva e preferên
       wrong: 1,
       letterWrong: 1,
       pass: 1,
+      timerCalmTick: 0,
       timerTick: 0,
       timerCritical: 0,
       timerExpired: 0,
@@ -180,6 +198,7 @@ describe('GameFeedbackUseCases — sons de jogo, contagem regressiva e preferên
       wrong: 0,
       letterWrong: 0,
       pass: 0,
+      timerCalmTick: 0,
       timerTick: 0,
       timerCritical: 0,
       timerExpired: 0,
