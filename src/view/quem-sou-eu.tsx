@@ -12,11 +12,13 @@ import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
+import { FeedbackBurst } from '@/view/components/feedbackBurst';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { useTheme, type AppTokens } from '@/view/theme';
 import {
   ALL_QUEM_SOU_EU_PACKS,
   QUEM_SOU_EU_DURATION_OPTIONS,
+  QUEM_SOU_EU_FEEDBACK_DURATION_MS,
   QUEM_SOU_EU_ROUNDS_OPTIONS,
   useQuemSouEuViewModel,
 } from '@/viewmodel/useQuemSouEuViewModel';
@@ -116,35 +118,19 @@ const QuemSouEuScreen = () => {
             ) : null}
 
             {state.lastFeedback ? (
-              <View
-                style={styles.feedbackOverlay}
-                accessible
-                accessibilityLiveRegion="polite"
+              <FeedbackBurst
+                key={state.lastFeedback.seq}
+                triggerKey={state.lastFeedback.seq}
+                durationMs={QUEM_SOU_EU_FEEDBACK_DURATION_MS}
+                reduceMotion={state.reduceMotion}
+                emphasis="soft"
+                tone={isHitFeedback ? 'success' : 'highlight'}
+                icon={isHitFeedback ? 'check-circle' : 'skip-next'}
+                label={isHitFeedback ? 'ACERTOU! +10 pts' : 'PASSOU'}
                 accessibilityLabel={
                   isHitFeedback ? 'Acertou! Mais 10 pontos' : 'Passou a carta'
                 }
-              >
-                <MaterialCommunityIcons
-                  name={isHitFeedback ? 'check-circle' : 'skip-next'}
-                  size={activeTokens.semantic.icon.lg}
-                  color={
-                    isHitFeedback
-                      ? activeTokens.semantic.color.onSuccess
-                      : activeTokens.semantic.color.onHighlight
-                  }
-                />
-                <Text
-                  allowFontScaling
-                  style={[
-                    styles.feedbackText,
-                    isHitFeedback
-                      ? styles.feedbackTextHit
-                      : styles.feedbackTextPass,
-                  ]}
-                >
-                  {isHitFeedback ? 'ACERTOU! +10 pts' : 'PASSOU'}
-                </Text>
-              </View>
+              />
             ) : null}
 
             <Text
@@ -900,22 +886,6 @@ const createStyles = (activeTokens: AppTokens) =>
     },
     hiddenTag: {
       opacity: 0,
-    },
-    feedbackOverlay: {
-      position: 'absolute',
-      top: activeTokens.semantic.space.md,
-      left: activeTokens.semantic.space.md,
-      right: activeTokens.semantic.space.md,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: activeTokens.semantic.space.sm,
-    },
-    feedbackText: {
-      fontFamily: activeTokens.semantic.font.title.family,
-      fontSize: activeTokens.semantic.font.title.size,
-      fontWeight: activeTokens.semantic.font.title.weight,
-      lineHeight: activeTokens.semantic.font.title.lineHeight,
     },
     feedbackTextHit: {
       color: activeTokens.semantic.color.onSuccess,

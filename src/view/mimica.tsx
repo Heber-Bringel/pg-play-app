@@ -5,14 +5,45 @@ import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
+import { FeedbackBurst } from '@/view/components/feedbackBurst';
 import { GameCard } from '@/view/components/gameCard';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { useTheme, type AppTokens } from '@/view/theme';
 import {
   ALL_MIMICA_CATEGORIES,
+  MIMICA_FEEDBACK_DURATION_MS,
   useMimicaViewModel,
   type MimicaDurationOption,
+  type MimicaFeedback,
 } from '@/viewmodel/useMimicaViewModel';
+
+const formatPoints = (points: number): string =>
+  points >= 0 ? `+${points}` : `${points}`;
+
+const describeFeedback = (feedback: MimicaFeedback) => {
+  const points = Math.abs(feedback.pointsDelta);
+  const unit = points === 1 ? 'ponto' : 'pontos';
+  if (feedback.outcome === 'hit') {
+    return {
+      label: `ACERTOU! ${formatPoints(feedback.pointsDelta)} pts`,
+      accessibilityLabel: `Acertou! Mais ${points} ${unit}`,
+      icon: 'check-circle' as const,
+      tone: 'success' as const,
+    };
+  }
+  return {
+    label:
+      feedback.pointsDelta === 0
+        ? 'PULOU'
+        : `PULOU ${formatPoints(feedback.pointsDelta)} pts`,
+    accessibilityLabel:
+      feedback.pointsDelta === 0
+        ? 'Pulou a palavra'
+        : `Pulou a palavra. Menos ${points} ${unit}`,
+    icon: 'skip-next' as const,
+    tone: 'highlight' as const,
+  };
+};
 
 const MIMICA_DURATIONS: MimicaDurationOption[] = [45, 60, 90];
 const MIMICA_ROUNDS = [1, 2, 3, 4, 5];
@@ -226,28 +257,44 @@ export const MimicaScreen = () => {
             reduceMotion={state.reduceMotion}
           />
 
-          <View
-            style={styles.wordCard}
-            accessible
-            accessibilityLabel={
-              state.wordVisible && state.currentCard
-                ? `Palavra secreta: ${state.currentCard.word}. Categoria: ${state.currentCard.category}`
-                : 'Palavra secreta escondida do grupo'
-            }
-          >
-            <ExpressiveTag
-              label={state.currentCard?.category ?? 'Misto'}
-              tone="secondary"
-            />
-            <Text
-              allowFontScaling
-              maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
-              style={styles.secretWord}
+          <View style={styles.wordStage}>
+            <View
+              style={[
+                styles.wordCard,
+                state.lastFeedback?.outcome === 'hit' ? styles.wordCardHit : null,
+                state.lastFeedback?.outcome === 'skip' ? styles.wordCardSkip : null,
+              ]}
+              accessible
+              accessibilityLabel={
+                state.wordVisible && state.currentCard
+                  ? `Palavra secreta: ${state.currentCard.word}. Categoria: ${state.currentCard.category}`
+                  : 'Palavra secreta escondida do grupo'
+              }
             >
-              {state.wordVisible && state.currentCard
-                ? state.currentCard.word
-                : 'Palavra escondida'}
-            </Text>
+              <ExpressiveTag
+                label={state.currentCard?.category ?? 'Misto'}
+                tone="secondary"
+              />
+              <Text
+                allowFontScaling
+                maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
+                style={styles.secretWord}
+              >
+                {state.wordVisible && state.currentCard
+                  ? state.currentCard.word
+                  : 'Palavra escondida'}
+              </Text>
+            </View>
+
+            {state.lastFeedback ? (
+              <FeedbackBurst
+                key={state.lastFeedback.seq}
+                triggerKey={state.lastFeedback.seq}
+                durationMs={MIMICA_FEEDBACK_DURATION_MS}
+                reduceMotion={state.reduceMotion}
+                {...describeFeedback(state.lastFeedback)}
+              />
+            ) : null}
           </View>
 
           <ExpressiveButton
@@ -427,6 +474,19 @@ const createStyles = (activeTokens: AppTokens) => {
       elevation: elevation.card,
       alignItems: 'center',
       gap: space.sm,
+    },
+    wordStage: {
+      position: 'relative',
+    },
+    wordCardHit: {
+      backgroundColor: color.successContainer,
+      borderColor: color.success,
+      borderWidth: border.focus,
+    },
+    wordCardSkip: {
+      backgroundColor: color.highlightContainer,
+      borderColor: color.highlightBorder,
+      borderWidth: border.focus,
     },
     secretWord: {
       fontFamily: font.display.family,

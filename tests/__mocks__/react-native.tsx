@@ -47,11 +47,19 @@ export const Animated = {
     start: (cb?: any) => {
       if (cb) cb({ finished: true });
     },
+    stop: () => {},
   }),
   sequence: (_animations: any[]) => ({
     start: (cb?: any) => {
       if (cb) cb({ finished: true });
     },
+    stop: () => {},
+  }),
+  parallel: (_animations: any[]) => ({
+    start: (cb?: any) => {
+      if (cb) cb({ finished: true });
+    },
+    stop: () => {},
   }),
 };
 
