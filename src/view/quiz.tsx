@@ -7,6 +7,7 @@ import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
 import { GameCard } from '@/view/components/gameCard';
+import { QuizAnswerModal } from '@/view/components/quizAnswerModal';
 import { QuizOption } from '@/view/components/quizOption';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { useTheme, type AppTokens } from '@/view/theme';
@@ -269,9 +270,6 @@ export const QuizScreen = () => {
 
   const isAnswered = state.phase === 'answered';
   const currentQuestion = state.currentQuestion;
-  const feedbackBanner = state.isCorrect
-    ? activeTokens.component.banner.success
-    : activeTokens.component.banner.error;
 
   return (
     <View style={styles.screen}>
@@ -349,58 +347,18 @@ export const QuizScreen = () => {
             );
           })}
         </View>
-
-        {isAnswered && (
-          <View
-            style={[
-              styles.feedbackCard,
-              {
-                backgroundColor: feedbackBanner.bg,
-                borderColor: feedbackBanner.border,
-              },
-            ]}
-            accessibilityLiveRegion="polite"
-          >
-            <MaterialCommunityIcons
-              name={state.isCorrect ? 'check-circle' : 'close-circle'}
-              size={activeTokens.semantic.icon.md}
-              color={feedbackBanner.text}
-            />
-            <View style={styles.feedbackTextWrapper}>
-              <Text
-                allowFontScaling
-                style={[styles.feedbackTitle, { color: feedbackBanner.text }]}
-              >
-                {state.isCorrect
-                  ? 'Resposta Correta! (+10 pts)'
-                  : 'Resposta Incorreta! (0 pts)'}
-              </Text>
-              {currentQuestion?.explanation && (
-                <Text
-                  allowFontScaling
-                  style={[
-                    styles.feedbackExplanation,
-                    { color: feedbackBanner.text },
-                  ]}
-                >
-                  {currentQuestion.explanation}
-                </Text>
-              )}
-            </View>
-          </View>
-        )}
       </ScrollView>
 
-      {isAnswered && (
-        <View style={styles.fixedFooter}>
-          <ExpressiveButton
-            label={state.isLastQuestion ? 'Ver Resultado' : 'Próxima Pergunta'}
-            variant="primaryJumbo"
-            icon={state.isLastQuestion ? 'flag-checkered' : 'arrow-right'}
-            onPress={actions.handleNextQuestion}
-          />
-        </View>
-      )}
+      <QuizAnswerModal
+        visible={isAnswered && !state.confirmingExit}
+        outcome={state.answerOutcome}
+        scoreDelta={state.turnScoreDelta}
+        correctOption={state.correctOption}
+        explanation={currentQuestion?.explanation}
+        isLastQuestion={state.isLastQuestion}
+        reduceMotion={state.reduceMotion}
+        onNext={actions.handleNextQuestion}
+      />
     </View>
   );
 };
@@ -467,31 +425,6 @@ const createStyles = (activeTokens: AppTokens) => {
     },
     optionsList: {
       gap: space.sm,
-    },
-    feedbackCard: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      gap: space.sm,
-      padding: space.md,
-      borderRadius: radius.md,
-      borderWidth: border.thin,
-      marginTop: space.xs,
-    },
-    feedbackTextWrapper: {
-      flex: 1,
-      gap: space.xs,
-    },
-    feedbackTitle: {
-      fontSize: font.subtitle.size,
-      fontFamily: font.subtitle.family,
-      fontWeight: font.subtitle.weight,
-      lineHeight: font.subtitle.lineHeight,
-    },
-    feedbackExplanation: {
-      fontSize: font.body.size,
-      fontFamily: font.body.family,
-      fontWeight: font.body.weight,
-      lineHeight: font.body.lineHeight,
     },
     passTurnScroll: {
       flexGrow: 1,
