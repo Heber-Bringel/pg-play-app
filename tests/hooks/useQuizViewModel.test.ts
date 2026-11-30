@@ -69,6 +69,12 @@ describe('useQuizViewModel — Hook da Arena de Quiz Relâmpago (UC04)', () => {
     expect(state.availableQuestionCounts).toEqual([5, 10]);
     expect(state.questionCountNotice).toBeNull();
     expect(state.currentQuestion).toBeDefined();
+    expect(state.answerOutcome).toBeNull();
+    expect(state.correctOption).toEqual(
+      state.currentQuestion?.options.find(
+        (opt) => opt.key === state.currentQuestion?.correctKey
+      )
+    );
 
     // 5 perguntas com 2 equipes viram 4 (2 por equipe) para a alternância ser justa.
     await act(async () => {
@@ -138,7 +144,9 @@ describe('useQuizViewModel — Hook da Arena de Quiz Relâmpago (UC04)', () => {
     const state = harness.getState();
     expect(state.phase).toBe('answered');
     expect(state.isCorrect).toBe(true);
+    expect(state.answerOutcome).toBe('correct');
     expect(state.selectedOptionKey).toBe(correctKey);
+    expect(state.correctOption?.key).toBe(correctKey);
     expect(state.turnScoreDelta).toBe(10);
     expect(state.currentTeam?.score).toBe(10);
 
@@ -168,6 +176,7 @@ describe('useQuizViewModel — Hook da Arena de Quiz Relâmpago (UC04)', () => {
     const state = harness.getState();
     expect(state.phase).toBe('answered');
     expect(state.isCorrect).toBe(false);
+    expect(state.answerOutcome).toBe('wrong');
     expect(state.selectedOptionKey).toBe(wrongKey);
     expect(state.turnScoreDelta).toBe(0);
     expect(state.currentTeam?.score).toBe(0);
@@ -228,6 +237,7 @@ describe('useQuizViewModel — Hook da Arena de Quiz Relâmpago (UC04)', () => {
     expect(state.secondsRemaining).toBe(0);
     expect(state.phase).toBe('answered');
     expect(state.isCorrect).toBe(false);
+    expect(state.answerOutcome).toBe('timeout');
 
     harness.unmount();
   });
@@ -255,6 +265,7 @@ describe('useQuizViewModel — Hook da Arena de Quiz Relâmpago (UC04)', () => {
 
     const state = harness.getState();
     expect(state.phase).toBe('pass-turn');
+    expect(state.answerOutcome).toBeNull();
     expect(state.currentQuestionIndex).toBe(1);
     expect(state.currentTeamIndex).toBe(1);
     expect(state.currentTeam?.name).toBe('Leões da Fé');
