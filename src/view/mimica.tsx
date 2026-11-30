@@ -6,6 +6,7 @@ import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
 import { GameCard } from '@/view/components/gameCard';
+import { TurnCountdownOverlay } from '@/view/components/turnCountdownOverlay';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { useTheme, type AppTokens } from '@/view/theme';
 import {
@@ -133,7 +134,17 @@ export const MimicaScreen = () => {
         </Text>
       </View>
 
-      {state.phase === 'pass-turn' && (
+      {state.phase === 'pass-turn' && state.preGameStep !== null && (
+        <View style={styles.phaseContainer}>
+          <TurnCountdownOverlay
+            step={state.preGameStep}
+            title={`Vez da equipe ${teamName}, vamos lá!`}
+            reduceMotion={state.reduceMotion}
+          />
+        </View>
+      )}
+
+      {state.phase === 'pass-turn' && state.preGameStep === null && (
         <View style={styles.phaseContainer}>
           {state.currentRound === 1 && state.currentTeamIndex === 0 && (
             <View style={styles.packsCard}>

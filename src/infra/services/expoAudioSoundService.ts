@@ -15,7 +15,9 @@ export type SoundEffectKey =
   | 'timerCalmTick'
   | 'timerTick'
   | 'timerCritical'
-  | 'timerExpired';
+  | 'timerExpired'
+  | 'countdownStep'
+  | 'gameStart';
 
 export type SoundSourcesMap = Record<SoundEffectKey, AudioSource>;
 
@@ -30,6 +32,8 @@ export const DEFAULT_SOUND_SOURCES: SoundSourcesMap = {
   timerTick: require('../../../assets/sons/tick-10s.wav') as AudioSource,
   timerCritical: require('../../../assets/sons/alerta-10s.wav') as AudioSource,
   timerExpired: require('../../../assets/sons/tempo-esgotado.wav') as AudioSource,
+  countdownStep: require('../../../assets/sons/contagem.wav') as AudioSource,
+  gameStart: require('../../../assets/sons/largada.wav') as AudioSource,
 };
 /* eslint-enable @typescript-eslint/no-require-imports */
 
@@ -42,6 +46,8 @@ const SOUND_KEYS: readonly SoundEffectKey[] = [
   'timerTick',
   'timerCritical',
   'timerExpired',
+  'countdownStep',
+  'gameStart',
 ];
 
 export class ExpoAudioSoundService implements ISoundService {
@@ -154,5 +160,13 @@ export class ExpoAudioSoundService implements ISoundService {
 
   async playTimerExpired(): Promise<void> {
     await this.playSound('timerExpired');
+  }
+
+  async playCountdownStep(): Promise<void> {
+    await this.playSound('countdownStep');
+  }
+
+  async playGameStart(): Promise<void> {
+    await this.playSound('gameStart');
   }
 }

@@ -7,6 +7,7 @@ import {
   type ForcaAttemptsOption,
   type MatchSettings,
 } from '@/model/entities/matchSettings';
+import type { PreGameCountdownStep } from '@/model/entities/preGameCountdown';
 import type { Team } from '@/model/entities/team';
 import { DomainError } from '@/model/errors';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
@@ -34,6 +35,8 @@ export type MaskedLetter = {
 };
 
 export type ForcaState = {
+  reduceMotion: boolean;
+  preGameStep: PreGameCountdownStep | null;
   phase: ForcaPhase;
   teams: Team[];
   currentTeamIndex: number;
@@ -58,6 +61,7 @@ export type ForcaState = {
 };
 
 export type ForcaActions = {
+  handleSetReduceMotion: (enabled: boolean) => void;
   handleStartTurn: () => void;
   handleGuessLetter: (letter: string) => Promise<void>;
   handleResetWord: () => void;
@@ -207,8 +211,22 @@ export function useForcaViewModel(
     ? buildMaskedWord(currentPuzzle.word, guessedLetters, wordWon || wordLost)
     : [];
 
-  const handleStartTurn = useCallback(() => {
-    setCategoryWarning(null);
+  // Contagem pré-jogo "3, 2, 1, VAI!" (issue #99): o teclado só abre no fim.
+  const [reduceMotion, setReduceMotionState] = useState<boolean>(false);
+  const handleSetReduceMotion = useCallback((enabled: boolean) => {
+    setReduceMotionState(enabled);
+  }, []);
+  const [preGameStep, setPreGameStep] = useState<PreGameCountdownStep | null>(null);
+  const cancelPreGameRef = useRef<(() => void) | null>(null);
+
+  useEffect(
+    () => () => {
+      cancelPreGameRef.current?.();
+    },
+    []
+  );
+
+  const beginTurn = useCallback(() => {
     setGuessedLetters([]);
     setRemainingAttempts(maxAttempts);
     setWordWon(false);
@@ -217,6 +235,22 @@ export function useForcaViewModel(
     setBonusPoints(0);
     setPhase('playing');
   }, [maxAttempts]);
+
+  const handleStartTurn = useCallback(() => {
+    if (preGameStep !== null) {
+      return;
+    }
+    setCategoryWarning(null);
+    cancelPreGameRef.current = gameFeedback.startPreGameCountdown({
+      reduceMotion,
+      onStep: setPreGameStep,
+      onDone: () => {
+        cancelPreGameRef.current = null;
+        setPreGameStep(null);
+        beginTurn();
+      },
+    });
+  }, [preGameStep, gameFeedback, reduceMotion, beginTurn]);
 
   const handleGuessLetter = useCallback(
     async (letter: string) => {
@@ -432,6 +466,8 @@ export function useForcaViewModel(
 
   return [
     {
+      reduceMotion,
+      preGameStep,
       phase,
       teams,
       currentTeamIndex,
@@ -455,6 +491,7 @@ export function useForcaViewModel(
       categoryWarning,
     },
     {
+      handleSetReduceMotion,
       handleStartTurn,
       handleGuessLetter,
       handleResetWord,

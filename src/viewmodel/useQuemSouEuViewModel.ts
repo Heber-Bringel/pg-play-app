@@ -11,6 +11,7 @@ import type {
   QuemSouEuPack,
   QuemSouEuTurnOutcome,
 } from '@/model/entities/quemSouEuCard';
+import type { PreGameCountdownStep } from '@/model/entities/preGameCountdown';
 import type { Team } from '@/model/entities/team';
 import { DomainError } from '@/model/errors';
 import type { IQuemSouEuUseCases } from '@/usecase/iQuemSouEuUseCases';
@@ -64,6 +65,7 @@ export type QuemSouEuState = {
   currentRound: number;
   currentTeam: Team | null;
   countdownSeconds: number;
+  preGameStep: PreGameCountdownStep | null;
   secondsRemaining: number;
   turnResults: QuemSouEuCardResult[];
   turnPoints: number;
@@ -280,6 +282,8 @@ export function useQuemSouEuViewModel(
     }
 
     if (countdownSeconds <= 0) {
+      // Largada (issue #99): som de "VAI!" e vibração ao começar o turno.
+      void gameFeedback.notifyGameStart();
       setSecondsRemaining(durationSeconds);
       setPhase('playing');
       return;
@@ -290,7 +294,28 @@ export function useQuemSouEuViewModel(
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [countdownSeconds, durationSeconds, exitConfirmVisible, phase]);
+  }, [countdownSeconds, durationSeconds, exitConfirmVisible, gameFeedback, phase]);
+
+  // Bipe e pulso em "3", "2" e "1" (issue #99). Só depende do número, para
+  // abrir/fechar a confirmação de saída não repetir o aviso.
+  const reduceMotionRef = useRef(reduceMotion);
+  reduceMotionRef.current = reduceMotion;
+  useEffect(() => {
+    if (phase === 'countdown' && countdownSeconds > 0) {
+      void gameFeedback.notifyCountdownStep({
+        reduceMotion: reduceMotionRef.current,
+      });
+    }
+  }, [phase, countdownSeconds, gameFeedback]);
+
+  const preGameStep: PreGameCountdownStep | null =
+    phase === 'countdown'
+      ? countdownSeconds >= 3
+        ? 3
+        : countdownSeconds === 2
+          ? 2
+          : 1
+      : null;
 
   // Cronômetro principal do turno (RF10). O intervalo não depende da carta
   // atual, para que responder cartas não reinicie a contagem do segundo.
@@ -564,6 +589,7 @@ export function useQuemSouEuViewModel(
       currentRound,
       currentTeam,
       countdownSeconds,
+      preGameStep,
       secondsRemaining,
       turnResults,
       turnPoints,

@@ -12,6 +12,8 @@ import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { GameCard } from '@/view/components/gameCard';
 import { LetterKey } from '@/view/components/letterKey';
+import { TurnCountdownOverlay } from '@/view/components/turnCountdownOverlay';
+import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { useTheme, type AppTokens } from '@/view/theme';
 import {
   ALL_FORCA_CATEGORIES,
@@ -33,6 +35,7 @@ const ALL_LETTERS = [
 
 export const ForcaScreen = () => {
   const [state, actions] = useForcaViewModel();
+  useReduceMotion(actions.handleSetReduceMotion);
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
   const { width } = useWindowDimensions();
@@ -183,7 +186,17 @@ export const ForcaScreen = () => {
         onConfirm={actions.handleConfirmExit}
       />
 
-      {state.phase === 'pass-turn' && (
+      {state.phase === 'pass-turn' && state.preGameStep !== null && (
+        <View style={styles.contentSection}>
+          <TurnCountdownOverlay
+            step={state.preGameStep}
+            title={`Vez da equipe ${teamName}, vamos lá!`}
+            reduceMotion={state.reduceMotion}
+          />
+        </View>
+      )}
+
+      {state.phase === 'pass-turn' && state.preGameStep === null && (
         <View style={styles.contentSection}>
           {state.currentRound === 1 && state.currentTeamIndex === 0 && (
             <View style={styles.packsCard}>

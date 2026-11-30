@@ -7,6 +7,7 @@ import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
 import { GameCard } from '@/view/components/gameCard';
+import { TurnCountdownOverlay } from '@/view/components/turnCountdownOverlay';
 import { QuizOption } from '@/view/components/quizOption';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { useTheme, type AppTokens } from '@/view/theme';
@@ -111,6 +112,18 @@ export const QuizScreen = () => {
             onPress={actions.handleGoToScoreboard}
           />
         </View>
+      </View>
+    );
+  }
+
+  if (state.phase === 'pass-turn' && state.preGameStep !== null) {
+    return (
+      <View style={[styles.screen, styles.padded]}>
+        <TurnCountdownOverlay
+          step={state.preGameStep}
+          title={`Vez da equipe ${state.currentTeam?.name ?? 'Equipe'}, vamos lá!`}
+          reduceMotion={state.reduceMotion}
+        />
       </View>
     );
   }

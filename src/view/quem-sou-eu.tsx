@@ -12,6 +12,7 @@ import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
+import { TurnCountdownOverlay } from '@/view/components/turnCountdownOverlay';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { useTheme, type AppTokens } from '@/view/theme';
 import {
@@ -274,24 +275,14 @@ const QuemSouEuScreen = () => {
                 </View>
               ) : null}
 
-              {state.phase === 'countdown' ? (
-                <View
-                  style={styles.countdownCardLandscape}
-                  accessible
-                  accessibilityLiveRegion="assertive"
-                  accessibilityLabel={`Posicione o celular na testa. Começando em ${state.countdownSeconds} segundos`}
-                >
-                  <Text allowFontScaling style={styles.countdownCaption}>
-                    Posicione o celular na testa!
-                  </Text>
-                  <Text allowFontScaling style={styles.countdownNumber}>
-                    {state.countdownSeconds}
-                  </Text>
-                  <Text allowFontScaling style={styles.helperText}>
-                    A equipe já pode se preparar para dar dicas sem falar o
-                    nome.
-                  </Text>
-                </View>
+              {state.phase === 'countdown' && state.preGameStep !== null ? (
+                <TurnCountdownOverlay
+                  step={state.preGameStep}
+                  title={`Vez da equipe ${state.currentTeam?.name ?? 'Equipe'}, vamos lá!`}
+                  caption="Posicione o celular na testa!"
+                  helperText="A equipe já pode se preparar para dar dicas sem falar o nome."
+                  reduceMotion={state.reduceMotion}
+                />
               ) : null}
             </View>
           ) : (
@@ -488,25 +479,17 @@ const QuemSouEuScreen = () => {
                 </View>
               ) : null}
 
-              {!state.loading && state.phase === 'countdown' ? (
+              {!state.loading &&
+              state.phase === 'countdown' &&
+              state.preGameStep !== null ? (
                 <View style={styles.sectionStack}>
-                  <View
-                    style={styles.countdownCard}
-                    accessible
-                    accessibilityLiveRegion="assertive"
-                    accessibilityLabel={`Posicione o celular na testa. Começando em ${state.countdownSeconds} segundos`}
-                  >
-                    <Text allowFontScaling style={styles.countdownCaption}>
-                      Posicione o celular na testa!
-                    </Text>
-                    <Text allowFontScaling style={styles.countdownNumber}>
-                      {state.countdownSeconds}
-                    </Text>
-                    <Text allowFontScaling style={styles.helperText}>
-                      A equipe já pode se preparar para dar dicas sem falar o
-                      nome.
-                    </Text>
-                  </View>
+                  <TurnCountdownOverlay
+                    step={state.preGameStep}
+                    title={`Vez da equipe ${state.currentTeam?.name ?? 'Equipe'}, vamos lá!`}
+                    caption="Posicione o celular na testa!"
+                    helperText="A equipe já pode se preparar para dar dicas sem falar o nome."
+                    reduceMotion={state.reduceMotion}
+                  />
                 </View>
               ) : null}
 
@@ -866,37 +849,6 @@ const createStyles = (activeTokens: AppTokens) =>
       lineHeight: activeTokens.semantic.font.subtitle.lineHeight,
       color: activeTokens.semantic.color.onSurface,
       textAlign: 'center',
-    },
-    countdownCard: {
-      backgroundColor: activeTokens.semantic.color.actionContainer,
-      borderRadius: activeTokens.semantic.radius.xl,
-      padding: activeTokens.semantic.space.xl,
-      alignItems: 'center',
-      gap: activeTokens.semantic.space.md,
-    },
-    countdownCardLandscape: {
-      flex: 1,
-      backgroundColor: activeTokens.semantic.color.actionContainer,
-      borderRadius: activeTokens.semantic.radius.xl,
-      padding: activeTokens.semantic.space.md,
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: activeTokens.semantic.space.sm,
-    },
-    countdownCaption: {
-      fontFamily: activeTokens.semantic.font.subtitle.family,
-      fontSize: activeTokens.semantic.font.subtitle.size,
-      fontWeight: activeTokens.semantic.font.subtitle.weight,
-      lineHeight: activeTokens.semantic.font.subtitle.lineHeight,
-      color: activeTokens.semantic.color.onActionContainer,
-      textAlign: 'center',
-    },
-    countdownNumber: {
-      fontFamily: activeTokens.semantic.font.display.family,
-      fontSize: activeTokens.semantic.font.display.size,
-      fontWeight: activeTokens.semantic.font.display.weight,
-      lineHeight: activeTokens.semantic.font.display.lineHeight,
-      color: activeTokens.semantic.color.onActionContainer,
     },
     hiddenTag: {
       opacity: 0,

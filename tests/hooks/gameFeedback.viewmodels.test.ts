@@ -22,6 +22,14 @@ import { useMimicaViewModel } from '@/viewmodel/useMimicaViewModel';
 import { useQuemSouEuViewModel } from '@/viewmodel/useQuemSouEuViewModel';
 import { useQuizViewModel } from '@/viewmodel/useQuizViewModel';
 import { useVersiculoViewModel } from '@/viewmodel/useVersiculoViewModel';
+import { PRE_GAME_GO_MS, PRE_GAME_STEP_MS } from '@/model/entities/preGameCountdown';
+
+// Contagem "3, 2, 1, VAI!" (issue #99): a rodada só começa depois dela.
+function finishPreGameCountdown() {
+  act(() => {
+    jest.advanceTimersByTime(PRE_GAME_STEP_MS * 3 + PRE_GAME_GO_MS);
+  });
+}
 
 // Feedback tátil nas ViewModels (issue #77, spec 026): cronômetro dos 4 jogos
 // de 1 celular e acerto/erro no Quiz, na Forca e no Versículo.
@@ -123,6 +131,7 @@ describe('Feedback tátil do cronômetro nas ViewModels (#77)', () => {
     act(() => {
       hook.actions.handleStartTurn();
     });
+    finishPreGameCountdown();
     const duration = hook.state.secondsRemaining;
     for (let i = 0; i < duration; i += 1) {
       await act(async () => {
@@ -131,8 +140,11 @@ describe('Feedback tátil do cronômetro nas ViewModels (#77)', () => {
     }
 
     expect(hook.state.secondsRemaining).toBe(0);
-    expect(haptic.getFeedbackCounts()).toMatchObject({ pulses: 10, expired: 1 });
+    // 3 pulsos da contagem "3, 2, 1" (#99) + 10 nos segundos finais.
+    expect(haptic.getFeedbackCounts()).toMatchObject({ pulses: 13, expired: 1 });
     expect(sound.getSoundCounts()).toMatchObject({
+      countdownStep: 3,
+      gameStart: 1,
       timerTick: 10,
       timerExpired: 1,
     });
@@ -153,6 +165,7 @@ describe('Feedback tátil do cronômetro nas ViewModels (#77)', () => {
     act(() => {
       hook.actions.handleStartTurn();
     });
+    finishPreGameCountdown();
     advanceSeconds(hook.state.secondsRemaining);
 
     expect(hook.state.secondsRemaining).toBe(0);
@@ -160,7 +173,7 @@ describe('Feedback tátil do cronômetro nas ViewModels (#77)', () => {
     hook.unmount();
   });
 
-  it('Quem Sou Eu: vibra só no cronômetro do turno, não na contagem 3-2-1', async () => {
+  it('Quem Sou Eu: pulsa nos 3-2-1 da contagem (#99) e nos 10 s finais do turno', async () => {
     const { haptic, feedback } = buildFeedback();
     const useCase = new QuemSouEuUseCases(
       new MemoryQuemSouEuDataSource(),
@@ -182,12 +195,12 @@ describe('Feedback tátil do cronômetro nas ViewModels (#77)', () => {
       hook.actions.startTurn();
     });
     advanceSeconds(3); // contagem inicial 3-2-1
-    expect(haptic.getFeedbackCounts()).toMatchObject({ pulses: 0, expired: 0 });
+    expect(haptic.getFeedbackCounts()).toMatchObject({ pulses: 3, hits: 1, expired: 0 });
 
     advanceSeconds(45);
 
     expect(hook.state.secondsRemaining).toBe(0);
-    expect(haptic.getFeedbackCounts()).toMatchObject({ pulses: 10, expired: 1 });
+    expect(haptic.getFeedbackCounts()).toMatchObject({ pulses: 13, expired: 1 });
     hook.unmount();
   });
 
@@ -209,11 +222,13 @@ describe('Feedback tátil do cronômetro nas ViewModels (#77)', () => {
     act(() => {
       hook.actions.startTurn();
     });
+    finishPreGameCountdown();
     advanceSeconds(5);
     act(() => {
       hook.actions.submitAnswers();
     });
-    expect(haptic.getFeedbackCounts()).toMatchObject({ pulses: 0, expired: 0 });
+    // Só os 3 pulsos da contagem "3, 2, 1" (#99).
+    expect(haptic.getFeedbackCounts()).toMatchObject({ pulses: 3, expired: 0 });
 
     // 2º turno: deixa o tempo acabar.
     await act(async () => {
@@ -222,10 +237,12 @@ describe('Feedback tátil do cronômetro nas ViewModels (#77)', () => {
     act(() => {
       hook.actions.startTurn();
     });
+    finishPreGameCountdown();
     advanceSeconds(30);
 
     expect(hook.state.secondsRemaining).toBe(0);
-    expect(haptic.getFeedbackCounts()).toMatchObject({ pulses: 10, expired: 1 });
+    // 2 contagens (3 + 3 pulsos) + 10 nos segundos finais.
+    expect(haptic.getFeedbackCounts()).toMatchObject({ pulses: 16, expired: 1 });
     hook.unmount();
   });
 
@@ -272,11 +289,13 @@ describe('Vibração de acerto e erro nas ViewModels (#77)', () => {
     act(() => {
       hook.actions.handleStartTurn();
     });
+    finishPreGameCountdown();
     const correctKey = hook.state.currentQuestion!.correctKey;
     await act(async () => {
       await hook.actions.handleSelectOption(correctKey);
     });
-    expect(haptic.getFeedbackCounts()).toMatchObject({ hits: 1, answersWrong: 0 });
+    // 1 vibração de largada (#99) + 1 de acerto.
+    expect(haptic.getFeedbackCounts()).toMatchObject({ hits: 2, answersWrong: 0 });
 
     // 2ª pergunta: alternativa errada.
     act(() => {
@@ -285,13 +304,14 @@ describe('Vibração de acerto e erro nas ViewModels (#77)', () => {
     act(() => {
       hook.actions.handleStartTurn();
     });
+    finishPreGameCountdown();
     const wrongKey = hook.state.currentQuestion!.options.find(
       (option) => option.key !== hook.state.currentQuestion!.correctKey
     )!.key;
     await act(async () => {
       await hook.actions.handleSelectOption(wrongKey);
     });
-    expect(haptic.getFeedbackCounts()).toMatchObject({ hits: 1, answersWrong: 1 });
+    expect(haptic.getFeedbackCounts()).toMatchObject({ hits: 3, answersWrong: 1 });
 
     // 3ª pergunta: o tempo acaba sem resposta.
     act(() => {
@@ -300,11 +320,12 @@ describe('Vibração de acerto e erro nas ViewModels (#77)', () => {
     act(() => {
       hook.actions.handleStartTurn();
     });
+    finishPreGameCountdown();
     advanceSeconds(hook.state.secondsRemaining);
 
     expect(hook.state.phase).toBe('answered');
     expect(haptic.getFeedbackCounts()).toMatchObject({
-      hits: 1,
+      hits: 4,
       answersWrong: 1,
       expired: 1,
     });
@@ -320,14 +341,16 @@ describe('Vibração de acerto e erro nas ViewModels (#77)', () => {
     act(() => {
       hook.actions.handleStartTurn();
     });
+    finishPreGameCountdown();
     expect(hook.state.currentPuzzle?.word).toBe('COMUNHÃO');
 
     await act(async () => {
       await hook.actions.handleGuessLetter('C');
     });
+    // Só a contagem (#99): 3 pulsos e a vibração de largada.
     expect(haptic.getFeedbackCounts()).toEqual({
-      hits: 0,
-      pulses: 0,
+      hits: 1,
+      pulses: 3,
       expired: 0,
       answersWrong: 0,
       lettersWrong: 0,
@@ -346,8 +369,8 @@ describe('Vibração de acerto e erro nas ViewModels (#77)', () => {
 
     expect(hook.state.wordWon).toBe(true);
     expect(haptic.getFeedbackCounts()).toEqual({
-      hits: 1,
-      pulses: 0,
+      hits: 2,
+      pulses: 3,
       expired: 0,
       answersWrong: 0,
       lettersWrong: 1,
@@ -364,6 +387,7 @@ describe('Vibração de acerto e erro nas ViewModels (#77)', () => {
     act(() => {
       hook.actions.handleStartTurn();
     });
+    finishPreGameCountdown();
     const attempts = hook.state.remainingAttempts;
     const wrongLetters = ['B', 'D', 'E', 'F', 'G', 'I', 'J', 'K'].slice(0, attempts);
     for (const letter of wrongLetters) {
@@ -374,7 +398,7 @@ describe('Vibração de acerto e erro nas ViewModels (#77)', () => {
 
     expect(hook.state.wordLost).toBe(true);
     expect(haptic.getFeedbackCounts()).toMatchObject({
-      hits: 0,
+      hits: 1, // só a largada (#99)
       lettersWrong: attempts - 1,
       answersWrong: 1,
     });
@@ -399,6 +423,7 @@ describe('Vibração de acerto e erro nas ViewModels (#77)', () => {
     act(() => {
       hook.actions.startTurn();
     });
+    finishPreGameCountdown();
     act(() => {
       for (const blank of hook.state.currentPassage!.blanks) {
         hook.actions.setAnswer(blank.index, blank.answer);
@@ -408,7 +433,8 @@ describe('Vibração de acerto e erro nas ViewModels (#77)', () => {
       hook.actions.submitAnswers();
     });
     expect(hook.state.results.every((result) => result.isCorrect)).toBe(true);
-    expect(haptic.getFeedbackCounts()).toMatchObject({ hits: 1, answersWrong: 0 });
+    // 1 vibração de largada (#99) + 1 de acerto.
+    expect(haptic.getFeedbackCounts()).toMatchObject({ hits: 2, answersWrong: 0 });
 
     // 2º turno: envia sem preencher (lacunas erradas).
     await act(async () => {
@@ -417,10 +443,11 @@ describe('Vibração de acerto e erro nas ViewModels (#77)', () => {
     act(() => {
       hook.actions.startTurn();
     });
+    finishPreGameCountdown();
     act(() => {
       hook.actions.submitAnswers();
     });
-    expect(haptic.getFeedbackCounts()).toMatchObject({ hits: 1, answersWrong: 1 });
+    expect(haptic.getFeedbackCounts()).toMatchObject({ hits: 3, answersWrong: 1 });
 
     // 3º turno: o tempo acaba.
     await act(async () => {
@@ -429,10 +456,11 @@ describe('Vibração de acerto e erro nas ViewModels (#77)', () => {
     act(() => {
       hook.actions.startTurn();
     });
+    finishPreGameCountdown();
     advanceSeconds(30);
 
     expect(haptic.getFeedbackCounts()).toMatchObject({
-      hits: 1,
+      hits: 4,
       answersWrong: 1,
       expired: 1,
     });
@@ -448,6 +476,7 @@ describe('Vibração de acerto e erro nas ViewModels (#77)', () => {
     act(() => {
       mimicaHook.actions.handleStartTurn();
     });
+    finishPreGameCountdown();
     await act(async () => {
       await mimicaHook.actions.handleHit();
       await mimicaHook.actions.handleSkip();
@@ -489,7 +518,8 @@ describe('Vibração de acerto e erro nas ViewModels (#77)', () => {
       correct: 2,
       pass: 2,
     });
-    expect(haptic.getCounts()).toEqual({ hits: 2, passes: 2 });
+    // 2 largadas (#99) + 2 acertos.
+    expect(haptic.getCounts()).toEqual({ hits: 4, passes: 2 });
 
     mimicaHook.unmount();
     qseHook.unmount();

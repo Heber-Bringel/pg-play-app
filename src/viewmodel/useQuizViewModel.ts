@@ -8,6 +8,7 @@ import {
   type QuizQuestionCountOption,
   type QuizSettings,
 } from '@/model/entities/matchSettings';
+import type { PreGameCountdownStep } from '@/model/entities/preGameCountdown';
 import type { Team } from '@/model/entities/team';
 import { DomainError } from '@/model/errors';
 import type { IPgPlayUseCases } from '@/usecase/iPgPlayUseCases';
@@ -29,6 +30,7 @@ export const ALL_QUIZ_CATEGORIES: QuizCategory[] = [
 
 export type QuizState = {
   reduceMotion: boolean;
+  preGameStep: PreGameCountdownStep | null;
   phase: QuizPhase;
   teams: Team[];
   currentTeamIndex: number;
@@ -193,18 +195,44 @@ export function useQuizViewModel(
     return () => clearInterval(timerId);
   }, [phase, confirmingExit, handleTick]);
 
-  const handleStartTurn = useCallback(() => {
-    if (!currentTeam) {
-      setError('Cadastre pelo menos 2 equipes antes de iniciar o Quiz.');
-      return;
-    }
-    setCategoryWarning(null);
+  // Contagem pré-jogo "3, 2, 1, VAI!" (issue #99): a pergunta só abre no fim.
+  const [preGameStep, setPreGameStep] = useState<PreGameCountdownStep | null>(null);
+  const cancelPreGameRef = useRef<(() => void) | null>(null);
+
+  useEffect(
+    () => () => {
+      cancelPreGameRef.current?.();
+    },
+    []
+  );
+
+  const beginTurn = useCallback(() => {
     setSelectedOptionKey(null);
     setIsCorrect(null);
     setTurnScoreDelta(0);
     setSecondsRemaining(turnDurationSeconds);
     setPhase('playing');
-  }, [currentTeam, turnDurationSeconds]);
+  }, [turnDurationSeconds]);
+
+  const handleStartTurn = useCallback(() => {
+    if (preGameStep !== null) {
+      return;
+    }
+    if (!currentTeam) {
+      setError('Cadastre pelo menos 2 equipes antes de iniciar o Quiz.');
+      return;
+    }
+    setCategoryWarning(null);
+    cancelPreGameRef.current = gameFeedback.startPreGameCountdown({
+      reduceMotion,
+      onStep: setPreGameStep,
+      onDone: () => {
+        cancelPreGameRef.current = null;
+        setPreGameStep(null);
+        beginTurn();
+      },
+    });
+  }, [preGameStep, currentTeam, gameFeedback, reduceMotion, beginTurn]);
 
   const handleSelectOption = useCallback(
     async (key: QuizOptionKey) => {
@@ -363,6 +391,7 @@ export function useQuizViewModel(
 
   const state: QuizState = {
     reduceMotion,
+    preGameStep,
     phase,
     teams,
     currentTeamIndex,

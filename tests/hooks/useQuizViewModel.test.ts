@@ -12,6 +12,14 @@ import {
 } from '@/viewmodel/useQuizViewModel';
 import { mockPush, mockReplace } from '../__mocks__/expo-router';
 import { MemoryMatchSettingsDataSource } from '@/infra/datasources/memoryMatchSettingsDataSource';
+import { PRE_GAME_GO_MS, PRE_GAME_STEP_MS } from '@/model/entities/preGameCountdown';
+
+// Contagem "3, 2, 1, VAI!" (issue #99): a rodada só começa depois dela.
+function finishPreGameCountdown() {
+  act(() => {
+    jest.advanceTimersByTime(PRE_GAME_STEP_MS * 3 + PRE_GAME_GO_MS);
+  });
+}
 
 function createHookHarness(useCases: IPgPlayUseCases) {
   let latestState!: QuizState;
@@ -43,8 +51,13 @@ function createHookHarness(useCases: IPgPlayUseCases) {
 
 describe('useQuizViewModel — Hook da Arena de Quiz Relâmpago (UC04)', () => {
   beforeEach(() => {
+    jest.useFakeTimers();
     mockPush.mockClear();
     mockReplace.mockClear();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
   });
 
   it('deve carregar dados, iniciar em pass-turn com 2 equipes e pergunta carregada (RF09)', async () => {
@@ -107,6 +120,7 @@ describe('useQuizViewModel — Hook da Arena de Quiz Relâmpago (UC04)', () => {
     act(() => {
       harness.getActions().handleStartTurn();
     });
+    finishPreGameCountdown();
 
     const state = harness.getState();
     expect(state.phase).toBe('playing');
@@ -128,6 +142,7 @@ describe('useQuizViewModel — Hook da Arena de Quiz Relâmpago (UC04)', () => {
     act(() => {
       harness.getActions().handleStartTurn();
     });
+    finishPreGameCountdown();
 
     const correctKey = harness.getState().currentQuestion!.correctKey;
 
@@ -157,6 +172,7 @@ describe('useQuizViewModel — Hook da Arena de Quiz Relâmpago (UC04)', () => {
     act(() => {
       harness.getActions().handleStartTurn();
     });
+    finishPreGameCountdown();
 
     const correctKey = harness.getState().currentQuestion!.correctKey;
     const wrongKey = correctKey === 'A' ? 'B' : 'A';
@@ -187,6 +203,7 @@ describe('useQuizViewModel — Hook da Arena de Quiz Relâmpago (UC04)', () => {
     act(() => {
       harness.getActions().handleStartTurn();
     });
+    finishPreGameCountdown();
 
     const correctKey = harness.getState().currentQuestion!.correctKey;
 
@@ -216,6 +233,7 @@ describe('useQuizViewModel — Hook da Arena de Quiz Relâmpago (UC04)', () => {
     act(() => {
       harness.getActions().handleStartTurn();
     });
+    finishPreGameCountdown();
 
     // Simula contagem regressiva até zero
     for (let i = 0; i < 20; i++) {
@@ -244,6 +262,7 @@ describe('useQuizViewModel — Hook da Arena de Quiz Relâmpago (UC04)', () => {
     act(() => {
       harness.getActions().handleStartTurn();
     });
+    finishPreGameCountdown();
 
     await act(async () => {
       await harness.getActions().handleSelectOption('A');
@@ -286,6 +305,7 @@ describe('useQuizViewModel — Hook da Arena de Quiz Relâmpago (UC04)', () => {
     act(() => {
       harness.getActions().handleStartTurn();
     });
+    finishPreGameCountdown();
 
     await act(async () => {
       await harness.getActions().handleSelectOption('A');

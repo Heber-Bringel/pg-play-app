@@ -1,6 +1,7 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import MimicaRoute from '@/app/mimica';
+import { TurnCountdownOverlay } from '@/view/components/turnCountdownOverlay';
 import MimicaScreen from '@/view/mimica';
 import * as mimicaVmModule from '@/viewmodel/useMimicaViewModel';
 import type { MimicaActions, MimicaState } from '@/viewmodel/useMimicaViewModel';
@@ -26,6 +27,7 @@ const createMockActions = (): MimicaActions => ({
 
 const baseState: MimicaState = {
   reduceMotion: false,
+  preGameStep: null,
   phase: 'pass-turn',
   teams: [
     { id: 't1', name: 'Tribo de Judá', score: 40 },
@@ -220,5 +222,24 @@ describe('MimicaScreen — Testes de Tela com Mocks de ViewModel (UC03)', () => 
       resultBtn.props.onPress();
     });
     expect(actions.handleNextTurn).toHaveBeenCalledTimes(1);
+  });
+
+  it('deve trocar a passagem de turno pela contagem 3, 2, 1, VAI! enquanto ela roda (#99)', () => {
+    const actions = createMockActions();
+    jest
+      .spyOn(mimicaVmModule, 'useMimicaViewModel')
+      .mockReturnValue([{ ...baseState, phase: 'pass-turn', preGameStep: 2 }, actions]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<MimicaScreen />);
+    });
+
+    const overlay = tree.root.findByType(TurnCountdownOverlay);
+    expect(overlay.props.step).toBe(2);
+    expect(overlay.props.title).toBe('Vez da equipe Tribo de Judá, vamos lá!');
+    expect(
+      tree.root.findAllByProps({ accessibilityLabel: 'Estou Pronto!' } as any)
+    ).toHaveLength(0);
   });
 });

@@ -15,4 +15,8 @@ export interface ISoundService {
   playTimerCritical(): Promise<void>;
   // Cronômetro ao esgotar (1s -> 0s): apito/buzina curta.
   playTimerExpired(): Promise<void>;
+  // Contagem pré-jogo (issue #99): bipe curto em "3", "2" e "1".
+  playCountdownStep(): Promise<void>;
+  // Contagem pré-jogo (issue #99): som alegre de largada no "VAI!".
+  playGameStart(): Promise<void>;
 }

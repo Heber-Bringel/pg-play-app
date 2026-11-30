@@ -42,6 +42,7 @@ export const Animated = {
     start: (cb?: any) => {
       if (cb) cb({ finished: true });
     },
+    stop: () => {},
   }),
   timing: (_val: any, _config: any) => ({
     start: (cb?: any) => {

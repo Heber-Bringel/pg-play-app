@@ -24,6 +24,7 @@ const createMockActions = (): QuizActions => ({
 
 const baseState: QuizState = {
   reduceMotion: false,
+  preGameStep: null,
   phase: 'pass-turn',
   teams: [
     { id: 't1', name: 'Tribo de Judá', score: 0 },
