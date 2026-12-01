@@ -79,4 +79,31 @@ describe('HangmanFigure', () => {
 
     (useColorScheme as jest.Mock).mockReturnValue('light');
   });
+
+  it('deve exibir legenda unificada nos estados normal, crítico e esgotado (#111)', () => {
+    let tree!: renderer.ReactTestRenderer;
+
+    act(() => {
+      tree = renderer.create(
+        <HangmanFigure remainingAttempts={4} maxAttempts={6} />
+      );
+    });
+    expect(
+      tree.root.findAllByType('Text' as any).some((t) => t.props.children === '2/6 erros · 4 restantes')
+    ).toBe(true);
+
+    act(() => {
+      tree.update(<HangmanFigure remainingAttempts={1} maxAttempts={6} />);
+    });
+    expect(
+      tree.root.findAllByType('Text' as any).some((t) => t.props.children === '5/6 erros · Última tentativa!')
+    ).toBe(true);
+
+    act(() => {
+      tree.update(<HangmanFigure remainingAttempts={0} maxAttempts={6} />);
+    });
+    expect(
+      tree.root.findAllByType('Text' as any).some((t) => t.props.children === '6/6 erros')
+    ).toBe(true);
+  });
 });
