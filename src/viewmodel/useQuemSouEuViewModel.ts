@@ -35,7 +35,8 @@ export const QUEM_SOU_EU_ROUNDS_OPTIONS: number[] = [1, 2, 3, 4, 5];
 
 const PREP_COUNTDOWN_SECONDS = 3;
 const TILT_COOLDOWN_MS = 1000;
-const FEEDBACK_DISPLAY_MS = 1000;
+// Exportado para a View animar o selo no mesmo tempo (issue #90).
+export const QUEM_SOU_EU_FEEDBACK_DURATION_MS = 1000;
 
 export type QuemSouEuPhase =
   'setup' | 'handoff' | 'countdown' | 'playing' | 'summary' | 'finished';
@@ -261,7 +262,7 @@ export function useQuemSouEuViewModel(
           setDeckExhausted(true);
           setPhase('summary');
         }
-      }, FEEDBACK_DISPLAY_MS);
+      }, QUEM_SOU_EU_FEEDBACK_DURATION_MS);
     },
     [cards, exitConfirmVisible, gameFeedback, phase, updateCardIndex, useCase]
   );
