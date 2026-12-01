@@ -298,10 +298,6 @@ export const QuizScreen = () => {
             onPress={actions.handleRequestExit}
           />
           <View style={styles.headerInfo}>
-            <ExpressiveTag
-              label={`Pergunta ${state.currentQuestionIndex + 1}/${state.totalQuestions}`}
-              tone="neutral"
-            />
             {Boolean(state.currentTeam?.name) && (
               <ExpressiveTag
                 label={state.currentTeam?.name ?? ''}
@@ -330,7 +326,7 @@ export const QuizScreen = () => {
           <GameCard
             title={currentQuestion.question}
             description="Toque na alternativa correta antes que o tempo acabe."
-            playersTag={`${currentQuestion.category} · +10 pts`}
+            playersTag={`Pergunta ${state.currentQuestionIndex + 1}/${state.totalQuestions}`}
             icon="help-circle-outline"
           />
         )}
