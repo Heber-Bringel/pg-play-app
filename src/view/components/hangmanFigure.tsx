@@ -65,14 +65,16 @@ export const HangmanFigure = ({
   }`;
 
   const statusCaption = isCritical
-    ? `${errors}/${safeMaxAttempts} erros · ${
-        safeRemaining === 0
-          ? 'Tentativas esgotadas'
-          : safeRemaining === 1
+    ? safeRemaining === 0
+      ? `${errors}/${safeMaxAttempts} erros`
+      : `${errors}/${safeMaxAttempts} erros · ${
+          safeRemaining === 1
             ? 'Última tentativa!'
             : `Últimas ${safeRemaining} tentativas!`
-      }`
-    : `${errors}/${safeMaxAttempts} ${errors === 1 ? 'erro' : 'erros'}`;
+        }`
+    : `${errors}/${safeMaxAttempts} ${errors === 1 ? 'erro' : 'erros'} · ${safeRemaining} ${
+        safeRemaining === 1 ? 'restante' : 'restantes'
+      }`;
 
   return (
     <View
