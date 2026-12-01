@@ -1,6 +1,8 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import QuizRoute from '@/app/quiz';
+import { ExpressiveTag } from '@/view/components/expressiveTag';
+import { GameCard } from '@/view/components/gameCard';
 import QuizScreen from '@/view/quiz';
 import * as quizVmModule from '@/viewmodel/useQuizViewModel';
 import type { QuizActions, QuizState } from '@/viewmodel/useQuizViewModel';
@@ -198,6 +200,31 @@ describe('QuizScreen — Testes de Tela com Mocks de ViewModel (UC04)', () => {
       optB.props.onPress();
     });
     expect(actions.handleSelectOption).toHaveBeenCalledWith('B');
+  });
+
+  it('deve mostrar "Pergunta X/Y" na tag do card da pergunta, sem repetir no topo nem mostrar categoria e pontos', () => {
+    const actions = createMockActions();
+    jest
+      .spyOn(quizVmModule, 'useQuizViewModel')
+      .mockReturnValue([{ ...baseState, phase: 'playing' }, actions]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<QuizScreen />);
+    });
+
+    const card = tree.root.findByType(GameCard);
+    expect(card.props.playersTag).toBe('Pergunta 1/4');
+    const tags = tree.root
+      .findAllByType(ExpressiveTag)
+      .map((tag) => tag.props.label);
+    // Só a tag do próprio card; o topo fica apenas com a equipe.
+    expect(tags.filter((label) => label === 'Pergunta 1/4')).toHaveLength(1);
+    expect(tags).toContain('Tribo de Judá');
+    const texts = tree.root
+      .findAllByType('Text' as any)
+      .map((text) => text.props.children);
+    expect(texts).not.toContain('Bíblico · +10 pts');
   });
 
   it('deve abrir o modal sobreposto na fase answered com resposta correta, explicação e botão Próxima Pergunta sem empurrar o layout (#91)', () => {
