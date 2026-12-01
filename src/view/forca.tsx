@@ -11,6 +11,7 @@ import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { GameCard } from '@/view/components/gameCard';
+import { HangmanFigure } from '@/view/components/hangmanFigure';
 import { LetterKey } from '@/view/components/letterKey';
 import { TurnCountdownOverlay } from '@/view/components/turnCountdownOverlay';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
@@ -169,12 +170,14 @@ export const ForcaScreen = () => {
         />
         <View style={styles.headerInfo}>
           <ExpressiveTag label={teamName} tone="action" />
-          <ExpressiveTag
-            label={`${state.remainingAttempts} tentativas`}
-            icon="heart"
-            tone={state.remainingAttempts <= 2 ? 'error' : 'secondary'}
-            accessibilityLabel={`${state.remainingAttempts} tentativas restantes`}
-          />
+          {state.phase !== 'playing' && (
+            <ExpressiveTag
+              label={`${state.remainingAttempts} tentativas`}
+              icon="heart"
+              tone={state.remainingAttempts <= 2 ? 'error' : 'secondary'}
+              accessibilityLabel={`${state.remainingAttempts} tentativas restantes`}
+            />
+          )}
         </View>
       </View>
 
@@ -287,6 +290,10 @@ export const ForcaScreen = () => {
       {state.phase === 'playing' && state.currentPuzzle && (
         <View style={styles.contentSection}>
           <View style={styles.cardContainer}>
+            <HangmanFigure
+              remainingAttempts={state.remainingAttempts}
+              maxAttempts={state.maxAttempts}
+            />
             <Text allowFontScaling style={styles.hintLabel}>
               {`DICA: ${state.currentPuzzle.hint}`}
             </Text>
