@@ -1,3 +1,5 @@
+import type { ContentDifficulty } from '@/model/entities/difficulty';
+
 export type MimicaCategory =
   | 'Bíblico'
   | 'Filmes e Séries'
@@ -35,6 +37,7 @@ export type ForcaPuzzle = {
   word: string;
   hint: string;
   category: ForcaCategory;
+  difficulty: ContentDifficulty;
 };
 
 export type QuizCategory =
@@ -61,4 +64,5 @@ export type QuizQuestion = {
   correctKey: QuizOptionKey;
   explanation?: string;
   category: QuizCategory;
+  difficulty: ContentDifficulty;
 };
