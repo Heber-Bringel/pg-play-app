@@ -14,7 +14,7 @@ Referências: `UC09` e `RF32`–`RF34` em [`requisitos-e-casos-de-uso-pg-play.md
 - **Formato:** 1 celular compartilhado, por equipes (mínimo `2`, UC01).
 - **Dinâmica:** um representante da equipe da vez segura o celular na testa, com a tela virada para o grupo. A equipe dá dicas **sem dizer o nome** e o representante tenta adivinhar quantas cartas conseguir antes de o tempo acabar.
 - **Gesto principal:** inclinar o celular **para baixo** (olhando para o chão) marca **acerto**; inclinar **para cima** (olhando para o teto) marca **passe**. Os botões na tela fazem o mesmo, para quem não puder ou não quiser usar o gesto.
-- **Conteúdo:** banco local de cartas **genéricas por tema**, em pacotes (**RF28**): *Famosos*, *Animais*, *Filmes e Séries*, *Desenhos e Animações*, *Profissões*, *Comidas*, *Objetos do Dia a Dia* e *Lugares do Mundo* (ex.: *Leão*, *Bombeiro*, *Pizza*, *Torre Eiffel*). O grupo combina os temas que quiser.
+- **Conteúdo:** banco local de cartas **genéricas por tema**, em pacotes (**RF28**): *Famosos*, *Animais*, *Filmes e Séries*, *Desenhos e Animações*, *Profissões*, *Comidas*, *Objetos do Dia a Dia*, *Lugares do Mundo* e *Personagens Históricos* (ex.: *Leão*, *Bombeiro*, *Pizza*, *Torre Eiffel*, *Santos Dumont*). Os pacotes não-autorais têm cerca de 50 cartas cada; *Personagens Históricos* inclui apenas pessoas falecidas antes de 1976 (**Fonte: Wikidata (CC0) e curadoria PG PLAY — ver [`docs/fontes-de-conteudo.md`](../fontes-de-conteudo.md)**). O grupo combina os temas que quiser.
 - **Sem cadastro e offline** (**RNF02**, **RNF03**).
 
 ---

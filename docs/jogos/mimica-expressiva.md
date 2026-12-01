@@ -11,7 +11,7 @@ Referências: `UC03` e `RF09`–`RF13` em [`requisitos-e-casos-de-uso-pg-play.md
 - **Formato:** 1 celular compartilhado, por equipes (mínimo de `2` equipes, configuradas no UC01).
 - **Participantes:** 2 ou mais equipes; um representante por turno, alternado a cada rodada.
 - **Duração de uma rodada:** `60s` por equipe (padrão).
-- **Conteúdo:** banco local de palavras/expressões **misto** (bíblico e geral), organizado por categorias/pacotes: *Bíblico* (ex.: *Davi e Golias*, *Arca de Noé*, *Jonas*), *Filmes e Séries*, *Animais*, *Profissões*, *Esportes*, *Ações do Dia a Dia* e *Cultura Pop*. O grupo pode combinar vários pacotes na mesma partida.
+- **Conteúdo:** banco local de palavras/expressões **misto** (bíblico e geral), organizado por categorias/pacotes: *Bíblico* (ex.: *Davi e Golias*, *Arca de Noé*, *Jonas*), *Filmes e Séries*, *Animais*, *Profissões*, *Esportes*, *Ações do Dia a Dia*, *Cultura Pop*, *Objetos*, *Comidas* e *Brincadeiras*. As cartas não-bíblicas seguem o critério **“encenável só com o corpo, em poucos segundos, sem falar”** (ação ou coisa concreta, até 4 palavras — ex.: *Galinha Ciscando*, *Goleiro Defendendo*, *Lambendo Sorvete*), com cerca de 50 cartas por pacote (**Fonte: Wikidata (CC0) e curadoria PG PLAY — ver [`docs/fontes-de-conteudo.md`](../fontes-de-conteudo.md)**). O grupo pode combinar vários pacotes na mesma partida, e o baralho é **embaralhado a cada partida**.
 - **Regra de ouro:** o representante não pode falar, emitir sons nem apontar para objetos ou pessoas com a palavra escrita.
 
 ---
@@ -24,7 +24,7 @@ Referências: `UC03` e `RF09`–`RF13` em [`requisitos-e-casos-de-uso-pg-play.md
 | Pontos por acerto | `+20 pts` | fixo |
 | Penalidade por pular palavra | `-5 pts` | fixo (a pontuação da equipe nunca fica negativa) |
 | Número de rodadas | `3` | `1` a `5` (cada rodada = todas as equipes jogam uma vez) |
-| Pacotes de conteúdo | Todos (misto) | seleção múltipla por chips (Bíblico, Filmes e Séries, Animais, Profissões, Esportes, Ações, Cultura Pop) |
+| Pacotes de conteúdo | Todos (misto) | seleção múltipla por chips (Bíblico, Filmes e Séries, Animais, Profissões, Esportes, Ações, Cultura Pop, Objetos, Comidas, Brincadeiras) |
 
 ---
 
