@@ -5,7 +5,10 @@ export type MimicaCategory =
   | 'Profissões'
   | 'Esportes'
   | 'Ações do Dia a Dia'
-  | 'Cultura Pop';
+  | 'Cultura Pop'
+  | 'Objetos'
+  | 'Comidas'
+  | 'Brincadeiras';
 
 export type MimicaCard = {
   id: string;
@@ -21,7 +24,11 @@ export type ForcaCategory =
   | 'Frutas e Comidas'
   | 'Filmes'
   | 'Profissões'
-  | 'Esportes';
+  | 'Esportes'
+  | 'Objetos'
+  | 'Instrumentos Musicais'
+  | 'Corpo Humano'
+  | 'Natureza';
 
 export type ForcaPuzzle = {
   id: string;
@@ -37,7 +44,8 @@ export type QuizCategory =
   | 'História'
   | 'Ciência'
   | 'Música e Cinema'
-  | 'Esportes';
+  | 'Esportes'
+  | 'Natureza e Animais';
 
 export type QuizOptionKey = 'A' | 'B' | 'C' | 'D';
 
