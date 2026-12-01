@@ -23,23 +23,23 @@ export const TeamsScreen = () => {
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
 
-  if (state.loading) {
-    return (
-      <View
-        style={styles.centerScreen}
-        accessibilityRole="progressbar"
-        accessibilityLabel="Carregando Equipes da Sessão"
-      >
-        <Text allowFontScaling style={styles.title}>
-          Carregando equipes do Pequeno Grupo...
-        </Text>
-      </View>
-    );
-  }
+  // Estado de carregamento dentro da área de conteúdo: a barra inferior
+  // fica montada e o texto só aparece se a leitura passar de 300 ms (#114).
+  const loadingFallback = (
+    <View
+      style={styles.centerScreen}
+      accessibilityRole="progressbar"
+      accessibilityLabel="Carregando Equipes da Sessão"
+    >
+      <Text allowFontScaling style={styles.title}>
+        Carregando equipes do Pequeno Grupo...
+      </Text>
+    </View>
+  );
 
   return (
     <View style={styles.screen}>
-      <FadeThroughView>
+      <FadeThroughView ready={!state.loading} fallback={loadingFallback}>
         <KeyboardAvoidingView
           style={styles.screen}
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
