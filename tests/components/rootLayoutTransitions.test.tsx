@@ -2,7 +2,8 @@ import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 
 // Transições do layout raiz (issue #100): Início, Equipes e Placar ficam no
-// mesmo nível da barra inferior e trocam com fade, sem o slide de pilha.
+// mesmo nível da barra inferior. A pilha não anima (sem slide nem fade) e o
+// conteúdo entra com o "fade through" do FadeThroughView.
 
 type ScreenProps = { name: string; options?: { animation?: string } };
 type StackProps = {
@@ -64,7 +65,7 @@ describe('RootLayout — transições da barra inferior (#100)', () => {
     return tree;
   };
 
-  it('registra Início, Equipes e Placar com fade, sem o slide lateral', () => {
+  it('registra Início, Equipes e Placar sem animação de pilha', () => {
     const tree = renderLayout();
 
     const screens = tree.root
@@ -77,7 +78,7 @@ describe('RootLayout — transições da barra inferior (#100)', () => {
       'scoreboard',
     ]);
     for (const screen of screens) {
-      expect(screen.options?.animation).toBe('fade');
+      expect(screen.options?.animation).toBe('none');
     }
   });
 
