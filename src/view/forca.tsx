@@ -11,6 +11,7 @@ import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { GameCard } from '@/view/components/gameCard';
+import { HangmanFigure } from '@/view/components/hangmanFigure';
 import { LetterKey } from '@/view/components/letterKey';
 import { TurnCountdownOverlay } from '@/view/components/turnCountdownOverlay';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
@@ -33,6 +34,17 @@ const ALL_LETTERS = [
   'M', 'N', 'O', 'P', 'Q', 'R',
   'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z',
 ];
+
+const getTeamInitial = (name: string): string => {
+  const words = name
+    .trim()
+    .split(/\s+/)
+    .filter((w) => w.length > 0);
+  if (words.length >= 2 && words[0].toLowerCase() === 'equipe') {
+    return words[1].charAt(0).toUpperCase();
+  }
+  return (words[0] ?? 'E').charAt(0).toUpperCase();
+};
 
 export const ForcaScreen = () => {
   const [state, actions] = useForcaViewModel();
@@ -76,6 +88,13 @@ export const ForcaScreen = () => {
     return groups;
   }, [state.maskedWord]);
 
+  const isCompactWord = useMemo(() => {
+    const nonSpaceCount = state.maskedWord.filter(
+      (l) => l.original !== ' '
+    ).length;
+    return nonSpaceCount >= 10 || wordGroups.length > 1;
+  }, [state.maskedWord, wordGroups.length]);
+
   const maskedWordAccessibilityLabel = useMemo(() => {
     if (state.maskedWord.length === 0) {
       return 'Palavra secreta';
@@ -98,7 +117,11 @@ export const ForcaScreen = () => {
             accessibilityRole="progressbar"
             accessibilityLabel="Carregando Arena do Jogo da Forca"
           >
-            <Text allowFontScaling style={styles.titleText}>
+            <Text
+              allowFontScaling
+              maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
+              style={styles.titleText}
+            >
               Preparando a Arena da Forca...
             </Text>
           </View>
@@ -162,7 +185,35 @@ export const ForcaScreen = () => {
   }
 
   const teamName = state.currentTeam?.name ?? 'Equipe';
-  const teamScore = state.currentTeam?.score ?? 0;
+  const teamInitial = getTeamInitial(teamName);
+  const maxScale = activeTokens.semantic.typography.maxScale;
+
+  const topBarTitle =
+    state.phase === 'playing' || state.phase === 'word-result'
+      ? teamName
+      : 'Jogo da Forca';
+  const topBarSubtitle =
+    state.phase === 'setup'
+      ? 'Configurar partida'
+      : state.phase === 'playing' || state.phase === 'word-result'
+        ? `Rodada ${state.currentRound} de ${state.totalRounds}`
+        : state.phase === 'finished'
+          ? 'Partida concluída'
+          : null;
+
+  const leaderScore =
+    state.sortedTeams.length > 0 ? state.sortedTeams[0].score : 0;
+
+  const nextWordLabel = state.isLastTurn
+    ? 'Ver Placar Final'
+    : state.nextTeamName
+      ? `Passar para ${state.nextTeamName}`
+      : 'Próxima Palavra';
+
+  const remainingText =
+    state.remainingAttempts === 1
+      ? '1 tentativa restante'
+      : `${state.remainingAttempts} tentativas restantes`;
 
   return (
     <FadeThroughView>
@@ -178,15 +229,39 @@ export const ForcaScreen = () => {
             icon="arrow-left"
             onPress={actions.handleRequestExit}
           />
-          <View style={styles.headerInfo}>
-            <ExpressiveTag label={teamName} tone="action" />
-            <ExpressiveTag
-              label={`${state.remainingAttempts} tentativas`}
-              icon="heart"
-              tone={state.remainingAttempts <= 2 ? 'error' : 'secondary'}
-              accessibilityLabel={`${state.remainingAttempts} tentativas restantes`}
-            />
+          <View style={styles.topBarTitleBlock} pointerEvents="none">
+            <Text
+              allowFontScaling
+              maxFontSizeMultiplier={maxScale}
+              numberOfLines={1}
+              style={styles.topBarTitle}
+            >
+              {topBarTitle}
+            </Text>
+            {topBarSubtitle && (
+              <Text
+                allowFontScaling
+                maxFontSizeMultiplier={maxScale}
+                numberOfLines={1}
+                style={styles.topBarSubtitle}
+              >
+                {topBarSubtitle}
+              </Text>
+            )}
           </View>
+          {state.phase === 'playing' && (
+            <ExpressiveButton
+              variant="outlined"
+              icon="refresh"
+              disabled={!state.canSwapWord}
+              accessibilityLabel={
+                state.canSwapWord
+                  ? 'Trocar palavra'
+                  : 'Troca de palavra indisponível'
+              }
+              onPress={actions.handleRequestSwapWord}
+            />
+          )}
         </View>
 
         <ConfirmModal
@@ -197,29 +272,41 @@ export const ForcaScreen = () => {
           onConfirm={actions.handleConfirmExit}
         />
 
-        {state.phase === 'pass-turn' && state.preGameStep !== null && (
-          <View style={styles.contentSection}>
-            <TurnCountdownOverlay
-              step={state.preGameStep}
-              title={`Vez da equipe ${teamName}, vamos lá!`}
-              reduceMotion={state.reduceMotion}
-            />
-          </View>
-        )}
+        <ConfirmModal
+          visible={state.confirmingSwap}
+          icon="refresh"
+          title="Trocar a palavra desta rodada?"
+          description="A palavra atual será descartada e uma nova será sorteada com tentativas zeradas. Cada equipe pode trocar 1 vez por partida."
+          cancelLabel="Continuar Jogando"
+          confirmLabel={`Trocar Palavra (${state.remainingSwapsForCurrentTeam} restante)`}
+          confirmIcon="refresh"
+          confirmVariant="secondary"
+          onCancel={actions.handleCancelSwapWord}
+          onConfirm={actions.handleConfirmSwapWord}
+        />
 
-        {state.phase === 'pass-turn' && state.preGameStep === null && (
-          <View style={styles.contentSection}>
-            {state.currentRound === 1 && state.currentTeamIndex === 0 && (
-              <View style={styles.packsCard}>
-                <Text allowFontScaling style={styles.packsTitle}>
+        {state.phase === 'setup' && (
+          <View style={styles.phaseGrowSection}>
+            <View style={styles.contentSection}>
+              <View style={styles.surfaceCard}>
+                <Text
+                  allowFontScaling
+                  maxFontSizeMultiplier={maxScale}
+                  style={styles.sectionTitle}
+                >
                   Pacotes de Conteúdo
                 </Text>
-                <Text allowFontScaling style={styles.packsCaption}>
-                  Toque nos chips para combinar os temas desta partida (mínimo 1 pacote).
+                <Text
+                  allowFontScaling
+                  maxFontSizeMultiplier={maxScale}
+                  style={styles.sectionCaption}
+                >
+                  Combine um ou mais temas para esta partida.
                 </Text>
                 <View style={styles.chipsWrap}>
                   {ALL_FORCA_CATEGORIES.map((category) => {
-                    const isSelected = state.selectedCategories.includes(category);
+                    const isSelected =
+                      state.selectedCategories.includes(category);
                     return (
                       <ExpressiveChip
                         key={category}
@@ -235,56 +322,136 @@ export const ForcaScreen = () => {
                   })}
                 </View>
                 {state.categoryWarning && (
-                  <View style={styles.warningBanner} accessibilityLiveRegion="polite">
-                    <Text allowFontScaling style={styles.warningText}>
+                  <View
+                    style={styles.warningBanner}
+                    accessibilityLiveRegion="polite"
+                  >
+                    <Text
+                      allowFontScaling
+                      maxFontSizeMultiplier={maxScale}
+                      style={styles.warningText}
+                    >
                       {state.categoryWarning}
                     </Text>
                   </View>
                 )}
               </View>
-            )}
-            <GameCard
-              title={`Vez da Equipe ${teamName}`}
-              description={`Palavra ${state.currentRound} de ${state.totalRounds}. A equipe possui ${teamScore} pts. Reúnam o grupo e preparem-se para adivinhar!`}
-              playersTag="Passa-Celular"
-              icon="account-group"
-            />
-            {state.currentRound === 1 && state.currentTeamIndex === 0 ? (
-              <View style={styles.settingsCard}>
-                <Text allowFontScaling style={styles.settingsTitle}>
-                  Parâmetros da Partida
-                </Text>
-                <Text allowFontScaling style={styles.settingsLabel}>
+
+              <View style={styles.surfaceCard}>
+                <Text
+                  allowFontScaling
+                  maxFontSizeMultiplier={maxScale}
+                  style={styles.settingsLabel}
+                >
                   Tentativas por palavra
                 </Text>
                 <View style={styles.chipRow}>
-                  {FORCA_ATTEMPTS.map((attempts) => (
-                    <ExpressiveChip
-                      key={attempts}
-                      label={`${attempts}`}
-                      accessibilityLabel={`${attempts} tentativas por palavra`}
-                      selected={state.maxAttempts === attempts}
-                      onPress={() => actions.handleSelectAttempts(attempts)}
-                    />
-                  ))}
+                  {FORCA_ATTEMPTS.map((attempts) => {
+                    const isSelected = state.maxAttempts === attempts;
+                    return (
+                      <ExpressiveChip
+                        key={attempts}
+                        label={`${attempts}`}
+                        icon={isSelected ? 'check' : undefined}
+                        accessibilityLabel={`${attempts} tentativas por palavra`}
+                        selected={isSelected}
+                        onPress={() => {
+                          void actions.handleSelectAttempts(attempts);
+                        }}
+                      />
+                    );
+                  })}
                 </View>
-                <Text allowFontScaling style={styles.settingsLabel}>
+                <Text
+                  allowFontScaling
+                  maxFontSizeMultiplier={maxScale}
+                  style={styles.settingsLabel}
+                >
                   Palavras por equipe
                 </Text>
                 <View style={styles.chipRow}>
-                  {FORCA_ROUNDS.map((rounds) => (
-                    <ExpressiveChip
-                      key={rounds}
-                      label={`${rounds}`}
-                      accessibilityLabel={`${rounds} ${rounds === 1 ? 'palavra' : 'palavras'} por equipe`}
-                      selected={state.totalRounds === rounds}
-                      onPress={() => actions.handleSelectRounds(rounds)}
-                    />
-                  ))}
+                  {FORCA_ROUNDS.map((rounds) => {
+                    const isSelected = state.totalRounds === rounds;
+                    return (
+                      <ExpressiveChip
+                        key={rounds}
+                        label={`${rounds}`}
+                        icon={isSelected ? 'check' : undefined}
+                        accessibilityLabel={`${rounds} ${rounds === 1 ? 'palavra' : 'palavras'} por equipe`}
+                        selected={isSelected}
+                        onPress={() => {
+                          void actions.handleSelectRounds(rounds);
+                        }}
+                      />
+                    );
+                  })}
                 </View>
               </View>
-            ) : null}
-            <View style={styles.actionBlock}>
+            </View>
+
+            <View style={styles.bottomAction}>
+              <ExpressiveButton
+                label="Começar Partida"
+                variant="primaryJumbo"
+                icon="play"
+                onPress={actions.handleStartMatch}
+              />
+            </View>
+          </View>
+        )}
+
+        {state.phase === 'pass-turn' && state.preGameStep !== null && (
+          <View style={styles.contentSection}>
+            <TurnCountdownOverlay
+              step={state.preGameStep}
+              title={`Vez da equipe ${teamName}, vamos lá!`}
+              reduceMotion={state.reduceMotion}
+            />
+          </View>
+        )}
+
+        {state.phase === 'pass-turn' && state.preGameStep === null && (
+          <View style={styles.phaseGrowSection}>
+            <View style={styles.handoffCenter}>
+              <View style={styles.handoffCard}>
+                <View style={styles.teamAvatarBadge}>
+                  <Text
+                    allowFontScaling
+                    maxFontSizeMultiplier={maxScale}
+                    style={styles.teamAvatarText}
+                  >
+                    {teamInitial}
+                  </Text>
+                </View>
+                <ExpressiveTag
+                  label={`Passa-Celular · Rodada ${state.currentRound} de ${state.totalRounds}`}
+                  tone="action"
+                />
+                <Text
+                  allowFontScaling
+                  maxFontSizeMultiplier={maxScale}
+                  style={styles.handoffPrefix}
+                >
+                  Passe o celular para
+                </Text>
+                <Text
+                  allowFontScaling
+                  maxFontSizeMultiplier={maxScale}
+                  style={styles.handoffTeamName}
+                >
+                  {teamName}
+                </Text>
+                <Text
+                  allowFontScaling
+                  maxFontSizeMultiplier={maxScale}
+                  style={styles.handoffInstruction}
+                >
+                  Leiam a dica em voz alta e escolham as letras juntos.
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.bottomAction}>
               <ExpressiveButton
                 label="Estou Pronto!"
                 variant="primaryJumbo"
@@ -296,11 +463,23 @@ export const ForcaScreen = () => {
         )}
 
         {state.phase === 'playing' && state.currentPuzzle && (
-          <View style={styles.contentSection}>
-            <View style={styles.cardContainer}>
-              <Text allowFontScaling style={styles.hintLabel}>
-                {`DICA: ${state.currentPuzzle.hint}`}
+          <View style={styles.phaseGrowSection}>
+            <View style={styles.arenaCard}>
+              <ExpressiveTag
+                label={state.currentPuzzle.category}
+                tone="secondary"
+              />
+              <Text
+                allowFontScaling
+                maxFontSizeMultiplier={maxScale}
+                style={styles.hintLabel}
+              >
+                {state.currentPuzzle.hint}
               </Text>
+              <HangmanFigure
+                remainingAttempts={state.remainingAttempts}
+                maxAttempts={state.maxAttempts}
+              />
               <View
                 style={styles.slotsRow}
                 accessibilityLabel={maskedWordAccessibilityLabel}
@@ -311,7 +490,11 @@ export const ForcaScreen = () => {
                       if (letter.original === '-') {
                         return (
                           <View key={`slot-${index}`} style={styles.hyphenSlot}>
-                            <Text allowFontScaling style={styles.hyphenText}>
+                            <Text
+                              allowFontScaling
+                              maxFontSizeMultiplier={maxScale}
+                              style={styles.hyphenText}
+                            >
                               -
                             </Text>
                           </View>
@@ -319,12 +502,32 @@ export const ForcaScreen = () => {
                       }
                       return (
                         <View key={`slot-${index}`} style={styles.slotWrapper}>
-                          <View style={styles.letterSlot}>
-                            <Text allowFontScaling style={styles.slotText}>
+                          <View
+                            style={[
+                              styles.letterSlot,
+                              isCompactWord ? styles.letterSlotCompact : null,
+                              letter.revealed ? styles.letterSlotRevealed : null,
+                            ]}
+                          >
+                            <Text
+                              allowFontScaling
+                              maxFontSizeMultiplier={maxScale}
+                              style={[
+                                styles.slotText,
+                                isCompactWord ? styles.slotTextCompact : null,
+                              ]}
+                            >
                               {letter.revealed ? letter.original : ' '}
                             </Text>
                           </View>
-                          <View style={styles.slotUnderline} />
+                          <View
+                            style={[
+                              styles.slotUnderline,
+                              letter.revealed
+                                ? styles.slotUnderlineRevealed
+                                : null,
+                            ]}
+                          />
                         </View>
                       );
                     })}
@@ -363,41 +566,139 @@ export const ForcaScreen = () => {
                 </View>
               ))}
             </View>
-
-            <View style={styles.resetButtonContainer}>
-              <ExpressiveButton
-                label="Reiniciar Palavra"
-                variant="tonal"
-                icon="refresh"
-                onPress={actions.handleResetWord}
-              />
-            </View>
           </View>
         )}
 
         {state.phase === 'word-result' && (
-          <View style={styles.contentSection}>
-            {state.wordWon ? (
-              <GameCard
-                title="Palavra Descoberta!"
-                description={`A equipe ${teamName} acertou "${state.currentPuzzle?.word}" e somou +${state.earnedPoints} pts (+30 pts + bônus de ${state.bonusPoints} pts por tentativas restantes)!`}
-                playersTag={`+${state.earnedPoints} pts`}
-                playersTagTone="success"
-                icon="trophy"
-              />
-            ) : (
-              <GameCard
-                title="Tentativas Esgotadas!"
-                description={`A palavra secreta era "${state.currentPuzzle?.word}". A equipe não pontuou nesta rodada.`}
-                playersTag="0 pts"
-                playersTagTone="error"
-                icon="close-circle"
-              />
-            )}
+          <View style={styles.phaseGrowSection}>
+            <View style={styles.contentSection}>
+              <View style={styles.resultHeroCard}>
+                {state.wordWon ? (
+                  <>
+                    <ExpressiveTag
+                      label="Palavra Descoberta!"
+                      icon="check"
+                      tone="success"
+                    />
+                    <Text
+                      allowFontScaling
+                      maxFontSizeMultiplier={maxScale}
+                      style={styles.revealedWordText}
+                    >
+                      {state.currentPuzzle?.word ?? ''}
+                    </Text>
+                    <Text
+                      allowFontScaling
+                      maxFontSizeMultiplier={maxScale}
+                      style={styles.earnedPointsText}
+                    >
+                      {`+${state.earnedPoints} pts`}
+                    </Text>
+                    <Text
+                      allowFontScaling
+                      maxFontSizeMultiplier={maxScale}
+                      style={styles.resultBreakdownText}
+                    >
+                      {`30 base + ${state.bonusPoints} de bônus · ${remainingText} · ${state.currentPuzzle?.category ?? ''}`}
+                    </Text>
+                  </>
+                ) : (
+                  <>
+                    <ExpressiveTag
+                      label="Tentativas Esgotadas"
+                      icon="close"
+                      tone="error"
+                    />
+                    <HangmanFigure
+                      remainingAttempts={0}
+                      maxAttempts={state.maxAttempts}
+                    />
+                    <Text
+                      allowFontScaling
+                      maxFontSizeMultiplier={maxScale}
+                      style={styles.resultBreakdownText}
+                    >
+                      A palavra secreta era:
+                    </Text>
+                    <Text
+                      allowFontScaling
+                      maxFontSizeMultiplier={maxScale}
+                      style={styles.revealedWordText}
+                    >
+                      {state.currentPuzzle?.word ?? ''}
+                    </Text>
+                    <Text
+                      allowFontScaling
+                      maxFontSizeMultiplier={maxScale}
+                      style={styles.resultBreakdownText}
+                    >
+                      {`Sem pontos nesta rodada · ${state.currentPuzzle?.category ?? ''}`}
+                    </Text>
+                  </>
+                )}
+              </View>
 
-            <View style={styles.actionBlock}>
+              <View style={styles.surfaceCard}>
+                <Text
+                  allowFontScaling
+                  maxFontSizeMultiplier={maxScale}
+                  style={styles.sectionTitle}
+                >
+                  Placar Parcial
+                </Text>
+                <View style={styles.scoreList}>
+                  {state.sortedTeams.map((team, index) => {
+                    const isLeader = leaderScore > 0 && team.score === leaderScore;
+                    return (
+                      <View
+                        key={team.id}
+                        style={[
+                          styles.scoreRow,
+                          isLeader ? styles.scoreRowLeader : null,
+                        ]}
+                      >
+                        <View style={styles.scoreRowLeft}>
+                          <Text
+                            allowFontScaling
+                            maxFontSizeMultiplier={maxScale}
+                            style={[
+                              styles.scorePosition,
+                              isLeader ? styles.scorePositionLeader : null,
+                            ]}
+                          >
+                            {`${index + 1}º`}
+                          </Text>
+                          <Text
+                            allowFontScaling
+                            maxFontSizeMultiplier={maxScale}
+                            numberOfLines={1}
+                            style={styles.scoreTeamName}
+                          >
+                            {team.name}
+                          </Text>
+                        </View>
+                        <View style={styles.scoreRowRight}>
+                          {isLeader && (
+                            <ExpressiveTag label="Líder" tone="highlight" />
+                          )}
+                          <Text
+                            allowFontScaling
+                            maxFontSizeMultiplier={maxScale}
+                            style={styles.scorePoints}
+                          >
+                            {`${team.score} pts`}
+                          </Text>
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+              </View>
+            </View>
+
+            <View style={styles.bottomAction}>
               <ExpressiveButton
-                label="Próxima Palavra"
+                label={nextWordLabel}
                 variant="primaryJumbo"
                 icon="play"
                 onPress={actions.handleNextWord}
@@ -415,7 +716,7 @@ export const ForcaScreen = () => {
               playersTagTone="success"
               icon="trophy"
             />
-            <View style={styles.actionBlock}>
+            <View style={styles.bottomAction}>
               <ExpressiveButton
                 label="Ir para o Placar Final"
                 variant="successJumbo"
@@ -432,6 +733,8 @@ export const ForcaScreen = () => {
 
 const createStyles = (activeTokens: AppTokens) => {
   const { color, font, radius, space, border } = activeTokens.semantic;
+  const { card } = activeTokens.component;
+
   return StyleSheet.create({
     screen: {
       flex: 1,
@@ -448,48 +751,83 @@ const createStyles = (activeTokens: AppTokens) => {
       flexGrow: 1,
       padding: space.md,
       gap: space.md,
-      paddingBottom: space['2xl'],
+      paddingBottom: space.xl,
     },
     topBar: {
+      position: 'relative',
       flexDirection: 'row',
+      alignItems: 'center',
       justifyContent: 'space-between',
-      alignItems: 'center',
-      gap: space.sm,
+      minHeight: space['2xl'],
     },
-    headerInfo: {
-      flexDirection: 'row',
+    topBarTitleBlock: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      paddingHorizontal: space['3xl'] + space['2xl'],
       alignItems: 'center',
-      flexWrap: 'wrap',
-      justifyContent: 'flex-end',
-      gap: space.xs,
-      flexShrink: 1,
+      justifyContent: 'center',
+    },
+    topBarTitle: {
+      fontFamily: font.subtitle.family,
+      fontSize: font.subtitle.size,
+      fontWeight: font.subtitle.weight,
+      lineHeight: font.subtitle.lineHeight,
+      color: color.onSurface,
+      textAlign: 'center',
+    },
+    topBarSubtitle: {
+      fontFamily: font.caption.family,
+      fontSize: font.caption.size,
+      fontWeight: font.caption.weight,
+      lineHeight: font.caption.lineHeight,
+      color: color.onSurfaceMuted,
+      textAlign: 'center',
+    },
+    phaseGrowSection: {
+      flex: 1,
+      justifyContent: 'space-between',
+      gap: space.md,
     },
     contentSection: {
       gap: space.md,
     },
-    packsCard: {
-      backgroundColor: activeTokens.component.card.bg,
-      borderColor: activeTokens.component.card.border,
+    surfaceCard: {
+      backgroundColor: card.bg,
+      borderColor: card.border,
       borderWidth: border.thin,
-      borderRadius: radius.lg,
-      padding: space.md,
+      borderRadius: card.radius,
+      padding: card.padding,
       gap: space.sm,
     },
-    packsTitle: {
+    sectionTitle: {
       fontFamily: font.subtitle.family,
       fontSize: font.subtitle.size,
       fontWeight: font.subtitle.weight,
       lineHeight: font.subtitle.lineHeight,
       color: color.onSurface,
     },
-    packsCaption: {
-      fontFamily: font.caption.family,
-      fontSize: font.caption.size,
-      fontWeight: font.caption.weight,
-      lineHeight: font.caption.lineHeight,
+    sectionCaption: {
+      fontFamily: font.body.family,
+      fontSize: font.body.size,
+      fontWeight: font.body.weight,
+      lineHeight: font.body.lineHeight,
       color: color.onSurfaceMuted,
     },
+    settingsLabel: {
+      fontFamily: font.label.family,
+      fontSize: font.label.size,
+      fontWeight: font.label.weight,
+      lineHeight: font.label.lineHeight,
+      color: color.onSurface,
+      marginTop: space.xs,
+    },
     chipsWrap: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: space.sm,
+    },
+    chipRow: {
       flexDirection: 'row',
       flexWrap: 'wrap',
       gap: space.sm,
@@ -507,13 +845,66 @@ const createStyles = (activeTokens: AppTokens) => {
       lineHeight: font.caption.lineHeight,
       color: color.onErrorContainer,
     },
-    cardContainer: {
-      backgroundColor: activeTokens.component.card.bg,
-      borderRadius: activeTokens.component.card.radius,
+    handoffCenter: {
+      flex: 1,
+      justifyContent: 'center',
+    },
+    handoffCard: {
+      backgroundColor: card.bg,
+      borderColor: card.border,
+      borderWidth: border.thin,
+      borderRadius: card.radius,
+      padding: card.padding,
+      gap: space.sm,
+      alignItems: 'center',
+    },
+    teamAvatarBadge: {
+      width: card.badgeSize,
+      height: card.badgeSize,
+      borderRadius: radius.lg,
+      backgroundColor: color.actionContainer,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: space.xs,
+    },
+    teamAvatarText: {
+      fontFamily: font.title.family,
+      fontSize: font.title.size,
+      fontWeight: font.title.weight,
+      lineHeight: font.title.lineHeight,
+      color: color.onActionContainer,
+    },
+    handoffPrefix: {
+      fontFamily: font.body.family,
+      fontSize: font.body.size,
+      fontWeight: font.body.weight,
+      lineHeight: font.body.lineHeight,
+      color: color.onSurfaceMuted,
+      textAlign: 'center',
+    },
+    handoffTeamName: {
+      fontFamily: font.title.family,
+      fontSize: font.title.size,
+      fontWeight: font.title.weight,
+      lineHeight: font.title.lineHeight,
+      color: color.action,
+      textAlign: 'center',
+    },
+    handoffInstruction: {
+      fontFamily: font.body.family,
+      fontSize: font.body.size,
+      fontWeight: font.body.weight,
+      lineHeight: font.body.lineHeight,
+      color: color.onSurfaceMuted,
+      textAlign: 'center',
+    },
+    arenaCard: {
+      backgroundColor: card.bg,
+      borderRadius: card.radius,
       padding: space.md,
       borderWidth: border.thin,
-      borderColor: activeTokens.component.card.border,
-      gap: space.md,
+      borderColor: card.border,
+      gap: space.sm,
       alignItems: 'center',
     },
     hintLabel: {
@@ -530,6 +921,7 @@ const createStyles = (activeTokens: AppTokens) => {
       justifyContent: 'center',
       columnGap: space.md,
       rowGap: space.sm,
+      paddingTop: space.xs,
     },
     wordGroup: {
       flexDirection: 'row',
@@ -550,6 +942,13 @@ const createStyles = (activeTokens: AppTokens) => {
       justifyContent: 'center',
       paddingHorizontal: space.xs,
     },
+    letterSlotCompact: {
+      minWidth: space.lg,
+      minHeight: space.xl,
+    },
+    letterSlotRevealed: {
+      backgroundColor: card.bg,
+    },
     slotText: {
       fontFamily: font.title.family,
       fontSize: font.title.size,
@@ -557,15 +956,24 @@ const createStyles = (activeTokens: AppTokens) => {
       lineHeight: font.title.lineHeight,
       color: color.onSurface,
     },
+    slotTextCompact: {
+      fontFamily: font.subtitle.family,
+      fontSize: font.subtitle.size,
+      fontWeight: font.subtitle.weight,
+      lineHeight: font.subtitle.lineHeight,
+    },
     slotUnderline: {
       height: space.xs,
       width: '100%',
-      backgroundColor: color.action,
+      backgroundColor: color.outline,
       borderRadius: radius.sm,
+    },
+    slotUnderlineRevealed: {
+      backgroundColor: color.action,
     },
     hyphenSlot: {
       minWidth: space.md,
-      minHeight: space['2xl'],
+      minHeight: space.xl,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -579,6 +987,7 @@ const createStyles = (activeTokens: AppTokens) => {
     keyboardContainer: {
       gap: space.sm,
       alignItems: 'center',
+      paddingTop: space.xs,
     },
     keyboardRow: {
       flexDirection: 'row',
@@ -586,12 +995,97 @@ const createStyles = (activeTokens: AppTokens) => {
       justifyContent: 'center',
       gap: space.sm,
     },
-    resetButtonContainer: {
-      alignItems: 'center',
-      marginTop: space.sm,
-    },
-    actionBlock: {
+    resultHeroCard: {
+      backgroundColor: card.bg,
+      borderColor: card.border,
+      borderWidth: border.thin,
+      borderRadius: card.radius,
+      padding: card.padding,
       gap: space.sm,
+      alignItems: 'center',
+    },
+    revealedWordText: {
+      fontFamily: font.display.family,
+      fontSize: font.display.size,
+      fontWeight: font.display.weight,
+      lineHeight: font.display.lineHeight,
+      color: color.onSurface,
+      textAlign: 'center',
+    },
+    earnedPointsText: {
+      fontFamily: font.title.family,
+      fontSize: font.title.size,
+      fontWeight: font.title.weight,
+      lineHeight: font.title.lineHeight,
+      color: color.action,
+      textAlign: 'center',
+    },
+    resultBreakdownText: {
+      fontFamily: font.caption.family,
+      fontSize: font.caption.size,
+      fontWeight: font.caption.weight,
+      lineHeight: font.caption.lineHeight,
+      color: color.onSurfaceMuted,
+      textAlign: 'center',
+    },
+    scoreList: {
+      gap: space.sm,
+    },
+    scoreRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: color.surfaceVariant,
+      borderColor: card.border,
+      borderWidth: border.thin,
+      borderRadius: radius.md,
+      paddingHorizontal: space.md,
+      paddingVertical: space.sm,
+      gap: space.sm,
+    },
+    scoreRowLeader: {
+      backgroundColor: color.highlightContainer,
+      borderColor: card.borderLeader,
+    },
+    scoreRowLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.sm,
+      flex: 1,
+    },
+    scoreRowRight: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.sm,
+    },
+    scorePosition: {
+      fontFamily: font.label.family,
+      fontSize: font.label.size,
+      fontWeight: font.label.weight,
+      lineHeight: font.label.lineHeight,
+      color: color.onSurfaceMuted,
+    },
+    scorePositionLeader: {
+      color: color.onHighlightContainer,
+    },
+    scoreTeamName: {
+      fontFamily: font.label.family,
+      fontSize: font.label.size,
+      fontWeight: font.label.weight,
+      lineHeight: font.label.lineHeight,
+      color: color.onSurface,
+      flexShrink: 1,
+    },
+    scorePoints: {
+      fontFamily: font.label.family,
+      fontSize: font.label.size,
+      fontWeight: font.label.weight,
+      lineHeight: font.label.lineHeight,
+      color: color.onSurface,
+    },
+    bottomAction: {
+      gap: space.sm,
+      paddingTop: space.xs,
     },
     titleText: {
       fontFamily: font.title.family,
@@ -600,33 +1094,6 @@ const createStyles = (activeTokens: AppTokens) => {
       lineHeight: font.title.lineHeight,
       color: color.onSurface,
       textAlign: 'center',
-    },
-    settingsCard: {
-      backgroundColor: activeTokens.component.card.bg,
-      borderColor: activeTokens.component.card.border,
-      borderWidth: border.thin,
-      borderRadius: activeTokens.component.card.radius,
-      padding: activeTokens.component.card.padding,
-      gap: space.sm,
-    },
-    settingsTitle: {
-      fontFamily: font.subtitle.family,
-      fontSize: font.subtitle.size,
-      fontWeight: font.subtitle.weight,
-      lineHeight: font.subtitle.lineHeight,
-      color: color.onSurface,
-    },
-    settingsLabel: {
-      fontFamily: font.label.family,
-      fontSize: font.label.size,
-      fontWeight: font.label.weight,
-      lineHeight: font.label.lineHeight,
-      color: color.onSurfaceMuted,
-    },
-    chipRow: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: space.sm,
     },
   });
 };

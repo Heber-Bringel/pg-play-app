@@ -52,17 +52,18 @@ export const ExpressiveButton = ({
     variant === 'primaryJumbo' ||
     variant === 'successJumbo' ||
     variant === 'tonalJumbo';
-  const isIconOnly = variant === 'icon';
+  const isIconOnly =
+    variant === 'icon' || (variant === 'outlined' && label.length === 0 && Boolean(icon));
   const isTextOnly = variant === 'text';
 
   const getBackgroundColor = () => {
     if (disabled) {
-      if (isTextOnly || isIconOnly) {
+      if (isTextOnly || variant === 'icon') {
         return activeTokens.semantic.color.transparent;
       }
       return activeTokens.component.button.bgDisabled;
     }
-    if (isIconOnly) {
+    if (variant === 'icon') {
       if (pressed) {
         return tone === 'danger'
           ? activeTokens.semantic.color.errorContainer
@@ -88,7 +89,7 @@ export const ExpressiveButton = ({
 
   const getTextColor = () => {
     if (disabled) return activeTokens.component.button.labelDisabled;
-    if (isIconOnly) {
+    if (variant === 'icon') {
       return tone === 'danger'
         ? activeTokens.semantic.color.error
         : activeTokens.semantic.color.onSurface;

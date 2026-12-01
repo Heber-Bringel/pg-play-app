@@ -13,9 +13,11 @@ import { DomainError } from '@/model/errors';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
 import type { IPgPlayUseCases } from '@/usecase/iPgPlayUseCases';
 
-export type ForcaPhase = 'pass-turn' | 'playing' | 'word-result' | 'finished';
+export type ForcaPhase = 'setup' | 'pass-turn' | 'playing' | 'word-result' | 'finished';
 
 export type { ForcaAttemptsOption } from '@/model/entities/matchSettings';
+
+export const MAX_SWAPS_PER_TEAM = 1;
 
 export const ALL_FORCA_CATEGORIES: ForcaCategory[] = [
   'Bíblico',
@@ -39,8 +41,11 @@ export type ForcaState = {
   preGameStep: PreGameCountdownStep | null;
   phase: ForcaPhase;
   teams: Team[];
+  sortedTeams: Team[];
   currentTeamIndex: number;
   currentTeam: Team | null;
+  nextTeamName: string | null;
+  isLastTurn: boolean;
   currentRound: number;
   totalRounds: number;
   maxAttempts: ForcaAttemptsOption;
@@ -55,6 +60,9 @@ export type ForcaState = {
   earnedPoints: number;
   bonusPoints: number;
   confirmingExit: boolean;
+  confirmingSwap: boolean;
+  remainingSwapsForCurrentTeam: number;
+  canSwapWord: boolean;
   loading: boolean;
   error: string | null;
   categoryWarning: string | null;
@@ -62,9 +70,12 @@ export type ForcaState = {
 
 export type ForcaActions = {
   handleSetReduceMotion: (enabled: boolean) => void;
+  handleStartMatch: () => void;
   handleStartTurn: () => void;
   handleGuessLetter: (letter: string) => Promise<void>;
-  handleResetWord: () => void;
+  handleRequestSwapWord: () => void;
+  handleCancelSwapWord: () => void;
+  handleConfirmSwapWord: () => void;
   handleNextWord: () => void;
   handleSelectAttempts: (attempts: ForcaAttemptsOption) => Promise<void>;
   handleSelectRounds: (rounds: number) => Promise<void>;
@@ -140,7 +151,7 @@ export function useForcaViewModel(
   const randomFnRef = useRef(randomFn);
   randomFnRef.current = randomFn;
 
-  const [phase, setPhase] = useState<ForcaPhase>('pass-turn');
+  const [phase, setPhase] = useState<ForcaPhase>('setup');
   const [teams, setTeams] = useState<Team[]>([]);
   const [currentTeamIndex, setCurrentTeamIndex] = useState<number>(0);
   const [currentRound, setCurrentRound] = useState<number>(1);
@@ -162,6 +173,8 @@ export function useForcaViewModel(
   const [earnedPoints, setEarnedPoints] = useState<number>(0);
   const [bonusPoints, setBonusPoints] = useState<number>(0);
   const [confirmingExit, setConfirmingExit] = useState<boolean>(false);
+  const [confirmingSwap, setConfirmingSwap] = useState<boolean>(false);
+  const [usedSwapTeamIds, setUsedSwapTeamIds] = useState<string[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [categoryWarning, setCategoryWarning] = useState<string | null>(null);
@@ -207,6 +220,19 @@ export function useForcaViewModel(
 
   const currentTeam = teams[currentTeamIndex] ?? null;
 
+  const sortedTeams = [...teams].sort((a, b) => b.score - a.score);
+
+  const isLastTeam = teams.length > 0 && currentTeamIndex >= teams.length - 1;
+  const nextRoundPreview = isLastTeam ? currentRound + 1 : currentRound;
+  const nextTeamIndexPreview = isLastTeam ? 0 : currentTeamIndex + 1;
+  const isLastTurn = nextRoundPreview > totalRounds || freshDeck.length <= 1;
+  const nextTeamName = isLastTurn ? null : (teams[nextTeamIndexPreview]?.name ?? null);
+
+  const remainingSwapsForCurrentTeam =
+    currentTeam && !usedSwapTeamIds.includes(currentTeam.id) ? MAX_SWAPS_PER_TEAM : 0;
+  const canSwapWord =
+    phase === 'playing' && remainingSwapsForCurrentTeam > 0 && freshDeck.length > 1;
+
   const maskedWord = currentPuzzle
     ? buildMaskedWord(currentPuzzle.word, guessedLetters, wordWon || wordLost)
     : [];
@@ -235,6 +261,11 @@ export function useForcaViewModel(
     setBonusPoints(0);
     setPhase('playing');
   }, [maxAttempts]);
+
+  const handleStartMatch = useCallback(() => {
+    setCategoryWarning(null);
+    setPhase('pass-turn');
+  }, []);
 
   const handleStartTurn = useCallback(() => {
     if (preGameStep !== null) {
@@ -324,17 +355,36 @@ export function useForcaViewModel(
     ]
   );
 
-  const handleResetWord = useCallback(() => {
+  const handleRequestSwapWord = useCallback(() => {
+    if (!canSwapWord) {
+      return;
+    }
+    setConfirmingSwap(true);
+  }, [canSwapWord]);
+
+  const handleCancelSwapWord = useCallback(() => {
+    setConfirmingSwap(false);
+  }, []);
+
+  const handleConfirmSwapWord = useCallback(() => {
+    if (!canSwapWord || !currentTeam) {
+      setConfirmingSwap(false);
+      return;
+    }
+    const nextDeck = freshDeck.slice(1);
+    setFreshDeck(nextDeck);
+    setCurrentPuzzle(nextDeck[0] ?? null);
     setGuessedLetters([]);
     setRemainingAttempts(maxAttempts);
     setWordWon(false);
     setWordLost(false);
     setEarnedPoints(0);
     setBonusPoints(0);
-    if (phase === 'word-result') {
-      setPhase('playing');
-    }
-  }, [maxAttempts, phase]);
+    setUsedSwapTeamIds((prev) =>
+      prev.includes(currentTeam.id) ? prev : [...prev, currentTeam.id]
+    );
+    setConfirmingSwap(false);
+  }, [canSwapWord, currentTeam, freshDeck, maxAttempts]);
 
   const handleNextWord = useCallback(() => {
     const nextDeck = freshDeck.slice(1);
@@ -470,8 +520,11 @@ export function useForcaViewModel(
       preGameStep,
       phase,
       teams,
+      sortedTeams,
       currentTeamIndex,
       currentTeam,
+      nextTeamName,
+      isLastTurn,
       currentRound,
       totalRounds,
       maxAttempts,
@@ -486,15 +539,21 @@ export function useForcaViewModel(
       earnedPoints,
       bonusPoints,
       confirmingExit,
+      confirmingSwap,
+      remainingSwapsForCurrentTeam,
+      canSwapWord,
       loading,
       error,
       categoryWarning,
     },
     {
       handleSetReduceMotion,
+      handleStartMatch,
       handleStartTurn,
       handleGuessLetter,
-      handleResetWord,
+      handleRequestSwapWord,
+      handleCancelSwapWord,
+      handleConfirmSwapWord,
       handleNextWord,
       handleSelectAttempts,
       handleSelectRounds,
