@@ -7,6 +7,7 @@ import {
   type MatchSettings,
   type MimicaDurationOption,
 } from '@/model/entities/matchSettings';
+import type { PreGameCountdownStep } from '@/model/entities/preGameCountdown';
 import type { Team } from '@/model/entities/team';
 import { DomainError } from '@/model/errors';
 import type { IPgPlayUseCases } from '@/usecase/iPgPlayUseCases';
@@ -38,6 +39,7 @@ export const MIMICA_FEEDBACK_DURATION_MS = 900;
 
 export type MimicaState = {
   reduceMotion: boolean;
+  preGameStep: PreGameCountdownStep | null;
   lastFeedback: MimicaFeedback | null;
   phase: MimicaPhase;
   teams: Team[];
@@ -239,7 +241,30 @@ export function useMimicaViewModel(
     return () => clearInterval(timerId);
   }, [phase, confirmingExit, handleTick]);
 
+  // Contagem pré-jogo "3, 2, 1, VAI!" (issue #99): o turno só começa no fim.
+  const [preGameStep, setPreGameStep] = useState<PreGameCountdownStep | null>(null);
+  const cancelPreGameRef = useRef<(() => void) | null>(null);
+
+  useEffect(
+    () => () => {
+      cancelPreGameRef.current?.();
+    },
+    []
+  );
+
+  const beginTurn = useCallback(() => {
+    setWordVisible(true);
+    setTurnHits(0);
+    setTurnSkips(0);
+    setTurnPointsDelta(0);
+    setSecondsRemaining(turnDurationSeconds);
+    setPhase('playing');
+  }, [turnDurationSeconds]);
+
   const handleStartTurn = useCallback(() => {
+    if (preGameStep !== null) {
+      return;
+    }
     if (!currentTeam) {
       setError('Cadastre pelo menos 2 equipes antes de iniciar a rodada.');
       return;
@@ -250,13 +275,16 @@ export function useMimicaViewModel(
     }
     setError(null);
     setCategoryWarning(null);
-    setWordVisible(true);
-    setTurnHits(0);
-    setTurnSkips(0);
-    setTurnPointsDelta(0);
-    setSecondsRemaining(turnDurationSeconds);
-    setPhase('playing');
-  }, [currentTeam, currentCard, turnDurationSeconds]);
+    cancelPreGameRef.current = gameFeedback.startPreGameCountdown({
+      reduceMotion,
+      onStep: setPreGameStep,
+      onDone: () => {
+        cancelPreGameRef.current = null;
+        setPreGameStep(null);
+        beginTurn();
+      },
+    });
+  }, [preGameStep, currentTeam, currentCard, gameFeedback, reduceMotion, beginTurn]);
 
   const handleToggleWordVisibility = useCallback(() => {
     setWordVisible((prev) => !prev);
@@ -461,6 +489,7 @@ export function useMimicaViewModel(
 
   const state: MimicaState = {
     reduceMotion,
+    preGameStep,
     lastFeedback,
     phase,
     teams,

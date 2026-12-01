@@ -2,6 +2,10 @@ import { MemorySoundPreferenceDataSource } from '@/infra/datasources/memorySound
 import { MemoryHapticService } from '@/infra/services/memoryHapticService';
 import { MemorySoundService } from '@/infra/services/memorySoundService';
 import { GameFeedbackUseCases } from '@/usecase/gameFeedbackUseCases';
+import {
+  PRE_GAME_GO_MS,
+  PRE_GAME_STEP_MS,
+} from '@/model/entities/preGameCountdown';
 
 // Feedback tátil e sonoro do cronômetro, acerto, erro e passe (issues #77 e #84, specs 026 e 027).
 
@@ -123,6 +127,8 @@ describe('GameFeedbackUseCases — sons de jogo, contagem regressiva e preferên
       timerTick: 10,
       timerCritical: 10,
       timerExpired: 1,
+      countdownStep: 0,
+      gameStart: 0,
     });
   });
 
@@ -139,6 +145,8 @@ describe('GameFeedbackUseCases — sons de jogo, contagem regressiva e preferên
       timerCalmTick: 1,
       timerTick: 10,
       timerExpired: 1,
+      countdownStep: 0,
+      gameStart: 0,
     });
   });
 
@@ -177,6 +185,8 @@ describe('GameFeedbackUseCases — sons de jogo, contagem regressiva e preferên
       timerTick: 0,
       timerCritical: 0,
       timerExpired: 0,
+      countdownStep: 0,
+      gameStart: 0,
     });
     expect(haptic.getCounts()).toEqual({ hits: 1, passes: 1 });
   });
@@ -202,6 +212,8 @@ describe('GameFeedbackUseCases — sons de jogo, contagem regressiva e preferên
       timerTick: 0,
       timerCritical: 0,
       timerExpired: 0,
+      countdownStep: 0,
+      gameStart: 0,
     });
     expect(haptic.getFeedbackCounts()).toEqual({
       hits: 1,
@@ -211,5 +223,85 @@ describe('GameFeedbackUseCases — sons de jogo, contagem regressiva e preferên
       lettersWrong: 1,
     });
     expect(haptic.getCounts()).toEqual({ hits: 1, passes: 1 });
+  });
+});
+
+describe('GameFeedbackUseCases — contagem pré-jogo "3, 2, 1, VAI!" (#99)', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  const flush = async () => {
+    // Deixa as promessas de som/vibração de cada passo terminarem.
+    for (let i = 0; i < 5; i += 1) {
+      await Promise.resolve();
+    }
+  };
+
+  it('passa por 3, 2, 1 e VAI! (1 s por número, 600 ms no VAI!) com bipes, pulsos e largada', async () => {
+    const haptic = new MemoryHapticService();
+    const sound = new MemorySoundService();
+    const pref = new MemorySoundPreferenceDataSource({ enabled: true });
+    const useCases = new GameFeedbackUseCases(haptic, sound, pref);
+    const steps: number[] = [];
+    const onDone = jest.fn();
+
+    useCases.startPreGameCountdown({
+      reduceMotion: false,
+      onStep: (step) => steps.push(step),
+      onDone,
+    });
+    expect(steps).toEqual([3]);
+
+    jest.advanceTimersByTime(PRE_GAME_STEP_MS * 3);
+    expect(steps).toEqual([3, 2, 1, 0]);
+    expect(onDone).not.toHaveBeenCalled();
+
+    jest.advanceTimersByTime(PRE_GAME_GO_MS);
+    expect(onDone).toHaveBeenCalledTimes(1);
+    await flush();
+
+    expect(sound.getSoundCounts()).toMatchObject({ countdownStep: 3, gameStart: 1 });
+    expect(haptic.getFeedbackCounts()).toMatchObject({ pulses: 3, hits: 1 });
+  });
+
+  it('com o som desligado, mantém só a vibração; com "Reduzir movimento", tira os pulsos dos números', async () => {
+    const haptic = new MemoryHapticService();
+    const sound = new MemorySoundService();
+    const pref = new MemorySoundPreferenceDataSource({ enabled: false });
+    const useCases = new GameFeedbackUseCases(haptic, sound, pref);
+
+    useCases.startPreGameCountdown({
+      reduceMotion: true,
+      onStep: () => {},
+      onDone: () => {},
+    });
+    jest.advanceTimersByTime(PRE_GAME_STEP_MS * 3 + PRE_GAME_GO_MS);
+    await flush();
+
+    expect(sound.getSoundCounts()).toMatchObject({ countdownStep: 0, gameStart: 0 });
+    expect(haptic.getFeedbackCounts()).toMatchObject({ pulses: 0, hits: 1 });
+  });
+
+  it('cancelar interrompe a contagem e não chama onDone', () => {
+    const useCases = new GameFeedbackUseCases(new MemoryHapticService());
+    const steps: number[] = [];
+    const onDone = jest.fn();
+
+    const cancel = useCases.startPreGameCountdown({
+      reduceMotion: false,
+      onStep: (step) => steps.push(step),
+      onDone,
+    });
+    jest.advanceTimersByTime(PRE_GAME_STEP_MS);
+    cancel();
+    jest.advanceTimersByTime(PRE_GAME_STEP_MS * 5);
+
+    expect(steps).toEqual([3, 2]);
+    expect(onDone).not.toHaveBeenCalled();
   });
 });

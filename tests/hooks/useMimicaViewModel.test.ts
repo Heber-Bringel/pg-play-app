@@ -13,6 +13,14 @@ import {
 } from '@/viewmodel/useMimicaViewModel';
 import { mockPush, mockReplace } from '../__mocks__/expo-router';
 import { MemoryMatchSettingsDataSource } from '@/infra/datasources/memoryMatchSettingsDataSource';
+import { PRE_GAME_GO_MS, PRE_GAME_STEP_MS } from '@/model/entities/preGameCountdown';
+
+// Contagem "3, 2, 1, VAI!" (issue #99): a rodada só começa depois dela.
+function finishPreGameCountdown() {
+  act(() => {
+    jest.advanceTimersByTime(PRE_GAME_STEP_MS * 3 + PRE_GAME_GO_MS);
+  });
+}
 
 function createHookHarness(useCases: IPgPlayUseCases) {
   let latestState!: MimicaState;
@@ -72,6 +80,71 @@ describe('useMimicaViewModel — Hook da Arena de Mímica Expressiva (UC03)', ()
     harness.unmount();
   });
 
+  it('deve mostrar a contagem 3, 2, 1, VAI! antes de começar o turno e o cronômetro (#99)', async () => {
+    const useCases = new PgPlayUseCases(
+      new MemoryTeamDataSource(),
+      new MemoryGameCatalogDataSource(),
+      new MemoryMatchSettingsDataSource()
+    );
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+    expect(harness.getState().preGameStep).toBeNull();
+
+    act(() => {
+      harness.getActions().handleStartTurn();
+    });
+    expect(harness.getState().phase).toBe('pass-turn');
+    expect(harness.getState().preGameStep).toBe(3);
+
+    // Tocar de novo durante a contagem não reinicia nada.
+    act(() => {
+      harness.getActions().handleStartTurn();
+    });
+    act(() => {
+      jest.advanceTimersByTime(PRE_GAME_STEP_MS);
+    });
+    expect(harness.getState().preGameStep).toBe(2);
+    act(() => {
+      jest.advanceTimersByTime(PRE_GAME_STEP_MS * 2);
+    });
+    expect(harness.getState().preGameStep).toBe(0);
+    expect(harness.getState().phase).toBe('pass-turn');
+    expect(harness.getState().secondsRemaining).toBe(60);
+
+    act(() => {
+      jest.advanceTimersByTime(PRE_GAME_GO_MS);
+    });
+    expect(harness.getState().preGameStep).toBeNull();
+    expect(harness.getState().phase).toBe('playing');
+
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(harness.getState().secondsRemaining).toBe(59);
+
+    harness.unmount();
+  });
+
+  it('deve cancelar a contagem ao sair da tela (#99)', async () => {
+    const useCases = new PgPlayUseCases(
+      new MemoryTeamDataSource(),
+      new MemoryGameCatalogDataSource(),
+      new MemoryMatchSettingsDataSource()
+    );
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+
+    act(() => {
+      harness.getActions().handleStartTurn();
+    });
+    harness.unmount();
+
+    expect(() => {
+      jest.advanceTimersByTime(PRE_GAME_STEP_MS * 3 + PRE_GAME_GO_MS);
+    }).not.toThrow();
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
   it('deve iniciar o turno ao tocar em Estou Pronto, ocultar/revelar palavra, pontuar +20 e pular -5 (RF13, RF25)', async () => {
     const useCases = new PgPlayUseCases(
       new MemoryTeamDataSource(),
@@ -84,6 +157,7 @@ describe('useMimicaViewModel — Hook da Arena de Mímica Expressiva (UC03)', ()
     act(() => {
       harness.getActions().handleStartTurn();
     });
+    finishPreGameCountdown();
     expect(harness.getState().phase).toBe('playing');
     expect(harness.getState().wordVisible).toBe(true);
 
@@ -124,6 +198,7 @@ describe('useMimicaViewModel — Hook da Arena de Mímica Expressiva (UC03)', ()
     act(() => {
       harness.getActions().handleStartTurn();
     });
+    finishPreGameCountdown();
 
     await act(async () => {
       await harness.getActions().handleHit();
@@ -171,6 +246,7 @@ describe('useMimicaViewModel — Hook da Arena de Mímica Expressiva (UC03)', ()
     act(() => {
       harness.getActions().handleStartTurn();
     });
+    finishPreGameCountdown();
     await act(async () => {
       await harness.getActions().handleHit();
     });
@@ -208,6 +284,7 @@ describe('useMimicaViewModel — Hook da Arena de Mímica Expressiva (UC03)', ()
     act(() => {
       harness.getActions().handleStartTurn();
     });
+    finishPreGameCountdown();
     expect(harness.getState().secondsRemaining).toBe(45);
 
     act(() => {
@@ -227,6 +304,7 @@ describe('useMimicaViewModel — Hook da Arena de Mímica Expressiva (UC03)', ()
     act(() => {
       harness.getActions().handleStartTurn();
     });
+    finishPreGameCountdown();
     act(() => {
       jest.advanceTimersByTime(1000);
       for (let i = 0; i < 44; i += 1) {
@@ -265,6 +343,7 @@ describe('useMimicaViewModel — Hook da Arena de Mímica Expressiva (UC03)', ()
     act(() => {
       harness.getActions().handleStartTurn();
     });
+    finishPreGameCountdown();
     const startSeconds = harness.getState().secondsRemaining;
 
     act(() => {
@@ -302,6 +381,7 @@ describe('useMimicaViewModel — Hook da Arena de Mímica Expressiva (UC03)', ()
     act(() => {
       harness.getActions().handleStartTurn();
     });
+    finishPreGameCountdown();
 
     await act(async () => {
       await harness.getActions().handleHit();

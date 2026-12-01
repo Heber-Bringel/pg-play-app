@@ -9,6 +9,8 @@ export type SoundFeedbackCounts = {
   timerTick: number;
   timerCritical: number;
   timerExpired: number;
+  countdownStep: number;
+  gameStart: number;
 };
 
 export class MemorySoundService implements ISoundService {
@@ -20,6 +22,8 @@ export class MemorySoundService implements ISoundService {
   private timerTick = 0;
   private timerCritical = 0;
   private timerExpired = 0;
+  private countdownStep = 0;
+  private gameStart = 0;
 
   async playCorrect(): Promise<void> {
     this.correct += 1;
@@ -55,6 +59,14 @@ export class MemorySoundService implements ISoundService {
     this.timerExpired += 1;
   }
 
+  async playCountdownStep(): Promise<void> {
+    this.countdownStep += 1;
+  }
+
+  async playGameStart(): Promise<void> {
+    this.gameStart += 1;
+  }
+
   getSoundCounts(): SoundFeedbackCounts {
     return {
       correct: this.correct,
@@ -65,6 +77,8 @@ export class MemorySoundService implements ISoundService {
       timerTick: this.timerTick,
       timerCritical: this.timerCritical,
       timerExpired: this.timerExpired,
+      countdownStep: this.countdownStep,
+      gameStart: this.gameStart,
     };
   }
 }

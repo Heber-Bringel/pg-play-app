@@ -81,7 +81,8 @@ describe('Integração Quem Sou Eu? (UC09)', () => {
     await waitFor(() => {
       expect(screen.getByText('ACERTOU! +10 pts')).toBeTruthy();
     });
-    expect(Haptics.notificationAsync).toHaveBeenCalledTimes(1);
+    // Vibração de largada no fim da contagem (#99) + vibração do acerto.
+    expect(Haptics.notificationAsync).toHaveBeenCalledTimes(2);
 
     await act(async () => {
       jest.advanceTimersByTime(1000);
@@ -92,6 +93,10 @@ describe('Integração Quem Sou Eu? (UC09)', () => {
     await waitFor(() => {
       expect(screen.getByText('PASSOU')).toBeTruthy();
     });
-    expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
+    // Só um toque médio (o passe); os toques leves são os pulsos da contagem (#99).
+    const mediumImpacts = (Haptics.impactAsync as jest.Mock).mock.calls.filter(
+      ([style]) => style === Haptics.ImpactFeedbackStyle.Medium
+    );
+    expect(mediumImpacts).toHaveLength(1);
   });
 });

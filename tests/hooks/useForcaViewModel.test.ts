@@ -13,6 +13,14 @@ import {
 } from '@/viewmodel/useForcaViewModel';
 import { mockPush, mockReplace } from '../__mocks__/expo-router';
 import { MemoryMatchSettingsDataSource } from '@/infra/datasources/memoryMatchSettingsDataSource';
+import { PRE_GAME_GO_MS, PRE_GAME_STEP_MS } from '@/model/entities/preGameCountdown';
+
+// Contagem "3, 2, 1, VAI!" (issue #99): a rodada só começa depois dela.
+function finishPreGameCountdown() {
+  act(() => {
+    jest.advanceTimersByTime(PRE_GAME_STEP_MS * 3 + PRE_GAME_GO_MS);
+  });
+}
 
 const IDENTITY_RANDOM_FN = () => 0.999999;
 
@@ -49,8 +57,13 @@ function createHookHarness(
 
 describe('useForcaViewModel — Hook da Arena do Jogo da Forca (UC05)', () => {
   beforeEach(() => {
+    jest.useFakeTimers();
     mockPush.mockClear();
     mockReplace.mockClear();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
   });
 
   it('deve inicializar na fase pass-turn com palavra mascarada e tentativas configuradas (RF09, RF15)', async () => {
@@ -85,6 +98,7 @@ describe('useForcaViewModel — Hook da Arena do Jogo da Forca (UC05)', () => {
     act(() => {
       harness.getActions().handleStartTurn();
     });
+    finishPreGameCountdown();
 
     expect(harness.getState().phase).toBe('playing');
     expect(harness.getState().remainingAttempts).toBe(6);
@@ -103,6 +117,7 @@ describe('useForcaViewModel — Hook da Arena do Jogo da Forca (UC05)', () => {
     act(() => {
       harness.getActions().handleStartTurn();
     });
+    finishPreGameCountdown();
 
     await act(async () => {
       await harness.getActions().handleGuessLetter('C');
@@ -139,6 +154,7 @@ describe('useForcaViewModel — Hook da Arena do Jogo da Forca (UC05)', () => {
     act(() => {
       harness.getActions().handleStartTurn();
     });
+    finishPreGameCountdown();
 
     await act(async () => {
       await harness.getActions().handleGuessLetter('Z');
@@ -163,6 +179,7 @@ describe('useForcaViewModel — Hook da Arena do Jogo da Forca (UC05)', () => {
     act(() => {
       harness.getActions().handleStartTurn();
     });
+    finishPreGameCountdown();
 
     const wrongLetters = ['Z', 'X', 'V', 'K', 'J', 'W'];
     for (const char of wrongLetters) {
@@ -192,6 +209,7 @@ describe('useForcaViewModel — Hook da Arena do Jogo da Forca (UC05)', () => {
     act(() => {
       harness.getActions().handleStartTurn();
     });
+    finishPreGameCountdown();
 
     // COMUNHÃO possui letras únicas: C, O, M, U, N, H, A
     const letters = ['C', 'O', 'M', 'U', 'N', 'H', 'A'];
@@ -225,6 +243,7 @@ describe('useForcaViewModel — Hook da Arena do Jogo da Forca (UC05)', () => {
     act(() => {
       harness.getActions().handleStartTurn();
     });
+    finishPreGameCountdown();
 
     await act(async () => {
       await harness.getActions().handleGuessLetter('C');

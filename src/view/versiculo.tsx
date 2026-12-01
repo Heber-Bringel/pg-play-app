@@ -16,6 +16,7 @@ import {
   getFocusRingStyle,
   useKeyboardFocus,
 } from '@/view/components/useKeyboardFocus';
+import { TurnCountdownOverlay } from '@/view/components/turnCountdownOverlay';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { useTheme, type AppTokens } from '@/view/theme';
 import {
@@ -264,6 +265,18 @@ const VersiculoScreen = () => {
 
         {!state.loading &&
         state.phase === 'handoff' &&
+        state.preGameStep !== null &&
+        state.currentTeam ? (
+          <TurnCountdownOverlay
+            step={state.preGameStep}
+            title={`Vez da equipe ${state.currentTeam.name}, vamos lá!`}
+            reduceMotion={state.reduceMotion}
+          />
+        ) : null}
+
+        {!state.loading &&
+        state.phase === 'handoff' &&
+        state.preGameStep === null &&
         state.currentTeam &&
         state.currentPassage ? (
           <View style={styles.card}>

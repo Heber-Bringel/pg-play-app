@@ -10,6 +10,7 @@ import * as forcaVmModule from '@/viewmodel/useForcaViewModel';
 import type { ForcaActions, ForcaState } from '@/viewmodel/useForcaViewModel';
 
 const createMockActions = (): ForcaActions => ({
+  handleSetReduceMotion: jest.fn(),
   handleStartTurn: jest.fn(),
   handleGuessLetter: jest.fn(async () => {}),
   handleResetWord: jest.fn(),
@@ -26,6 +27,8 @@ const createMockActions = (): ForcaActions => ({
 });
 
 const baseState: ForcaState = {
+  reduceMotion: false,
+  preGameStep: null,
   phase: 'pass-turn',
   teams: [
     { id: 't1', name: 'Tribo de Judá', score: 30 },
