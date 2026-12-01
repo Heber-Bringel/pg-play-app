@@ -27,9 +27,20 @@ export const ALL_MIMICA_CATEGORIES: MimicaCategory[] = [
   'Cultura Pop',
 ];
 
+// Feedback visual de acerto/pulo (issue #90). `seq` muda a cada toque para a
+// View reiniciar a animação mesmo quando o resultado se repete.
+export type MimicaFeedback = {
+  outcome: 'hit' | 'skip';
+  pointsDelta: number;
+  seq: number;
+};
+
+export const MIMICA_FEEDBACK_DURATION_MS = 900;
+
 export type MimicaState = {
   reduceMotion: boolean;
   preGameStep: PreGameCountdownStep | null;
+  lastFeedback: MimicaFeedback | null;
   phase: MimicaPhase;
   teams: Team[];
   currentTeamIndex: number;
@@ -119,6 +130,48 @@ export function useMimicaViewModel(
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [categoryWarning, setCategoryWarning] = useState<string | null>(null);
+  const [lastFeedback, setLastFeedback] = useState<MimicaFeedback | null>(null);
+  const feedbackSeqRef = useRef<number>(0);
+  const feedbackTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearFeedback = useCallback(() => {
+    if (feedbackTimeoutRef.current) {
+      clearTimeout(feedbackTimeoutRef.current);
+      feedbackTimeoutRef.current = null;
+    }
+    setLastFeedback(null);
+  }, []);
+
+  // A carta avança na hora; o feedback só some depois, sem travar o jogo.
+  const showFeedback = useCallback(
+    (outcome: MimicaFeedback['outcome'], pointsDelta: number) => {
+      if (feedbackTimeoutRef.current) {
+        clearTimeout(feedbackTimeoutRef.current);
+      }
+      feedbackSeqRef.current += 1;
+      setLastFeedback({ outcome, pointsDelta, seq: feedbackSeqRef.current });
+      feedbackTimeoutRef.current = setTimeout(() => {
+        feedbackTimeoutRef.current = null;
+        setLastFeedback(null);
+      }, MIMICA_FEEDBACK_DURATION_MS);
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (phase !== 'playing') {
+      clearFeedback();
+    }
+  }, [phase, clearFeedback]);
+
+  useEffect(
+    () => () => {
+      if (feedbackTimeoutRef.current) {
+        clearTimeout(feedbackTimeoutRef.current);
+      }
+    },
+    []
+  );
 
   const loadSession = useCallback(
     async (categoriesToLoad: MimicaCategory[]) => {
@@ -256,6 +309,7 @@ export function useMimicaViewModel(
       setTurnPointsDelta((prev) => prev + gained);
       setWordVisible(true);
       void gameFeedback.notifyAnswer('correct');
+      showFeedback('hit', gained);
 
       const nextFresh = freshDeck.length > 0 ? freshDeck.slice(1) : freshDeck;
       const nextSkipped =
@@ -276,7 +330,7 @@ export function useMimicaViewModel(
         setError('Erro ao registrar acerto na rodada.');
       }
     }
-  }, [phase, currentTeam, currentCard, useCases, gameFeedback, freshDeck, skippedDeck]);
+  }, [phase, currentTeam, currentCard, useCases, gameFeedback, showFeedback, freshDeck, skippedDeck]);
 
   const handleSkip = useCallback(async () => {
     if (phase !== 'playing' || !currentTeam || !currentCard) {
@@ -294,6 +348,7 @@ export function useMimicaViewModel(
       setTurnPointsDelta((prev) => prev + diff);
       setWordVisible(true);
       void gameFeedback.notifyPass();
+      showFeedback('skip', diff);
 
       if (freshDeck.length > 0) {
         const [skippedCard, ...restFresh] = freshDeck;
@@ -310,7 +365,7 @@ export function useMimicaViewModel(
         setError('Erro ao pular palavra na rodada.');
       }
     }
-  }, [phase, currentTeam, currentCard, useCases, gameFeedback, freshDeck, skippedDeck]);
+  }, [phase, currentTeam, currentCard, useCases, gameFeedback, showFeedback, freshDeck, skippedDeck]);
 
   const handleNextTurn = useCallback(() => {
     if (remainingCardsCount === 0) {
@@ -435,6 +490,7 @@ export function useMimicaViewModel(
   const state: MimicaState = {
     reduceMotion,
     preGameStep,
+    lastFeedback,
     phase,
     teams,
     currentTeamIndex,

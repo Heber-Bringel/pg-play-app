@@ -6,6 +6,7 @@ import { ValidationError } from '@/model/errors';
 import type { IPgPlayUseCases } from '@/usecase/iPgPlayUseCases';
 import { PgPlayUseCases } from '@/usecase/pgPlayUseCases';
 import {
+  MIMICA_FEEDBACK_DURATION_MS,
   useMimicaViewModel,
   type MimicaActions,
   type MimicaState,
@@ -180,6 +181,84 @@ describe('useMimicaViewModel — Hook da Arena de Mímica Expressiva (UC03)', ()
     expect(harness.getState().currentTeam?.score).toBe(15);
     expect(harness.getState().turnSkips).toBe(1);
     expect(harness.getState().turnPointsDelta).toBe(15);
+
+    harness.unmount();
+  });
+
+  it('deve mostrar feedback visual de acerto e pulo por 900 ms sem segurar a próxima carta (#90)', async () => {
+    const useCases = new PgPlayUseCases(
+      new MemoryTeamDataSource(),
+      new MemoryGameCatalogDataSource(),
+      new MemoryMatchSettingsDataSource()
+    );
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+
+    expect(harness.getState().lastFeedback).toBeNull();
+    act(() => {
+      harness.getActions().handleStartTurn();
+    });
+    finishPreGameCountdown();
+
+    await act(async () => {
+      await harness.getActions().handleHit();
+    });
+    const hitFeedback = harness.getState().lastFeedback;
+    expect(hitFeedback).toMatchObject({ outcome: 'hit', pointsDelta: 20 });
+    // A carta já avançou enquanto o feedback está visível.
+    expect(harness.getState().currentCard?.word).toBe('Arca de Noé');
+
+    act(() => {
+      jest.advanceTimersByTime(MIMICA_FEEDBACK_DURATION_MS - 100);
+    });
+    expect(harness.getState().lastFeedback).not.toBeNull();
+
+    // Um novo toque reinicia o feedback com outro seq.
+    await act(async () => {
+      await harness.getActions().handleSkip();
+    });
+    const skipFeedback = harness.getState().lastFeedback;
+    expect(skipFeedback).toMatchObject({ outcome: 'skip', pointsDelta: -5 });
+    expect(skipFeedback?.seq).toBeGreaterThan(hitFeedback?.seq ?? 0);
+
+    act(() => {
+      jest.advanceTimersByTime(MIMICA_FEEDBACK_DURATION_MS - 100);
+    });
+    expect(harness.getState().lastFeedback?.outcome).toBe('skip');
+
+    act(() => {
+      jest.advanceTimersByTime(100);
+    });
+    expect(harness.getState().lastFeedback).toBeNull();
+
+    harness.unmount();
+  });
+
+  it('deve limpar o feedback visual quando o turno acaba (#90)', async () => {
+    const useCases = new PgPlayUseCases(
+      new MemoryTeamDataSource(),
+      new MemoryGameCatalogDataSource(),
+      new MemoryMatchSettingsDataSource()
+    );
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+
+    act(() => {
+      harness.getActions().handleStartTurn();
+    });
+    finishPreGameCountdown();
+    await act(async () => {
+      await harness.getActions().handleHit();
+    });
+    expect(harness.getState().lastFeedback).not.toBeNull();
+
+    act(() => {
+      for (let i = 0; i < 60; i += 1) {
+        harness.getActions().handleTick();
+      }
+    });
+    expect(harness.getState().phase).toBe('turn-summary');
+    expect(harness.getState().lastFeedback).toBeNull();
 
     harness.unmount();
   });
