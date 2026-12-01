@@ -376,8 +376,8 @@ describe('useForcaViewModel — Hook da Arena do Jogo da Forca (UC05)', () => {
       resetScoreboard: async () => [],
       getMatchSettings: async () => ({
         mimica: { durationSeconds: 60, totalRounds: 3 },
-        quiz: { durationSeconds: 20, questionCount: 5 },
-        forca: { maxAttempts: 5, totalRounds: 3 },
+        quiz: { durationSeconds: 20, questionCount: 5, difficulty: 'misto' },
+        forca: { maxAttempts: 5, totalRounds: 3, difficulty: 'misto' },
         desenho: { durationSeconds: 90, totalRounds: 3 },
       }),
       updateMimicaSettings: async () => {
@@ -451,5 +451,52 @@ describe('useForcaViewModel — Hook da Arena do Jogo da Forca (UC05)', () => {
     expect(harnessZero.getState().currentPuzzle?.word).not.toBe('COMUNHÃO');
 
     harnessZero.unmount();
+  });
+
+  it('deve filtrar o baralho pelo nível escolhido e salvar o parâmetro (RF29, Spec 042)', async () => {
+    const useCases = new PgPlayUseCases(
+      new MemoryTeamDataSource(),
+      new MemoryGameCatalogDataSource(),
+      new MemoryMatchSettingsDataSource()
+    );
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+    expect(harness.getState().difficulty).toBe('misto');
+
+    await act(async () => {
+      await harness.getActions().handleSelectDifficulty('dificil');
+    });
+
+    const state = harness.getState();
+    expect(state.difficulty).toBe('dificil');
+    expect(state.currentPuzzle?.difficulty).toBe('dificil');
+    expect(state.categoryWarning).toBeNull();
+    expect((await useCases.getMatchSettings()).forca.difficulty).toBe('dificil');
+    harness.unmount();
+  });
+
+  it('deve manter o nível e avisar quando a combinação fica sem palavras (RF29, Spec 042)', async () => {
+    const catalogDs = new MemoryGameCatalogDataSource(undefined, [
+      { id: 'f1', word: 'GATO', hint: 'Mia', category: 'Bíblico', difficulty: 'facil' },
+    ]);
+    const useCases = new PgPlayUseCases(
+      new MemoryTeamDataSource(),
+      catalogDs,
+      new MemoryMatchSettingsDataSource()
+    );
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+
+    await act(async () => {
+      await harness.getActions().handleSelectDifficulty('dificil');
+    });
+
+    const state = harness.getState();
+    expect(state.difficulty).toBe('misto');
+    expect(state.categoryWarning).toBe(
+      'Nenhuma palavra neste nível de dificuldade para os pacotes escolhidos.'
+    );
+    expect(state.currentPuzzle?.word).toBe('GATO');
+    harness.unmount();
   });
 });

@@ -30,6 +30,7 @@ const QUESTION: QuizQuestion = {
   correctKey: 'B',
   explanation: 'A capital do Chile é Santiago.',
   category: 'Geografia',
+  difficulty: 'facil',
 };
 
 class StubOpenContentDataSource implements IOpenContentDataSource {
@@ -38,10 +39,10 @@ class StubOpenContentDataSource implements IOpenContentDataSource {
   async listForcaPuzzles(): Promise<ForcaPuzzle[]> {
     this.check();
     return [
-      { id: 'forca-wd-1', word: 'GIRAFA', hint: 'Dica do Wikidata', category: 'Animais' },
-      { id: 'forca-wd-2', word: 'PORTUGAL', hint: 'Dica do Wikidata', category: 'Países e Cidades' },
-      { id: 'forca-wd-3', word: 'CORAÇÃO', hint: 'Órgão que bombeia o sangue', category: 'Corpo Humano' },
-      { id: 'forca-wd-4', word: 'VIOLINO', hint: 'Cordas tocadas com arco', category: 'Instrumentos Musicais' },
+      { id: 'forca-wd-1', word: 'GIRAFA', hint: 'Dica do Wikidata', category: 'Animais', difficulty: 'facil' },
+      { id: 'forca-wd-2', word: 'PORTUGAL', hint: 'Dica do Wikidata', category: 'Países e Cidades', difficulty: 'facil' },
+      { id: 'forca-wd-3', word: 'CORAÇÃO', hint: 'Órgão que bombeia o sangue', category: 'Corpo Humano', difficulty: 'facil' },
+      { id: 'forca-wd-4', word: 'VIOLINO', hint: 'Cordas tocadas com arco', category: 'Instrumentos Musicais', difficulty: 'facil' },
     ];
   }
 

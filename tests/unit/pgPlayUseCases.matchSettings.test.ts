@@ -34,8 +34,8 @@ describe('PgPlayUseCases — Parâmetros da Partida (RF29)', () => {
 
     const persisted = await settingsDs.getSettings();
     expect(persisted.mimica).toEqual({ durationSeconds: 90, totalRounds: 5 });
-    expect(persisted.quiz).toEqual({ durationSeconds: 30, questionCount: 10 });
-    expect(persisted.forca).toEqual({ maxAttempts: 8, totalRounds: 4 });
+    expect(persisted.quiz).toEqual({ durationSeconds: 30, questionCount: 10, difficulty: 'misto' });
+    expect(persisted.forca).toEqual({ maxAttempts: 8, totalRounds: 4, difficulty: 'misto' });
     expect(persisted.desenho).toEqual({ durationSeconds: 120, totalRounds: 2 });
   });
 
@@ -96,7 +96,7 @@ describe('PgPlayUseCases — Parâmetros da Partida (RF29)', () => {
     ]);
 
     const persisted = await settingsDs.getSettings();
-    expect(persisted.quiz).toEqual({ durationSeconds: 30, questionCount: 15 });
+    expect(persisted.quiz).toEqual({ durationSeconds: 30, questionCount: 15, difficulty: 'misto' });
     expect(persisted.forca.maxAttempts).toBe(8);
     expect(persisted.mimica.totalRounds).toBe(1);
   });
@@ -128,8 +128,8 @@ describe('PgPlayUseCases — Parâmetros da Partida (RF29)', () => {
     const settings = await useCases.getMatchSettings();
 
     expect(settings.mimica).toEqual(DEFAULT_MATCH_SETTINGS.mimica);
-    expect(settings.quiz).toEqual({ durationSeconds: 30, questionCount: 10 });
-    expect(settings.forca).toEqual({ maxAttempts: 8, totalRounds: 3 });
+    expect(settings.quiz).toEqual({ durationSeconds: 30, questionCount: 10, difficulty: 'misto' });
+    expect(settings.forca).toEqual({ maxAttempts: 8, totalRounds: 3, difficulty: 'misto' });
     expect(settings.desenho).toEqual(DEFAULT_MATCH_SETTINGS.desenho);
   });
 
