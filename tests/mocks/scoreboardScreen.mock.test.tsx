@@ -1,7 +1,9 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import ScoreboardRoute from '@/app/scoreboard';
+import { ShortNavigationBar } from '@/view/components/shortNavigationBar';
 import ScoreboardScreen from '@/view/scoreboard';
+import { tokens } from '@/view/theme';
 import * as scoreboardVmModule from '@/viewmodel/useScoreboardViewModel';
 import type { ScoreboardActions, ScoreboardState } from '@/viewmodel/useScoreboardViewModel';
 
@@ -35,7 +37,8 @@ describe('ScoreboardScreen — Testes de Tela com Mocks de ViewModel (UC06)', ()
     expect(ScoreboardRoute).toBe(ScoreboardScreen);
   });
 
-  it('deve renderizar o estado de carregamento (loading)', () => {
+  it('mantém a barra inferior no carregamento e só mostra o texto após 300 ms (#114)', () => {
+    jest.useFakeTimers();
     const actions = createMockActions();
     jest
       .spyOn(scoreboardVmModule, 'useScoreboardViewModel')
@@ -46,10 +49,22 @@ describe('ScoreboardScreen — Testes de Tela com Mocks de ViewModel (UC06)', ()
       tree = renderer.create(<ScoreboardScreen />);
     });
 
-    const texts = tree.root.findAllByType('Text' as any);
-    expect(
-      texts.some((t) => t.props.children === 'Calculando o Ranking do Encontro...')
-    ).toBe(true);
+    const hasLoadingText = () =>
+      tree.root
+        .findAllByType('Text' as any)
+        .some((t) => t.props.children === 'Calculando o Ranking do Encontro...');
+
+    expect(tree.root.findAllByType(ShortNavigationBar)).toHaveLength(1);
+    expect(tree.root.findByProps({ testID: 'fade-through-view-pending' })).toBeTruthy();
+    expect(hasLoadingText()).toBe(false);
+
+    act(() => {
+      jest.advanceTimersByTime(tokens.semantic.motion.duration.medium);
+    });
+    expect(hasLoadingText()).toBe(true);
+    expect(tree.root.findAllByType(ShortNavigationBar)).toHaveLength(1);
+
+    jest.useRealTimers();
   });
 
   it('deve renderizar o estado de erro semântico e permitir tentar novamente', () => {
