@@ -20,6 +20,9 @@ export const unstable_settings = {
   anchor: 'welcome',
 };
 
+// Rotas da ShortNavigationBar (Início, Equipes e Placar).
+export const BOTTOM_NAV_ROUTES = ['index', 'teams', 'scoreboard'] as const;
+
 const LayoutShell = () => {
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
@@ -55,7 +58,14 @@ const LayoutShell = () => {
             headerShown: false,
             contentStyle: { backgroundColor: activeTokens.semantic.color.surface },
           }}
-        />
+        >
+          {/* Início, Equipes e Placar ficam no mesmo nível (barra inferior):
+              trocam com fade, sem o slide lateral de pilha (issue #100).
+              As telas de jogo mantêm a transição padrão. */}
+          {BOTTOM_NAV_ROUTES.map((name) => (
+            <Stack.Screen key={name} name={name} options={{ animation: 'fade' }} />
+          ))}
+        </Stack>
       </SafeAreaView>
     </SafeAreaProvider>
   );
