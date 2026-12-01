@@ -54,6 +54,8 @@ const baseState: QuizState = {
   selectedCategories: ['Bíblico', 'Ciência'],
   selectedOptionKey: null,
   isCorrect: null,
+  answerOutcome: null,
+  correctOption: { key: 'B', text: 'Noé' },
   secondsRemaining: 20,
   turnDurationSeconds: 20,
   turnScoreDelta: 0,
@@ -198,7 +200,7 @@ describe('QuizScreen — Testes de Tela com Mocks de ViewModel (UC04)', () => {
     expect(actions.handleSelectOption).toHaveBeenCalledWith('B');
   });
 
-  it('deve renderizar a fase answered com explicação e botão Próxima Pergunta', () => {
+  it('deve abrir o modal sobreposto na fase answered com resposta correta, explicação e botão Próxima Pergunta sem empurrar o layout (#91)', () => {
     const actions = createMockActions();
     jest.spyOn(quizVmModule, 'useQuizViewModel').mockReturnValue([
       {
@@ -206,6 +208,8 @@ describe('QuizScreen — Testes de Tela com Mocks de ViewModel (UC04)', () => {
         phase: 'answered',
         selectedOptionKey: 'B',
         isCorrect: true,
+        answerOutcome: 'correct',
+        turnScoreDelta: 10,
       },
       actions,
     ]);
@@ -215,18 +219,90 @@ describe('QuizScreen — Testes de Tela com Mocks de ViewModel (UC04)', () => {
       tree = renderer.create(<QuizScreen />);
     });
 
-    const texts = tree.root.findAllByType('Text' as any);
+    const modals = tree.root.findAllByType('Modal' as any);
+    expect(modals).toHaveLength(1);
+
+    const modalTexts = modals[0].findAllByType('Text' as any);
     expect(
-      texts.some((t) => t.props.children === 'Resposta Correta! (+10 pts)')
+      modalTexts.some((t) => t.props.children === 'Resposta Correta! (+10 pts)')
+    ).toBe(true);
+    expect(
+      modalTexts.some((t) => t.props.children === 'B · Noé')
+    ).toBe(true);
+    expect(
+      modalTexts.some(
+        (t) => t.props.children === 'Noé construiu a arca conforme narrado em Gênesis 6.'
+      )
     ).toBe(true);
 
-    const nextBtn = tree.root.findByProps({
+    // O ScrollView principal da tela não deve conter o título do feedback empurrando as alternativas
+    const mainScrollView = tree.root.findAllByType('ScrollView' as any)[0];
+    const mainTexts = mainScrollView.findAllByType('Text' as any);
+    expect(
+      mainTexts.some((t) => t.props.children === 'Resposta Correta! (+10 pts)')
+    ).toBe(false);
+
+    const nextBtn = modals[0].findByProps({
       accessibilityLabel: 'Próxima Pergunta',
     });
     act(() => {
       nextBtn.props.onPress();
     });
     expect(actions.handleNextQuestion).toHaveBeenCalled();
+  });
+
+  it('deve exibir erro no modal sobreposto e ocultar o modal de resposta se confirmingExit estiver ativo (#91)', () => {
+    const actions = createMockActions();
+    jest.spyOn(quizVmModule, 'useQuizViewModel').mockReturnValue([
+      {
+        ...baseState,
+        phase: 'answered',
+        selectedOptionKey: 'A',
+        isCorrect: false,
+        answerOutcome: 'wrong',
+        turnScoreDelta: 0,
+      },
+      actions,
+    ]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<QuizScreen />);
+    });
+
+    const wrongTexts = tree.root.findAllByType('Text' as any);
+    expect(
+      wrongTexts.some((t) => t.props.children === 'Não foi dessa vez... (0 pts)')
+    ).toBe(true);
+    expect(
+      wrongTexts.some((t) => t.props.children === 'B · Noé')
+    ).toBe(true);
+
+    // Com confirmingExit ativo, apenas o ConfirmModal fica aberto (evita conflito de 2 Modals nativos)
+    jest.spyOn(quizVmModule, 'useQuizViewModel').mockReturnValue([
+      {
+        ...baseState,
+        phase: 'answered',
+        selectedOptionKey: 'A',
+        isCorrect: false,
+        answerOutcome: 'wrong',
+        confirmingExit: true,
+      },
+      actions,
+    ]);
+
+    act(() => {
+      tree.update(<QuizScreen />);
+    });
+
+    const modals = tree.root.findAllByType('Modal' as any);
+    expect(modals).toHaveLength(1);
+    expect(
+      tree.root.findAllByProps({ accessibilityLabel: 'Próxima Pergunta' })
+    ).toHaveLength(0);
+    expect(
+      tree.root.findByProps({ accessibilityLabel: 'Confirmar Saída' })
+    ).toBeDefined();
   });
 
   it('deve desativar quantidades de perguntas que o pacote não cumpre', () => {
@@ -279,6 +355,8 @@ describe('QuizScreen — Testes de Tela com Mocks de ViewModel (UC04)', () => {
         isLastQuestion: true,
         selectedOptionKey: 'B',
         isCorrect: true,
+        answerOutcome: 'correct',
+        turnScoreDelta: 10,
       },
       actions,
     ]);

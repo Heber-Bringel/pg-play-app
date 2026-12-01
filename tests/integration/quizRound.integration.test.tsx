@@ -25,5 +25,19 @@ describe('QuizRound Integration (View + ViewModel + UseCase + MemoryDataSource)'
     await waitFor(() => {
       expect(screen.getByText(/Pergunta 1\//i)).toBeTruthy();
     });
+
+    const optionA = screen.getByLabelText(/^Alternativa A:/i);
+    await fireEvent.press(optionA);
+
+    await waitFor(() => {
+      expect(screen.getByText('Alternativa Correta')).toBeTruthy();
+      expect(screen.getByLabelText('Próxima Pergunta')).toBeTruthy();
+    });
+
+    await fireEvent.press(screen.getByLabelText('Próxima Pergunta'));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Estou Pronto!')).toBeTruthy();
+    });
   });
 });

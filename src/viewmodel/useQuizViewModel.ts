@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { pgPlayUseCases, gameFeedbackUseCases } from '@/di/container';
-import type { QuizCategory, QuizOptionKey, QuizQuestion } from '@/model/entities/arenaChallenge';
+import type {
+  QuizCategory,
+  QuizOptionItem,
+  QuizOptionKey,
+  QuizQuestion,
+} from '@/model/entities/arenaChallenge';
 import {
   DEFAULT_MATCH_SETTINGS,
   type QuizDurationOption,
@@ -14,6 +19,8 @@ import type { IPgPlayUseCases } from '@/usecase/iPgPlayUseCases';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
 
 export type QuizPhase = 'pass-turn' | 'playing' | 'answered' | 'finished';
+
+export type QuizAnswerOutcome = 'correct' | 'wrong' | 'timeout';
 
 export type { QuizDurationOption, QuizQuestionCountOption } from '@/model/entities/matchSettings';
 
@@ -44,6 +51,8 @@ export type QuizState = {
   selectedCategories: QuizCategory[];
   selectedOptionKey: QuizOptionKey | null;
   isCorrect: boolean | null;
+  answerOutcome: QuizAnswerOutcome | null;
+  correctOption: QuizOptionItem | null;
   secondsRemaining: number;
   turnDurationSeconds: QuizDurationOption;
   turnScoreDelta: number;
@@ -85,6 +94,7 @@ export function useQuizViewModel(
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState<number>(0);
   const [selectedOptionKey, setSelectedOptionKey] = useState<QuizOptionKey | null>(null);
   const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
+  const [answerOutcome, setAnswerOutcome] = useState<QuizAnswerOutcome | null>(null);
   const [turnScoreDelta, setTurnScoreDelta] = useState<number>(0);
   const [turnDurationSeconds, setTurnDurationSeconds] = useState<QuizDurationOption>(
     DEFAULT_MATCH_SETTINGS.quiz.durationSeconds
@@ -149,6 +159,10 @@ export function useQuizViewModel(
         setConfiguredQuestionCount(settings.quiz.questionCount);
         setCurrentTeamIndex(0);
         setCurrentQuestionIndex(0);
+        setSelectedOptionKey(null);
+        setIsCorrect(null);
+        setAnswerOutcome(null);
+        setTurnScoreDelta(0);
         setPhase('pass-turn');
       } catch (err: unknown) {
         if (err instanceof DomainError) {
@@ -169,12 +183,16 @@ export function useQuizViewModel(
 
   const currentTeam: Team | null = teams[currentTeamIndex] ?? null;
   const currentQuestion: QuizQuestion | null = questions[currentQuestionIndex] ?? null;
+  const correctOption: QuizOptionItem | null = currentQuestion
+    ? (currentQuestion.options.find((opt) => opt.key === currentQuestion.correctKey) ?? null)
+    : null;
 
   const handleTick = useCallback(() => {
     setSecondsRemaining((prev) => {
       if (prev <= 1) {
         setPhase('answered');
         setIsCorrect(false);
+        setAnswerOutcome('timeout');
         setTurnScoreDelta(0);
         return 0;
       }
@@ -201,6 +219,7 @@ export function useQuizViewModel(
     setCategoryWarning(null);
     setSelectedOptionKey(null);
     setIsCorrect(null);
+    setAnswerOutcome(null);
     setTurnScoreDelta(0);
     setSecondsRemaining(turnDurationSeconds);
     setPhase('playing');
@@ -215,6 +234,7 @@ export function useQuizViewModel(
       const match = key === currentQuestion.correctKey;
       setSelectedOptionKey(key);
       setIsCorrect(match);
+      setAnswerOutcome(match ? 'correct' : 'wrong');
       setPhase('answered');
       // Só a escolha da equipe vibra; o tempo esgotado já tem a vibração própria.
       void gameFeedback.notifyAnswer(match ? 'correct' : 'wrong');
@@ -256,6 +276,7 @@ export function useQuizViewModel(
   const handleNextQuestion = useCallback(() => {
     const nextIndex = currentQuestionIndex + 1;
     if (nextIndex >= totalQuestions) {
+      setAnswerOutcome(null);
       setPhase('finished');
       return;
     }
@@ -264,6 +285,7 @@ export function useQuizViewModel(
     setCurrentTeamIndex((prev) => (prev + 1) % teams.length);
     setSelectedOptionKey(null);
     setIsCorrect(null);
+    setAnswerOutcome(null);
     setTurnScoreDelta(0);
     setPhase('pass-turn');
   }, [currentQuestionIndex, teams.length, totalQuestions]);
@@ -378,6 +400,8 @@ export function useQuizViewModel(
     selectedCategories,
     selectedOptionKey,
     isCorrect,
+    answerOutcome,
+    correctOption,
     secondsRemaining,
     turnDurationSeconds,
     turnScoreDelta,
