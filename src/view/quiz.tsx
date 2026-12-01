@@ -11,6 +11,7 @@ import { QuizAnswerModal } from '@/view/components/quizAnswerModal';
 import { TurnCountdownOverlay } from '@/view/components/turnCountdownOverlay';
 import { QuizOption } from '@/view/components/quizOption';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
+import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { useTheme, type AppTokens } from '@/view/theme';
 import {
   ALL_QUIZ_CATEGORIES,
@@ -30,254 +31,267 @@ export const QuizScreen = () => {
 
   if (state.loading) {
     return (
-      <View
-        style={[styles.screen, styles.padded]}
-        accessibilityRole="progressbar"
-        accessibilityLabel="Carregando Arena de Quiz"
-      >
-        <Text allowFontScaling style={styles.title}>
-          Carregando perguntas do Quiz Relâmpago...
-        </Text>
-      </View>
+      <FadeThroughView
+        ready={false}
+        fallback={
+          <View
+            style={[styles.screen, styles.padded]}
+            accessibilityRole="progressbar"
+            accessibilityLabel="Carregando Arena de Quiz"
+          >
+            <Text allowFontScaling style={styles.title}>
+              Carregando perguntas do Quiz Relâmpago...
+            </Text>
+          </View>
+        }
+      />
     );
   }
 
   if (state.error) {
     return (
-      <ScrollView
-        style={styles.screen}
-        contentContainerStyle={styles.stackContent}
-        accessibilityLiveRegion="assertive"
-      >
-        <GameCard
-          title="Atenção"
-          description={state.error}
-          playersTag="Aviso"
-          playersTagTone="error"
-          icon="alert-circle"
-        />
-        {state.teams.length < 2 ? (
-          <ExpressiveButton
-            label="Configurar Equipes"
-            variant="primaryJumbo"
-            icon="account-group"
-            onPress={actions.handleGoToTeams}
+      <FadeThroughView>
+        <ScrollView
+          style={styles.screen}
+          contentContainerStyle={styles.stackContent}
+          accessibilityLiveRegion="assertive"
+        >
+          <GameCard
+            title="Atenção"
+            description={state.error}
+            playersTag="Aviso"
+            playersTagTone="error"
+            icon="alert-circle"
           />
-        ) : (
-          <ExpressiveButton
-            label="Tentar Novamente"
-            variant="primary"
-            icon="refresh"
-            onPress={() => {
-              void actions.handleRetry();
-            }}
-          />
-        )}
-      </ScrollView>
+          {state.teams.length < 2 ? (
+            <ExpressiveButton
+              label="Configurar Equipes"
+              variant="primaryJumbo"
+              icon="account-group"
+              onPress={actions.handleGoToTeams}
+            />
+          ) : (
+            <ExpressiveButton
+              label="Tentar Novamente"
+              variant="primary"
+              icon="refresh"
+              onPress={() => {
+                void actions.handleRetry();
+              }}
+            />
+          )}
+        </ScrollView>
+      </FadeThroughView>
     );
   }
 
   if (state.phase === 'finished') {
     return (
-      <View style={styles.screen}>
-        <ScrollView contentContainerStyle={styles.stackContent}>
-          <View style={styles.finishedHeader}>
-            <View style={styles.trophyCircle}>
-              <MaterialCommunityIcons
-                name="party-popper"
-                size={activeTokens.semantic.icon.lg}
-                color={activeTokens.semantic.color.onHighlight}
-              />
+      <FadeThroughView>
+        <View style={styles.screen}>
+          <ScrollView contentContainerStyle={styles.stackContent}>
+            <View style={styles.finishedHeader}>
+              <View style={styles.trophyCircle}>
+                <MaterialCommunityIcons
+                  name="party-popper"
+                  size={activeTokens.semantic.icon.lg}
+                  color={activeTokens.semantic.color.onHighlight}
+                />
+              </View>
+              <Text allowFontScaling style={styles.title}>
+                Quiz Relâmpago Concluído!
+              </Text>
+              <Text allowFontScaling style={styles.subtitle}>
+                Todas as perguntas configuradas foram respondidas pelas equipes.
+              </Text>
             </View>
-            <Text allowFontScaling style={styles.title}>
-              Quiz Relâmpago Concluído!
-            </Text>
-            <Text allowFontScaling style={styles.subtitle}>
-              Todas as perguntas configuradas foram respondidas pelas equipes.
-            </Text>
+
+            <GameCard
+              title="Fim de Partida"
+              description="Os pontos conquistados nesta rodada já foram creditados para cada equipe participante."
+              playersTag={`${state.teams.length} equipes`}
+              icon="check-decagram"
+            />
+          </ScrollView>
+
+          <View style={styles.fixedFooter}>
+            <ExpressiveButton
+              label="Ir para o Placar Final"
+              variant="primaryJumbo"
+              icon="trophy"
+              onPress={actions.handleGoToScoreboard}
+            />
           </View>
-
-          <GameCard
-            title="Fim de Partida"
-            description="Os pontos conquistados nesta rodada já foram creditados para cada equipe participante."
-            playersTag={`${state.teams.length} equipes`}
-            icon="check-decagram"
-          />
-        </ScrollView>
-
-        <View style={styles.fixedFooter}>
-          <ExpressiveButton
-            label="Ir para o Placar Final"
-            variant="primaryJumbo"
-            icon="trophy"
-            onPress={actions.handleGoToScoreboard}
-          />
         </View>
-      </View>
+      </FadeThroughView>
     );
   }
 
   if (state.phase === 'pass-turn' && state.preGameStep !== null) {
     return (
-      <View style={[styles.screen, styles.padded]}>
-        <TurnCountdownOverlay
-          step={state.preGameStep}
-          title={`Vez da equipe ${state.currentTeam?.name ?? 'Equipe'}, vamos lá!`}
-          reduceMotion={state.reduceMotion}
-        />
-      </View>
+      <FadeThroughView>
+        <View style={[styles.screen, styles.padded]}>
+          <TurnCountdownOverlay
+            step={state.preGameStep}
+            title={`Vez da equipe ${state.currentTeam?.name ?? 'Equipe'}, vamos lá!`}
+            reduceMotion={state.reduceMotion}
+          />
+        </View>
+      </FadeThroughView>
     );
   }
 
   if (state.phase === 'pass-turn') {
     return (
-      <View style={styles.screen}>
-        <ScrollView contentContainerStyle={styles.passTurnScroll}>
-          <View style={styles.topBar}>
-            <ExpressiveButton
-              label="Sair"
-              variant="outlined"
-              icon="arrow-left"
-              onPress={actions.handleRequestExit}
-            />
-            <ExpressiveTag
-              label={`Pergunta ${state.currentQuestionIndex + 1} de ${state.totalQuestions}`}
-              tone="neutral"
-            />
-          </View>
-
-          <ConfirmModal
-            visible={state.confirmingExit}
-            title="Deseja encerrar a partida do Quiz Relâmpago?"
-            description="O progresso desta pergunta será perdido se você sair agora."
-            onCancel={actions.handleCancelExit}
-            onConfirm={actions.handleConfirmExit}
-          />
-
-          <View style={styles.passTurnContent}>
-            {state.currentQuestionIndex === 0 && (
-              <View style={styles.packsCard}>
-                <Text allowFontScaling style={styles.packsTitle}>
-                  Pacotes de Conteúdo
-                </Text>
-                <Text allowFontScaling style={styles.packsCaption}>
-                  Toque nos chips para combinar os temas desta partida (mínimo 1 pacote).
-                </Text>
-                <View style={styles.chipsWrap}>
-                  {ALL_QUIZ_CATEGORIES.map((category) => {
-                    const isSelected = state.selectedCategories.includes(category);
-                    return (
-                      <ExpressiveChip
-                        key={category}
-                        label={category}
-                        icon={isSelected ? 'check' : undefined}
-                        selected={isSelected}
-                        accessibilityLabel={`Pacote ${category}`}
-                        onPress={() => {
-                          void actions.handleToggleCategory(category);
-                        }}
-                      />
-                    );
-                  })}
-                </View>
-                {state.categoryWarning && (
-                  <View style={styles.warningBanner} accessibilityLiveRegion="polite">
-                    <Text allowFontScaling style={styles.warningText}>
-                      {state.categoryWarning}
-                    </Text>
-                  </View>
-                )}
-              </View>
-            )}
-
-            <View style={styles.passTurnCard}>
-              <View style={styles.avatarTeam}>
-                <MaterialCommunityIcons
-                  name="account-group"
-                  size={activeTokens.semantic.icon.lg}
-                  color={activeTokens.semantic.color.onActionContainer}
-                />
-              </View>
-              <Text allowFontScaling style={styles.passTurnSubtitle}>
-                Passe o celular para:
-              </Text>
-              <Text allowFontScaling style={styles.passTurnTeamName}>
-                {state.currentTeam?.name ?? 'Equipe'}
-              </Text>
-              <Text allowFontScaling style={styles.passTurnScore}>
-                {`${state.currentTeam?.score ?? 0} pts no placar`}
-              </Text>
+      <FadeThroughView>
+        <View style={styles.screen}>
+          <ScrollView contentContainerStyle={styles.passTurnScroll}>
+            <View style={styles.topBar}>
+              <ExpressiveButton
+                label="Sair"
+                variant="outlined"
+                icon="arrow-left"
+                onPress={actions.handleRequestExit}
+              />
+              <ExpressiveTag
+                label={`Pergunta ${state.currentQuestionIndex + 1} de ${state.totalQuestions}`}
+                tone="neutral"
+              />
             </View>
 
-            {state.currentQuestionIndex === 0 ? (
-              <View style={styles.settingsCard}>
-                <Text allowFontScaling style={styles.settingsTitle}>
-                  Parâmetros da Partida
-                </Text>
-                <Text allowFontScaling style={styles.settingsLabel}>
-                  Tempo por pergunta
-                </Text>
-                <View style={styles.chipRow}>
-                  {QUIZ_DURATIONS.map((seconds) => (
-                    <ExpressiveChip
-                      key={seconds}
-                      label={`${seconds}s`}
-                      accessibilityLabel={`${seconds} segundos por pergunta`}
-                      selected={state.turnDurationSeconds === seconds}
-                      onPress={() => actions.handleSelectDuration(seconds)}
-                    />
-                  ))}
-                </View>
-                <Text allowFontScaling style={styles.settingsLabel}>
-                  Quantidade de perguntas
-                </Text>
-                <View style={styles.chipRow}>
-                  {QUIZ_QUESTION_COUNTS.map((count) => {
-                    const selected = state.configuredQuestionCount === count;
-                    const unavailable = !state.availableQuestionCounts.includes(count);
-                    return (
-                      <ExpressiveChip
-                        key={count}
-                        label={`${count}`}
-                        accessibilityLabel={
-                          unavailable
-                            ? `${count} perguntas, indisponível no pacote atual`
-                            : `${count} perguntas`
-                        }
-                        selected={selected}
-                        disabled={unavailable && !selected}
-                        onPress={() => actions.handleSelectQuestionCount(count)}
-                      />
-                    );
-                  })}
-                </View>
-                {state.questionCountNotice ? (
-                  <Text
-                    allowFontScaling
-                    accessibilityLiveRegion="polite"
-                    style={styles.settingsNotice}
-                  >
-                    {state.questionCountNotice}
+            <ConfirmModal
+              visible={state.confirmingExit}
+              title="Deseja encerrar a partida do Quiz Relâmpago?"
+              description="O progresso desta pergunta será perdido se você sair agora."
+              onCancel={actions.handleCancelExit}
+              onConfirm={actions.handleConfirmExit}
+            />
+
+            <View style={styles.passTurnContent}>
+              {state.currentQuestionIndex === 0 && (
+                <View style={styles.packsCard}>
+                  <Text allowFontScaling style={styles.packsTitle}>
+                    Pacotes de Conteúdo
                   </Text>
-                ) : null}
+                  <Text allowFontScaling style={styles.packsCaption}>
+                    Toque nos chips para combinar os temas desta partida (mínimo 1 pacote).
+                  </Text>
+                  <View style={styles.chipsWrap}>
+                    {ALL_QUIZ_CATEGORIES.map((category) => {
+                      const isSelected = state.selectedCategories.includes(category);
+                      return (
+                        <ExpressiveChip
+                          key={category}
+                          label={category}
+                          icon={isSelected ? 'check' : undefined}
+                          selected={isSelected}
+                          accessibilityLabel={`Pacote ${category}`}
+                          onPress={() => {
+                            void actions.handleToggleCategory(category);
+                          }}
+                        />
+                      );
+                    })}
+                  </View>
+                  {state.categoryWarning && (
+                    <View style={styles.warningBanner} accessibilityLiveRegion="polite">
+                      <Text allowFontScaling style={styles.warningText}>
+                        {state.categoryWarning}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              )}
+
+              <View style={styles.passTurnCard}>
+                <View style={styles.avatarTeam}>
+                  <MaterialCommunityIcons
+                    name="account-group"
+                    size={activeTokens.semantic.icon.lg}
+                    color={activeTokens.semantic.color.onActionContainer}
+                  />
+                </View>
+                <Text allowFontScaling style={styles.passTurnSubtitle}>
+                  Passe o celular para:
+                </Text>
+                <Text allowFontScaling style={styles.passTurnTeamName}>
+                  {state.currentTeam?.name ?? 'Equipe'}
+                </Text>
+                <Text allowFontScaling style={styles.passTurnScore}>
+                  {`${state.currentTeam?.score ?? 0} pts no placar`}
+                </Text>
               </View>
-            ) : null}
 
-            <Text allowFontScaling style={styles.instructionNotice}>
-              {`A equipe terá ${state.turnDurationSeconds} segundos para responder após tocar no botão abaixo.`}
-            </Text>
+              {state.currentQuestionIndex === 0 ? (
+                <View style={styles.settingsCard}>
+                  <Text allowFontScaling style={styles.settingsTitle}>
+                    Parâmetros da Partida
+                  </Text>
+                  <Text allowFontScaling style={styles.settingsLabel}>
+                    Tempo por pergunta
+                  </Text>
+                  <View style={styles.chipRow}>
+                    {QUIZ_DURATIONS.map((seconds) => (
+                      <ExpressiveChip
+                        key={seconds}
+                        label={`${seconds}s`}
+                        accessibilityLabel={`${seconds} segundos por pergunta`}
+                        selected={state.turnDurationSeconds === seconds}
+                        onPress={() => actions.handleSelectDuration(seconds)}
+                      />
+                    ))}
+                  </View>
+                  <Text allowFontScaling style={styles.settingsLabel}>
+                    Quantidade de perguntas
+                  </Text>
+                  <View style={styles.chipRow}>
+                    {QUIZ_QUESTION_COUNTS.map((count) => {
+                      const selected = state.configuredQuestionCount === count;
+                      const unavailable = !state.availableQuestionCounts.includes(count);
+                      return (
+                        <ExpressiveChip
+                          key={count}
+                          label={`${count}`}
+                          accessibilityLabel={
+                            unavailable
+                              ? `${count} perguntas, indisponível no pacote atual`
+                              : `${count} perguntas`
+                          }
+                          selected={selected}
+                          disabled={unavailable && !selected}
+                          onPress={() => actions.handleSelectQuestionCount(count)}
+                        />
+                      );
+                    })}
+                  </View>
+                  {state.questionCountNotice ? (
+                    <Text
+                      allowFontScaling
+                      accessibilityLiveRegion="polite"
+                      style={styles.settingsNotice}
+                    >
+                      {state.questionCountNotice}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
+
+              <Text allowFontScaling style={styles.instructionNotice}>
+                {`A equipe terá ${state.turnDurationSeconds} segundos para responder após tocar no botão abaixo.`}
+              </Text>
+            </View>
+          </ScrollView>
+
+          <View style={styles.fixedFooter}>
+            <ExpressiveButton
+              label="Estou Pronto!"
+              variant="primaryJumbo"
+              icon="play"
+              onPress={actions.handleStartTurn}
+            />
           </View>
-        </ScrollView>
-
-        <View style={styles.fixedFooter}>
-          <ExpressiveButton
-            label="Estou Pronto!"
-            variant="primaryJumbo"
-            icon="play"
-            onPress={actions.handleStartTurn}
-          />
         </View>
-      </View>
+      </FadeThroughView>
     );
   }
 
@@ -285,90 +299,92 @@ export const QuizScreen = () => {
   const currentQuestion = state.currentQuestion;
 
   return (
-    <View style={styles.screen}>
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={styles.topBar}>
-          <ExpressiveButton
-            label="Sair"
-            variant="outlined"
-            icon="arrow-left"
-            onPress={actions.handleRequestExit}
-          />
-          <View style={styles.headerInfo}>
-            {Boolean(state.currentTeam?.name) && (
-              <ExpressiveTag
-                label={state.currentTeam?.name ?? ''}
-                tone="action"
-              />
-            )}
+    <FadeThroughView>
+      <View style={styles.screen}>
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.topBar}>
+            <ExpressiveButton
+              label="Sair"
+              variant="outlined"
+              icon="arrow-left"
+              onPress={actions.handleRequestExit}
+            />
+            <View style={styles.headerInfo}>
+              {Boolean(state.currentTeam?.name) && (
+                <ExpressiveTag
+                  label={state.currentTeam?.name ?? ''}
+                  tone="action"
+                />
+              )}
+            </View>
           </View>
-        </View>
 
-        <ConfirmModal
-          visible={state.confirmingExit}
-          title="Deseja encerrar a partida do Quiz Relâmpago?"
-          description="O progresso desta rodada será perdido se você sair agora."
-          onCancel={actions.handleCancelExit}
-          onConfirm={actions.handleConfirmExit}
-        />
-
-        <View style={styles.timerWrapper}>
-          <ExpressiveTimer
-            secondsRemaining={state.secondsRemaining}
-            reduceMotion={state.reduceMotion}
+          <ConfirmModal
+            visible={state.confirmingExit}
+            title="Deseja encerrar a partida do Quiz Relâmpago?"
+            description="O progresso desta rodada será perdido se você sair agora."
+            onCancel={actions.handleCancelExit}
+            onConfirm={actions.handleConfirmExit}
           />
-        </View>
 
-        {currentQuestion && (
-          <GameCard
-            title={currentQuestion.question}
-            description="Toque na alternativa correta antes que o tempo acabe."
-            playersTag={`Pergunta ${state.currentQuestionIndex + 1}/${state.totalQuestions}`}
-            icon="help-circle-outline"
-          />
-        )}
+          <View style={styles.timerWrapper}>
+            <ExpressiveTimer
+              secondsRemaining={state.secondsRemaining}
+              reduceMotion={state.reduceMotion}
+            />
+          </View>
 
-        <View style={styles.optionsList}>
-          {currentQuestion?.options.map((option) => {
-            let status: 'default' | 'correct' | 'wrong' = 'default';
-            if (isAnswered) {
-              if (option.key === currentQuestion.correctKey) {
-                status = 'correct';
-              } else if (option.key === state.selectedOptionKey) {
-                status = 'wrong';
+          {currentQuestion && (
+            <GameCard
+              title={currentQuestion.question}
+              description="Toque na alternativa correta antes que o tempo acabe."
+              playersTag={`Pergunta ${state.currentQuestionIndex + 1}/${state.totalQuestions}`}
+              icon="help-circle-outline"
+            />
+          )}
+
+          <View style={styles.optionsList}>
+            {currentQuestion?.options.map((option) => {
+              let status: 'default' | 'correct' | 'wrong' = 'default';
+              if (isAnswered) {
+                if (option.key === currentQuestion.correctKey) {
+                  status = 'correct';
+                } else if (option.key === state.selectedOptionKey) {
+                  status = 'wrong';
+                }
               }
-            }
 
-            return (
-              <QuizOption
-                key={option.key}
-                letter={option.key}
-                text={option.text}
-                status={status}
-                disabled={isAnswered}
-                onPress={() => {
-                  void actions.handleSelectOption(option.key);
-                }}
-              />
-            );
-          })}
-        </View>
-      </ScrollView>
+              return (
+                <QuizOption
+                  key={option.key}
+                  letter={option.key}
+                  text={option.text}
+                  status={status}
+                  disabled={isAnswered}
+                  onPress={() => {
+                    void actions.handleSelectOption(option.key);
+                  }}
+                />
+              );
+            })}
+          </View>
+        </ScrollView>
 
-      <QuizAnswerModal
-        visible={isAnswered && !state.confirmingExit}
-        outcome={state.answerOutcome}
-        scoreDelta={state.turnScoreDelta}
-        correctOption={state.correctOption}
-        explanation={currentQuestion?.explanation}
-        isLastQuestion={state.isLastQuestion}
-        reduceMotion={state.reduceMotion}
-        onNext={actions.handleNextQuestion}
-      />
-    </View>
+        <QuizAnswerModal
+          visible={isAnswered && !state.confirmingExit}
+          outcome={state.answerOutcome}
+          scoreDelta={state.turnScoreDelta}
+          correctOption={state.correctOption}
+          explanation={currentQuestion?.explanation}
+          isLastQuestion={state.isLastQuestion}
+          reduceMotion={state.reduceMotion}
+          onNext={actions.handleNextQuestion}
+        />
+      </View>
+    </FadeThroughView>
   );
 };
 

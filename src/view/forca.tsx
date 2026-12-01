@@ -15,6 +15,7 @@ import { HangmanFigure } from '@/view/components/hangmanFigure';
 import { LetterKey } from '@/view/components/letterKey';
 import { TurnCountdownOverlay } from '@/view/components/turnCountdownOverlay';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
+import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { useTheme, type AppTokens } from '@/view/theme';
 import {
   ALL_FORCA_CATEGORIES,
@@ -108,69 +109,78 @@ export const ForcaScreen = () => {
 
   if (state.loading) {
     return (
-      <View
-        style={styles.centerScreen}
-        accessibilityRole="progressbar"
-        accessibilityLabel="Carregando Arena do Jogo da Forca"
-      >
-        <Text
-          allowFontScaling
-          maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
-          style={styles.titleText}
-        >
-          Preparando a Arena da Forca...
-        </Text>
-      </View>
+      <FadeThroughView
+        ready={false}
+        fallback={
+          <View
+            style={styles.centerScreen}
+            accessibilityRole="progressbar"
+            accessibilityLabel="Carregando Arena do Jogo da Forca"
+          >
+            <Text
+              allowFontScaling
+              maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
+              style={styles.titleText}
+            >
+              Preparando a Arena da Forca...
+            </Text>
+          </View>
+        }
+      />
     );
   }
 
   if (state.error) {
     return (
-      <View style={styles.centerScreen} accessibilityLiveRegion="assertive">
-        <GameCard
-          title="Atenção na Arena"
-          description={state.error}
-          playersTag="Erro"
-          playersTagTone="error"
-          icon="alert-circle"
-        />
-        <ExpressiveButton
-          label="Tentar Novamente"
-          variant="primary"
-          icon="play"
-          onPress={() => {
-            void actions.handleRetry();
-          }}
-        />
-      </View>
+      <FadeThroughView>
+        <View style={styles.centerScreen} accessibilityLiveRegion="assertive">
+          <GameCard
+            title="Atenção na Arena"
+            description={state.error}
+            playersTag="Erro"
+            playersTagTone="error"
+            icon="alert-circle"
+          />
+          <ExpressiveButton
+            label="Tentar Novamente"
+            variant="primary"
+            icon="play"
+            onPress={() => {
+              void actions.handleRetry();
+            }}
+          />
+        </View>
+      </FadeThroughView>
     );
   }
 
   if (state.teams.length < 2) {
     return (
-      <View
-        style={styles.centerScreen}
-        accessibilityLabel="Aviso de equipes insuficientes no Jogo da Forca"
-      >
-        <GameCard
-          title="Equipes Insuficientes"
-          description="Cadastre pelo menos 2 equipes para iniciar o Jogo da Forca."
-          playersTag="Mínimo 2 equipes"
-          icon="account-multiple-plus"
-        />
-        <ExpressiveButton
-          label="Cadastrar Equipes"
-          variant="primaryJumbo"
-          icon="account-group"
-          onPress={actions.handleGoToTeams}
-        />
-        <ExpressiveButton
-          label="Voltar aos Jogos"
-          variant="outlined"
-          icon="arrow-left"
-          onPress={actions.handleConfirmExit}
-        />
-      </View>
+      <FadeThroughView>
+        <View
+          style={styles.centerScreen}
+          accessibilityLabel="Aviso de equipes insuficientes no Jogo da Forca"
+        >
+          <GameCard
+            title="Equipes Insuficientes"
+            description="Cadastre pelo menos 2 equipes para iniciar o Jogo da Forca."
+            playersTag="Mínimo 2 equipes"
+            icon="account-multiple-plus"
+          />
+          <ExpressiveButton
+            label="Cadastrar Equipes"
+            variant="primaryJumbo"
+            icon="account-group"
+            onPress={actions.handleGoToTeams}
+          />
+          <ExpressiveButton
+            label="Voltar aos Jogos"
+            variant="outlined"
+            icon="arrow-left"
+            onPress={actions.handleConfirmExit}
+          />
+        </View>
+      </FadeThroughView>
     );
   }
 
@@ -206,516 +216,518 @@ export const ForcaScreen = () => {
       : `${state.remainingAttempts} tentativas restantes`;
 
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={styles.scrollContent}
-      keyboardShouldPersistTaps="handled"
-    >
-      <View style={styles.topBar}>
-        <ExpressiveButton
-          label="Sair"
-          variant="outlined"
-          icon="arrow-left"
-          onPress={actions.handleRequestExit}
-        />
-        <View style={styles.topBarTitleBlock} pointerEvents="none">
-          <Text
-            allowFontScaling
-            maxFontSizeMultiplier={maxScale}
-            numberOfLines={1}
-            style={styles.topBarTitle}
-          >
-            {topBarTitle}
-          </Text>
-          {topBarSubtitle && (
+    <FadeThroughView>
+      <ScrollView
+        style={styles.screen}
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.topBar}>
+          <ExpressiveButton
+            label="Sair"
+            variant="outlined"
+            icon="arrow-left"
+            onPress={actions.handleRequestExit}
+          />
+          <View style={styles.topBarTitleBlock} pointerEvents="none">
             <Text
               allowFontScaling
               maxFontSizeMultiplier={maxScale}
               numberOfLines={1}
-              style={styles.topBarSubtitle}
+              style={styles.topBarTitle}
             >
-              {topBarSubtitle}
+              {topBarTitle}
             </Text>
+            {topBarSubtitle && (
+              <Text
+                allowFontScaling
+                maxFontSizeMultiplier={maxScale}
+                numberOfLines={1}
+                style={styles.topBarSubtitle}
+              >
+                {topBarSubtitle}
+              </Text>
+            )}
+          </View>
+          {state.phase === 'playing' && (
+            <ExpressiveButton
+              variant="outlined"
+              icon="refresh"
+              disabled={!state.canSwapWord}
+              accessibilityLabel={
+                state.canSwapWord
+                  ? 'Trocar palavra'
+                  : 'Troca de palavra indisponível'
+              }
+              onPress={actions.handleRequestSwapWord}
+            />
           )}
         </View>
-        {state.phase === 'playing' && (
-          <ExpressiveButton
-            variant="outlined"
-            icon="refresh"
-            disabled={!state.canSwapWord}
-            accessibilityLabel={
-              state.canSwapWord
-                ? 'Trocar palavra'
-                : 'Troca de palavra indisponível'
-            }
-            onPress={actions.handleRequestSwapWord}
-          />
-        )}
-      </View>
 
-      <ConfirmModal
-        visible={state.confirmingExit}
-        title="Deseja encerrar a partida do Jogo da Forca?"
-        description="O progresso desta palavra será perdido se você sair agora."
-        onCancel={actions.handleCancelExit}
-        onConfirm={actions.handleConfirmExit}
-      />
+        <ConfirmModal
+          visible={state.confirmingExit}
+          title="Deseja encerrar a partida do Jogo da Forca?"
+          description="O progresso desta palavra será perdido se você sair agora."
+          onCancel={actions.handleCancelExit}
+          onConfirm={actions.handleConfirmExit}
+        />
 
-      <ConfirmModal
-        visible={state.confirmingSwap}
-        icon="refresh"
-        title="Trocar a palavra desta rodada?"
-        description="A palavra atual será descartada e uma nova será sorteada com tentativas zeradas. Cada equipe pode trocar 1 vez por partida."
-        cancelLabel="Continuar Jogando"
-        confirmLabel={`Trocar Palavra (${state.remainingSwapsForCurrentTeam} restante)`}
-        confirmIcon="refresh"
-        confirmVariant="secondary"
-        onCancel={actions.handleCancelSwapWord}
-        onConfirm={actions.handleConfirmSwapWord}
-      />
+        <ConfirmModal
+          visible={state.confirmingSwap}
+          icon="refresh"
+          title="Trocar a palavra desta rodada?"
+          description="A palavra atual será descartada e uma nova será sorteada com tentativas zeradas. Cada equipe pode trocar 1 vez por partida."
+          cancelLabel="Continuar Jogando"
+          confirmLabel={`Trocar Palavra (${state.remainingSwapsForCurrentTeam} restante)`}
+          confirmIcon="refresh"
+          confirmVariant="secondary"
+          onCancel={actions.handleCancelSwapWord}
+          onConfirm={actions.handleConfirmSwapWord}
+        />
 
-      {state.phase === 'setup' && (
-        <View style={styles.phaseGrowSection}>
-          <View style={styles.contentSection}>
-            <View style={styles.surfaceCard}>
-              <Text
-                allowFontScaling
-                maxFontSizeMultiplier={maxScale}
-                style={styles.sectionTitle}
-              >
-                Pacotes de Conteúdo
-              </Text>
-              <Text
-                allowFontScaling
-                maxFontSizeMultiplier={maxScale}
-                style={styles.sectionCaption}
-              >
-                Combine um ou mais temas para esta partida.
-              </Text>
-              <View style={styles.chipsWrap}>
-                {ALL_FORCA_CATEGORIES.map((category) => {
-                  const isSelected =
-                    state.selectedCategories.includes(category);
-                  return (
-                    <ExpressiveChip
-                      key={category}
-                      label={category}
-                      icon={isSelected ? 'check' : undefined}
-                      selected={isSelected}
-                      accessibilityLabel={`Pacote ${category}`}
-                      onPress={() => {
-                        void actions.handleToggleCategory(category);
-                      }}
-                    />
-                  );
-                })}
-              </View>
-              {state.categoryWarning && (
-                <View
-                  style={styles.warningBanner}
-                  accessibilityLiveRegion="polite"
-                >
-                  <Text
-                    allowFontScaling
-                    maxFontSizeMultiplier={maxScale}
-                    style={styles.warningText}
-                  >
-                    {state.categoryWarning}
-                  </Text>
-                </View>
-              )}
-            </View>
-
-            <View style={styles.surfaceCard}>
-              <Text
-                allowFontScaling
-                maxFontSizeMultiplier={maxScale}
-                style={styles.settingsLabel}
-              >
-                Tentativas por palavra
-              </Text>
-              <View style={styles.chipRow}>
-                {FORCA_ATTEMPTS.map((attempts) => {
-                  const isSelected = state.maxAttempts === attempts;
-                  return (
-                    <ExpressiveChip
-                      key={attempts}
-                      label={`${attempts}`}
-                      icon={isSelected ? 'check' : undefined}
-                      accessibilityLabel={`${attempts} tentativas por palavra`}
-                      selected={isSelected}
-                      onPress={() => {
-                        void actions.handleSelectAttempts(attempts);
-                      }}
-                    />
-                  );
-                })}
-              </View>
-              <Text
-                allowFontScaling
-                maxFontSizeMultiplier={maxScale}
-                style={styles.settingsLabel}
-              >
-                Palavras por equipe
-              </Text>
-              <View style={styles.chipRow}>
-                {FORCA_ROUNDS.map((rounds) => {
-                  const isSelected = state.totalRounds === rounds;
-                  return (
-                    <ExpressiveChip
-                      key={rounds}
-                      label={`${rounds}`}
-                      icon={isSelected ? 'check' : undefined}
-                      accessibilityLabel={`${rounds} ${rounds === 1 ? 'palavra' : 'palavras'} por equipe`}
-                      selected={isSelected}
-                      onPress={() => {
-                        void actions.handleSelectRounds(rounds);
-                      }}
-                    />
-                  );
-                })}
-              </View>
-            </View>
-          </View>
-
-          <View style={styles.bottomAction}>
-            <ExpressiveButton
-              label="Começar Partida"
-              variant="primaryJumbo"
-              icon="play"
-              onPress={actions.handleStartMatch}
-            />
-          </View>
-        </View>
-      )}
-
-      {state.phase === 'pass-turn' && state.preGameStep !== null && (
-        <View style={styles.contentSection}>
-          <TurnCountdownOverlay
-            step={state.preGameStep}
-            title={`Vez da equipe ${teamName}, vamos lá!`}
-            reduceMotion={state.reduceMotion}
-          />
-        </View>
-      )}
-
-      {state.phase === 'pass-turn' && state.preGameStep === null && (
-        <View style={styles.phaseGrowSection}>
-          <View style={styles.handoffCenter}>
-            <View style={styles.handoffCard}>
-              <View style={styles.teamAvatarBadge}>
+        {state.phase === 'setup' && (
+          <View style={styles.phaseGrowSection}>
+            <View style={styles.contentSection}>
+              <View style={styles.surfaceCard}>
                 <Text
                   allowFontScaling
                   maxFontSizeMultiplier={maxScale}
-                  style={styles.teamAvatarText}
+                  style={styles.sectionTitle}
                 >
-                  {teamInitial}
+                  Pacotes de Conteúdo
+                </Text>
+                <Text
+                  allowFontScaling
+                  maxFontSizeMultiplier={maxScale}
+                  style={styles.sectionCaption}
+                >
+                  Combine um ou mais temas para esta partida.
+                </Text>
+                <View style={styles.chipsWrap}>
+                  {ALL_FORCA_CATEGORIES.map((category) => {
+                    const isSelected =
+                      state.selectedCategories.includes(category);
+                    return (
+                      <ExpressiveChip
+                        key={category}
+                        label={category}
+                        icon={isSelected ? 'check' : undefined}
+                        selected={isSelected}
+                        accessibilityLabel={`Pacote ${category}`}
+                        onPress={() => {
+                          void actions.handleToggleCategory(category);
+                        }}
+                      />
+                    );
+                  })}
+                </View>
+                {state.categoryWarning && (
+                  <View
+                    style={styles.warningBanner}
+                    accessibilityLiveRegion="polite"
+                  >
+                    <Text
+                      allowFontScaling
+                      maxFontSizeMultiplier={maxScale}
+                      style={styles.warningText}
+                    >
+                      {state.categoryWarning}
+                    </Text>
+                  </View>
+                )}
+              </View>
+
+              <View style={styles.surfaceCard}>
+                <Text
+                  allowFontScaling
+                  maxFontSizeMultiplier={maxScale}
+                  style={styles.settingsLabel}
+                >
+                  Tentativas por palavra
+                </Text>
+                <View style={styles.chipRow}>
+                  {FORCA_ATTEMPTS.map((attempts) => {
+                    const isSelected = state.maxAttempts === attempts;
+                    return (
+                      <ExpressiveChip
+                        key={attempts}
+                        label={`${attempts}`}
+                        icon={isSelected ? 'check' : undefined}
+                        accessibilityLabel={`${attempts} tentativas por palavra`}
+                        selected={isSelected}
+                        onPress={() => {
+                          void actions.handleSelectAttempts(attempts);
+                        }}
+                      />
+                    );
+                  })}
+                </View>
+                <Text
+                  allowFontScaling
+                  maxFontSizeMultiplier={maxScale}
+                  style={styles.settingsLabel}
+                >
+                  Palavras por equipe
+                </Text>
+                <View style={styles.chipRow}>
+                  {FORCA_ROUNDS.map((rounds) => {
+                    const isSelected = state.totalRounds === rounds;
+                    return (
+                      <ExpressiveChip
+                        key={rounds}
+                        label={`${rounds}`}
+                        icon={isSelected ? 'check' : undefined}
+                        accessibilityLabel={`${rounds} ${rounds === 1 ? 'palavra' : 'palavras'} por equipe`}
+                        selected={isSelected}
+                        onPress={() => {
+                          void actions.handleSelectRounds(rounds);
+                        }}
+                      />
+                    );
+                  })}
+                </View>
+              </View>
+            </View>
+
+            <View style={styles.bottomAction}>
+              <ExpressiveButton
+                label="Começar Partida"
+                variant="primaryJumbo"
+                icon="play"
+                onPress={actions.handleStartMatch}
+              />
+            </View>
+          </View>
+        )}
+
+        {state.phase === 'pass-turn' && state.preGameStep !== null && (
+          <View style={styles.contentSection}>
+            <TurnCountdownOverlay
+              step={state.preGameStep}
+              title={`Vez da equipe ${teamName}, vamos lá!`}
+              reduceMotion={state.reduceMotion}
+            />
+          </View>
+        )}
+
+        {state.phase === 'pass-turn' && state.preGameStep === null && (
+          <View style={styles.phaseGrowSection}>
+            <View style={styles.handoffCenter}>
+              <View style={styles.handoffCard}>
+                <View style={styles.teamAvatarBadge}>
+                  <Text
+                    allowFontScaling
+                    maxFontSizeMultiplier={maxScale}
+                    style={styles.teamAvatarText}
+                  >
+                    {teamInitial}
+                  </Text>
+                </View>
+                <ExpressiveTag
+                  label={`Passa-Celular · Rodada ${state.currentRound} de ${state.totalRounds}`}
+                  tone="action"
+                />
+                <Text
+                  allowFontScaling
+                  maxFontSizeMultiplier={maxScale}
+                  style={styles.handoffPrefix}
+                >
+                  Passe o celular para
+                </Text>
+                <Text
+                  allowFontScaling
+                  maxFontSizeMultiplier={maxScale}
+                  style={styles.handoffTeamName}
+                >
+                  {teamName}
+                </Text>
+                <Text
+                  allowFontScaling
+                  maxFontSizeMultiplier={maxScale}
+                  style={styles.handoffInstruction}
+                >
+                  Leiam a dica em voz alta e escolham as letras juntos.
                 </Text>
               </View>
+            </View>
+
+            <View style={styles.bottomAction}>
+              <ExpressiveButton
+                label="Estou Pronto!"
+                variant="primaryJumbo"
+                icon="play"
+                onPress={actions.handleStartTurn}
+              />
+            </View>
+          </View>
+        )}
+
+        {state.phase === 'playing' && state.currentPuzzle && (
+          <View style={styles.phaseGrowSection}>
+            <View style={styles.arenaCard}>
               <ExpressiveTag
-                label={`Passa-Celular · Rodada ${state.currentRound} de ${state.totalRounds}`}
-                tone="action"
+                label={state.currentPuzzle.category}
+                tone="secondary"
               />
               <Text
                 allowFontScaling
                 maxFontSizeMultiplier={maxScale}
-                style={styles.handoffPrefix}
+                style={styles.hintLabel}
               >
-                Passe o celular para
+                {state.currentPuzzle.hint}
               </Text>
-              <Text
-                allowFontScaling
-                maxFontSizeMultiplier={maxScale}
-                style={styles.handoffTeamName}
+              <HangmanFigure
+                remainingAttempts={state.remainingAttempts}
+                maxAttempts={state.maxAttempts}
+              />
+              <View
+                style={styles.slotsRow}
+                accessibilityLabel={maskedWordAccessibilityLabel}
               >
-                {teamName}
-              </Text>
-              <Text
-                allowFontScaling
-                maxFontSizeMultiplier={maxScale}
-                style={styles.handoffInstruction}
-              >
-                Leiam a dica em voz alta e escolham as letras juntos.
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.bottomAction}>
-            <ExpressiveButton
-              label="Estou Pronto!"
-              variant="primaryJumbo"
-              icon="play"
-              onPress={actions.handleStartTurn}
-            />
-          </View>
-        </View>
-      )}
-
-      {state.phase === 'playing' && state.currentPuzzle && (
-        <View style={styles.phaseGrowSection}>
-          <View style={styles.arenaCard}>
-            <ExpressiveTag
-              label={state.currentPuzzle.category}
-              tone="secondary"
-            />
-            <Text
-              allowFontScaling
-              maxFontSizeMultiplier={maxScale}
-              style={styles.hintLabel}
-            >
-              {state.currentPuzzle.hint}
-            </Text>
-            <HangmanFigure
-              remainingAttempts={state.remainingAttempts}
-              maxAttempts={state.maxAttempts}
-            />
-            <View
-              style={styles.slotsRow}
-              accessibilityLabel={maskedWordAccessibilityLabel}
-            >
-              {wordGroups.map((group, groupIndex) => (
-                <View key={`word-${groupIndex}`} style={styles.wordGroup}>
-                  {group.map(({ letter, index }) => {
-                    if (letter.original === '-') {
+                {wordGroups.map((group, groupIndex) => (
+                  <View key={`word-${groupIndex}`} style={styles.wordGroup}>
+                    {group.map(({ letter, index }) => {
+                      if (letter.original === '-') {
+                        return (
+                          <View key={`slot-${index}`} style={styles.hyphenSlot}>
+                            <Text
+                              allowFontScaling
+                              maxFontSizeMultiplier={maxScale}
+                              style={styles.hyphenText}
+                            >
+                              -
+                            </Text>
+                          </View>
+                        );
+                      }
                       return (
-                        <View key={`slot-${index}`} style={styles.hyphenSlot}>
-                          <Text
-                            allowFontScaling
-                            maxFontSizeMultiplier={maxScale}
-                            style={styles.hyphenText}
-                          >
-                            -
-                          </Text>
-                        </View>
-                      );
-                    }
-                    return (
-                      <View key={`slot-${index}`} style={styles.slotWrapper}>
-                        <View
-                          style={[
-                            styles.letterSlot,
-                            isCompactWord ? styles.letterSlotCompact : null,
-                            letter.revealed ? styles.letterSlotRevealed : null,
-                          ]}
-                        >
-                          <Text
-                            allowFontScaling
-                            maxFontSizeMultiplier={maxScale}
+                        <View key={`slot-${index}`} style={styles.slotWrapper}>
+                          <View
                             style={[
-                              styles.slotText,
-                              isCompactWord ? styles.slotTextCompact : null,
+                              styles.letterSlot,
+                              isCompactWord ? styles.letterSlotCompact : null,
+                              letter.revealed ? styles.letterSlotRevealed : null,
                             ]}
                           >
-                            {letter.revealed ? letter.original : ' '}
-                          </Text>
+                            <Text
+                              allowFontScaling
+                              maxFontSizeMultiplier={maxScale}
+                              style={[
+                                styles.slotText,
+                                isCompactWord ? styles.slotTextCompact : null,
+                              ]}
+                            >
+                              {letter.revealed ? letter.original : ' '}
+                            </Text>
+                          </View>
+                          <View
+                            style={[
+                              styles.slotUnderline,
+                              letter.revealed
+                                ? styles.slotUnderlineRevealed
+                                : null,
+                            ]}
+                          />
                         </View>
-                        <View
-                          style={[
-                            styles.slotUnderline,
-                            letter.revealed
-                              ? styles.slotUnderlineRevealed
-                              : null,
-                          ]}
-                        />
-                      </View>
+                      );
+                    })}
+                  </View>
+                ))}
+              </View>
+            </View>
+
+            <View style={styles.keyboardContainer}>
+              {keyboardRows.map((row, rowIndex) => (
+                <View key={`row-${rowIndex}`} style={styles.keyboardRow}>
+                  {row.map((char) => {
+                    const norm = normalizeChar(char);
+                    const isGuessed = state.guessedLetters.some(
+                      (l) => normalizeChar(l) === norm
+                    );
+                    let keyStatus: 'available' | 'hit' | 'miss' = 'available';
+                    if (isGuessed) {
+                      const isHit = state.currentPuzzle?.word
+                        .split('')
+                        .some((c) => normalizeChar(c) === norm);
+                      keyStatus = isHit ? 'hit' : 'miss';
+                    }
+
+                    return (
+                      <LetterKey
+                        key={char}
+                        letter={char}
+                        status={keyStatus}
+                        onPress={(l) => {
+                          void actions.handleGuessLetter(l);
+                        }}
+                      />
                     );
                   })}
                 </View>
               ))}
             </View>
           </View>
+        )}
 
-          <View style={styles.keyboardContainer}>
-            {keyboardRows.map((row, rowIndex) => (
-              <View key={`row-${rowIndex}`} style={styles.keyboardRow}>
-                {row.map((char) => {
-                  const norm = normalizeChar(char);
-                  const isGuessed = state.guessedLetters.some(
-                    (l) => normalizeChar(l) === norm
-                  );
-                  let keyStatus: 'available' | 'hit' | 'miss' = 'available';
-                  if (isGuessed) {
-                    const isHit = state.currentPuzzle?.word
-                      .split('')
-                      .some((c) => normalizeChar(c) === norm);
-                    keyStatus = isHit ? 'hit' : 'miss';
-                  }
-
-                  return (
-                    <LetterKey
-                      key={char}
-                      letter={char}
-                      status={keyStatus}
-                      onPress={(l) => {
-                        void actions.handleGuessLetter(l);
-                      }}
+        {state.phase === 'word-result' && (
+          <View style={styles.phaseGrowSection}>
+            <View style={styles.contentSection}>
+              <View style={styles.resultHeroCard}>
+                {state.wordWon ? (
+                  <>
+                    <ExpressiveTag
+                      label="Palavra Descoberta!"
+                      icon="check"
+                      tone="success"
                     />
-                  );
-                })}
-              </View>
-            ))}
-          </View>
-        </View>
-      )}
-
-      {state.phase === 'word-result' && (
-        <View style={styles.phaseGrowSection}>
-          <View style={styles.contentSection}>
-            <View style={styles.resultHeroCard}>
-              {state.wordWon ? (
-                <>
-                  <ExpressiveTag
-                    label="Palavra Descoberta!"
-                    icon="check"
-                    tone="success"
-                  />
-                  <Text
-                    allowFontScaling
-                    maxFontSizeMultiplier={maxScale}
-                    style={styles.revealedWordText}
-                  >
-                    {state.currentPuzzle?.word ?? ''}
-                  </Text>
-                  <Text
-                    allowFontScaling
-                    maxFontSizeMultiplier={maxScale}
-                    style={styles.earnedPointsText}
-                  >
-                    {`+${state.earnedPoints} pts`}
-                  </Text>
-                  <Text
-                    allowFontScaling
-                    maxFontSizeMultiplier={maxScale}
-                    style={styles.resultBreakdownText}
-                  >
-                    {`30 base + ${state.bonusPoints} de bônus · ${remainingText} · ${state.currentPuzzle?.category ?? ''}`}
-                  </Text>
-                </>
-              ) : (
-                <>
-                  <ExpressiveTag
-                    label="Tentativas Esgotadas"
-                    icon="close"
-                    tone="error"
-                  />
-                  <HangmanFigure
-                    remainingAttempts={0}
-                    maxAttempts={state.maxAttempts}
-                  />
-                  <Text
-                    allowFontScaling
-                    maxFontSizeMultiplier={maxScale}
-                    style={styles.resultBreakdownText}
-                  >
-                    A palavra secreta era:
-                  </Text>
-                  <Text
-                    allowFontScaling
-                    maxFontSizeMultiplier={maxScale}
-                    style={styles.revealedWordText}
-                  >
-                    {state.currentPuzzle?.word ?? ''}
-                  </Text>
-                  <Text
-                    allowFontScaling
-                    maxFontSizeMultiplier={maxScale}
-                    style={styles.resultBreakdownText}
-                  >
-                    {`Sem pontos nesta rodada · ${state.currentPuzzle?.category ?? ''}`}
-                  </Text>
-                </>
-              )}
-            </View>
-
-            <View style={styles.surfaceCard}>
-              <Text
-                allowFontScaling
-                maxFontSizeMultiplier={maxScale}
-                style={styles.sectionTitle}
-              >
-                Placar Parcial
-              </Text>
-              <View style={styles.scoreList}>
-                {state.sortedTeams.map((team, index) => {
-                  const isLeader = leaderScore > 0 && team.score === leaderScore;
-                  return (
-                    <View
-                      key={team.id}
-                      style={[
-                        styles.scoreRow,
-                        isLeader ? styles.scoreRowLeader : null,
-                      ]}
+                    <Text
+                      allowFontScaling
+                      maxFontSizeMultiplier={maxScale}
+                      style={styles.revealedWordText}
                     >
-                      <View style={styles.scoreRowLeft}>
-                        <Text
-                          allowFontScaling
-                          maxFontSizeMultiplier={maxScale}
-                          style={[
-                            styles.scorePosition,
-                            isLeader ? styles.scorePositionLeader : null,
-                          ]}
-                        >
-                          {`${index + 1}º`}
-                        </Text>
-                        <Text
-                          allowFontScaling
-                          maxFontSizeMultiplier={maxScale}
-                          numberOfLines={1}
-                          style={styles.scoreTeamName}
-                        >
-                          {team.name}
-                        </Text>
+                      {state.currentPuzzle?.word ?? ''}
+                    </Text>
+                    <Text
+                      allowFontScaling
+                      maxFontSizeMultiplier={maxScale}
+                      style={styles.earnedPointsText}
+                    >
+                      {`+${state.earnedPoints} pts`}
+                    </Text>
+                    <Text
+                      allowFontScaling
+                      maxFontSizeMultiplier={maxScale}
+                      style={styles.resultBreakdownText}
+                    >
+                      {`30 base + ${state.bonusPoints} de bônus · ${remainingText} · ${state.currentPuzzle?.category ?? ''}`}
+                    </Text>
+                  </>
+                ) : (
+                  <>
+                    <ExpressiveTag
+                      label="Tentativas Esgotadas"
+                      icon="close"
+                      tone="error"
+                    />
+                    <HangmanFigure
+                      remainingAttempts={0}
+                      maxAttempts={state.maxAttempts}
+                    />
+                    <Text
+                      allowFontScaling
+                      maxFontSizeMultiplier={maxScale}
+                      style={styles.resultBreakdownText}
+                    >
+                      A palavra secreta era:
+                    </Text>
+                    <Text
+                      allowFontScaling
+                      maxFontSizeMultiplier={maxScale}
+                      style={styles.revealedWordText}
+                    >
+                      {state.currentPuzzle?.word ?? ''}
+                    </Text>
+                    <Text
+                      allowFontScaling
+                      maxFontSizeMultiplier={maxScale}
+                      style={styles.resultBreakdownText}
+                    >
+                      {`Sem pontos nesta rodada · ${state.currentPuzzle?.category ?? ''}`}
+                    </Text>
+                  </>
+                )}
+              </View>
+
+              <View style={styles.surfaceCard}>
+                <Text
+                  allowFontScaling
+                  maxFontSizeMultiplier={maxScale}
+                  style={styles.sectionTitle}
+                >
+                  Placar Parcial
+                </Text>
+                <View style={styles.scoreList}>
+                  {state.sortedTeams.map((team, index) => {
+                    const isLeader = leaderScore > 0 && team.score === leaderScore;
+                    return (
+                      <View
+                        key={team.id}
+                        style={[
+                          styles.scoreRow,
+                          isLeader ? styles.scoreRowLeader : null,
+                        ]}
+                      >
+                        <View style={styles.scoreRowLeft}>
+                          <Text
+                            allowFontScaling
+                            maxFontSizeMultiplier={maxScale}
+                            style={[
+                              styles.scorePosition,
+                              isLeader ? styles.scorePositionLeader : null,
+                            ]}
+                          >
+                            {`${index + 1}º`}
+                          </Text>
+                          <Text
+                            allowFontScaling
+                            maxFontSizeMultiplier={maxScale}
+                            numberOfLines={1}
+                            style={styles.scoreTeamName}
+                          >
+                            {team.name}
+                          </Text>
+                        </View>
+                        <View style={styles.scoreRowRight}>
+                          {isLeader && (
+                            <ExpressiveTag label="Líder" tone="highlight" />
+                          )}
+                          <Text
+                            allowFontScaling
+                            maxFontSizeMultiplier={maxScale}
+                            style={styles.scorePoints}
+                          >
+                            {`${team.score} pts`}
+                          </Text>
+                        </View>
                       </View>
-                      <View style={styles.scoreRowRight}>
-                        {isLeader && (
-                          <ExpressiveTag label="Líder" tone="highlight" />
-                        )}
-                        <Text
-                          allowFontScaling
-                          maxFontSizeMultiplier={maxScale}
-                          style={styles.scorePoints}
-                        >
-                          {`${team.score} pts`}
-                        </Text>
-                      </View>
-                    </View>
-                  );
-                })}
+                    );
+                  })}
+                </View>
               </View>
             </View>
-          </View>
 
-          <View style={styles.bottomAction}>
-            <ExpressiveButton
-              label={nextWordLabel}
-              variant="primaryJumbo"
-              icon="play"
-              onPress={actions.handleNextWord}
-            />
+            <View style={styles.bottomAction}>
+              <ExpressiveButton
+                label={nextWordLabel}
+                variant="primaryJumbo"
+                icon="play"
+                onPress={actions.handleNextWord}
+              />
+            </View>
           </View>
-        </View>
-      )}
+        )}
 
-      {state.phase === 'finished' && (
-        <View style={styles.contentSection}>
-          <GameCard
-            title="Fim da Partida da Forca!"
-            description="Todas as rodadas do Jogo da Forca foram concluídas pelas equipes participantes."
-            playersTag="Partida Concluída"
-            playersTagTone="success"
-            icon="trophy"
-          />
-          <View style={styles.bottomAction}>
-            <ExpressiveButton
-              label="Ir para o Placar Final"
-              variant="successJumbo"
+        {state.phase === 'finished' && (
+          <View style={styles.contentSection}>
+            <GameCard
+              title="Fim da Partida da Forca!"
+              description="Todas as rodadas do Jogo da Forca foram concluídas pelas equipes participantes."
+              playersTag="Partida Concluída"
+              playersTagTone="success"
               icon="trophy"
-              onPress={actions.handleGoToScoreboard}
             />
+            <View style={styles.bottomAction}>
+              <ExpressiveButton
+                label="Ir para o Placar Final"
+                variant="successJumbo"
+                icon="trophy"
+                onPress={actions.handleGoToScoreboard}
+              />
+            </View>
           </View>
-        </View>
-      )}
-    </ScrollView>
+        )}
+      </ScrollView>
+    </FadeThroughView>
   );
 };
 

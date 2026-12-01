@@ -1,9 +1,9 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 
-// Transições do layout raiz (issue #100): Início, Equipes e Placar ficam no
-// mesmo nível da barra inferior. A pilha não anima (sem slide nem fade) e o
-// conteúdo entra com o "fade through" do FadeThroughView.
+// Transições do layout raiz (issue #100, spec 040): a pilha não anima em
+// nenhuma rota (sem slide nem fade) e cada tela entra com o "fade through"
+// do FadeThroughView.
 
 type ScreenProps = { name: string; options?: { animation?: string } };
 type StackProps = {
@@ -56,7 +56,7 @@ const { Stack } = require('expo-router') as {
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const layoutModule = require('@/app/_layout') as typeof import('@/app/_layout');
 
-describe('RootLayout — transições da barra inferior (#100)', () => {
+describe('RootLayout — transição padronizada entre todas as telas (spec 040)', () => {
   const renderLayout = () => {
     let tree!: renderer.ReactTestRenderer;
     act(() => {
@@ -65,32 +65,14 @@ describe('RootLayout — transições da barra inferior (#100)', () => {
     return tree;
   };
 
-  it('registra Início, Equipes e Placar sem animação de pilha', () => {
+  it('desliga a animação de pilha em todas as rotas', () => {
     const tree = renderLayout();
-
-    const screens = tree.root
-      .findAllByType(Stack.Screen)
-      .map((screen) => screen.props as ScreenProps);
-
-    expect(screens.map((screen) => screen.name)).toEqual([
-      'index',
-      'teams',
-      'scoreboard',
-    ]);
-    for (const screen of screens) {
-      expect(screen.options?.animation).toBe('none');
-    }
+    const stack = tree.root.findByType(Stack);
+    expect(stack.props.screenOptions?.animation).toBe('none');
   });
 
-  it('mantém a transição padrão para as telas de jogo', () => {
+  it('não sobrescreve a animação rota a rota', () => {
     const tree = renderLayout();
-
-    const stack = tree.root.findByType(Stack);
-    expect(stack.props.screenOptions?.animation).toBeUndefined();
-    const names = tree.root
-      .findAllByType(Stack.Screen)
-      .map((screen) => (screen.props as ScreenProps).name);
-    expect(names).not.toContain('mimica');
-    expect(layoutModule.BOTTOM_NAV_ROUTES).toEqual(['index', 'teams', 'scoreboard']);
+    expect(tree.root.findAllByType(Stack.Screen)).toHaveLength(0);
   });
 });

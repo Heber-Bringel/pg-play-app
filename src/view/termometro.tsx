@@ -12,6 +12,7 @@ import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTextField } from '@/view/components/expressiveTextField';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
 import { GameCard } from '@/view/components/gameCard';
+import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { useTheme, type AppTokens } from '@/view/theme';
 import { useTermometroViewModel } from '@/viewmodel/useTermometroViewModel';
 
@@ -39,37 +40,44 @@ export const TermometroScreen = () => {
 
   if (state.loading) {
     return (
-      <View
-        style={styles.screen}
-        accessibilityRole="progressbar"
-        accessibilityLabel="Carregando Termômetro de Pedidos"
-      >
-        <Text allowFontScaling style={styles.titleText}>
-          Preparando o Termômetro de Pedidos...
-        </Text>
-      </View>
+      <FadeThroughView
+        ready={false}
+        fallback={
+          <View
+            style={styles.screen}
+            accessibilityRole="progressbar"
+            accessibilityLabel="Carregando Termômetro de Pedidos"
+          >
+            <Text allowFontScaling style={styles.titleText}>
+              Preparando o Termômetro de Pedidos...
+            </Text>
+          </View>
+        }
+      />
     );
   }
 
   if (state.error) {
     return (
-      <View style={styles.screen} accessibilityLiveRegion="assertive">
-        <GameCard
-          title="Atenção"
-          description={state.error}
-          playersTag="Aviso"
-          playersTagTone="error"
-          icon="alert-circle"
-        />
-        <ExpressiveButton
-          label="Tentar Novamente"
-          variant="primary"
-          icon="refresh"
-          onPress={() => {
-            void actions.handleRetry();
-          }}
-        />
-      </View>
+      <FadeThroughView>
+        <View style={styles.screen} accessibilityLiveRegion="assertive">
+          <GameCard
+            title="Atenção"
+            description={state.error}
+            playersTag="Aviso"
+            playersTagTone="error"
+            icon="alert-circle"
+          />
+          <ExpressiveButton
+            label="Tentar Novamente"
+            variant="primary"
+            icon="refresh"
+            onPress={() => {
+              void actions.handleRetry();
+            }}
+          />
+        </View>
+      </FadeThroughView>
     );
   }
 
@@ -97,350 +105,352 @@ export const TermometroScreen = () => {
   }`;
 
   return (
-    <ScrollView
-      style={styles.scroll}
-      contentContainerStyle={styles.screen}
-      keyboardShouldPersistTaps="handled"
-    >
-      {state.stage !== 'closed' && (
-        <View style={styles.topBar}>
-          <ExpressiveButton
-            label="Sair"
-            variant="outlined"
-            icon="arrow-left"
-            onPress={actions.handleRequestExit}
-          />
-          <ExpressiveTag label="1 Celular · Encerramento" tone="neutral" />
-        </View>
-      )}
+    <FadeThroughView>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.screen}
+        keyboardShouldPersistTaps="handled"
+      >
+        {state.stage !== 'closed' && (
+          <View style={styles.topBar}>
+            <ExpressiveButton
+              label="Sair"
+              variant="outlined"
+              icon="arrow-left"
+              onPress={actions.handleRequestExit}
+            />
+            <ExpressiveTag label="1 Celular · Encerramento" tone="neutral" />
+          </View>
+        )}
 
-      <ConfirmModal
-        visible={state.confirmingExit}
-        title="Deseja encerrar o Termômetro de Pedidos?"
-        description="A lista temporária de participantes será descartada ao sair."
-        cancelLabel="Voltar à Roda"
-        confirmLabel="Sair e Descartar"
-        onCancel={actions.handleCancelExit}
-        onConfirm={() => {
-          void actions.handleConfirmExit();
-        }}
-      />
+        <ConfirmModal
+          visible={state.confirmingExit}
+          title="Deseja encerrar o Termômetro de Pedidos?"
+          description="A lista temporária de participantes será descartada ao sair."
+          cancelLabel="Voltar à Roda"
+          confirmLabel="Sair e Descartar"
+          onCancel={actions.handleCancelExit}
+          onConfirm={() => {
+            void actions.handleConfirmExit();
+          }}
+        />
 
-      <ConfirmModal
-        visible={state.confirmingEndWithoutPrayer}
-        title="Encerrar sem o Momento de Oração?"
-        description="Você pode abrir o Momento de Oração antes de concluir o encontro."
-        cancelLabel="Voltar ao Resumo"
-        confirmLabel="Encerrar Mesmo Assim"
-        confirmIcon="check-circle"
-        icon="hands-pray"
-        onCancel={actions.handleCancelEndWithoutPrayer}
-        onConfirm={() => {
-          void actions.handleEndEncounter();
-        }}
-      />
+        <ConfirmModal
+          visible={state.confirmingEndWithoutPrayer}
+          title="Encerrar sem o Momento de Oração?"
+          description="Você pode abrir o Momento de Oração antes de concluir o encontro."
+          cancelLabel="Voltar ao Resumo"
+          confirmLabel="Encerrar Mesmo Assim"
+          confirmIcon="check-circle"
+          icon="hands-pray"
+          onCancel={actions.handleCancelEndWithoutPrayer}
+          onConfirm={() => {
+            void actions.handleEndEncounter();
+          }}
+        />
 
-      {state.stage === 'setup' && (
-        <View style={styles.sectionStack}>
-          <GameCard
-            title="Momento de Pedidos"
-            description={`Cada um tem até ${state.durationMinutes} minuto${
-              state.durationMinutes > 1 ? 's' : ''
-            } para compartilhar. Sem pontuação, sem registro e sem pressa.`}
-            playersTag={`Até ${state.durationMinutes} min por pessoa`}
-            icon="hand-heart"
-          />
+        {state.stage === 'setup' && (
+          <View style={styles.sectionStack}>
+            <GameCard
+              title="Momento de Pedidos"
+              description={`Cada um tem até ${state.durationMinutes} minuto${
+                state.durationMinutes > 1 ? 's' : ''
+              } para compartilhar. Sem pontuação, sem registro e sem pressa.`}
+              playersTag={`Até ${state.durationMinutes} min por pessoa`}
+              icon="hand-heart"
+            />
 
-          <View style={styles.configCard}>
-            <Text allowFontScaling style={styles.sectionTitle}>
-              Quem participa
-            </Text>
-            <View style={styles.chipsWrap}>
-              {PARTICIPANT_MODES.map((opt) => {
-                const selected = state.participantMode === opt.value;
-                return (
-                  <ExpressiveChip
-                    key={opt.value}
-                    label={opt.label}
-                    selected={selected}
-                    icon={selected ? 'check' : undefined}
-                    accessibilityLabel={opt.label}
-                    onPress={() => {
-                      void actions.handleSelectParticipantMode(opt.value);
+            <View style={styles.configCard}>
+              <Text allowFontScaling style={styles.sectionTitle}>
+                Quem participa
+              </Text>
+              <View style={styles.chipsWrap}>
+                {PARTICIPANT_MODES.map((opt) => {
+                  const selected = state.participantMode === opt.value;
+                  return (
+                    <ExpressiveChip
+                      key={opt.value}
+                      label={opt.label}
+                      selected={selected}
+                      icon={selected ? 'check' : undefined}
+                      accessibilityLabel={opt.label}
+                      onPress={() => {
+                        void actions.handleSelectParticipantMode(opt.value);
+                      }}
+                    />
+                  );
+                })}
+              </View>
+
+              {state.participantMode === 'custom' && (
+                <View style={styles.customNamesBlock}>
+                  <ExpressiveTextField
+                    label="Nome do participante"
+                    placeholder="Ex.: Ana, Lucas..."
+                    value={participantInput}
+                    maxLength={24}
+                    errorText={state.fieldError ?? undefined}
+                    onChangeText={handleChangeNameInput}
+                    onSubmitEditing={() => {
+                      void handleAddName();
                     }}
                   />
-                );
-              })}
-            </View>
+                  <ExpressiveButton
+                    label="Adicionar Participante"
+                    variant="tonal"
+                    icon="account-plus"
+                    onPress={() => {
+                      void handleAddName();
+                    }}
+                  />
 
-            {state.participantMode === 'custom' && (
-              <View style={styles.customNamesBlock}>
-                <ExpressiveTextField
-                  label="Nome do participante"
-                  placeholder="Ex.: Ana, Lucas..."
-                  value={participantInput}
-                  maxLength={24}
-                  errorText={state.fieldError ?? undefined}
-                  onChangeText={handleChangeNameInput}
-                  onSubmitEditing={() => {
-                    void handleAddName();
-                  }}
-                />
-                <ExpressiveButton
-                  label="Adicionar Participante"
-                  variant="tonal"
-                  icon="account-plus"
-                  onPress={() => {
-                    void handleAddName();
-                  }}
-                />
-
-                <View style={styles.participantsPreview}>
-                  <Text allowFontScaling style={styles.captionText}>
-                    {`Participantes na roda (${state.participants.length}):`}
-                  </Text>
-                  {state.participants.length === 0 ? (
+                  <View style={styles.participantsPreview}>
                     <Text allowFontScaling style={styles.captionText}>
-                      Nenhum participante na lista ainda.
+                      {`Participantes na roda (${state.participants.length}):`}
                     </Text>
-                  ) : (
-                    <View style={styles.chipsWrap}>
-                      {state.participants.map((name) => (
+                    {state.participants.length === 0 ? (
+                      <Text allowFontScaling style={styles.captionText}>
+                        Nenhum participante na lista ainda.
+                      </Text>
+                    ) : (
+                      <View style={styles.chipsWrap}>
+                        {state.participants.map((name) => (
+                          <ExpressiveChip
+                            key={name}
+                            label={name}
+                            icon="close"
+                            accessibilityLabel={`Remover ${name}`}
+                            onPress={() => {
+                              void actions.handleRemoveCustomParticipant(name);
+                            }}
+                          />
+                        ))}
+                      </View>
+                    )}
+                  </View>
+                </View>
+              )}
+
+              <Text allowFontScaling style={styles.sectionTitle}>
+                Tempo de fala por pessoa
+              </Text>
+              <View style={styles.chipsWrap}>
+                {DURATION_OPTIONS.map((opt) => {
+                  const selected = state.durationMinutes === opt.value;
+                  return (
+                    <ExpressiveChip
+                      key={opt.value}
+                      label={opt.label}
+                      selected={selected}
+                      icon={selected ? 'check' : undefined}
+                      accessibilityLabel={`Tempo ${opt.label}`}
+                      onPress={() => {
+                        void actions.handleSelectDuration(opt.value);
+                      }}
+                    />
+                  );
+                })}
+              </View>
+
+              {state.participantMode !== 'free' && (
+                <>
+                  <Text allowFontScaling style={styles.sectionTitle}>
+                    Ordem da roda
+                  </Text>
+                  <View style={styles.chipsWrap}>
+                    {ORDER_OPTIONS.map((opt) => {
+                      const selected = state.orderMode === opt.value;
+                      return (
                         <ExpressiveChip
-                          key={name}
-                          label={name}
-                          icon="close"
-                          accessibilityLabel={`Remover ${name}`}
+                          key={opt.value}
+                          label={opt.label}
+                          selected={selected}
+                          icon={selected ? 'check' : undefined}
+                          accessibilityLabel={`Ordem ${opt.label}`}
                           onPress={() => {
-                            void actions.handleRemoveCustomParticipant(name);
+                            void actions.handleSelectOrderMode(opt.value);
                           }}
                         />
-                      ))}
-                    </View>
-                  )}
-                </View>
+                      );
+                    })}
+                  </View>
+                </>
+              )}
+            </View>
+
+            {state.setupError && (
+              <View style={styles.warningBanner} accessibilityLiveRegion="assertive">
+                <Text allowFontScaling style={styles.warningText}>
+                  {state.setupError}
+                </Text>
               </View>
             )}
 
-            <Text allowFontScaling style={styles.sectionTitle}>
-              Tempo de fala por pessoa
-            </Text>
-            <View style={styles.chipsWrap}>
-              {DURATION_OPTIONS.map((opt) => {
-                const selected = state.durationMinutes === opt.value;
-                return (
-                  <ExpressiveChip
-                    key={opt.value}
-                    label={opt.label}
-                    selected={selected}
-                    icon={selected ? 'check' : undefined}
-                    accessibilityLabel={`Tempo ${opt.label}`}
-                    onPress={() => {
-                      void actions.handleSelectDuration(opt.value);
-                    }}
-                  />
-                );
-              })}
-            </View>
-
-            {state.participantMode !== 'free' && (
-              <>
-                <Text allowFontScaling style={styles.sectionTitle}>
-                  Ordem da roda
-                </Text>
-                <View style={styles.chipsWrap}>
-                  {ORDER_OPTIONS.map((opt) => {
-                    const selected = state.orderMode === opt.value;
-                    return (
-                      <ExpressiveChip
-                        key={opt.value}
-                        label={opt.label}
-                        selected={selected}
-                        icon={selected ? 'check' : undefined}
-                        accessibilityLabel={`Ordem ${opt.label}`}
-                        onPress={() => {
-                          void actions.handleSelectOrderMode(opt.value);
-                        }}
-                      />
-                    );
-                  })}
-                </View>
-              </>
-            )}
-          </View>
-
-          {state.setupError && (
-            <View style={styles.warningBanner} accessibilityLiveRegion="assertive">
-              <Text allowFontScaling style={styles.warningText}>
-                {state.setupError}
-              </Text>
-            </View>
-          )}
-
-          <ExpressiveButton
-            label="Começar"
-            variant="primaryJumbo"
-            icon="play"
-            onPress={() => {
-              void actions.handleStartMoment();
-            }}
-          />
-        </View>
-      )}
-
-      {state.stage === 'turn' && (
-        <View style={styles.sectionStack}>
-          <GameCard
-            title={
-              state.participantMode === 'free'
-                ? 'Próxima pessoa'
-                : `Vez de ${state.currentSpeakerLabel}`
-            }
-            description={
-              state.hasStartedSpeaking
-                ? state.secondsRemaining === 0
-                  ? 'Tempo concluído. Conclua seu pensamento com tranquilidade e toque em Próximo.'
-                  : 'Compartilhe seu pedido de oração com o grupo.'
-                : 'Toque em "Começar a falar" quando estiver pronto para iniciar o termômetro.'
-            }
-            playersTag={
-              state.participantMode === 'free'
-                ? `Pessoa ${state.currentIndex + 1}`
-                : `${state.currentIndex + 1} de ${state.participants.length}`
-            }
-            icon="account-heart"
-          />
-
-          <ExpressiveTimer
-            variant="thermometer"
-            totalSeconds={state.durationSeconds}
-            secondsRemaining={state.secondsRemaining}
-            paused={state.isPaused}
-            onTogglePause={
-              state.hasStartedSpeaking && state.secondsRemaining > 0
-                ? () => {
-                    void actions.handleTogglePause();
-                  }
-                : undefined
-            }
-          />
-
-          <View style={styles.actionGroup}>
-            {!state.hasStartedSpeaking ? (
-              <>
-                <ExpressiveButton
-                  label="Começar a falar"
-                  variant="primaryJumbo"
-                  icon="microphone-message"
-                  onPress={() => {
-                    void actions.handleStartSpeaking();
-                  }}
-                />
-                {state.participantMode !== 'free' && (
-                  <ExpressiveButton
-                    label="Pular minha vez"
-                    variant="outlined"
-                    icon="skip-next"
-                    onPress={() => {
-                      void actions.handleSkipSpeaker();
-                    }}
-                  />
-                )}
-              </>
-            ) : (
-              <ExpressiveButton
-                label="Próximo"
-                variant="primaryJumbo"
-                icon="arrow-right"
-                onPress={() => {
-                  void actions.handleNextSpeaker();
-                }}
-              />
-            )}
-
-            {state.participantMode === 'free' && (
-              <ExpressiveButton
-                label="Encerrar roda"
-                variant="text"
-                icon="check-all"
-                onPress={() => {
-                  void actions.handleFinishFreeMode();
-                }}
-              />
-            )}
-          </View>
-        </View>
-      )}
-
-      {state.stage === 'summary' && (
-        <View style={styles.sectionStack} accessibilityLiveRegion="polite">
-          <GameCard
-            title={state.summaryTitle}
-            description={summaryDescription}
-            playersTag={summaryTag}
-            icon="heart-multiple"
-          />
-
-          <View style={styles.actionGroup}>
             <ExpressiveButton
-              label="Momento de Oração"
+              label="Começar"
               variant="primaryJumbo"
-              icon="hands-pray"
+              icon="play"
               onPress={() => {
-                void actions.handleOpenPrayerMoment();
+                void actions.handleStartMoment();
               }}
             />
+          </View>
+        )}
+
+        {state.stage === 'turn' && (
+          <View style={styles.sectionStack}>
+            <GameCard
+              title={
+                state.participantMode === 'free'
+                  ? 'Próxima pessoa'
+                  : `Vez de ${state.currentSpeakerLabel}`
+              }
+              description={
+                state.hasStartedSpeaking
+                  ? state.secondsRemaining === 0
+                    ? 'Tempo concluído. Conclua seu pensamento com tranquilidade e toque em Próximo.'
+                    : 'Compartilhe seu pedido de oração com o grupo.'
+                  : 'Toque em "Começar a falar" quando estiver pronto para iniciar o termômetro.'
+              }
+              playersTag={
+                state.participantMode === 'free'
+                  ? `Pessoa ${state.currentIndex + 1}`
+                  : `${state.currentIndex + 1} de ${state.participants.length}`
+              }
+              icon="account-heart"
+            />
+
+            <ExpressiveTimer
+              variant="thermometer"
+              totalSeconds={state.durationSeconds}
+              secondsRemaining={state.secondsRemaining}
+              paused={state.isPaused}
+              onTogglePause={
+                state.hasStartedSpeaking && state.secondsRemaining > 0
+                  ? () => {
+                      void actions.handleTogglePause();
+                    }
+                  : undefined
+              }
+            />
+
+            <View style={styles.actionGroup}>
+              {!state.hasStartedSpeaking ? (
+                <>
+                  <ExpressiveButton
+                    label="Começar a falar"
+                    variant="primaryJumbo"
+                    icon="microphone-message"
+                    onPress={() => {
+                      void actions.handleStartSpeaking();
+                    }}
+                  />
+                  {state.participantMode !== 'free' && (
+                    <ExpressiveButton
+                      label="Pular minha vez"
+                      variant="outlined"
+                      icon="skip-next"
+                      onPress={() => {
+                        void actions.handleSkipSpeaker();
+                      }}
+                    />
+                  )}
+                </>
+              ) : (
+                <ExpressiveButton
+                  label="Próximo"
+                  variant="primaryJumbo"
+                  icon="arrow-right"
+                  onPress={() => {
+                    void actions.handleNextSpeaker();
+                  }}
+                />
+              )}
+
+              {state.participantMode === 'free' && (
+                <ExpressiveButton
+                  label="Encerrar roda"
+                  variant="text"
+                  icon="check-all"
+                  onPress={() => {
+                    void actions.handleFinishFreeMode();
+                  }}
+                />
+              )}
+            </View>
+          </View>
+        )}
+
+        {state.stage === 'summary' && (
+          <View style={styles.sectionStack} accessibilityLiveRegion="polite">
+            <GameCard
+              title={state.summaryTitle}
+              description={summaryDescription}
+              playersTag={summaryTag}
+              icon="heart-multiple"
+            />
+
+            <View style={styles.actionGroup}>
+              <ExpressiveButton
+                label="Momento de Oração"
+                variant="primaryJumbo"
+                icon="hands-pray"
+                onPress={() => {
+                  void actions.handleOpenPrayerMoment();
+                }}
+              />
+              <ExpressiveButton
+                label="Encerrar Encontro"
+                variant="outlined"
+                icon="check-circle"
+                onPress={actions.handleRequestEndFromSummary}
+              />
+            </View>
+          </View>
+        )}
+
+        {state.stage === 'prayer' && (
+          <View style={styles.sectionStack} accessibilityLiveRegion="polite">
+            <GameCard
+              title="Momento de Oração"
+              description="Reúnam o grupo em oração pelos pedidos compartilhados hoje. Não há cronômetro nesta etapa."
+              playersTag="Sem tempo · Comunhão"
+              icon="hands-pray"
+            />
+
             <ExpressiveButton
               label="Encerrar Encontro"
-              variant="outlined"
+              variant="primaryJumbo"
               icon="check-circle"
-              onPress={actions.handleRequestEndFromSummary}
+              onPress={() => {
+                void actions.handleEndEncounter();
+              }}
             />
           </View>
-        </View>
-      )}
+        )}
 
-      {state.stage === 'prayer' && (
-        <View style={styles.sectionStack} accessibilityLiveRegion="polite">
-          <GameCard
-            title="Momento de Oração"
-            description="Reúnam o grupo em oração pelos pedidos compartilhados hoje. Não há cronômetro nesta etapa."
-            playersTag="Sem tempo · Comunhão"
-            icon="hands-pray"
-          />
+        {state.stage === 'closed' && (
+          <View style={styles.sectionStack} accessibilityLiveRegion="polite">
+            <GameCard
+              title="Encontro encerrado"
+              description="Obrigado por compartilhar este momento com o grupo. Até o próximo encontro! Nenhum nome ou pedido foi salvo."
+              playersTag="Privacidade garantida"
+              playersTagTone="success"
+              icon="heart"
+            />
 
-          <ExpressiveButton
-            label="Encerrar Encontro"
-            variant="primaryJumbo"
-            icon="check-circle"
-            onPress={() => {
-              void actions.handleEndEncounter();
-            }}
-          />
-        </View>
-      )}
-
-      {state.stage === 'closed' && (
-        <View style={styles.sectionStack} accessibilityLiveRegion="polite">
-          <GameCard
-            title="Encontro encerrado"
-            description="Obrigado por compartilhar este momento com o grupo. Até o próximo encontro! Nenhum nome ou pedido foi salvo."
-            playersTag="Privacidade garantida"
-            playersTagTone="success"
-            icon="heart"
-          />
-
-          <ExpressiveButton
-            label="Voltar ao Hub"
-            variant="primaryJumbo"
-            icon="home"
-            onPress={() => {
-              void actions.handleBackToHub();
-            }}
-          />
-        </View>
-      )}
-    </ScrollView>
+            <ExpressiveButton
+              label="Voltar ao Hub"
+              variant="primaryJumbo"
+              icon="home"
+              onPress={() => {
+                void actions.handleBackToHub();
+              }}
+            />
+          </View>
+        )}
+      </ScrollView>
+    </FadeThroughView>
   );
 };
 

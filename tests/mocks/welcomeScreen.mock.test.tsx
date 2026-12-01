@@ -1,5 +1,6 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { tokens } from '@/view/theme';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import WelcomeRoute from '@/app/welcome';
 import WelcomeScreen from '@/view/welcome';
 import * as welcomeVmModule from '@/viewmodel/useWelcomeViewModel';
@@ -49,13 +50,19 @@ describe('WelcomeScreen — Testes de Tela com Mocks de ViewModel (Issue #80)', 
   });
 
   it('renderiza estado de carregamento (loading)', async () => {
+    jest.useFakeTimers();
     const actions = createMockActions();
     jest
       .spyOn(welcomeVmModule, 'useWelcomeViewModel')
       .mockReturnValue([{ ...baseState, loading: true }, actions]);
 
     await render(<WelcomeScreen />);
+    // O texto de carregamento só aparece após motion.duration.medium (#114, spec 040).
+    await act(async () => {
+      jest.advanceTimersByTime(tokens.semantic.motion.duration.medium);
+    });
     expect(screen.getByText('Preparando o Painel do Encontro...')).toBeTruthy();
+    jest.useRealTimers();
   });
 
   it('renderiza estado de erro e aciona Tentar Novamente', async () => {
@@ -111,7 +118,19 @@ describe('WelcomeScreen — Testes de Tela com Mocks de ViewModel (Issue #80)', 
         actions,
       ]);
 
-    await render(<WelcomeScreen />);
+    const { rerender } = await render(<WelcomeScreen />);
+
+    // Durante o splash o conteúdo espera; o fade through só roda depois (spec 040).
+    expect(
+      screen.getByLabelText('Abrindo PG PLAY, Minigames para Pequenos Grupos')
+    ).toBeTruthy();
+    expect(screen.getByTestId('fade-through-view-pending')).toBeTruthy();
+    expect(screen.queryByText('Pódio do Encontro')).toBeNull();
+
+    jest
+      .spyOn(welcomeVmModule, 'useWelcomeViewModel')
+      .mockReturnValue([{ ...baseState, confirmingReset: true }, actions]);
+    await rerender(<WelcomeScreen />);
 
     expect(screen.queryByText('3 equipes · 140 pts')).toBeNull();
     expect(screen.queryByLabelText('Ir para Início')).toBeNull();
@@ -119,9 +138,6 @@ describe('WelcomeScreen — Testes de Tela com Mocks de ViewModel (Issue #80)', 
     expect(screen.getByText('Pódio do Encontro')).toBeTruthy();
     expect(screen.getByText('Leões de Judá')).toBeTruthy();
     expect(screen.getByText('Zerar o placar do PG?')).toBeTruthy();
-    expect(
-      screen.getByLabelText('Abrindo PG PLAY, Minigames para Pequenos Grupos')
-    ).toBeTruthy();
 
     await fireEvent.press(screen.getByLabelText('Iniciar Jogos'));
     await fireEvent.press(screen.getByLabelText('Sala Multiplayer (PIN)'));

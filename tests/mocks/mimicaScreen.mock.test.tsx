@@ -71,6 +71,7 @@ describe('MimicaScreen — Testes de Tela com Mocks de ViewModel (UC03)', () => 
   });
 
   it('deve renderizar o estado de carregamento (loading)', () => {
+    jest.useFakeTimers();
     const actions = createMockActions();
     jest
       .spyOn(mimicaVmModule, 'useMimicaViewModel')
@@ -80,11 +81,16 @@ describe('MimicaScreen — Testes de Tela com Mocks de ViewModel (UC03)', () => 
     act(() => {
       tree = renderer.create(<MimicaScreen />);
     });
+    // O texto de carregamento só aparece após motion.duration.medium (#114, spec 040).
+    act(() => {
+      jest.advanceTimersByTime(tokens.semantic.motion.duration.medium);
+    });
 
     const texts = tree.root.findAllByType('Text' as any);
     expect(
       texts.some((t) => t.props.children === 'Preparando a Arena de Mímica...')
     ).toBe(true);
+    jest.useRealTimers();
   });
 
   it('deve renderizar o estado de erro semântico e permitir tentar novamente', () => {

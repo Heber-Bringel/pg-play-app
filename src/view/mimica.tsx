@@ -9,6 +9,7 @@ import { FeedbackBurst } from '@/view/components/feedbackBurst';
 import { GameCard } from '@/view/components/gameCard';
 import { TurnCountdownOverlay } from '@/view/components/turnCountdownOverlay';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
+import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { useTheme, type AppTokens } from '@/view/theme';
 import {
   ALL_MIMICA_CATEGORIES,
@@ -57,62 +58,71 @@ export const MimicaScreen = () => {
 
   if (state.loading) {
     return (
-      <View
-        style={styles.screen}
-        accessibilityRole="progressbar"
-        accessibilityLabel="Carregando Arena de Mímica Expressiva"
-      >
-        <Text allowFontScaling style={styles.titleText}>
-          Preparando a Arena de Mímica...
-        </Text>
-      </View>
+      <FadeThroughView
+        ready={false}
+        fallback={
+          <View
+            style={styles.screen}
+            accessibilityRole="progressbar"
+            accessibilityLabel="Carregando Arena de Mímica Expressiva"
+          >
+            <Text allowFontScaling style={styles.titleText}>
+              Preparando a Arena de Mímica...
+            </Text>
+          </View>
+        }
+      />
     );
   }
 
   if (state.error) {
     return (
-      <View style={styles.screen} accessibilityLiveRegion="assertive">
-        <GameCard
-          title="Atenção na Arena"
-          description={state.error}
-          playersTag="Erro"
-          playersTagTone="error"
-          icon="alert-circle"
-        />
-        <ExpressiveButton
-          label="Tentar Novamente"
-          variant="primary"
-          icon="play"
-          onPress={() => {
-            void actions.handleRetry();
-          }}
-        />
-      </View>
+      <FadeThroughView>
+        <View style={styles.screen} accessibilityLiveRegion="assertive">
+          <GameCard
+            title="Atenção na Arena"
+            description={state.error}
+            playersTag="Erro"
+            playersTagTone="error"
+            icon="alert-circle"
+          />
+          <ExpressiveButton
+            label="Tentar Novamente"
+            variant="primary"
+            icon="play"
+            onPress={() => {
+              void actions.handleRetry();
+            }}
+          />
+        </View>
+      </FadeThroughView>
     );
   }
 
   if (state.teams.length < 2) {
     return (
-      <View style={styles.screen}>
-        <GameCard
-          title="Equipes Insuficientes"
-          description="Cadastre pelo menos 2 equipes para iniciar uma partida de Mímica Expressiva."
-          playersTag="Mínimo 2 equipes"
-          icon="account-multiple-plus"
-        />
-        <ExpressiveButton
-          label="Cadastrar Equipes"
-          variant="primaryJumbo"
-          icon="account-group"
-          onPress={actions.handleGoToTeams}
-        />
-        <ExpressiveButton
-          label="Voltar aos Jogos"
-          variant="outlined"
-          icon="arrow-left"
-          onPress={actions.handleConfirmExit}
-        />
-      </View>
+      <FadeThroughView>
+        <View style={styles.screen}>
+          <GameCard
+            title="Equipes Insuficientes"
+            description="Cadastre pelo menos 2 equipes para iniciar uma partida de Mímica Expressiva."
+            playersTag="Mínimo 2 equipes"
+            icon="account-multiple-plus"
+          />
+          <ExpressiveButton
+            label="Cadastrar Equipes"
+            variant="primaryJumbo"
+            icon="account-group"
+            onPress={actions.handleGoToTeams}
+          />
+          <ExpressiveButton
+            label="Voltar aos Jogos"
+            variant="outlined"
+            icon="arrow-left"
+            onPress={actions.handleConfirmExit}
+          />
+        </View>
+      </FadeThroughView>
     );
   }
 
@@ -120,259 +130,261 @@ export const MimicaScreen = () => {
   const teamScore = state.currentTeam?.score ?? 0;
 
   return (
-    <ScrollView
-      style={styles.scroll}
-      contentContainerStyle={styles.screen}
-      keyboardShouldPersistTaps="handled"
-    >
-      <View style={styles.topBar}>
-        <ExpressiveButton
-          label="Sair"
-          variant="outlined"
-          icon="arrow-left"
-          onPress={actions.handleRequestExit}
-        />
-        <ExpressiveTag
-          label={`Rodada ${state.currentRound}/${state.totalRounds}`}
-          tone="neutral"
-        />
-      </View>
-
-      <ConfirmModal
-        visible={state.confirmingExit}
-        title="Deseja encerrar a partida de Mímica?"
-        description="O progresso desta rodada será encerrado para o grupo."
-        onCancel={actions.handleCancelExit}
-        onConfirm={actions.handleConfirmExit}
-      />
-
-      <View
-        style={styles.teamHeader}
-        accessible
-        accessibilityLabel={`Vez da equipe ${teamName}, ${teamScore} pontos`}
-        accessibilityLiveRegion="polite"
+    <FadeThroughView>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.screen}
+        keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.teamInfo}>
-          <Text allowFontScaling style={styles.teamCaption}>
-            Vez da equipe
-          </Text>
-          <Text allowFontScaling numberOfLines={2} style={styles.teamLabel}>
-            {teamName}
-          </Text>
-        </View>
-        <Text allowFontScaling numberOfLines={1} style={styles.scoreLabel}>
-          {`${teamScore} pts`}
-        </Text>
-      </View>
-
-      {state.phase === 'pass-turn' && state.preGameStep !== null && (
-        <View style={styles.phaseContainer}>
-          <TurnCountdownOverlay
-            step={state.preGameStep}
-            title={`Vez da equipe ${teamName}, vamos lá!`}
-            reduceMotion={state.reduceMotion}
+        <View style={styles.topBar}>
+          <ExpressiveButton
+            label="Sair"
+            variant="outlined"
+            icon="arrow-left"
+            onPress={actions.handleRequestExit}
+          />
+          <ExpressiveTag
+            label={`Rodada ${state.currentRound}/${state.totalRounds}`}
+            tone="neutral"
           />
         </View>
-      )}
 
-      {state.phase === 'pass-turn' && state.preGameStep === null && (
-        <View style={styles.phaseContainer}>
-          {state.currentRound === 1 && state.currentTeamIndex === 0 && (
-            <View style={styles.packsCard}>
-              <Text allowFontScaling style={styles.packsTitle}>
-                Pacotes de Conteúdo
-              </Text>
-              <Text allowFontScaling style={styles.packsCaption}>
-                Toque nos chips para combinar os temas desta partida (mínimo 1 pacote).
-              </Text>
-              <View style={styles.chipsWrap}>
-                {ALL_MIMICA_CATEGORIES.map((category) => {
-                  const isSelected = state.selectedCategories.includes(category);
-                  return (
-                    <ExpressiveChip
-                      key={category}
-                      label={category}
-                      icon={isSelected ? 'check' : undefined}
-                      selected={isSelected}
-                      accessibilityLabel={`Pacote ${category}`}
-                      onPress={() => {
-                        void actions.handleToggleCategory(category);
-                      }}
-                    />
-                  );
-                })}
-              </View>
-              {state.categoryWarning && (
-                <View style={styles.warningBanner} accessibilityLiveRegion="polite">
-                  <Text allowFontScaling style={styles.warningText}>
-                    {state.categoryWarning}
-                  </Text>
+        <ConfirmModal
+          visible={state.confirmingExit}
+          title="Deseja encerrar a partida de Mímica?"
+          description="O progresso desta rodada será encerrado para o grupo."
+          onCancel={actions.handleCancelExit}
+          onConfirm={actions.handleConfirmExit}
+        />
+
+        <View
+          style={styles.teamHeader}
+          accessible
+          accessibilityLabel={`Vez da equipe ${teamName}, ${teamScore} pontos`}
+          accessibilityLiveRegion="polite"
+        >
+          <View style={styles.teamInfo}>
+            <Text allowFontScaling style={styles.teamCaption}>
+              Vez da equipe
+            </Text>
+            <Text allowFontScaling numberOfLines={2} style={styles.teamLabel}>
+              {teamName}
+            </Text>
+          </View>
+          <Text allowFontScaling numberOfLines={1} style={styles.scoreLabel}>
+            {`${teamScore} pts`}
+          </Text>
+        </View>
+
+        {state.phase === 'pass-turn' && state.preGameStep !== null && (
+          <View style={styles.phaseContainer}>
+            <TurnCountdownOverlay
+              step={state.preGameStep}
+              title={`Vez da equipe ${teamName}, vamos lá!`}
+              reduceMotion={state.reduceMotion}
+            />
+          </View>
+        )}
+
+        {state.phase === 'pass-turn' && state.preGameStep === null && (
+          <View style={styles.phaseContainer}>
+            {state.currentRound === 1 && state.currentTeamIndex === 0 && (
+              <View style={styles.packsCard}>
+                <Text allowFontScaling style={styles.packsTitle}>
+                  Pacotes de Conteúdo
+                </Text>
+                <Text allowFontScaling style={styles.packsCaption}>
+                  Toque nos chips para combinar os temas desta partida (mínimo 1 pacote).
+                </Text>
+                <View style={styles.chipsWrap}>
+                  {ALL_MIMICA_CATEGORIES.map((category) => {
+                    const isSelected = state.selectedCategories.includes(category);
+                    return (
+                      <ExpressiveChip
+                        key={category}
+                        label={category}
+                        icon={isSelected ? 'check' : undefined}
+                        selected={isSelected}
+                        accessibilityLabel={`Pacote ${category}`}
+                        onPress={() => {
+                          void actions.handleToggleCategory(category);
+                        }}
+                      />
+                    );
+                  })}
                 </View>
-              )}
-            </View>
-          )}
-          <GameCard
-            title="Passe o celular ao representante"
-            description="A palavra secreta só aparecerá após tocar no botão abaixo!"
-            playersTag={`${state.turnDurationSeconds}s por turno`}
-            icon="drama-masks"
-          />
-          {state.currentRound === 1 && state.currentTeamIndex === 0 ? (
-            <View style={styles.settingsCard}>
-              <Text allowFontScaling style={styles.settingsTitle}>
-                Parâmetros da Partida
-              </Text>
-              <Text allowFontScaling style={styles.settingsLabel}>
-                Tempo por turno
-              </Text>
-              <View style={styles.chipRow}>
-                {MIMICA_DURATIONS.map((seconds) => (
-                  <ExpressiveChip
-                    key={seconds}
-                    label={`${seconds}s`}
-                    accessibilityLabel={`${seconds} segundos por turno`}
-                    selected={state.turnDurationSeconds === seconds}
-                    onPress={() => actions.handleSelectDuration(seconds)}
-                  />
-                ))}
+                {state.categoryWarning && (
+                  <View style={styles.warningBanner} accessibilityLiveRegion="polite">
+                    <Text allowFontScaling style={styles.warningText}>
+                      {state.categoryWarning}
+                    </Text>
+                  </View>
+                )}
               </View>
-              <Text allowFontScaling style={styles.settingsLabel}>
-                Rodadas
-              </Text>
-              <View style={styles.chipRow}>
-                {MIMICA_ROUNDS.map((rounds) => (
-                  <ExpressiveChip
-                    key={rounds}
-                    label={`${rounds}`}
-                    accessibilityLabel={`${rounds} ${rounds === 1 ? 'rodada' : 'rodadas'}`}
-                    selected={state.totalRounds === rounds}
-                    onPress={() => actions.handleSelectRounds(rounds)}
-                  />
-                ))}
+            )}
+            <GameCard
+              title="Passe o celular ao representante"
+              description="A palavra secreta só aparecerá após tocar no botão abaixo!"
+              playersTag={`${state.turnDurationSeconds}s por turno`}
+              icon="drama-masks"
+            />
+            {state.currentRound === 1 && state.currentTeamIndex === 0 ? (
+              <View style={styles.settingsCard}>
+                <Text allowFontScaling style={styles.settingsTitle}>
+                  Parâmetros da Partida
+                </Text>
+                <Text allowFontScaling style={styles.settingsLabel}>
+                  Tempo por turno
+                </Text>
+                <View style={styles.chipRow}>
+                  {MIMICA_DURATIONS.map((seconds) => (
+                    <ExpressiveChip
+                      key={seconds}
+                      label={`${seconds}s`}
+                      accessibilityLabel={`${seconds} segundos por turno`}
+                      selected={state.turnDurationSeconds === seconds}
+                      onPress={() => actions.handleSelectDuration(seconds)}
+                    />
+                  ))}
+                </View>
+                <Text allowFontScaling style={styles.settingsLabel}>
+                  Rodadas
+                </Text>
+                <View style={styles.chipRow}>
+                  {MIMICA_ROUNDS.map((rounds) => (
+                    <ExpressiveChip
+                      key={rounds}
+                      label={`${rounds}`}
+                      accessibilityLabel={`${rounds} ${rounds === 1 ? 'rodada' : 'rodadas'}`}
+                      selected={state.totalRounds === rounds}
+                      onPress={() => actions.handleSelectRounds(rounds)}
+                    />
+                  ))}
+                </View>
               </View>
-            </View>
-          ) : null}
-          <ExpressiveButton
-            label="Estou Pronto!"
-            variant="primaryJumbo"
-            icon="play"
-            onPress={actions.handleStartTurn}
-          />
-        </View>
-      )}
-
-      {state.phase === 'playing' && (
-        <View style={styles.phaseContainer}>
-          <ExpressiveTimer
-            secondsRemaining={state.secondsRemaining}
-            reduceMotion={state.reduceMotion}
-          />
-
-          <View style={styles.wordStage}>
-            <View
-              style={[
-                styles.wordCard,
-                state.lastFeedback?.outcome === 'hit' ? styles.wordCardHit : null,
-                state.lastFeedback?.outcome === 'skip' ? styles.wordCardSkip : null,
-              ]}
-              accessible
-              accessibilityLabel={
-                state.wordVisible && state.currentCard
-                  ? `Palavra secreta: ${state.currentCard.word}. Categoria: ${state.currentCard.category}`
-                  : 'Palavra secreta escondida do grupo'
-              }
-            >
-              <ExpressiveTag
-                label={state.currentCard?.category ?? 'Misto'}
-                tone="secondary"
-              />
-              <Text
-                allowFontScaling
-                maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
-                style={styles.secretWord}
-              >
-                {state.wordVisible && state.currentCard
-                  ? state.currentCard.word
-                  : 'Palavra escondida'}
-              </Text>
-            </View>
-
-            {state.lastFeedback ? (
-              <FeedbackBurst
-                key={state.lastFeedback.seq}
-                triggerKey={state.lastFeedback.seq}
-                durationMs={MIMICA_FEEDBACK_DURATION_MS}
-                reduceMotion={state.reduceMotion}
-                {...describeFeedback(state.lastFeedback)}
-              />
             ) : null}
-          </View>
-
-          <ExpressiveButton
-            label={state.wordVisible ? 'Esconder do Grupo' : 'Revelar Palavra'}
-            variant="tonal"
-            icon={state.wordVisible ? 'eye-off' : 'eye'}
-            onPress={actions.handleToggleWordVisibility}
-          />
-
-          <View style={styles.actionGroup}>
             <ExpressiveButton
-              label="Acertaram! (+20 pts)"
-              variant="successJumbo"
-              icon="check"
-              onPress={() => {
-                void actions.handleHit();
-              }}
-            />
-            <ExpressiveButton
-              label="Pular (-5 pts)"
-              variant="secondary"
-              icon="skip-next"
-              onPress={() => {
-                void actions.handleSkip();
-              }}
+              label="Estou Pronto!"
+              variant="primaryJumbo"
+              icon="play"
+              onPress={actions.handleStartTurn}
             />
           </View>
-        </View>
-      )}
+        )}
 
-      {state.phase === 'turn-summary' && (
-        <View style={styles.phaseContainer} accessibilityLiveRegion="assertive">
-          <GameCard
-            title={`Fim do Turno — ${teamName}`}
-            description={`Acertos: ${state.turnHits} | Pulos: ${state.turnSkips} | Saldo do turno: ${
-              state.turnPointsDelta >= 0 ? `+${state.turnPointsDelta}` : state.turnPointsDelta
-            } pts`}
-            playersTag={`Total: ${teamScore} pts`}
-            icon="timer-outline"
-          />
-          <ExpressiveButton
-            label={state.isLastTurn ? 'Ver Resultado' : 'Próxima Equipe'}
-            variant="primaryJumbo"
-            icon={state.isLastTurn ? 'flag-checkered' : 'play'}
-            onPress={actions.handleNextTurn}
-          />
-        </View>
-      )}
+        {state.phase === 'playing' && (
+          <View style={styles.phaseContainer}>
+            <ExpressiveTimer
+              secondsRemaining={state.secondsRemaining}
+              reduceMotion={state.reduceMotion}
+            />
 
-      {state.phase === 'finished' && (
-        <View style={styles.phaseContainer} accessibilityLiveRegion="polite">
-          <GameCard
-            title="Partida de Mímica Concluída!"
-            description="Todas as rodadas ou palavras do pacote atual foram finalizadas. Confira a classificação geral do PG!"
-            playersTag="Concluído"
-            playersTagTone="success"
-            icon="party-popper"
-          />
-          <ExpressiveButton
-            label="Ir para o Placar Final"
-            variant="primaryJumbo"
-            icon="trophy"
-            onPress={actions.handleGoToScoreboard}
-          />
-        </View>
-      )}
-    </ScrollView>
+            <View style={styles.wordStage}>
+              <View
+                style={[
+                  styles.wordCard,
+                  state.lastFeedback?.outcome === 'hit' ? styles.wordCardHit : null,
+                  state.lastFeedback?.outcome === 'skip' ? styles.wordCardSkip : null,
+                ]}
+                accessible
+                accessibilityLabel={
+                  state.wordVisible && state.currentCard
+                    ? `Palavra secreta: ${state.currentCard.word}. Categoria: ${state.currentCard.category}`
+                    : 'Palavra secreta escondida do grupo'
+                }
+              >
+                <ExpressiveTag
+                  label={state.currentCard?.category ?? 'Misto'}
+                  tone="secondary"
+                />
+                <Text
+                  allowFontScaling
+                  maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
+                  style={styles.secretWord}
+                >
+                  {state.wordVisible && state.currentCard
+                    ? state.currentCard.word
+                    : 'Palavra escondida'}
+                </Text>
+              </View>
+
+              {state.lastFeedback ? (
+                <FeedbackBurst
+                  key={state.lastFeedback.seq}
+                  triggerKey={state.lastFeedback.seq}
+                  durationMs={MIMICA_FEEDBACK_DURATION_MS}
+                  reduceMotion={state.reduceMotion}
+                  {...describeFeedback(state.lastFeedback)}
+                />
+              ) : null}
+            </View>
+
+            <ExpressiveButton
+              label={state.wordVisible ? 'Esconder do Grupo' : 'Revelar Palavra'}
+              variant="tonal"
+              icon={state.wordVisible ? 'eye-off' : 'eye'}
+              onPress={actions.handleToggleWordVisibility}
+            />
+
+            <View style={styles.actionGroup}>
+              <ExpressiveButton
+                label="Acertaram! (+20 pts)"
+                variant="successJumbo"
+                icon="check"
+                onPress={() => {
+                  void actions.handleHit();
+                }}
+              />
+              <ExpressiveButton
+                label="Pular (-5 pts)"
+                variant="secondary"
+                icon="skip-next"
+                onPress={() => {
+                  void actions.handleSkip();
+                }}
+              />
+            </View>
+          </View>
+        )}
+
+        {state.phase === 'turn-summary' && (
+          <View style={styles.phaseContainer} accessibilityLiveRegion="assertive">
+            <GameCard
+              title={`Fim do Turno — ${teamName}`}
+              description={`Acertos: ${state.turnHits} | Pulos: ${state.turnSkips} | Saldo do turno: ${
+                state.turnPointsDelta >= 0 ? `+${state.turnPointsDelta}` : state.turnPointsDelta
+              } pts`}
+              playersTag={`Total: ${teamScore} pts`}
+              icon="timer-outline"
+            />
+            <ExpressiveButton
+              label={state.isLastTurn ? 'Ver Resultado' : 'Próxima Equipe'}
+              variant="primaryJumbo"
+              icon={state.isLastTurn ? 'flag-checkered' : 'play'}
+              onPress={actions.handleNextTurn}
+            />
+          </View>
+        )}
+
+        {state.phase === 'finished' && (
+          <View style={styles.phaseContainer} accessibilityLiveRegion="polite">
+            <GameCard
+              title="Partida de Mímica Concluída!"
+              description="Todas as rodadas ou palavras do pacote atual foram finalizadas. Confira a classificação geral do PG!"
+              playersTag="Concluído"
+              playersTagTone="success"
+              icon="party-popper"
+            />
+            <ExpressiveButton
+              label="Ir para o Placar Final"
+              variant="primaryJumbo"
+              icon="trophy"
+              onPress={actions.handleGoToScoreboard}
+            />
+          </View>
+        )}
+      </ScrollView>
+    </FadeThroughView>
   );
 };
 

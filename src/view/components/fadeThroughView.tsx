@@ -11,7 +11,7 @@ import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { useTheme } from '@/view/theme';
 
 export type FadeThroughViewProps = {
-  children: React.ReactNode;
+  children?: React.ReactNode;
   // false enquanto a ViewModel carrega: a área fica vazia e a animação espera.
   ready?: boolean;
   // Mostrado só se o carregamento passar de motion.duration.medium (issue #114).

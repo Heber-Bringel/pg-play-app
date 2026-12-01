@@ -1,5 +1,6 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
+import { tokens } from '@/view/theme';
 import QuizRoute from '@/app/quiz';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { GameCard } from '@/view/components/gameCard';
@@ -78,6 +79,7 @@ describe('QuizScreen — Testes de Tela com Mocks de ViewModel (UC04)', () => {
   });
 
   it('deve renderizar o estado de carregamento (loading)', () => {
+    jest.useFakeTimers();
     const actions = createMockActions();
     jest
       .spyOn(quizVmModule, 'useQuizViewModel')
@@ -87,11 +89,16 @@ describe('QuizScreen — Testes de Tela com Mocks de ViewModel (UC04)', () => {
     act(() => {
       tree = renderer.create(<QuizScreen />);
     });
+    // O texto de carregamento só aparece após motion.duration.medium (#114, spec 040).
+    act(() => {
+      jest.advanceTimersByTime(tokens.semantic.motion.duration.medium);
+    });
 
     const texts = tree.root.findAllByType('Text' as any);
     expect(
       texts.some((t) => t.props.children === 'Carregando perguntas do Quiz Relâmpago...')
     ).toBe(true);
+    jest.useRealTimers();
   });
 
   it('deve renderizar erro e oferecer botão para configurar equipes quando houver menos de 2 equipes', () => {

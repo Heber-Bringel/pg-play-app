@@ -91,6 +91,7 @@ describe('ForcaScreen — Testes de Tela com Mocks de ViewModel (UC05)', () => {
   });
 
   it('deve renderizar o estado de carregamento (loading) centralizado com padding e gap do tema (#97)', () => {
+    jest.useFakeTimers();
     const actions = createMockActions();
     jest
       .spyOn(forcaVmModule, 'useForcaViewModel')
@@ -99,6 +100,10 @@ describe('ForcaScreen — Testes de Tela com Mocks de ViewModel (UC05)', () => {
     let tree!: renderer.ReactTestRenderer;
     act(() => {
       tree = renderer.create(<ForcaScreen />);
+    });
+    // O texto de carregamento só aparece após motion.duration.medium (#114, spec 040).
+    act(() => {
+      jest.advanceTimersByTime(tokens.semantic.motion.duration.medium);
     });
 
     const root = tree.root.findByProps({
@@ -113,6 +118,7 @@ describe('ForcaScreen — Testes de Tela com Mocks de ViewModel (UC05)', () => {
       gap: tokens.semantic.space.md,
       justifyContent: 'center',
     });
+    jest.useRealTimers();
   });
 
   it('deve renderizar o estado de erro com espaçamento centerScreen e acionar handleRetry (#97)', () => {
