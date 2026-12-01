@@ -5,6 +5,7 @@
 - **Status:** Implementado
 - **Caso(s) de Uso / Requisito(s):** `UC03` (Mímica), `UC04` (Quiz), `UC05` (Forca), `UC09` (Quem Sou Eu? — `RF32`), `UC10` (Versículo), `RNF09` (Reduzir movimento)
 - **Issue vinculada:** `#99`
+- **Protótipo no Figma:** Arquivo `pg-play-app` (`https://www.figma.com/design/gTeNyC4aTTDBoSORZBLWG3/pg-play-app?node-id=55-24`, página `05 · Contagem Pré-Jogo (Spec 035 · #99)`, componente `TurnCountdownOverlay` com variantes `Passo=3/2/1/VAI!`)
 
 ---
 
