@@ -2537,7 +2537,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
         | undefined) ?? {};
     const categories: DesenhoCategory[] = Array.isArray(rawConfig.categories)
       ? (rawConfig.categories as DesenhoCategory[])
-      : ['Bíblico', 'Animais', 'Objetos', 'Comidas', 'Lugares e Natureza'];
+      : ['Bíblico', 'Animais', 'Objetos', 'Comidas', 'Lugares e Natureza', 'Transportes'];
     const turnDurationSeconds = (
       rawConfig.turnDurationSeconds === 60 ||
       rawConfig.turnDurationSeconds === 90 ||
@@ -2673,7 +2673,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       const categories =
         initialCategories && initialCategories.length > 0
           ? [...initialCategories]
-          : ['Bíblico', 'Animais', 'Objetos', 'Comidas', 'Lugares e Natureza'];
+          : ['Bíblico', 'Animais', 'Objetos', 'Comidas', 'Lugares e Natureza', 'Transportes'];
 
       const { data: roomRow, error: roomError } = await client
         .from('rooms')

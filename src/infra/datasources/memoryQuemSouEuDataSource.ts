@@ -1,3 +1,4 @@
+import type { IOpenContentDataSource } from '@/model/datasources/iOpenContentDataSource';
 import type { IQuemSouEuDataSource } from '@/model/datasources/iQuemSouEuDataSource';
 import type {
   QuemSouEuCard,
@@ -407,21 +408,44 @@ const DEFAULT_CARDS: QuemSouEuCard[] = [
   },
 ];
 
+function normalizeNameKey(name: string): string {
+  return name
+    .toUpperCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export class MemoryQuemSouEuDataSource implements IQuemSouEuDataSource {
   private cards: QuemSouEuCard[];
+  private readonly openContentDataSource?: IOpenContentDataSource;
 
-  constructor(initialCards: QuemSouEuCard[] = DEFAULT_CARDS) {
+  constructor(
+    initialCards: QuemSouEuCard[] = DEFAULT_CARDS,
+    openContentDataSource?: IOpenContentDataSource
+  ) {
     this.cards = initialCards.map((card) => ({ ...card }));
+    this.openContentDataSource = openContentDataSource;
   }
 
   async listCards(packs?: QuemSouEuPack[]): Promise<QuemSouEuCard[]> {
     try {
-      if (!packs || packs.length === 0) {
-        return this.cards.map((card) => ({ ...card }));
+      const openCards = this.openContentDataSource
+        ? await this.openContentDataSource.listQuemSouEuCards()
+        : [];
+      const seen = new Set<string>();
+      const merged: QuemSouEuCard[] = [];
+      for (const card of [...this.cards, ...openCards]) {
+        const key = normalizeNameKey(card.name);
+        if (!seen.has(key)) {
+          seen.add(key);
+          merged.push(card);
+        }
       }
-      const allowed = new Set(packs);
-      return this.cards
-        .filter((card) => allowed.has(card.pack))
+      const allowed = packs && packs.length > 0 ? new Set(packs) : null;
+      return merged
+        .filter((card) => allowed === null || allowed.has(card.pack))
         .map((card) => ({ ...card }));
     } catch {
       throw new DataSourceError(
