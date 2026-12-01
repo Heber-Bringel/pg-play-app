@@ -15,7 +15,7 @@
 Depois de tocar em *"Estou Pronto!"*, o grupo vê *"Vez da equipe [Nome], vamos lá!"* e uma contagem **3 → 2 → 1 → VAI!**, cada número numa cor, com som e vibração. Só então o jogo começa e o cronômetro corre.
 
 1. **Dado** a fase de passar o celular na Mímica, no Quiz, na Forca ou no Versículo, **Quando** o representante toca em *"Estou Pronto!"*, **Então** aparece a contagem com o nome da equipe e o subtítulo *"Prepare-se! O jogo vai começar..."*.
-2. **Dado** a contagem, **Então** cada passo dura 1 s e usa: **3** `color.action`, **2** `color.secondary`, **1** `color.highlightBorder`, **VAI!** `color.success`.
+2. **Dado** a contagem, **Então** cada passo dura 1 s e pinta a **tela inteira** (Modal em tela cheia, com fade de 300 ms entre as cores): **3** `color.action`, **2** `color.secondary`, **1** `color.highlight`, **VAI!** `color.success`; textos e círculo usam a cor de contraste (`onAction`, `onSecondary`, `onHighlight`, `onSuccess`).
 3. **Dado** os números 3, 2 e 1, **Então** toca um bipe curto (`playCountdownStep`) e um pulso leve de vibração.
 4. **Dado** o **VAI!**, **Então** toca o som de largada (`playGameStart`), o celular vibra (sucesso) e, após 600 ms, a rodada começa com o cronômetro rodando.
 5. **Dado** o som desligado no cabeçalho, **Então** a contagem acontece em silêncio, mantendo a vibração.
@@ -38,7 +38,7 @@ Depois de tocar em *"Estou Pronto!"*, o grupo vê *"Vez da equipe [Nome], vamos 
 - **`RF-01`**: `ISoundService` ganha `playCountdownStep()` e `playGameStart()`, com sons CC0 sintetizados (`contagem.wav`, `largada.wav`).
 - **`RF-02`**: `IGameFeedbackUseCases` ganha `notifyCountdownStep(options)` (pulso leve salvo com `reduceMotion` + bipe) e `notifyGameStart()` (vibração de sucesso + som de largada); os sons respeitam a preferência de som.
 - **`RF-03`**: `GameFeedbackUseCases.startPreGameCountdown({ reduceMotion, onStep, onDone })` conduz os passos (1 s cada, VAI! por 600 ms, constantes em `src/model/entities/preGameCountdown.ts`), avisa som/vibração e devolve uma função de cancelamento; cada ViewModel expõe `preGameStep` e cancela ao desmontar.
-- **`RF-04`**: novo componente `TurnCountdownOverlay` (`src/view/components/turnCountdownOverlay.tsx`) mostra equipe, legenda e o número/VAI! com a cor do passo e animação de escala (estática com `reduceMotion`).
+- **`RF-04`**: novo componente `TurnCountdownOverlay` (`src/view/components/turnCountdownOverlay.tsx`) cobre a tela inteira (Modal, também em paisagem) com a cor do passo, faz fade entre as cores e mostra equipe, legenda e o número/VAI! com salto elástico (tudo estático com `reduceMotion`).
 - **`RF-05`**: Mímica, Quiz, Forca e Versículo passam por essa contagem antes de `playing`; o *Quem Sou Eu?* usa o componente na fase `countdown` e avisa os sons.
 
 ---
