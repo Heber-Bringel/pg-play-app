@@ -1,5 +1,6 @@
 import React from 'react';
-import { fireEvent, render } from '@testing-library/react-native';
+import { tokens } from '@/view/theme';
+import { act, fireEvent, render } from '@testing-library/react-native';
 import DesenhoRoute from '@/app/desenho';
 import type { DesenhoRoom } from '@/model/entities/multiplayerSession';
 import { DesenhoScreen } from '@/view/desenho';
@@ -131,15 +132,21 @@ describe('DesenhoScreen — Testes de Tela com Mock (UC12 Multiplayer)', () => {
   });
 
   it('deve renderizar estado loading e tela inicial de entrada na sala', async () => {
+    jest.useFakeTimers();
     const actions = createMockActions();
     mockUseDesenhoViewModel.mockReturnValue([
       createMockState({ loading: true }),
       actions,
     ]);
     const loadingScreen = await render(<DesenhoScreen />);
+    // O texto de carregamento só aparece após motion.duration.medium (#114, spec 040).
+    await act(async () => {
+      jest.advanceTimersByTime(tokens.semantic.motion.duration.medium);
+    });
     expect(
       loadingScreen.getByText('Preparando a Sala de Desenho Relâmpago...')
     ).toBeTruthy();
+    jest.useRealTimers();
 
     mockUseDesenhoViewModel.mockReturnValue([createMockState(), actions]);
     const entryScreen = await render(<DesenhoScreen />);

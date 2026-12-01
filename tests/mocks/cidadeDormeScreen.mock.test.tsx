@@ -165,6 +165,7 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
   });
 
   it('deve renderizar loading e a etapa de entrada (Criar Sala e Entrar com PIN, sem Sala Demo Offline)', async () => {
+    jest.useFakeTimers();
     const actions = createMockActions();
     jest
       .spyOn(cidadeDormeVmModule, 'useCidadeDormeViewModel')
@@ -174,12 +175,17 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
     act(() => {
       loadingTree = renderer.create(<CidadeDormeScreen />);
     });
+    // O texto de carregamento só aparece após motion.duration.medium (#114, spec 040).
+    act(() => {
+      jest.advanceTimersByTime(tokens.semantic.motion.duration.medium);
+    });
     const loadingTexts = loadingTree.root.findAllByType('Text' as any);
     expect(
       loadingTexts.some(
         (t) => t.props.children === 'Conectando à Sala do Cidade Dorme...'
       )
     ).toBe(true);
+    jest.useRealTimers();
 
     jest
       .spyOn(cidadeDormeVmModule, 'useCidadeDormeViewModel')
@@ -800,9 +806,10 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
     expect(finishedIcons).toContain('home-account');
 
     // 4. Com reduceMotion=true, AccessibilityInfo sincroniza e animações não são disparadas
+    // A tela e o FadeThroughView leem "Reduzir movimento" (spec 040).
     jest
       .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
-      .mockResolvedValueOnce(true);
+      .mockResolvedValue(true);
     const springSpy = jest.spyOn(Animated, 'spring');
     const timingSpy = jest.spyOn(Animated, 'timing');
 
@@ -826,7 +833,14 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
 
     expect(actions.handleSetReduceMotion).toHaveBeenCalledWith(true);
     expect(springSpy).not.toHaveBeenCalled();
-    expect(timingSpy).not.toHaveBeenCalled();
+    // Só a entrada do FadeThroughView, disparada antes de o sistema responder;
+    // nenhuma animação da Cidade Dorme roda.
+    expect(timingSpy).toHaveBeenCalledTimes(1);
+    expect(timingSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ duration: tokens.semantic.motion.duration.medium })
+    );
+    (AccessibilityInfo.isReduceMotionEnabled as jest.Mock).mockResolvedValue(false);
   });
 
   it('deve garantir paridade visual estrita à noite antes do toque (RNF11, Issue #66)', () => {
@@ -1138,7 +1152,7 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
 
       const phaseTree = renderWithRoot(true);
       expect(observedRootTokens).toBe(tokens);
-      const animatedRootView = phaseTree.root.findAllByType('View' as any)[0];
+      const animatedRootView = phaseTree.root.findAllByType('View' as any)[1]; // [0] é o FadeThroughView
       expect(
         StyleSheet.flatten(animatedRootView.props.style).backgroundColor
       ).toBe(tokens.semantic.color.surface);
@@ -1201,7 +1215,7 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
       transitionTree = renderWithRoot(true, transitionTree);
       expect(observedRootTokens).toBe(step.expectedTokens);
 
-      const animatedRootView = transitionTree.root.findAllByType('View' as any)[0];
+      const animatedRootView = transitionTree.root.findAllByType('View' as any)[1]; // [0] é o FadeThroughView
       expect(
         StyleSheet.flatten(animatedRootView.props.style).backgroundColor
       ).toBe(step.expectedTokens.semantic.color.surface);

@@ -1,5 +1,6 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
+import { tokens } from '@/view/theme';
 import AdedonhaRoute from '@/app/adedonha';
 import type { AdedonhaRoom } from '@/model/entities/multiplayerSession';
 import AdedonhaScreen from '@/view/adedonha';
@@ -125,6 +126,7 @@ describe('AdedonhaScreen — Testes de Tela com Mocks de ViewModel (UC08)', () =
   });
 
   it('deve renderizar a etapa de identificação (Criar Sala / Entrar com PIN / Demo) e loading', async () => {
+    jest.useFakeTimers();
     const actions = createMockActions();
     jest
       .spyOn(adedonhaVmModule, 'useAdedonhaViewModel')
@@ -134,12 +136,17 @@ describe('AdedonhaScreen — Testes de Tela com Mocks de ViewModel (UC08)', () =
     act(() => {
       loadingTree = renderer.create(<AdedonhaScreen />);
     });
+    // O texto de carregamento só aparece após motion.duration.medium (#114, spec 040).
+    act(() => {
+      jest.advanceTimersByTime(tokens.semantic.motion.duration.medium);
+    });
     const loadingTexts = loadingTree.root.findAllByType('Text' as any);
     expect(
       loadingTexts.some(
         (t) => t.props.children === 'Conectando à Sala da Adedonha Bíblica...'
       )
     ).toBe(true);
+    jest.useRealTimers();
 
     jest.spyOn(adedonhaVmModule, 'useAdedonhaViewModel').mockReturnValue([
       {

@@ -1,5 +1,6 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
+import { tokens } from '@/view/theme';
 import TermometroRoute from '@/app/termometro';
 import TermometroScreen from '@/view/termometro';
 import * as termometroVmModule from '@/viewmodel/useTermometroViewModel';
@@ -66,6 +67,7 @@ describe('TermometroScreen — Testes de Tela com Mocks de ViewModel (UC11)', ()
   });
 
   it('deve renderizar o estado de carregamento (loading) e o estado de erro', () => {
+    jest.useFakeTimers();
     const actions = createMockActions();
     const spy = jest.spyOn(termometroVmModule, 'useTermometroViewModel');
 
@@ -74,11 +76,16 @@ describe('TermometroScreen — Testes de Tela com Mocks de ViewModel (UC11)', ()
     act(() => {
       tree = renderer.create(<TermometroScreen />);
     });
+    // O texto de carregamento só aparece após motion.duration.medium (#114, spec 040).
+    act(() => {
+      jest.advanceTimersByTime(tokens.semantic.motion.duration.medium);
+    });
     expect(
       tree.root.findByProps({
         accessibilityLabel: 'Carregando Termômetro de Pedidos',
       } as any)
     ).toBeDefined();
+    jest.useRealTimers();
 
     spy.mockReturnValue([
       { ...baseState, error: 'Falha ao iniciar roda de pedidos.' },
