@@ -16,6 +16,6 @@ Todos os arquivos de áudio deste diretório foram sintetizados matematicamente 
 | `tique-calmo.wav` | Tempo correndo acima de 10s (`playTimerCalmTick`) | Tic-tac suave de bloco de madeira (`740 Hz` + harmônico `1.480 Hz`, ataque de `1,5 ms`, pico `~ -10 dBFS`, ~9 dB abaixo do `tick-10s.wav`) a cada segundo | `0,07 s` | `~3,1 KB` | CC0 1.0 |
 | `tick-10s.wav` | Contagem ritmada nos 10s finais (`playTimerTick`) | Pulso percussivo ritmado de contagem regressiva (`C6/G6` com ataque de `2 ms`, `< 200 ms`) a cada segundo (`10s → 1s`) | `0,12 s` | `~5,3 KB` | CC0 1.0 |
 | `alerta-10s.wav` | Alerta crítico (`playTimerCritical`) | Bipe curto de atenção em `A5` (`880 Hz`) | `0,14 s` | `~6,2 KB` | CC0 1.0 |
-| `contagem.wav` | Contagem pré-jogo "3, 2, 1" (`playCountdownStep`) | Bipe curto em `D5` (`587 Hz` + harmônico), decaimento suave | `0,15 s` | `~6,7 KB` | CC0 1.0 |
+| `contagem.wav` | Contagem pré-jogo "3, 2, 1" (`playCountdownStep`) | Bipe brilhante em `A5` (`880 Hz` + harmônicos `1.760`/`2.640`/`3.520 Hz`), corpo sustentado de `90 ms` e decaimento rápido — audível em alto-falante de celular, mais grave que o "VAI!" | `0,20 s` | `~8,9 KB` | CC0 1.0 |
 | `largada.wav` | "VAI!" da contagem pré-jogo (`playGameStart`) | Arpejo alegre `D6 → A6` (`1.175 Hz → 1.760 Hz`) sustentado | `0,42 s` | `~18,6 KB` | CC0 1.0 |
 | `tempo-esgotado.wav` | Tempo esgotado em 0s (`playTimerExpired`) | Apito trinado de árbitro/juiz (*"piriiririm"*, dupla cavidade `2.760 Hz / 2.945 Hz` com modulação de ervilha a `36 Hz`) | `0,68 s` | `~30,0 KB` | CC0 1.0 |
