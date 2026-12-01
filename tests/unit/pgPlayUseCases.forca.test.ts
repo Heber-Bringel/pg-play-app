@@ -33,7 +33,7 @@ describe('PgPlayUseCases — Regras de Negócio do Jogo da Forca (UC05)', () => 
     const useCases = new PgPlayUseCases(teamDs, catalogDs, new MemoryMatchSettingsDataSource());
 
     const packs = await useCases.listContentPacks('forca');
-    expect(packs).toHaveLength(7);
+    expect(packs).toHaveLength(11);
     expect(packs.every((pack) => pack.gameId === 'forca')).toBe(true);
 
     const biblicalPuzzles = await useCases.listForcaPuzzles(['Bíblico']);

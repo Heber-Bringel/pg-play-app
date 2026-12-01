@@ -22,12 +22,15 @@ function finishPreGameCountdown() {
   });
 }
 
+// Mantém a ordem original do baralho (Fisher–Yates com j = i).
+const IDENTITY_RANDOM_FN = () => 0.999999;
+
 function createHookHarness(useCases: IPgPlayUseCases) {
   let latestState!: MimicaState;
   let latestActions!: MimicaActions;
 
   const Host = () => {
-    const [state, actions] = useMimicaViewModel(useCases);
+    const [state, actions] = useMimicaViewModel(useCases, undefined, IDENTITY_RANDOM_FN);
     latestState = state;
     latestActions = actions;
     return null;

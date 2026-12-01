@@ -21,12 +21,15 @@ function finishPreGameCountdown() {
   });
 }
 
+// Mantém a ordem original do baralho (Fisher–Yates com j = i).
+const IDENTITY_RANDOM_FN = () => 0.999999;
+
 function createHookHarness(useCases: IPgPlayUseCases) {
   let latestState!: QuizState;
   let latestActions!: QuizActions;
 
   const Host = () => {
-    const [state, actions] = useQuizViewModel(useCases);
+    const [state, actions] = useQuizViewModel(useCases, undefined, IDENTITY_RANDOM_FN);
     latestState = state;
     latestActions = actions;
     return null;
@@ -438,7 +441,7 @@ describe('useQuizViewModel — Hook da Arena de Quiz Relâmpago (UC04)', () => {
     await harness.mount();
 
     const initialCats = [...harness.getState().selectedCategories];
-    expect(initialCats).toHaveLength(7);
+    expect(initialCats).toHaveLength(8);
 
     // Desmarca todas menos a primeira ('Bíblico')
     for (let i = 1; i < initialCats.length; i += 1) {
