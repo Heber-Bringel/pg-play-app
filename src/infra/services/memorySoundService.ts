@@ -5,6 +5,7 @@ export type SoundFeedbackCounts = {
   wrong: number;
   letterWrong: number;
   pass: number;
+  timerCalmTick: number;
   timerTick: number;
   timerCritical: number;
   timerExpired: number;
@@ -15,6 +16,7 @@ export class MemorySoundService implements ISoundService {
   private wrong = 0;
   private letterWrong = 0;
   private pass = 0;
+  private timerCalmTick = 0;
   private timerTick = 0;
   private timerCritical = 0;
   private timerExpired = 0;
@@ -33,6 +35,10 @@ export class MemorySoundService implements ISoundService {
 
   async playPass(): Promise<void> {
     this.pass += 1;
+  }
+
+  async playTimerCalmTick(): Promise<void> {
+    this.timerCalmTick += 1;
   }
 
   async playTimerTick(): Promise<void> {
@@ -55,6 +61,7 @@ export class MemorySoundService implements ISoundService {
       wrong: this.wrong,
       letterWrong: this.letterWrong,
       pass: this.pass,
+      timerCalmTick: this.timerCalmTick,
       timerTick: this.timerTick,
       timerCritical: this.timerCritical,
       timerExpired: this.timerExpired,

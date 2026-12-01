@@ -12,6 +12,7 @@ export type SoundEffectKey =
   | 'wrong'
   | 'letterWrong'
   | 'pass'
+  | 'timerCalmTick'
   | 'timerTick'
   | 'timerCritical'
   | 'timerExpired';
@@ -25,6 +26,7 @@ export const DEFAULT_SOUND_SOURCES: SoundSourcesMap = {
   wrong: require('../../../assets/sons/erro.wav') as AudioSource,
   letterWrong: require('../../../assets/sons/letra-errada.wav') as AudioSource,
   pass: require('../../../assets/sons/passe.wav') as AudioSource,
+  timerCalmTick: require('../../../assets/sons/tique-calmo.wav') as AudioSource,
   timerTick: require('../../../assets/sons/tick-10s.wav') as AudioSource,
   timerCritical: require('../../../assets/sons/alerta-10s.wav') as AudioSource,
   timerExpired: require('../../../assets/sons/tempo-esgotado.wav') as AudioSource,
@@ -36,6 +38,7 @@ const SOUND_KEYS: readonly SoundEffectKey[] = [
   'wrong',
   'letterWrong',
   'pass',
+  'timerCalmTick',
   'timerTick',
   'timerCritical',
   'timerExpired',
@@ -135,6 +138,10 @@ export class ExpoAudioSoundService implements ISoundService {
 
   async playPass(): Promise<void> {
     await this.playSound('pass');
+  }
+
+  async playTimerCalmTick(): Promise<void> {
+    await this.playSound('timerCalmTick');
   }
 
   async playTimerTick(): Promise<void> {
