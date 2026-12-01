@@ -15,19 +15,19 @@ export const ScoreboardScreen = () => {
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
 
-  if (state.loading) {
-    return (
-      <View
-        style={styles.screen}
-        accessibilityRole="progressbar"
-        accessibilityLabel="Carregando Placar e Ranking do PG"
-      >
-        <Text allowFontScaling style={styles.title}>
-          Calculando o Ranking do Encontro...
-        </Text>
-      </View>
-    );
-  }
+  // Estado de carregamento dentro da área de conteúdo: a barra inferior
+  // fica montada e o texto só aparece se a leitura passar de 300 ms (#114).
+  const loadingFallback = (
+    <View
+      style={styles.screen}
+      accessibilityRole="progressbar"
+      accessibilityLabel="Carregando Placar e Ranking do PG"
+    >
+      <Text allowFontScaling style={styles.title}>
+        Calculando o Ranking do Encontro...
+      </Text>
+    </View>
+  );
 
   if (state.error) {
     return (
@@ -54,7 +54,7 @@ export const ScoreboardScreen = () => {
   if (state.teams.length === 0) {
     return (
       <View style={styles.root}>
-        <FadeThroughView>
+        <FadeThroughView ready={!state.loading} fallback={loadingFallback}>
           <ScrollView
             style={styles.screen}
             contentContainerStyle={styles.scrollContent}
@@ -94,7 +94,7 @@ export const ScoreboardScreen = () => {
 
   return (
     <View style={styles.root}>
-      <FadeThroughView>
+      <FadeThroughView ready={!state.loading} fallback={loadingFallback}>
         <ScrollView
           style={styles.screen}
           contentContainerStyle={styles.scrollContent}

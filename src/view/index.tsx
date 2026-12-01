@@ -32,19 +32,19 @@ export const HubScreen = () => {
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
 
-  if (state.loading) {
-    return (
-      <View
-        style={styles.centerScreen}
-        accessibilityRole="progressbar"
-        accessibilityLabel="Carregando Catálogo de Jogos do PG"
-      >
-        <Text allowFontScaling style={styles.loadingTitle}>
-          Carregando Hub de Jogos do PG...
-        </Text>
-      </View>
-    );
-  }
+  // Estado de carregamento dentro da área de conteúdo: a barra inferior
+  // fica montada e o texto só aparece se a leitura passar de 300 ms (#114).
+  const loadingFallback = (
+    <View
+      style={styles.centerScreen}
+      accessibilityRole="progressbar"
+      accessibilityLabel="Carregando Catálogo de Jogos do PG"
+    >
+      <Text allowFontScaling style={styles.loadingTitle}>
+        Carregando Hub de Jogos do PG...
+      </Text>
+    </View>
+  );
 
   if (state.error) {
     return (
@@ -70,7 +70,7 @@ export const HubScreen = () => {
 
   return (
     <View style={styles.screen}>
-      <FadeThroughView>
+      <FadeThroughView ready={!state.loading} fallback={loadingFallback}>
         <ScrollView
           style={styles.screen}
           contentContainerStyle={styles.scrollContent}
