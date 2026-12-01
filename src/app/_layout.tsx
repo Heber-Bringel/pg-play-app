@@ -20,6 +20,9 @@ export const unstable_settings = {
   anchor: 'welcome',
 };
 
+// Rotas da ShortNavigationBar (Início, Equipes e Placar), na ordem das abas.
+export const BOTTOM_NAV_ROUTES = ['index', 'teams', 'scoreboard'] as const;
+
 const LayoutShell = () => {
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
@@ -55,7 +58,15 @@ const LayoutShell = () => {
             headerShown: false,
             contentStyle: { backgroundColor: activeTokens.semantic.color.surface },
           }}
-        />
+        >
+          {/* Início, Equipes e Placar trocam com "fade through" do M3 (issue #100):
+              a pilha não anima e o conteúdo de cada tela entra pelo
+              FadeThroughView, com a barra inferior parada. As telas de jogo
+              mantêm a transição padrão. */}
+          {BOTTOM_NAV_ROUTES.map((name) => (
+            <Stack.Screen key={name} name={name} options={{ animation: 'none' }} />
+          ))}
+        </Stack>
       </SafeAreaView>
     </SafeAreaProvider>
   );

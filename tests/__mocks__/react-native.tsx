@@ -64,6 +64,11 @@ export const Animated = {
   }),
 };
 
+export const Easing = {
+  bezier: (_x1: number, _y1: number, _x2: number, _y2: number) => (t: number) => t,
+  linear: (t: number) => t,
+};
+
 export const StyleSheet = {
   create: <T extends Record<string, any>>(styles: T): T => styles,
   flatten: (style: any): any => {
