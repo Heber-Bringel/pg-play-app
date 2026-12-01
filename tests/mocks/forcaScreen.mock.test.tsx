@@ -370,4 +370,34 @@ describe('ForcaScreen — Testes de Tela com Mocks de ViewModel (UC05)', () => {
     const texts = tree.root.findAllByType('Text' as any);
     expect(texts.some((t) => t.props.children === '-')).toBe(true);
   });
+
+  it('deve exibir HangmanFigure na fase playing e ocultar a tag numérica redundante (#107)', () => {
+    const actions = createMockActions();
+    jest.spyOn(forcaVmModule, 'useForcaViewModel').mockReturnValue([
+      {
+        ...baseState,
+        phase: 'playing',
+        maxAttempts: 6,
+        remainingAttempts: 4,
+      },
+      actions,
+    ]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<ForcaScreen />);
+    });
+
+    const figure = tree.root.findByProps({
+      testID: 'hangman-figure',
+    } as any);
+    expect(figure.props.accessibilityLabel).toBe(
+      'Progresso da forca: 2 de 6 erros, 4 tentativas restantes'
+    );
+
+    const oldTagMatches = tree.root.findAllByProps({
+      accessibilityLabel: '4 tentativas restantes',
+    } as any);
+    expect(oldTagMatches).toHaveLength(0);
+  });
 });
