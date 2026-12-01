@@ -7,6 +7,7 @@ import { EncounterPodium } from '@/view/components/encounterPodium';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { GameCard } from '@/view/components/gameCard';
 import { WelcomeSplashOverlay } from '@/view/components/welcomeSplashOverlay';
+import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { useTheme, type AppTokens } from '@/view/theme';
 import { useWelcomeViewModel } from '@/viewmodel/useWelcomeViewModel';
 
@@ -17,14 +18,10 @@ const WelcomeScreen = () => {
 
   return (
     <View style={styles.root}>
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        <AppHeader />
-
-        {state.loading ? (
+      <FadeThroughView
+        // Depois do splash de abertura e com os dados prontos (#100/#114).
+        ready={!state.splashVisible && !state.loading}
+        fallback={
           <View
             style={styles.centerCard}
             accessibilityRole="progressbar"
@@ -34,78 +31,98 @@ const WelcomeScreen = () => {
               Preparando o Painel do Encontro...
             </Text>
           </View>
-        ) : state.error ? (
-          <View style={styles.errorBlock} accessibilityLiveRegion="assertive">
-            <GameCard
-              title="Erro ao Carregar Encontro"
-              description={state.error}
-              playersTag="Erro"
-              playersTagTone="error"
-              icon="alert-circle"
-            />
-            <ExpressiveButton
-              label="Tentar Novamente"
-              variant="primary"
-              icon="refresh"
-              onPress={() => {
-                void actions.handleRetry();
-              }}
-            />
-          </View>
-        ) : state.teams.length === 0 ? (
-          <View style={styles.emptySection}>
-            <Text allowFontScaling style={styles.sectionTitle}>
-              Ranking do PG
-            </Text>
-            <View style={styles.emptyOuterCard}>
-              <View style={styles.emptyInnerBox}>
-                <View style={styles.emptyIconCircle}>
-                  <MaterialCommunityIcons
-                    name="account-group"
-                    size={activeTokens.semantic.icon.lg}
-                    color={activeTokens.semantic.color.onActionContainer}
-                  />
-                </View>
-                <Text allowFontScaling style={styles.emptyTitle}>
-                  Monte as equipes do encontro
-                </Text>
-                <Text allowFontScaling style={styles.emptyDescription}>
-                  Cadastre de 2 a 6 equipes para acompanhar o pódio ao vivo entre
-                  as dinâmicas.
-                </Text>
-              </View>
+        }
+      >
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          <AppHeader />
+
+          {state.loading ? (
+            <View
+              style={styles.centerCard}
+              accessibilityRole="progressbar"
+              accessibilityLabel="Carregando Painel do Encontro"
+            >
+              <Text allowFontScaling style={styles.loadingText}>
+                Preparando o Painel do Encontro...
+              </Text>
+            </View>
+          ) : state.error ? (
+            <View style={styles.errorBlock} accessibilityLiveRegion="assertive">
+              <GameCard
+                title="Erro ao Carregar Encontro"
+                description={state.error}
+                playersTag="Erro"
+                playersTagTone="error"
+                icon="alert-circle"
+              />
               <ExpressiveButton
-                label="Cadastrar Equipes"
-                variant="tonal"
-                icon="plus"
-                onPress={actions.handleOpenTeams}
+                label="Tentar Novamente"
+                variant="primary"
+                icon="refresh"
+                onPress={() => {
+                  void actions.handleRetry();
+                }}
               />
             </View>
-          </View>
-        ) : (
-          <EncounterPodium
-            teams={state.podiumTeams}
-            totalPoints={state.totalPoints}
-            onOpenScoreboard={actions.handleOpenScoreboard}
-            onRequestReset={actions.handleRequestReset}
-          />
-        )}
+          ) : state.teams.length === 0 ? (
+            <View style={styles.emptySection}>
+              <Text allowFontScaling style={styles.sectionTitle}>
+                Ranking do PG
+              </Text>
+              <View style={styles.emptyOuterCard}>
+                <View style={styles.emptyInnerBox}>
+                  <View style={styles.emptyIconCircle}>
+                    <MaterialCommunityIcons
+                      name="account-group"
+                      size={activeTokens.semantic.icon.lg}
+                      color={activeTokens.semantic.color.onActionContainer}
+                    />
+                  </View>
+                  <Text allowFontScaling style={styles.emptyTitle}>
+                    Monte as equipes do encontro
+                  </Text>
+                  <Text allowFontScaling style={styles.emptyDescription}>
+                    Cadastre de 2 a 6 equipes para acompanhar o pódio ao vivo entre
+                    as dinâmicas.
+                  </Text>
+                </View>
+                <ExpressiveButton
+                  label="Cadastrar Equipes"
+                  variant="tonal"
+                  icon="plus"
+                  onPress={actions.handleOpenTeams}
+                />
+              </View>
+            </View>
+          ) : (
+            <EncounterPodium
+              teams={state.podiumTeams}
+              totalPoints={state.totalPoints}
+              onOpenScoreboard={actions.handleOpenScoreboard}
+              onRequestReset={actions.handleRequestReset}
+            />
+          )}
 
-        <View style={styles.ctaGroup}>
-          <ExpressiveButton
-            label="Iniciar Jogos"
-            variant="primaryJumbo"
-            icon="play-circle"
-            onPress={actions.handleStartGames}
-          />
-          <ExpressiveButton
-            label="Sala Multiplayer (PIN)"
-            variant="tonal"
-            icon="cellphone-link"
-            onPress={actions.handleOpenMultiplayer}
-          />
-        </View>
-      </ScrollView>
+          <View style={styles.ctaGroup}>
+            <ExpressiveButton
+              label="Iniciar Jogos"
+              variant="primaryJumbo"
+              icon="play-circle"
+              onPress={actions.handleStartGames}
+            />
+            <ExpressiveButton
+              label="Sala Multiplayer (PIN)"
+              variant="tonal"
+              icon="cellphone-link"
+              onPress={actions.handleOpenMultiplayer}
+            />
+          </View>
+        </ScrollView>
+      </FadeThroughView>
 
       <ConfirmModal
         visible={state.confirmingReset}
