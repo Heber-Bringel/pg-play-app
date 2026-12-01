@@ -15,6 +15,7 @@ import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { useTheme, type AppTokens } from '@/view/theme';
 import {
   ALL_QUIZ_CATEGORIES,
+  DIFFICULTY_CHIPS,
   useQuizViewModel,
   type QuizDurationOption,
   type QuizQuestionCountOption,
@@ -227,6 +228,26 @@ export const QuizScreen = () => {
                   <Text allowFontScaling style={styles.settingsTitle}>
                     Parâmetros da Partida
                   </Text>
+                  <Text allowFontScaling style={styles.settingsLabel}>
+                    Nível de dificuldade
+                  </Text>
+                  <View style={styles.chipRow}>
+                    {DIFFICULTY_CHIPS.map((chip) => {
+                      const selected = state.difficulty === chip.value;
+                      return (
+                        <ExpressiveChip
+                          key={chip.value}
+                          label={chip.label}
+                          icon={selected ? 'check' : undefined}
+                          accessibilityLabel={`Nível ${chip.label}`}
+                          selected={selected}
+                          onPress={() => {
+                            void actions.handleSelectDifficulty(chip.value);
+                          }}
+                        />
+                      );
+                    })}
+                  </View>
                   <Text allowFontScaling style={styles.settingsLabel}>
                     Tempo por pergunta
                   </Text>
