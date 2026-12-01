@@ -19,6 +19,7 @@ Referências: `UC04` e `RF09`–`RF12`, `RF14` em [`requisitos-e-casos-de-uso-pg
 
 | Parâmetro | Padrão | Opções |
 | :--- | :---: | :--- |
+| Nível de dificuldade (RF29, Spec 042) | `Misto` | `Fácil`, `Médio`, `Difícil`, `Misto` — só filtra as perguntas; pontuação e tempo não mudam |
 | Tempo por pergunta | `20s` | `15s`, `20s`, `30s` |
 | Número de perguntas | `10` | `5`, `10`, `15` |
 | Pontos por acerto | `+10 pts` | fixo |

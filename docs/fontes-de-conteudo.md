@@ -27,6 +27,7 @@ scripts/
 ├─ curadoria/
 │  ├─ pacotes-wikidata.mjs            # Curadoria: itens por título da pt.wikipedia, dicas, frases da Mímica, Quiz, BLOCKLIST
 │  ├─ pacotes-wikidata-ampliacao.mjs  # Rodada 2: ~50 por categoria, novas categorias e grupos dos animais
+│  ├─ niveis.mjs                      # Nível de dificuldade (Forca e Quiz) — Spec 042
 │  └─ cache/
 │     ├─ wikidata-entidades.json      # Títulos → QIDs, rótulos e propriedades usadas (CC0)
 │     ├─ wikipedia-resumos.json       # Resumos da Wikipédia (só curadoria, CC BY-SA 4.0)
