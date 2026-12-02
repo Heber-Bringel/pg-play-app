@@ -370,4 +370,75 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
 
     harness.unmount();
   });
+
+  it('deve gerenciar pilha de Refazer (undo -> redo -> limpar em novo traço) e novos pacotes (Issue #123)', async () => {
+    const roomService = new MemoryMultiplayerRoomService();
+    const useCases = new DesenhoUseCases(
+      roomService,
+      new MemoryGameCatalogDataSource()
+    );
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+
+    await act(async () => {
+      await harness.getActions().handleCreateRoom('Roger');
+    });
+    await act(async () => {
+      await harness.getActions().handleToggleCategory('Transportes');
+    });
+    expect(harness.getState().room?.config.categories).toContain('Transportes');
+
+    await roomService.joinDesenhoRoom(harness.getState().room!.code, 'Ana');
+    await act(async () => {
+      await harness.getActions().handleStartMatch();
+    });
+
+    expect(harness.getState().canRedo).toBe(false);
+
+    await act(async () => {
+      await harness.getActions().handleCompleteElement({
+        tool: 'eraser',
+        points: [
+          { x: 10, y: 10 },
+          { x: 30, y: 30 },
+        ],
+        widthId: 'medium',
+      });
+    });
+    expect(harness.getState().room?.elements).toHaveLength(1);
+
+    await act(async () => {
+      await harness.getActions().handleUndoElement();
+    });
+    expect(harness.getState().room?.elements).toHaveLength(0);
+    expect(harness.getState().canRedo).toBe(true);
+
+    await act(async () => {
+      await harness.getActions().handleRedoElement();
+    });
+    expect(harness.getState().room?.elements).toHaveLength(1);
+    expect(harness.getState().room?.elements[0]).toMatchObject({
+      tool: 'eraser',
+      widthId: 'medium',
+    });
+    expect(harness.getState().canRedo).toBe(false);
+
+    // Desfazer e depois desenhar novo elemento deve invalidar a pilha de refazer
+    await act(async () => {
+      await harness.getActions().handleUndoElement();
+    });
+    expect(harness.getState().canRedo).toBe(true);
+
+    await act(async () => {
+      await harness.getActions().handleCompleteElement({
+        tool: 'freehand',
+        points: [{ x: 5, y: 5 }],
+        colorId: 'orange',
+        widthId: 'xthick',
+      });
+    });
+    expect(harness.getState().canRedo).toBe(false);
+
+    harness.unmount();
+  });
 });

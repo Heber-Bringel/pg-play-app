@@ -271,4 +271,124 @@ describe('DrawingCanvas — Formas Geométricas, Preenchimento, Expansão e Read
       widthId: 'thin',
     });
   });
+
+  it('deve suportar paleta de 10 cores, 4 espessuras, borracha, refazer e suavização por curva (Issue #123)', async () => {
+    const onElementComplete = jest.fn();
+    const onSelectTool = jest.fn();
+    const onSelectColor = jest.fn();
+    const onSelectWidth = jest.fn();
+    const onRedo = jest.fn();
+
+    const elementsWithEraserAndSmoothPath: DrawingElement[] = [
+      {
+        id: 'el-smooth',
+        tool: 'freehand',
+        points: [
+          { x: 0, y: 0 },
+          { x: 20, y: 30 },
+          { x: 50, y: 10 },
+        ],
+        colorId: 'blue',
+        widthId: 'medium',
+      },
+      {
+        id: 'el-eraser',
+        tool: 'eraser',
+        points: [
+          { x: 10, y: 10 },
+          { x: 30, y: 30 },
+        ],
+        widthId: 'xthick',
+      },
+    ];
+
+    const screen = await render(
+      <DrawingCanvas
+        elements={elementsWithEraserAndSmoothPath}
+        selectedTool="eraser"
+        selectedColor="yellow"
+        selectedWidth="xthick"
+        canRedo
+        onElementComplete={onElementComplete}
+        onSelectTool={onSelectTool}
+        onSelectColor={onSelectColor}
+        onSelectWidth={onSelectWidth}
+        onRedo={onRedo}
+      />
+    );
+
+    // Preenchimento fica desabilitado no modo Borracha
+    expect(
+      screen.getByLabelText('Estilo Preenchido').props.accessibilityState
+    ).toMatchObject({ disabled: true });
+
+    // Todas as 10 cores e 4 espessuras presentes
+    for (const label of [
+      'Cor Grafite',
+      'Cor Branco',
+      'Cor Coral',
+      'Cor Laranja',
+      'Cor Amarelo',
+      'Cor Verde',
+      'Cor Azul',
+      'Cor Roxo',
+      'Cor Rosa',
+      'Cor Marrom',
+      'Traço Fino',
+      'Traço Médio',
+      'Traço Grosso',
+      'Traço Extra Grosso',
+    ]) {
+      expect(screen.getByLabelText(label)).toBeTruthy();
+    }
+
+    await fireEvent.press(screen.getByLabelText('Cor Rosa'));
+    await fireEvent.press(screen.getByLabelText('Traço Médio'));
+    await fireEvent.press(screen.getByLabelText('Borracha'));
+    await fireEvent.press(screen.getByLabelText('Refazer'));
+
+    expect(onSelectColor).toHaveBeenCalledWith('pink');
+    expect(onSelectWidth).toHaveBeenCalledWith('medium');
+    expect(onSelectTool).toHaveBeenCalledWith('eraser');
+    expect(onRedo).toHaveBeenCalledTimes(1);
+
+    // Verifica suavização (comando Q) e cor da borracha (paperBg) via ReactTestRenderer
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(
+        <DrawingCanvas
+          elements={elementsWithEraserAndSmoothPath}
+          selectedTool="eraser"
+          selectedColor="yellow"
+          selectedWidth="xthick"
+          canRedo
+        />
+      );
+    });
+    const paths = tree.root.findAllByType('Path' as any);
+    expect(paths).toHaveLength(2);
+    expect(paths[0].props.d).toContain(' Q ');
+    expect(paths[0].props.stroke).toBe(tokens.component.canvas.pen.blue);
+    expect(paths[1].props.stroke).toBe(tokens.component.canvas.paperBg);
+    expect(paths[1].props.strokeWidth).toBe(tokens.component.canvas.stroke.xthick);
+    act(() => {
+      tree.unmount();
+    });
+
+    // Desenho com borracha emite elemento tool: 'eraser' sem colorId
+    const paper = screen.getByTestId('drawing-canvas-paper');
+    await act(async () => {
+      paper.props.onResponderGrant({ nativeEvent: { locationX: 5, locationY: 5 } });
+      paper.props.onResponderMove({ nativeEvent: { locationX: 25, locationY: 25 } });
+      paper.props.onResponderRelease();
+    });
+    expect(onElementComplete).toHaveBeenCalledWith({
+      tool: 'eraser',
+      points: [
+        { x: 5, y: 5 },
+        { x: 25, y: 25 },
+      ],
+      widthId: 'xthick',
+    });
+  });
 });

@@ -15,6 +15,11 @@ jest.mock('@/viewmodel/useDesenhoViewModel', () => ({
     'Objetos',
     'Comidas',
     'Lugares e Natureza',
+    'Transportes',
+    'Profissões',
+    'Esportes',
+    'Ações',
+    'Instrumentos Musicais',
   ],
   useDesenhoViewModel: () => mockUseDesenhoViewModel(),
 }));
@@ -34,6 +39,7 @@ const createMockActions = (): DesenhoActions => ({
   handleSelectWidth: jest.fn(),
   handleCompleteElement: jest.fn().mockResolvedValue(undefined),
   handleUndoElement: jest.fn().mockResolvedValue(undefined),
+  handleRedoElement: jest.fn().mockResolvedValue(undefined),
   handleClearCanvas: jest.fn().mockResolvedValue(undefined),
   handlePeekWord: jest.fn(),
   handleChangeGuessDraft: jest.fn(),
@@ -111,6 +117,7 @@ const createMockState = (overrides: Partial<DesenhoState> = {}): DesenhoState =>
   selectedFillMode: 'stroke',
   selectedColor: 'ink',
   selectedWidth: 'thin',
+  canRedo: false,
   guessDraft: '',
   guessFeedback: null,
   rankedPlayers: [],
@@ -169,6 +176,8 @@ describe('DesenhoScreen — Testes de Tela com Mock (UC12 Multiplayer)', () => {
 
     const screen = await render(<DesenhoScreen />);
     expect(screen.getByText('Sala DR2026 — Lobby')).toBeTruthy();
+    expect(screen.getByText('Transportes')).toBeTruthy();
+    expect(screen.getByText('Instrumentos Musicais')).toBeTruthy();
     await fireEvent.press(screen.getByText('Começar Partida!'));
     expect(actions.handleStartMatch).toHaveBeenCalledTimes(1);
   });
@@ -205,11 +214,14 @@ describe('DesenhoScreen — Testes de Tela com Mock (UC12 Multiplayer)', () => {
         isCurrentPlayerDrawer: true,
         isThemeBannerVisible: false,
         isCanvasExpanded: true,
+        canRedo: true,
       }),
       actions,
     ]);
     const expandedScreen = await render(<DesenhoScreen />);
     expect(expandedScreen.queryByTestId('desenho-initial-theme-card')).toBeNull();
+    await fireEvent.press(expandedScreen.getByLabelText('Refazer'));
+    expect(actions.handleRedoElement).toHaveBeenCalledTimes(1);
     await fireEvent.press(expandedScreen.getByText('Espiar palavra'));
     expect(actions.handlePeekWord).toHaveBeenCalledTimes(1);
   });

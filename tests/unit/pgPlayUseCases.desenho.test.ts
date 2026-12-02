@@ -19,7 +19,7 @@ describe('PgPlayUseCases — Regras de Negócio do Desenho Relâmpago (UC12)', (
     return { useCases, teamDs, catalogDs, settingsDs };
   };
 
-  it('deve expor o card Desenho Relâmpago no Hub e listar os 5 pacotes próprios desenháveis (RF44)', async () => {
+  it('deve expor o card Desenho Relâmpago no Hub e listar os 10 pacotes próprios desenháveis com >= 15 cartas cada (RF44)', async () => {
     const { useCases } = buildSut();
 
     const games = await useCases.listMinigames('desenho');
@@ -34,14 +34,30 @@ describe('PgPlayUseCases — Regras de Negócio do Desenho Relâmpago (UC12)', (
     });
 
     const packs = await useCases.listContentPacks('desenho');
-    expect(packs).toHaveLength(5);
+    expect(packs).toHaveLength(10);
     expect(packs.map((pack) => pack.category)).toEqual([
       'Bíblico',
       'Animais',
       'Objetos',
       'Comidas',
       'Lugares e Natureza',
+      'Transportes',
+      'Profissões',
+      'Esportes',
+      'Ações',
+      'Instrumentos Musicais',
     ]);
+
+    for (const pack of packs) {
+      const cards = await useCases.listDesenhoCards([
+        pack.category as Parameters<typeof useCases.listDesenhoCards>[0] extends
+          | (infer T)[]
+          | undefined
+          ? T
+          : never,
+      ]);
+      expect(cards.length).toBeGreaterThanOrEqual(15);
+    }
   });
 
   it('deve listar e filtrar cartas desenháveis por categorias selecionadas (RF28, RF44)', async () => {
