@@ -421,6 +421,7 @@ export const DesenhoScreen = () => {
               expanded={state.isCanvasExpanded}
               readOnly={!state.isCurrentPlayerDrawer}
               disabled={canvasDisabled}
+              canRedo={state.canRedo}
               reduceMotion={state.reduceMotion}
               themeOverlay={themeOverlay}
               onElementComplete={(draft) => {
@@ -432,6 +433,9 @@ export const DesenhoScreen = () => {
               onSelectWidth={actions.handleSelectWidth}
               onUndo={() => {
                 void actions.handleUndoElement();
+              }}
+              onRedo={() => {
+                void actions.handleRedoElement();
               }}
               onClear={() => {
                 void actions.handleClearCanvas();
