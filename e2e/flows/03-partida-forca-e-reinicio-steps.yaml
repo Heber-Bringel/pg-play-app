@@ -1,0 +1,74 @@
+appId: br.edu.ifpi.pgplay
+---
+- runFlow: 00-entrar-no-hub.yaml
+- tapOn: "Jogo da Forca"
+- extendedWaitUntil:
+    visible: "Estou Pronto!"
+    timeout: 10000
+- assertVisible: "Parâmetros da Partida"
+- tapOn:
+    text: "5"
+    below: "Tentativas por palavra"
+    above: "Palavras por equipe"
+- tapOn:
+    text: "1"
+    below: "Palavras por equipe"
+- evalScript: ${output.forcaTurn = 0}
+- repeat:
+    while:
+      notVisible: "Fim da Partida da Forca!"
+      true: ${output.forcaTurn < 4}
+    commands:
+      - evalScript: ${output.forcaTurn = output.forcaTurn + 1}
+      - extendedWaitUntil:
+          visible: "Estou Pronto!"
+          timeout: 10000
+      - tapOn: "Estou Pronto!"
+      - extendedWaitUntil:
+          visible: "DICA:.*"
+          timeout: 10000
+      - evalScript: ${output.letters = 'AEOSRINDMUTCLPVGHQBFZJXKWY'; output.idx = 0;}
+      - repeat:
+          while:
+            visible: "DICA:.*"
+            true: ${output.idx < 26}
+          commands:
+            - evalScript: ${output.ch = output.letters[output.idx]; output.idx = output.idx + 1;}
+            - tapOn:
+                id: "(letter-key-${output.ch}|Letra ${output.ch}, disponível)"
+      - assertVisible: "(Palavra Descoberta!|Tentativas Esgotadas!)"
+      - tapOn: "Próxima Palavra"
+- assertVisible: "Fim da Partida da Forca!"
+- tapOn: "Ir para o Placar Final"
+- extendedWaitUntil:
+    visible: "Ranking do Encontro"
+    timeout: 10000
+- runFlow:
+    when:
+      notVisible: ".*· 0 pts no encontro"
+    commands:
+      - swipe:
+          start: "50%, 60%"
+          end: "50%, 20%"
+          duration: 400
+      - tapOn: "Zerar Placar do PG"
+      - extendedWaitUntil:
+          visible: "Zerar o placar do PG?"
+          timeout: 5000
+      - tapOn: "Confirmar e Zerar"
+      - swipe:
+          start: "50%, 20%"
+          end: "50%, 60%"
+          duration: 400
+      - extendedWaitUntil:
+          visible: ".*· 0 pts no encontro"
+          timeout: 5000
+- assertVisible: ".*· 0 pts no encontro"
+- swipe:
+    start: "50%, 60%"
+    end: "50%, 20%"
+    duration: 400
+- tapOn: "Escolher Outro Jogo"
+- extendedWaitUntil:
+    visible: "Jogos do Encontro"
+    timeout: 10000

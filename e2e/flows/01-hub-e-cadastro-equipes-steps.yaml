@@ -1,0 +1,32 @@
+appId: br.edu.ifpi.pgplay
+---
+- runFlow: 00-entrar-no-hub.yaml
+- assertVisible: "Mímica Expressiva"
+- assertVisible: "Quiz Relâmpago"
+- assertVisible: "Jogo da Forca"
+- tapOn: "1 Celular"
+- assertVisible: "Quiz Relâmpago"
+- tapOn: "Multi-Celular"
+- assertVisible: "Adedonha Bíblica"
+- tapOn: "Todos"
+- assertVisible: "Mímica Expressiva"
+- tapOn: "Equipes"
+- extendedWaitUntil:
+    visible: "Equipes do Encontro"
+    timeout: 10000
+- tapOn:
+    id: "(team-name-input|Nome da Equipe)"
+- inputText: "A"
+- tapOn: "Adicionar Equipe"
+- assertVisible: "Digite um nome com pelo menos 2 letras para a equipe."
+- tapOn:
+    id: "(team-name-input|Nome da Equipe)"
+- eraseText: 5
+- inputText: "Atletas de Cristo"
+- tapOn: "Adicionar Equipe"
+- assertVisible: "Equipes Cadastradas"
+- assertVisible: "Atletas de Cristo"
+- tapOn: "Escolher Jogo"
+- extendedWaitUntil:
+    visible: "Jogos do Encontro"
+    timeout: 10000
