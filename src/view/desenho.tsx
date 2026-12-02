@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ConfirmModal } from '@/view/components/confirmModal';
+import { DesenhoGuessFeed } from '@/view/components/desenhoGuessFeed';
 import { DesenhoLobbySection } from '@/view/components/desenhoLobbySection';
 import { DrawingCanvas } from '@/view/components/drawingCanvas';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
@@ -32,17 +33,18 @@ export const DesenhoScreen = () => {
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
 
   const [isDrawing, setIsDrawing] = useState<boolean>(false);
+  const [isResizingCanvas, setIsResizingCanvas] = useState<boolean>(false);
 
   const canvasDisabled =
     !state.room ||
     state.room.phase !== 'drawing' ||
-    !state.isCurrentPlayerDrawer ||
     state.confirmingExit ||
     state.secondsRemaining === 0;
 
   useEffect(() => {
     if (canvasDisabled) {
       setIsDrawing(false);
+      setIsResizingCanvas(false);
     }
   }, [canvasDisabled]);
 
@@ -123,12 +125,18 @@ export const DesenhoScreen = () => {
 
   return (
     <FadeThroughView>
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.screen}
-        keyboardShouldPersistTaps="handled"
-        scrollEnabled={!isDrawing}
+      <KeyboardAvoidingView
+        testID="desenho-keyboard-avoiding"
+        style={styles.keyboardAvoiding}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
+        <ScrollView
+          testID="desenho-scroll-view"
+          style={styles.scroll}
+          contentContainerStyle={styles.screen}
+          keyboardShouldPersistTaps="handled"
+          scrollEnabled={!isDrawing && !isResizingCanvas}
+        >
         <View style={styles.topBar}>
           <ExpressiveButton
             label="Sair"
@@ -296,6 +304,14 @@ export const DesenhoScreen = () => {
               }}
               onDrawingStart={() => setIsDrawing(true)}
               onDrawingEnd={() => setIsDrawing(false)}
+              onResizeStart={() => setIsResizingCanvas(true)}
+              onResizeEnd={() => setIsResizingCanvas(false)}
+            />
+
+            <DesenhoGuessFeed
+              guesses={room.guesses}
+              currentPlayerId={state.currentPlayerId}
+              reduceMotion={state.reduceMotion}
             />
 
             {!state.isCurrentPlayerDrawer && (
@@ -330,46 +346,49 @@ export const DesenhoScreen = () => {
                 )}
 
                 {state.guessFeedback && (
-                  <View style={styles.infoBanner} accessibilityLiveRegion="polite">
-                    <Text allowFontScaling style={styles.infoText}>
+                  <View
+                    testID="desenho-guess-feedback-banner"
+                    style={[
+                      styles.feedbackBannerBase,
+                      state.guessFeedbackTone === 'warning'
+                        ? styles.warningFeedbackBanner
+                        : state.guessFeedbackTone === 'success'
+                          ? styles.successFeedbackBanner
+                          : styles.infoFeedbackBanner,
+                    ]}
+                    accessibilityLiveRegion="polite"
+                  >
+                    <MaterialCommunityIcons
+                      name={
+                        state.guessFeedbackTone === 'warning'
+                          ? 'fire'
+                          : state.guessFeedbackTone === 'success'
+                            ? 'check-circle'
+                            : 'information-outline'
+                      }
+                      size={activeTokens.semantic.icon.sm}
+                      color={
+                        state.guessFeedbackTone === 'warning'
+                          ? activeTokens.component.banner.warning.text
+                          : state.guessFeedbackTone === 'success'
+                            ? activeTokens.component.banner.success.text
+                            : activeTokens.component.banner.info.text
+                      }
+                    />
+                    <Text
+                      allowFontScaling
+                      style={
+                        state.guessFeedbackTone === 'warning'
+                          ? styles.warningFeedbackText
+                          : state.guessFeedbackTone === 'success'
+                            ? styles.successFeedbackText
+                            : styles.infoFeedbackText
+                      }
+                    >
                       {state.guessFeedback}
                     </Text>
                   </View>
                 )}
-              </View>
-            )}
-
-            {room.guesses.length > 0 && (
-              <View style={styles.sectionCard}>
-                <Text allowFontScaling style={styles.sectionTitle}>
-                  Palpites da Sala
-                </Text>
-                <View style={styles.guessList}>
-                  {room.guesses.slice(-6).map((guess) => (
-                    <View
-                      key={guess.id}
-                      style={[
-                        styles.guessRow,
-                        guess.isCorrect && styles.guessRowCorrect,
-                      ]}
-                    >
-                      <Text allowFontScaling style={styles.guessAuthor}>
-                        {guess.playerNickname}
-                      </Text>
-                      <Text
-                        allowFontScaling
-                        style={[
-                          styles.guessText,
-                          guess.isCorrect && styles.guessTextCorrect,
-                        ]}
-                      >
-                        {guess.isCorrect
-                          ? `Acertou! (+${guess.pointsAwarded} pts)`
-                          : guess.text}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
               </View>
             )}
           </View>
@@ -387,7 +406,12 @@ export const DesenhoScreen = () => {
               icon="check-decagram"
             />
 
-            <DrawingCanvas elements={room.elements} readOnly expanded={false} />
+            <DrawingCanvas
+              elements={room.elements}
+              readOnly
+              disabled
+              expanded={false}
+            />
 
             <View style={styles.sectionCard}>
               <Text allowFontScaling style={styles.sectionTitle}>
@@ -499,6 +523,7 @@ export const DesenhoScreen = () => {
           </View>
         )}
       </ScrollView>
+      </KeyboardAvoidingView>
     </FadeThroughView>
   );
 };
@@ -508,6 +533,9 @@ const createStyles = (activeTokens: AppTokens) => {
   const { card, banner } = activeTokens.component;
 
   return StyleSheet.create({
+    keyboardAvoiding: {
+      flex: 1,
+    },
     scroll: {
       flex: 1,
       backgroundColor: color.surface,
@@ -653,43 +681,6 @@ const createStyles = (activeTokens: AppTokens) => {
     guessForm: {
       gap: space.sm,
     },
-    guessList: {
-      gap: space.xs,
-    },
-    guessRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      gap: space.sm,
-      paddingHorizontal: space.sm,
-      paddingVertical: space.xs,
-      borderRadius: radius.sm,
-      backgroundColor: color.surfaceVariant,
-    },
-    guessRowCorrect: {
-      backgroundColor: banner.success.bg,
-      borderColor: banner.success.border,
-      borderWidth: border.thin,
-    },
-    guessAuthor: {
-      fontFamily: font.label.family,
-      fontSize: font.label.size,
-      fontWeight: font.label.weight,
-      lineHeight: font.label.lineHeight,
-      color: color.onSurface,
-    },
-    guessText: {
-      fontFamily: font.body.family,
-      fontSize: font.body.size,
-      fontWeight: font.body.weight,
-      lineHeight: font.body.lineHeight,
-      color: color.onSurfaceMuted,
-      flexShrink: 1,
-    },
-    guessTextCorrect: {
-      color: banner.success.text,
-      fontWeight: font.label.weight,
-    },
     rankRow: {
       flexDirection: 'row',
       justifyContent: 'space-between',
@@ -739,6 +730,53 @@ const createStyles = (activeTokens: AppTokens) => {
       lineHeight: font.caption.lineHeight,
       color: banner.info.text,
       textAlign: 'center',
+    },
+    feedbackBannerBase: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: space.xs,
+      borderWidth: border.thin,
+      padding: space.md,
+    },
+    warningFeedbackBanner: {
+      backgroundColor: banner.warning.bg,
+      borderColor: banner.warning.border,
+      borderRadius: radius.md,
+    },
+    warningFeedbackText: {
+      fontFamily: font.label.family,
+      fontSize: font.label.size,
+      fontWeight: font.label.weight,
+      lineHeight: font.label.lineHeight,
+      color: banner.warning.text,
+      flexShrink: 1,
+    },
+    successFeedbackBanner: {
+      backgroundColor: banner.success.bg,
+      borderColor: banner.success.border,
+      borderRadius: banner.radius,
+    },
+    successFeedbackText: {
+      fontFamily: font.label.family,
+      fontSize: font.label.size,
+      fontWeight: font.label.weight,
+      lineHeight: font.label.lineHeight,
+      color: banner.success.text,
+      flexShrink: 1,
+    },
+    infoFeedbackBanner: {
+      backgroundColor: banner.info.bg,
+      borderColor: banner.info.border,
+      borderRadius: banner.radius,
+    },
+    infoFeedbackText: {
+      fontFamily: font.caption.family,
+      fontSize: font.caption.size,
+      fontWeight: font.caption.weight,
+      lineHeight: font.caption.lineHeight,
+      color: banner.info.text,
+      flexShrink: 1,
     },
     successBanner: {
       backgroundColor: banner.success.bg,

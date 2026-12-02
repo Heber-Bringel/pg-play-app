@@ -1,5 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  PanResponder,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+  type AccessibilityActionEvent,
+  type LayoutChangeEvent,
+} from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Svg, { Ellipse, Line, Path, Polygon, Rect } from 'react-native-svg';
 import type {
@@ -48,6 +57,8 @@ export type DrawingCanvasProps = {
   onClear?: () => void;
   onDrawingStart?: () => void;
   onDrawingEnd?: () => void;
+  onResizeStart?: () => void;
+  onResizeEnd?: () => void;
 };
 
 type PenColorOption = {
@@ -117,6 +128,35 @@ const STROKE_WIDTH_OPTIONS: readonly StrokeWidthOption[] = [
 ];
 
 const LIGHT_PEN_COLORS = new Set<DrawingPenColorId>(['white', 'yellow']);
+
+const clampNumber = (value: number, min: number, max: number): number =>
+  Math.min(Math.max(value, min), max);
+
+const toLogicalPoint = (
+  px: number,
+  py: number,
+  paperWidth: number,
+  paperHeight: number,
+  logicalWidth: number,
+  logicalHeight: number
+): DrawingPoint => {
+  if (paperWidth <= 0 || paperHeight <= 0) {
+    return {
+      x: clampNumber(Math.round(px), 0, logicalWidth),
+      y: clampNumber(Math.round(py), 0, logicalHeight),
+    };
+  }
+  const scale = Math.min(
+    paperWidth / logicalWidth,
+    paperHeight / logicalHeight
+  );
+  const offsetX = (paperWidth - logicalWidth * scale) / 2;
+  const offsetY = (paperHeight - logicalHeight * scale) / 2;
+  return {
+    x: clampNumber(Math.round((px - offsetX) / scale), 0, logicalWidth),
+    y: clampNumber(Math.round((py - offsetY) / scale), 0, logicalHeight),
+  };
+};
 
 const isPathTool = (tool: DrawingToolId): boolean =>
   tool === 'freehand' || tool === 'eraser';
@@ -519,9 +559,51 @@ export const DrawingCanvas = ({
   onClear,
   onDrawingStart,
   onDrawingEnd,
+  onResizeStart,
+  onResizeEnd,
 }: DrawingCanvasProps) => {
   const activeTokens = useTheme(themeMode);
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+
+  const canvasTokens = activeTokens.component.canvas;
+  const logicalWidth = canvasTokens.logicalWidth;
+  const logicalHeight = canvasTokens.logicalHeight;
+  const aspectRatio = logicalWidth / logicalHeight;
+  const inverseAspectRatio = logicalHeight / logicalWidth;
+
+  const [stageWidth, setStageWidth] = useState<number | null>(null);
+  const [paperLayout, setPaperLayout] = useState<{
+    width: number;
+    height: number;
+  } | null>(null);
+  const [manualHeight, setManualHeight] = useState<number | null>(null);
+  const [isResizing, setIsResizing] = useState<boolean>(false);
+
+  const fallbackAvailableWidth = Math.max(
+    windowWidth - activeTokens.semantic.space.md * 2,
+    activeTokens.semantic.space['3xl']
+  );
+  const availableWidth =
+    stageWidth !== null && stageWidth > 0 ? stageWidth : fallbackAvailableWidth;
+  const rawMaxHeight = Math.min(
+    availableWidth * inverseAspectRatio,
+    windowHeight * 0.7
+  );
+  const maxHeight = Math.max(Math.round(rawMaxHeight), 1);
+  const effectiveMinHeight = Math.min(canvasTokens.minHeight, maxHeight);
+  const initialHeightRatio = expanded ? 0.6 : 0.5;
+  const defaultHeight = clampNumber(
+    Math.round(windowHeight * initialHeightRatio),
+    effectiveMinHeight,
+    maxHeight
+  );
+  const currentHeight = clampNumber(
+    manualHeight ?? defaultHeight,
+    effectiveMinHeight,
+    maxHeight
+  );
+  const currentWidth = Math.round(currentHeight * aspectRatio);
 
   const [activeDraft, setActiveDraft] = useState<DrawingElementDraft | null>(
     null
@@ -532,6 +614,34 @@ export const DrawingCanvas = ({
   const interactiveBlocked = readOnly || disabled;
   const blockedRef = useRef<boolean>(interactiveBlocked);
   blockedRef.current = interactiveBlocked;
+  const resizeBlocked = disabled;
+  const resizeBlockedRef = useRef<boolean>(resizeBlocked);
+  resizeBlockedRef.current = resizeBlocked;
+  const isResizingRef = useRef<boolean>(false);
+  const resizeStartHeightRef = useRef<number>(currentHeight);
+  const resizeStartPageYRef = useRef<number | null>(null);
+  const heightBoundsRef = useRef({
+    minHeight: effectiveMinHeight,
+    maxHeight,
+    currentHeight,
+  });
+  heightBoundsRef.current = {
+    minHeight: effectiveMinHeight,
+    maxHeight,
+    currentHeight,
+  };
+  const surfaceMetricsRef = useRef({
+    width: currentWidth,
+    height: currentHeight,
+    logicalWidth,
+    logicalHeight,
+  });
+  surfaceMetricsRef.current = {
+    width: paperLayout?.width ?? currentWidth,
+    height: paperLayout?.height ?? currentHeight,
+    logicalWidth,
+    logicalHeight,
+  };
   const minPointDistanceRef = useRef<number>(activeTokens.semantic.space.xs);
   minPointDistanceRef.current = activeTokens.semantic.space.xs;
 
@@ -552,11 +662,15 @@ export const DrawingCanvas = ({
     onElementComplete,
     onDrawingStart,
     onDrawingEnd,
+    onResizeStart,
+    onResizeEnd,
   });
   callbacksRef.current = {
     onElementComplete,
     onDrawingStart,
     onDrawingEnd,
+    onResizeStart,
+    onResizeEnd,
   };
 
   useEffect(() => {
@@ -568,6 +682,20 @@ export const DrawingCanvas = ({
     }
   }, [interactiveBlocked]);
 
+  useEffect(() => {
+    if (resizeBlocked && isResizingRef.current) {
+      isResizingRef.current = false;
+      setIsResizing(false);
+      callbacksRef.current.onResizeEnd?.();
+    }
+  }, [resizeBlocked]);
+
+  useEffect(() => {
+    setManualHeight((prev) =>
+      prev === null ? null : clampNumber(prev, effectiveMinHeight, maxHeight)
+    );
+  }, [effectiveMinHeight, maxHeight]);
+
   const panResponder = useMemo(
     () =>
       PanResponder.create({
@@ -576,8 +704,15 @@ export const DrawingCanvas = ({
         onPanResponderTerminationRequest: () => false,
         onPanResponderGrant: (event) => {
           if (blockedRef.current) return;
-          const x = Math.round(event.nativeEvent.locationX ?? 0);
-          const y = Math.round(event.nativeEvent.locationY ?? 0);
+          const metrics = surfaceMetricsRef.current;
+          const startPoint = toLogicalPoint(
+            event.nativeEvent.locationX ?? 0,
+            event.nativeEvent.locationY ?? 0,
+            metrics.width,
+            metrics.height,
+            metrics.logicalWidth,
+            metrics.logicalHeight
+          );
           const {
             selectedTool: tool,
             selectedFillMode: fillMode,
@@ -585,7 +720,6 @@ export const DrawingCanvas = ({
             selectedWidth: widthId,
           } = toolConfigRef.current;
 
-          const startPoint: DrawingPoint = { x, y };
           const draft: DrawingElementDraft =
             tool === 'freehand'
               ? {
@@ -618,9 +752,17 @@ export const DrawingCanvas = ({
           if (blockedRef.current || !isDrawingRef.current) return;
           const current = activeDraftRef.current;
           if (!current) return;
-          const x = Math.round(event.nativeEvent.locationX ?? 0);
-          const y = Math.round(event.nativeEvent.locationY ?? 0);
-          const minDistSq = minPointDistanceRef.current * minPointDistanceRef.current;
+          const metrics = surfaceMetricsRef.current;
+          const { x, y } = toLogicalPoint(
+            event.nativeEvent.locationX ?? 0,
+            event.nativeEvent.locationY ?? 0,
+            metrics.width,
+            metrics.height,
+            metrics.logicalWidth,
+            metrics.logicalHeight
+          );
+          const minDistSq =
+            minPointDistanceRef.current * minPointDistanceRef.current;
 
           if (isPathTool(current.tool)) {
             const pathCurrent = current as Extract<
@@ -700,21 +842,101 @@ export const DrawingCanvas = ({
     []
   );
 
+  const resizePanResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => !resizeBlockedRef.current,
+        onMoveShouldSetPanResponder: () => !resizeBlockedRef.current,
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderGrant: (event) => {
+          if (resizeBlockedRef.current) return;
+          resizeStartHeightRef.current = heightBoundsRef.current.currentHeight;
+          resizeStartPageYRef.current =
+            typeof event.nativeEvent?.pageY === 'number'
+              ? event.nativeEvent.pageY
+              : null;
+          isResizingRef.current = true;
+          setIsResizing(true);
+          callbacksRef.current.onResizeStart?.();
+        },
+        onPanResponderMove: (event, gestureState) => {
+          if (resizeBlockedRef.current || !isResizingRef.current) return;
+          const gestureDy = gestureState?.dy ?? 0;
+          const pageY = event.nativeEvent?.pageY;
+          const dy =
+            gestureDy !== 0
+              ? gestureDy
+              : typeof pageY === 'number' && resizeStartPageYRef.current !== null
+                ? pageY - resizeStartPageYRef.current
+                : 0;
+          const nextHeight = clampNumber(
+            Math.round(resizeStartHeightRef.current + dy),
+            heightBoundsRef.current.minHeight,
+            heightBoundsRef.current.maxHeight
+          );
+          setManualHeight(nextHeight);
+        },
+        onPanResponderRelease: () => {
+          if (!isResizingRef.current) return;
+          isResizingRef.current = false;
+          resizeStartPageYRef.current = null;
+          setIsResizing(false);
+          callbacksRef.current.onResizeEnd?.();
+        },
+        onPanResponderTerminate: () => {
+          if (!isResizingRef.current) return;
+          isResizingRef.current = false;
+          resizeStartPageYRef.current = null;
+          setIsResizing(false);
+          callbacksRef.current.onResizeEnd?.();
+        },
+      }),
+    []
+  );
+
+  const handleStageLayout = (event: LayoutChangeEvent) => {
+    const measuredWidth = event.nativeEvent.layout.width;
+    if (measuredWidth > 0) {
+      setStageWidth(measuredWidth);
+    }
+  };
+
+  const handlePaperLayout = (event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout;
+    if (width > 0 && height > 0) {
+      setPaperLayout({ width, height });
+    }
+  };
+
+  const handleResizeAccessibilityAction = (event: AccessibilityActionEvent) => {
+    if (resizeBlocked) return;
+    const step = canvasTokens.resizeHandle.step;
+    if (event.nativeEvent.actionName === 'increment') {
+      setManualHeight(
+        clampNumber(currentHeight + step, effectiveMinHeight, maxHeight)
+      );
+    } else if (event.nativeEvent.actionName === 'decrement') {
+      setManualHeight(
+        clampNumber(currentHeight - step, effectiveMinHeight, maxHeight)
+      );
+    }
+  };
+
   const renderedElements = useMemo(
     () => elements.map((element) => renderSvgElement(element, activeTokens)),
     [elements, activeTokens]
   );
 
-  const canvasTokens = activeTokens.component.canvas;
   const hasElements = elements.length > 0;
   const isEmpty = !hasElements && activeDraft === null;
   const fillModeEnabled = !disabled && isFillableTool(selectedTool);
 
   return (
     <View style={styles.wrapper}>
-      <View style={styles.paperStage}>
+      <View style={styles.paperStage} onLayout={handleStageLayout}>
         <View
           testID="drawing-canvas-paper"
+          onLayout={handlePaperLayout}
           accessible
           accessibilityRole="image"
           accessibilityLabel={
@@ -729,12 +951,22 @@ export const DrawingCanvas = ({
           accessibilityState={{ disabled: disabled && !readOnly }}
           style={[
             styles.paper,
-            expanded ? styles.paperExpanded : styles.paperCompact,
+            {
+              width: currentWidth,
+              height: currentHeight,
+              minHeight: effectiveMinHeight,
+            },
             disabled && !readOnly && styles.paperDisabled,
           ]}
           {...(interactiveBlocked ? {} : panResponder.panHandlers)}
         >
-          <Svg style={styles.svgSurface} width="100%" height="100%">
+          <Svg
+            style={styles.svgSurface}
+            width="100%"
+            height="100%"
+            viewBox={`0 0 ${logicalWidth} ${logicalHeight}`}
+            preserveAspectRatio="xMidYMid meet"
+          >
             {renderedElements}
             {activeDraft !== null &&
               renderSvgElement(
@@ -757,6 +989,47 @@ export const DrawingCanvas = ({
               </Text>
             </View>
           )}
+        </View>
+
+        <View
+          testID="drawing-canvas-resize-handle"
+          accessible
+          accessibilityRole="adjustable"
+          accessibilityLabel="Redimensionar altura do quadro de desenho"
+          accessibilityValue={{
+            min: effectiveMinHeight,
+            max: maxHeight,
+            now: currentHeight,
+          }}
+          accessibilityState={{ disabled: resizeBlocked }}
+          accessibilityActions={[
+            { name: 'increment', label: 'Aumentar altura do quadro' },
+            { name: 'decrement', label: 'Diminuir altura do quadro' },
+          ]}
+          onAccessibilityAction={handleResizeAccessibilityAction}
+          style={[
+            styles.resizeHandle,
+            { width: currentWidth },
+            isResizing && styles.resizeHandleActive,
+            resizeBlocked && styles.resizeHandleDisabled,
+          ]}
+          {...(resizeBlocked ? {} : resizePanResponder.panHandlers)}
+        >
+          <View
+            style={[
+              styles.resizeHandleBar,
+              isResizing && styles.resizeHandleBarActive,
+            ]}
+          />
+          <MaterialCommunityIcons
+            name="drag-horizontal"
+            size={activeTokens.semantic.icon.sm}
+            color={
+              isResizing
+                ? canvasTokens.resizeHandle.barActiveColor
+                : canvasTokens.resizeHandle.barColor
+            }
+          />
         </View>
 
         {themeOverlay !== null && (
@@ -906,9 +1179,10 @@ const createStyles = (activeTokens: AppTokens) => {
     paperStage: {
       position: 'relative',
       width: '100%',
+      alignItems: 'center',
+      gap: space.xs,
     },
     paper: {
-      width: '100%',
       backgroundColor: canvas.paperBg,
       borderColor: canvas.border,
       borderWidth: border.thin,
@@ -916,16 +1190,34 @@ const createStyles = (activeTokens: AppTokens) => {
       overflow: 'hidden',
       position: 'relative',
     },
-    paperCompact: {
-      minHeight: canvas.minHeight,
-      height: canvas.minHeight,
-    },
-    paperExpanded: {
-      minHeight: canvas.expandedMinHeight,
-      height: canvas.expandedMinHeight,
-    },
     paperDisabled: {
       opacity: 0.7,
+    },
+    resizeHandle: {
+      minHeight: canvas.resizeHandle.minHeight,
+      backgroundColor: canvas.resizeHandle.bg,
+      borderColor: canvas.resizeHandle.border,
+      borderWidth: border.thin,
+      borderRadius: canvas.radius,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: space.xs,
+    },
+    resizeHandleActive: {
+      backgroundColor: canvas.resizeHandle.bgActive,
+      borderColor: canvas.resizeHandle.borderActive,
+    },
+    resizeHandleDisabled: {
+      opacity: 0.5,
+    },
+    resizeHandleBar: {
+      width: canvas.resizeHandle.barWidth,
+      height: canvas.resizeHandle.barHeight,
+      borderRadius: canvas.resizeHandle.barRadius,
+      backgroundColor: canvas.resizeHandle.barColor,
+    },
+    resizeHandleBarActive: {
+      backgroundColor: canvas.resizeHandle.barActiveColor,
     },
     svgSurface: {
       position: 'absolute',

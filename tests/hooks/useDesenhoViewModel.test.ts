@@ -2,7 +2,10 @@ import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import { MemoryGameCatalogDataSource } from '@/infra/datasources/memoryGameCatalogDataSource';
 import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayerRoomService';
-import { DesenhoUseCases } from '@/usecase/desenhoUseCases';
+import {
+  DesenhoUseCases,
+  normalizeDesenhoGuessText,
+} from '@/usecase/desenhoUseCases';
 import type { IDesenhoUseCases } from '@/usecase/iDesenhoUseCases';
 import {
   DESENHO_THEME_INITIAL_SECONDS,
@@ -55,7 +58,8 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
     const roomService = new MemoryMultiplayerRoomService();
     const useCases = new DesenhoUseCases(
       roomService,
-      new MemoryGameCatalogDataSource()
+      new MemoryGameCatalogDataSource(),
+      () => 0
     );
     const harness = createHookHarness(useCases);
     await harness.mount();
@@ -112,7 +116,8 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
     const roomService = new MemoryMultiplayerRoomService();
     const useCases = new DesenhoUseCases(
       roomService,
-      new MemoryGameCatalogDataSource()
+      new MemoryGameCatalogDataSource(),
+      () => 0
     );
     const harness = createHookHarness(useCases);
     await harness.mount();
@@ -177,7 +182,8 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
     const roomService = new MemoryMultiplayerRoomService();
     const useCases = new DesenhoUseCases(
       roomService,
-      new MemoryGameCatalogDataSource()
+      new MemoryGameCatalogDataSource(),
+      () => 0
     );
     const harness = createHookHarness(useCases);
     await harness.mount();
@@ -334,7 +340,8 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
     const roomService = new MemoryMultiplayerRoomService();
     const useCases = new DesenhoUseCases(
       roomService,
-      new MemoryGameCatalogDataSource()
+      new MemoryGameCatalogDataSource(),
+      () => 0
     );
     const harness = createHookHarness(useCases);
     await harness.mount();
@@ -376,7 +383,8 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
     const roomService = new MemoryMultiplayerRoomService();
     const useCases = new DesenhoUseCases(
       roomService,
-      new MemoryGameCatalogDataSource()
+      new MemoryGameCatalogDataSource(),
+      () => 0
     );
     const harness = createHookHarness(useCases);
     await harness.mount();
@@ -440,6 +448,86 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
       });
     });
     expect(harness.getState().canRedo).toBe(false);
+
+    harness.unmount();
+  });
+
+  it('deve exibir aviso semântico "É quase isso!" (guessFeedbackTone=warning) sem bloquear novas tentativas nem expor segredo (Issue #126)', async () => {
+    const roomService = new MemoryMultiplayerRoomService();
+    const useCases = new DesenhoUseCases(
+      roomService,
+      new MemoryGameCatalogDataSource(),
+      () => 0
+    );
+
+    const created = await useCases.createRoom('Roger');
+    const hostId = created.hostId;
+
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+
+    await act(async () => {
+      const ok = await harness.getActions().handleJoinRoom(created.code, 'Ana');
+      expect(ok).toBe(true);
+    });
+    await act(async () => {
+      await useCases.startMatch(created.id);
+    });
+
+    expect(harness.getState().room?.phase).toBe('drawing');
+    expect(harness.getState().isCurrentPlayerDrawer).toBe(false);
+    expect(harness.getState().room?.currentSecretWord).toBeNull();
+
+    const drawerView = await useCases.getRoom(created.id, hostId);
+    const secret = drawerView.currentSecretWord!;
+
+    // 1. Palpite distante -> tom 'info'
+    act(() => {
+      harness.getActions().handleChangeGuessDraft('palavra-distante');
+    });
+    await act(async () => {
+      await harness.getActions().handleSubmitGuess();
+    });
+    expect(harness.getState().guessFeedback).toBe(
+      'Palpite enviado! Continue tentando.'
+    );
+    expect(harness.getState().guessFeedbackTone).toBe('info');
+    expect(harness.getState().currentPlayer?.hasGuessedCurrentTurn).toBe(false);
+
+    // 2. Palpite próximo (plural +s) -> tom 'warning' e "É quase isso! Você está muito perto.", sem bloquear tentativa
+    const closeText = `${normalizeDesenhoGuessText(secret)}s`;
+    act(() => {
+      harness.getActions().handleChangeGuessDraft(closeText);
+    });
+    expect(harness.getState().guessFeedback).toBeNull();
+    expect(harness.getState().guessFeedbackTone).toBeNull();
+
+    await act(async () => {
+      await harness.getActions().handleSubmitGuess();
+    });
+    expect(harness.getState().guessDraft).toBe('');
+    expect(harness.getState().guessFeedback).toBe(
+      'É quase isso! Você está muito perto.'
+    );
+    expect(harness.getState().guessFeedbackTone).toBe('warning');
+    expect(harness.getState().currentPlayer?.hasGuessedCurrentTurn).toBe(false);
+    expect(harness.getState().room?.currentSecretWord).toBeNull();
+    expect(harness.getState().room?.guesses[1]).toMatchObject({
+      text: 'Quase lá!',
+      isCorrect: false,
+      isClose: true,
+    });
+
+    // 3. Jogador continua liberado e acerta na tentativa seguinte -> tom 'success'
+    act(() => {
+      harness.getActions().handleChangeGuessDraft(secret);
+    });
+    await act(async () => {
+      await harness.getActions().handleSubmitGuess();
+    });
+    expect(harness.getState().guessFeedback).toBe('Acertou! +20 pts');
+    expect(harness.getState().guessFeedbackTone).toBe('success');
+    expect(harness.getState().currentPlayer?.hasGuessedCurrentTurn).toBe(true);
 
     harness.unmount();
   });

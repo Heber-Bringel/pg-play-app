@@ -56,6 +56,20 @@ function createDesenhoFakeSupabase(authUserId: string) {
     },
   ];
 
+  const guessRows: Array<{
+    id: string;
+    room_id: string;
+    round_number: number;
+    drawer_index: number;
+    user_id: string;
+    player_nickname: string;
+    guess_text: string;
+    is_correct: boolean;
+    is_close: boolean;
+    points_awarded: number;
+    created_at: string;
+  }> = [];
+
   const secretRow = {
     room_id: 'room-desenho-1',
     drawer_id: 'drawer-1',
@@ -63,7 +77,10 @@ function createDesenhoFakeSupabase(authUserId: string) {
     secret_word: 'Arca de Noé',
   };
 
-  const rpcMock = jest.fn(
+  const rpcMock = jest.fn<
+    Promise<{ data: Record<string, unknown> | null; error: { message: string } | null }>,
+    [string, Record<string, unknown>]
+  >(
     async (fn: string, params: Record<string, unknown>) => {
       rpcCalls.push({ fn, params });
       if (fn === 'desenho_append_element') {
@@ -144,7 +161,7 @@ function createDesenhoFakeSupabase(authUserId: string) {
     const resolveTable = () => {
       if (table === 'rooms') return { data: roomRow, error: null };
       if (table === 'room_players') return { data: playerRows, error: null };
-      if (table === 'desenho_guesses') return { data: [], error: null };
+      if (table === 'desenho_guesses') return { data: guessRows, error: null };
       if (table === 'desenho_secrets') return { data: secretRow, error: null };
       return { data: null, error: null };
     };
@@ -190,6 +207,7 @@ function createDesenhoFakeSupabase(authUserId: string) {
     rpcCalls,
     broadcastSent,
     channelHandlers,
+    guessRows,
   };
 }
 
@@ -360,5 +378,74 @@ describe('SupabaseMultiplayerRoomService — Desenho Relâmpago (RPC atômica e 
     await expect(
       service.undoDesenhoElement('room-desenho-1', 'guesser-2')
     ).rejects.toThrow(ValidationError);
+  });
+
+  it('deve mapear isClose e is_close em submitDesenhoGuess mantendo currentSecretWord oculto para adivinhadores (RF43 / RNF11)', async () => {
+    const fake = createDesenhoFakeSupabase('guesser-2');
+    const service = new SupabaseMultiplayerRoomService(
+      {
+        supabaseUrl: 'https://proj.supabase.co',
+        supabaseAnonKey: 'anon-key',
+      },
+      undefined,
+      fake.client
+    );
+
+    fake.rpcMock.mockImplementationOnce(
+      async (fn: string, params: Record<string, unknown>) => {
+        fake.rpcCalls.push({ fn, params });
+        fake.guessRows.push({
+          id: 'guess-close-1',
+          room_id: 'room-desenho-1',
+          round_number: 1,
+          drawer_index: 0,
+          user_id: 'guesser-2',
+          player_nickname: 'Ana',
+          guess_text: 'Quase lá!',
+          is_correct: false,
+          is_close: true,
+          points_awarded: 0,
+          created_at: '2026-12-02T14:00:00.000Z',
+        });
+        return {
+          data: {
+            isCorrect: false,
+            isClose: true,
+            pointsAwarded: 0,
+            phase: 'drawing',
+          },
+          error: null,
+        };
+      }
+    );
+
+    const result = await service.submitDesenhoGuess(
+      'room-desenho-1',
+      'guesser-2',
+      'Arca de No'
+    );
+
+    expect(fake.rpcCalls[0]).toEqual({
+      fn: 'desenho_submit_guess',
+      params: {
+        p_room_id: 'room-desenho-1',
+        p_text: 'Arca de No',
+      },
+    });
+    expect(result.isCorrect).toBe(false);
+    expect(result.isClose).toBe(true);
+    expect(result.pointsAwarded).toBe(0);
+    expect(result.room.currentSecretWord).toBeNull();
+    expect(result.room.guesses).toEqual([
+      expect.objectContaining({
+        id: 'guess-close-1',
+        playerId: 'guesser-2',
+        playerNickname: 'Ana',
+        text: 'Quase lá!',
+        isCorrect: false,
+        isClose: true,
+        pointsAwarded: 0,
+      }),
+    ]);
   });
 });

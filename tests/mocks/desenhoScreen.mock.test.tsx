@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { tokens } from '@/view/theme';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import DesenhoRoute from '@/app/desenho';
@@ -120,6 +121,7 @@ const createMockState = (overrides: Partial<DesenhoState> = {}): DesenhoState =>
   canRedo: false,
   guessDraft: '',
   guessFeedback: null,
+  guessFeedbackTone: null,
   rankedPlayers: [],
   awards: { generalChampion: null, bestArtist: null, eagleEye: null },
   confirmingExit: false,
@@ -246,6 +248,7 @@ describe('DesenhoScreen — Testes de Tela com Mock (UC12 Multiplayer)', () => {
           playerNickname: 'Ana',
           text: 'barco',
           isCorrect: false,
+          isClose: false,
           pointsAwarded: 0,
           createdAt: new Date().toISOString(),
         },
@@ -307,5 +310,174 @@ describe('DesenhoScreen — Testes de Tela com Mock (UC12 Multiplayer)', () => {
     expect(finishedScreen.getByText('Pódio Final — Desenho Relâmpago')).toBeTruthy();
     expect(finishedScreen.getByText('Campeão: Ana')).toBeTruthy();
     expect(finishedScreen.getByText('Melhor Artista: Roger')).toBeTruthy();
+  });
+
+  it('deve travar e liberar o ScrollView durante desenho e redimensionamento pela alça inferior (Issue #124)', async () => {
+    const actions = createMockActions();
+    const room = createMockRoom({ phase: 'drawing' });
+
+    mockUseDesenhoViewModel.mockReturnValue([
+      createMockState({
+        room,
+        currentPlayer: room.players[0],
+        currentDrawer: room.players[0],
+        isCurrentPlayerDrawer: true,
+        isCanvasExpanded: true,
+      }),
+      actions,
+    ]);
+
+    const screen = await render(<DesenhoScreen />);
+    expect(screen.getByTestId('desenho-scroll-view').props.scrollEnabled).toBe(
+      true
+    );
+
+    // Trava durante desenho na folha
+    const paper = screen.getByTestId('drawing-canvas-paper');
+    await act(async () => {
+      paper.props.onResponderGrant({ nativeEvent: { locationX: 10, locationY: 10 } });
+    });
+    expect(screen.getByTestId('desenho-scroll-view').props.scrollEnabled).toBe(
+      false
+    );
+    await act(async () => {
+      paper.props.onResponderRelease();
+    });
+    expect(screen.getByTestId('desenho-scroll-view').props.scrollEnabled).toBe(
+      true
+    );
+
+    // Trava durante redimensionamento pela alça inferior
+    const handle = screen.getByTestId('drawing-canvas-resize-handle');
+    await act(async () => {
+      handle.props.onResponderGrant({ nativeEvent: {} });
+    });
+    expect(screen.getByTestId('desenho-scroll-view').props.scrollEnabled).toBe(
+      false
+    );
+    await act(async () => {
+      handle.props.onResponderRelease();
+    });
+    expect(screen.getByTestId('desenho-scroll-view').props.scrollEnabled).toBe(
+      true
+    );
+  });
+
+  it('deve renderizar DesenhoGuessFeed sem truncamento para Adivinhador (com KeyboardAvoidingView) e para Desenhista sem campo de envio (Issue #125)', async () => {
+    const actions = createMockActions();
+    const manyGuesses = Array.from({ length: 8 }, (_, index) => ({
+      id: `g-${index + 1}`,
+      playerId: index % 2 === 0 ? 'p2' : 'p3',
+      playerNickname: index % 2 === 0 ? 'Ana' : 'Lucas',
+      text: `tentativa-${index + 1}`,
+      isCorrect: false,
+      isClose: false,
+      pointsAwarded: 0,
+      createdAt: new Date().toISOString(),
+    }));
+
+    // Visão do Adivinhador: feed completo dentro de KeyboardAvoidingView + campo de envio
+    const guesserRoom = createMockRoom({
+      phase: 'drawing',
+      currentSecretWord: null,
+      guesses: manyGuesses,
+    });
+    mockUseDesenhoViewModel.mockReturnValue([
+      createMockState({
+        room: guesserRoom,
+        currentPlayerId: 'p2',
+        currentPlayer: guesserRoom.players[1],
+        currentDrawer: guesserRoom.players[0],
+        isCurrentPlayerHost: false,
+        isCurrentPlayerDrawer: false,
+      }),
+      actions,
+    ]);
+
+    const guesserScreen = await render(<DesenhoScreen />);
+    expect(guesserScreen.getByTestId('desenho-keyboard-avoiding')).toBeTruthy();
+    expect(guesserScreen.getByTestId('desenho-guess-feed')).toBeTruthy();
+    expect(guesserScreen.getByText('tentativa-1')).toBeTruthy();
+    expect(guesserScreen.getByText('tentativa-8')).toBeTruthy();
+    expect(guesserScreen.getByText('Enviar Palpite')).toBeTruthy();
+
+    // Visão do Desenhista: feed presente (estado vazio) e sem formulário de envio
+    const drawerRoom = createMockRoom({
+      phase: 'drawing',
+      guesses: [],
+    });
+    mockUseDesenhoViewModel.mockReturnValue([
+      createMockState({
+        room: drawerRoom,
+        currentPlayerId: 'p1',
+        currentPlayer: drawerRoom.players[0],
+        currentDrawer: drawerRoom.players[0],
+        isCurrentPlayerDrawer: true,
+      }),
+      actions,
+    ]);
+
+    const drawerScreen = await render(<DesenhoScreen />);
+    expect(drawerScreen.getByTestId('desenho-guess-feed')).toBeTruthy();
+    expect(
+      drawerScreen.getByText('Nenhum palpite ainda. Seja o primeiro!')
+    ).toBeTruthy();
+    expect(drawerScreen.queryByText('Enviar Palpite')).toBeNull();
+  });
+
+  it('deve exibir banner warning "É quase isso!" com tokens semânticos, manter envio liberado e mascarar feed sem spoiler (Issue #126)', async () => {
+    const actions = createMockActions();
+    const guesserRoom = createMockRoom({
+      phase: 'drawing',
+      currentSecretWord: null,
+      guesses: [
+        {
+          id: 'g-close-1',
+          playerId: 'p3',
+          playerNickname: 'Lucas',
+          text: 'Quase lá!',
+          isCorrect: false,
+          isClose: true,
+          pointsAwarded: 0,
+          createdAt: new Date().toISOString(),
+        },
+      ],
+    });
+
+    mockUseDesenhoViewModel.mockReturnValue([
+      createMockState({
+        room: guesserRoom,
+        currentPlayerId: 'p2',
+        currentPlayer: guesserRoom.players[1],
+        currentDrawer: guesserRoom.players[0],
+        isCurrentPlayerHost: false,
+        isCurrentPlayerDrawer: false,
+        guessFeedback: 'É quase isso! Você está muito perto.',
+        guessFeedbackTone: 'warning',
+      }),
+      actions,
+    ]);
+
+    const screen = await render(<DesenhoScreen />);
+
+    const banner = screen.getByTestId('desenho-guess-feedback-banner');
+    expect(banner.props.accessibilityLiveRegion).toBe('polite');
+    const flatBannerStyle = StyleSheet.flatten(banner.props.style);
+    expect(flatBannerStyle.backgroundColor).toBe(
+      tokens.component.banner.warning.bg
+    );
+    expect(flatBannerStyle.borderColor).toBe(
+      tokens.component.banner.warning.border
+    );
+    expect(
+      screen.getByText('É quase isso! Você está muito perto.')
+    ).toBeTruthy();
+
+    // Feed público mostra marcador de proximidade sem expor a palavra
+    expect(screen.getByText('🔥 Lucas está quase lá!')).toBeTruthy();
+    expect(screen.queryByText('Arca de Noé')).toBeNull();
+
+    // Formulário continua liberado para nova tentativa
+    expect(screen.getByText('Enviar Palpite')).toBeTruthy();
   });
 });

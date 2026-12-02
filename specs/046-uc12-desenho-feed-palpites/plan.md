@@ -2,7 +2,7 @@
 
 - **Branch:** `feat/046-uc12-desenho-feed-palpites`
 - **Data:** 2026-12-02
-- **Status:** Rascunho — aguardando aprovação
+- **Status:** Implementado
 - **Autor / Perfil:** Roger Pierre (`RogerPierre`)
 - **Especificação de Origem:** `specs/046-uc12-desenho-feed-palpites/spec.md`
 - **Issue vinculada:** `#125` (`v1.0.0 — Jogos em Sala Multiplayer (UC07–UC08)`)
@@ -23,12 +23,12 @@ Refatoração apresentacional do feed de palpites do `Desenho Relâmpago` (`UC12
 
 *GATE OBRIGATÓRIO: Todos os itens abaixo devem estar verificados antes de iniciar `/speckit.implement`.*
 
-- [ ] **Artigo I (SDD)**: `spec.md`, `plan.md` e `tasks.md` revisados e aprovados pelo usuário antes de editar `src/`.
-- [ ] **Artigo II (MVVM 7 Pastas)**: Alterações restritas à camada `view` (`src/view/theme.ts`, `src/view/components/desenhoGuessFeed.tsx`, `src/view/desenho.tsx`). Nenhum import proibido em `src/view/components/`.
-- [ ] **Artigo II (Rotas Finas e View Burra)**: `src/app/desenho.tsx` intocado; zero regras de negócio no componente de feed.
-- [ ] **Artigo II (Vocabulário)**: Apenas nomenclatura canônica (sem `Repository`/`Connector`).
-- [ ] **Artigo III (Design System — PENDÊNCIA ABERTA)**: Tokens `component.guessFeed.*` devem ser aprovados pelo usuário e registrados em `design-system/` antes de editar `src/view/theme.ts` (Regra 10).
-- [ ] **Artigo IV (Testabilidade Offline)**: Cobertura via novos testes RNTL (`tests/components/desenhoGuessFeed.test.tsx`), `tests/tokens.test.ts` e `tests/mocks/desenhoScreen.mock.test.tsx`.
+- [x] **Artigo I (SDD)**: `spec.md`, `plan.md` e `tasks.md` revisados e aprovados pelo usuário antes de editar `src/`.
+- [x] **Artigo II (MVVM 7 Pastas)**: Alterações restritas à camada `view` (`src/view/theme.ts`, `src/view/components/desenhoGuessFeed.tsx`, `src/view/desenho.tsx`). Nenhum import proibido em `src/view/components/`.
+- [x] **Artigo II (Rotas Finas e View Burra)**: `src/app/desenho.tsx` intocado; zero regras de negócio no componente de feed.
+- [x] **Artigo II (Vocabulário)**: Apenas nomenclatura canônica (sem `Repository`/`Connector`).
+- [x] **Artigo III (Design System)**: Tokens `component.guessFeed.*` registrados em `design-system/` e sincronizados em `src/view/theme.ts` (Regra 10).
+- [x] **Artigo IV (Testabilidade Offline)**: Cobertura via novos testes RNTL (`tests/components/desenhoGuessFeed.test.tsx`), `tests/tokens.test.ts` e `tests/mocks/desenhoScreen.mock.test.tsx`.
 
 ---
 

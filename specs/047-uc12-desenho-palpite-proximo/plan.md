@@ -2,7 +2,7 @@
 
 - **Branch:** `feat/047-uc12-desenho-palpite-proximo`
 - **Data:** 2026-12-02
-- **Status:** Rascunho — aguardando aprovação
+- **Status:** Implementado
 - **Autor / Perfil:** Roger Pierre (`RogerPierre`)
 - **Especificação de Origem:** `specs/047-uc12-desenho-palpite-proximo/spec.md`
 - **Issue vinculada:** `#126` (`v1.0.0 — Jogos em Sala Multiplayer (UC07–UC08)`)
@@ -28,12 +28,12 @@ Implementação de ponta a ponta da detecção de palpite próximo (*"É quase i
 
 *GATE OBRIGATÓRIO: Todos os itens abaixo devem estar verificados antes de iniciar `/speckit.implement`.*
 
-- [ ] **Artigo I (SDD)**: `spec.md`, `plan.md` e `tasks.md` revisados e aprovados pelo usuário antes de editar `src/` ou `supabase/`.
-- [ ] **Artigo II (MVVM 7 Pastas)**: Todas as alterações em `src/` respeitam as 7 camadas canônicas e suas regras de importação (`infra` não importa `usecase`).
-- [ ] **Artigo II (Rotas Finas e View Burra)**: `src/app/desenho.tsx` intocado; cálculo de proximidade fora da View/ViewModel.
-- [ ] **Artigo II (Vocabulário)**: Apenas `DataSource` e `Service`.
-- [ ] **Artigo III (Design System)**: Reutiliza `banner.warning.*`, `banner.info.*`, `banner.success.*` já existentes em `src/view/theme.ts` e a variante `quase` do `DesenhoGuessFeed` (`specs/046-uc12-desenho-feed-palpites/`).
-- [ ] **Artigo IV (Testabilidade Offline)**: `MemoryMultiplayerRoomService` implementa integralmente o comportamento sem rede nos testes Jest.
+- [x] **Artigo I (SDD)**: `spec.md`, `plan.md` e `tasks.md` revisados e aprovados pelo usuário antes de editar `src/` ou `supabase/`.
+- [x] **Artigo II (MVVM 7 Pastas)**: Todas as alterações em `src/` respeitam as 7 camadas canônicas e suas regras de importação (`infra` não importa `usecase`).
+- [x] **Artigo II (Rotas Finas e View Burra)**: `src/app/desenho.tsx` intocado; cálculo de proximidade fora da View/ViewModel.
+- [x] **Artigo II (Vocabulário)**: Apenas `DataSource` e `Service`.
+- [x] **Artigo III (Design System)**: Reutiliza `banner.warning.*`, `banner.info.*`, `banner.success.*` já existentes em `src/view/theme.ts` e a variante `quase` do `DesenhoGuessFeed` (`specs/046-uc12-desenho-feed-palpites/`).
+- [x] **Artigo IV (Testabilidade Offline)**: `MemoryMultiplayerRoomService` implementa integralmente o comportamento sem rede nos testes Jest.
 
 ---
 
