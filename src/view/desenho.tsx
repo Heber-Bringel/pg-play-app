@@ -8,26 +8,23 @@ import {
   View,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import type { DesenhoTurnDuration } from '@/model/entities/multiplayerSession';
 import { ConfirmModal } from '@/view/components/confirmModal';
 import { DesenhoGuessFeed } from '@/view/components/desenhoGuessFeed';
+import { DesenhoLobbySection } from '@/view/components/desenhoLobbySection';
 import { DrawingCanvas } from '@/view/components/drawingCanvas';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
-import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTextField } from '@/view/components/expressiveTextField';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
-import { GameCard } from '@/view/components/gameCard';
-import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
+import { GameCard } from '@/view/components/gameCard';
+import { MultiplayerEntrySection } from '@/view/components/multiplayerEntrySection';
+import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { useTheme, type AppTokens } from '@/view/theme';
 import {
   ALL_DESENHO_CATEGORIES,
   useDesenhoViewModel,
 } from '@/viewmodel/useDesenhoViewModel';
-
-const DESENHO_DURATIONS: DesenhoTurnDuration[] = [60, 90, 120];
-const DESENHO_ROUNDS = [1, 2, 3, 4, 5];
 
 export const DesenhoScreen = () => {
   const [state, actions] = useDesenhoViewModel();
@@ -35,8 +32,6 @@ export const DesenhoScreen = () => {
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
 
-  const [nickname, setNickname] = useState<string>('');
-  const [roomCode, setRoomCode] = useState<string>('');
   const [isDrawing, setIsDrawing] = useState<boolean>(false);
   const [isResizingCanvas, setIsResizingCanvas] = useState<boolean>(false);
 
@@ -53,13 +48,13 @@ export const DesenhoScreen = () => {
     }
   }, [canvasDisabled]);
 
-  if (state.loading) {
+  if (state.loading && state.room) {
     return (
       <FadeThroughView
         ready={false}
         fallback={
           <View
-            style={styles.screen}
+            style={styles.centerScreen}
             accessibilityRole="progressbar"
             accessibilityLabel="Carregando Sala de Desenho Relâmpago"
           >
@@ -75,96 +70,37 @@ export const DesenhoScreen = () => {
   if (!state.room) {
     return (
       <FadeThroughView>
-        <ScrollView
+        <KeyboardAvoidingView
           style={styles.scroll}
-          contentContainerStyle={styles.screen}
-          keyboardShouldPersistTaps="handled"
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
-          <View style={styles.topBar}>
-            <ExpressiveButton
-              label="Sair"
-              variant="outlined"
-              icon="arrow-left"
-              onPress={() => {
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={styles.entryContent}
+            keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
+          >
+            <MultiplayerEntrySection
+              gameTitle="Desenho Relâmpago · Sala Multiplayer"
+              gameDescription="Desenhe com pincel e formas geométricas em tempo real enquanto os demais jogadores da sala tentam adivinhar pelo próprio celular!"
+              playersTag="2 a 16 jogadores"
+              gameIcon="palette"
+              isRealtimeEnabled={state.isRealtimeEnabled}
+              loading={state.loading}
+              error={state.error}
+              nicknamePlaceholder="Ex.: Roger ou Ana"
+              nicknameHelperText="Mínimo de 2 letras para aparecer no placar"
+              pinPlaceholder="Ex.: DR2026"
+              demoButtonLabel="Entrar na Sala Demo Offline (DR2026)"
+              onExitArena={() => {
                 void actions.handleConfirmExit();
               }}
+              onCreateRoom={actions.handleCreateRoom}
+              onJoinRoom={actions.handleJoinRoom}
+              onJoinDemoRoom={actions.handleJoinDemoRoom}
             />
-            <ExpressiveTag
-              label={
-                state.isRealtimeEnabled
-                  ? 'Multiplayer Online'
-                  : 'Multiplayer Local'
-              }
-              tone="action"
-            />
-          </View>
-
-          <GameCard
-            title="Desenho Relâmpago"
-            description="Desenhe com pincel e formas geométricas em tempo real enquanto os demais jogadores da sala tentam adivinhar pelo próprio celular!"
-            playersTag="2 a 16 jogadores"
-            icon="palette"
-          />
-
-          {state.error && (
-            <View style={styles.errorBanner} accessibilityLiveRegion="assertive">
-              <Text allowFontScaling style={styles.errorText}>
-                {state.error}
-              </Text>
-            </View>
-          )}
-
-          <View style={styles.sectionCard}>
-            <Text allowFontScaling style={styles.sectionTitle}>
-              Seu Apelido na Sala
-            </Text>
-            <ExpressiveTextField
-              label="Apelido do jogador"
-              placeholder="Ex.: Ana, Lucas, Líder..."
-              value={nickname}
-              maxLength={20}
-              onChangeText={setNickname}
-            />
-            <ExpressiveButton
-              label="Criar Nova Sala"
-              variant="primaryJumbo"
-              icon="plus-circle-outline"
-              onPress={() => {
-                void actions.handleCreateRoom(nickname);
-              }}
-            />
-          </View>
-
-          <View style={styles.sectionCard}>
-            <Text allowFontScaling style={styles.sectionTitle}>
-              Entrar com Código PIN
-            </Text>
-            <ExpressiveTextField
-              label="Código PIN da sala"
-              placeholder="Ex.: DR2026"
-              value={roomCode}
-              maxLength={10}
-              onChangeText={setRoomCode}
-            />
-            <ExpressiveButton
-              label="Entrar na Sala"
-              variant="secondary"
-              icon="login"
-              onPress={() => {
-                void actions.handleJoinRoom(roomCode, nickname);
-              }}
-            />
-          </View>
-
-          <ExpressiveButton
-            label="Abrir Sala de Demonstração"
-            variant="tonal"
-            icon="play"
-            onPress={() => {
-              void actions.handleJoinDemoRoom();
-            }}
-          />
-        </ScrollView>
+          </ScrollView>
+        </KeyboardAvoidingView>
       </FadeThroughView>
     );
   }
@@ -208,13 +144,20 @@ export const DesenhoScreen = () => {
             icon="arrow-left"
             onPress={actions.handleRequestExit}
           />
-          <View style={styles.topMeta}>
-            <ExpressiveTag label={`PIN ${room.code}`} tone="action" />
-            <ExpressiveTag
-              label={`Rodada ${room.currentRound}/${room.config.totalRounds}`}
-              tone="neutral"
-            />
-          </View>
+          <ExpressiveTag
+            label={
+              room.phase === 'lobby'
+                ? `PIN ${room.code} · Lobby`
+                : `PIN ${room.code} · Rodada ${room.currentRound}/${room.config.totalRounds}`
+            }
+            icon="access-point"
+            tone="action"
+            accessibilityLabel={
+              room.phase === 'lobby'
+                ? `Sala ${room.code}, Lobby`
+                : `Sala ${room.code}, Rodada ${room.currentRound} de ${room.config.totalRounds}`
+            }
+          />
         </View>
 
         <ConfirmModal
@@ -229,9 +172,16 @@ export const DesenhoScreen = () => {
 
         {state.error && (
           <View style={styles.errorBanner} accessibilityLiveRegion="assertive">
-            <Text allowFontScaling style={styles.errorText}>
-              {state.error}
-            </Text>
+            <View style={styles.errorRow}>
+              <MaterialCommunityIcons
+                name="alert-circle"
+                size={activeTokens.semantic.icon.md}
+                color={activeTokens.component.banner.error.text}
+              />
+              <Text allowFontScaling style={styles.errorText}>
+                {state.error}
+              </Text>
+            </View>
             <ExpressiveButton
               label="Tentar Novamente"
               variant="outlined"
@@ -243,120 +193,17 @@ export const DesenhoScreen = () => {
         )}
 
         {room.phase === 'lobby' && (
-          <View style={styles.phaseContainer}>
-            <GameCard
-              title={`Sala ${room.code} — Lobby`}
-              description="Compartilhe o código PIN com o grupo. Cada participante desenha e adivinha no próprio celular!"
-              playersTag={`${room.players.length} conectados`}
-              icon="palette"
-            />
-
-            <View style={styles.sectionCard}>
-              <Text allowFontScaling style={styles.sectionTitle}>
-                Jogadores Conectados
-              </Text>
-              <View style={styles.playersWrap}>
-                {room.players.map((player) => (
-                  <ExpressiveTag
-                    key={player.id}
-                    label={
-                      player.isHost
-                        ? `${player.nickname} (Anfitrião)`
-                        : player.nickname
-                    }
-                    tone={player.id === state.currentPlayerId ? 'action' : 'neutral'}
-                  />
-                ))}
-              </View>
-            </View>
-
-            {state.isCurrentPlayerHost && (
-              <View style={styles.sectionCard}>
-                <Text allowFontScaling style={styles.sectionTitle}>
-                  Pacotes Desenháveis
-                </Text>
-                <Text allowFontScaling style={styles.sectionCaption}>
-                  Escolha os temas desta partida (mínimo 1 pacote ativo).
-                </Text>
-                <View style={styles.chipsWrap}>
-                  {ALL_DESENHO_CATEGORIES.map((category) => {
-                    const isSelected = room.config.categories.includes(category);
-                    return (
-                      <ExpressiveChip
-                        key={category}
-                        label={category}
-                        icon={isSelected ? 'check' : undefined}
-                        selected={isSelected}
-                        accessibilityLabel={`Pacote ${category}`}
-                        onPress={() => {
-                          void actions.handleToggleCategory(category);
-                        }}
-                      />
-                    );
-                  })}
-                </View>
-                {state.categoryWarning && (
-                  <View style={styles.errorBanner} accessibilityLiveRegion="polite">
-                    <Text allowFontScaling style={styles.errorText}>
-                      {state.categoryWarning}
-                    </Text>
-                  </View>
-                )}
-
-                <Text allowFontScaling style={styles.settingsLabel}>
-                  Tempo por turno
-                </Text>
-                <View style={styles.chipsWrap}>
-                  {DESENHO_DURATIONS.map((seconds) => (
-                    <ExpressiveChip
-                      key={seconds}
-                      label={`${seconds}s`}
-                      accessibilityLabel={`${seconds} segundos por turno`}
-                      selected={room.config.turnDurationSeconds === seconds}
-                      onPress={() => {
-                        void actions.handleSelectDuration(seconds);
-                      }}
-                    />
-                  ))}
-                </View>
-
-                <Text allowFontScaling style={styles.settingsLabel}>
-                  Rodadas (todos desenham por rodada)
-                </Text>
-                <View style={styles.chipsWrap}>
-                  {DESENHO_ROUNDS.map((rounds) => (
-                    <ExpressiveChip
-                      key={rounds}
-                      label={`${rounds}`}
-                      accessibilityLabel={`${rounds} ${rounds === 1 ? 'rodada' : 'rodadas'}`}
-                      selected={room.config.totalRounds === rounds}
-                      onPress={() => {
-                        void actions.handleSelectRounds(rounds);
-                      }}
-                    />
-                  ))}
-                </View>
-              </View>
-            )}
-
-            {state.isCurrentPlayerHost ? (
-              <ExpressiveButton
-                label="Começar Partida!"
-                variant="primaryJumbo"
-                icon="play"
-                disabled={room.players.length < 2}
-                onPress={() => {
-                  void actions.handleStartMatch();
-                }}
-              />
-            ) : (
-              <View style={styles.infoBanner} accessibilityLiveRegion="polite">
-                <Text allowFontScaling style={styles.infoText}>
-                  Aguardando o Anfitrião iniciar a partida...
-                </Text>
-              </View>
-            )}
-          </View>
+          <DesenhoLobbySection
+            room={room}
+            currentPlayerId={state.currentPlayerId}
+            isCurrentPlayerHost={state.isCurrentPlayerHost}
+            availableCategories={ALL_DESENHO_CATEGORIES}
+            categoryWarning={state.categoryWarning}
+            onStartMatch={actions.handleStartMatch}
+            onToggleCategory={actions.handleToggleCategory}
+            onSelectDuration={actions.handleSelectDuration}
+            onSelectRounds={actions.handleSelectRounds}
+          />
         )}
 
         {room.phase === 'drawing' && (
@@ -693,6 +540,18 @@ const createStyles = (activeTokens: AppTokens) => {
       flex: 1,
       backgroundColor: color.surface,
     },
+    entryContent: {
+      padding: space.md,
+      paddingBottom: space['3xl'],
+      gap: space.lg,
+    },
+    centerScreen: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      backgroundColor: color.surface,
+      padding: space.lg,
+    },
     screen: {
       flexGrow: 1,
       backgroundColor: color.surface,
@@ -840,15 +699,21 @@ const createStyles = (activeTokens: AppTokens) => {
       backgroundColor: banner.error.bg,
       borderColor: banner.error.border,
       borderWidth: border.thin,
-      borderRadius: banner.radius,
+      borderRadius: radius.md,
       padding: space.md,
       gap: space.sm,
     },
+    errorRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.sm,
+    },
     errorText: {
-      fontFamily: font.caption.family,
-      fontSize: font.caption.size,
-      fontWeight: font.caption.weight,
-      lineHeight: font.caption.lineHeight,
+      flexShrink: 1,
+      fontFamily: font.body.family,
+      fontSize: font.body.size,
+      fontWeight: font.body.weight,
+      lineHeight: font.body.lineHeight,
       color: banner.error.text,
     },
     infoBanner: {

@@ -10,25 +10,41 @@ import { useTheme, type AppTokens } from '@/view/theme';
 
 type EntryMode = 'create' | 'join';
 
-export type AdedonhaEntrySectionProps = {
+export type MultiplayerEntrySectionProps = {
+  gameTitle: string;
+  gameDescription: string;
+  playersTag: string;
+  gameIcon: keyof typeof MaterialCommunityIcons.glyphMap;
   isRealtimeEnabled: boolean;
   loading?: boolean;
   error: string | null;
+  nicknamePlaceholder?: string;
+  nicknameHelperText?: string;
+  pinPlaceholder?: string;
+  demoButtonLabel?: string;
   onExitArena: () => void;
   onCreateRoom: (nickname: string) => Promise<boolean>;
   onJoinRoom: (code: string, nickname: string) => Promise<boolean>;
-  onJoinDemoRoom: () => Promise<boolean>;
+  onJoinDemoRoom?: () => Promise<boolean>;
 };
 
-export const AdedonhaEntrySection = ({
+export const MultiplayerEntrySection = ({
+  gameTitle,
+  gameDescription,
+  playersTag,
+  gameIcon,
   isRealtimeEnabled,
   loading = false,
   error,
+  nicknamePlaceholder = 'Ex.: Heber ou Ana',
+  nicknameHelperText = 'Mínimo de 2 letras para aparecer no placar',
+  pinPlaceholder = 'Ex.: PG2026',
+  demoButtonLabel = 'Entrar na Sala Demo Offline (PG2026)',
   onExitArena,
   onCreateRoom,
   onJoinRoom,
   onJoinDemoRoom,
-}: AdedonhaEntrySectionProps) => {
+}: MultiplayerEntrySectionProps) => {
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
   const [entryMode, setEntryMode] = useState<EntryMode>('create');
@@ -57,10 +73,10 @@ export const AdedonhaEntrySection = ({
       </View>
 
       <GameCard
-        title="Adedonha Bíblica · Sala Multiplayer"
-        description="Informe seu apelido para criar uma nova sala como Moderador ou entrar em uma sala existente com código PIN."
-        playersTag="2 a 16 jogadores"
-        icon="alphabetical-variant"
+        title={gameTitle}
+        description={gameDescription}
+        playersTag={playersTag}
+        icon={gameIcon}
       />
 
       {error && (
@@ -84,8 +100,8 @@ export const AdedonhaEntrySection = ({
         <ExpressiveTextField
           label="Seu Apelido"
           value={nicknameInput}
-          placeholder="Ex.: Heber ou Ana"
-          helperText="Mínimo de 2 letras para aparecer no placar"
+          placeholder={nicknamePlaceholder}
+          helperText={nicknameHelperText}
           icon="account-outline"
           maxLength={20}
           onChangeText={setNicknameInput}
@@ -127,7 +143,7 @@ export const AdedonhaEntrySection = ({
             <ExpressiveTextField
               label="Código PIN da Sala"
               value={roomCodeInput}
-              placeholder="Ex.: PG2026"
+              placeholder={pinPlaceholder}
               helperText="Peça o código exibido na tela do Moderador"
               icon="pound"
               maxLength={6}
@@ -146,13 +162,13 @@ export const AdedonhaEntrySection = ({
         )}
       </View>
 
-      {!isRealtimeEnabled && (
+      {!isRealtimeEnabled && onJoinDemoRoom && (
         <View style={styles.demoFooter}>
           <Text allowFontScaling style={styles.demoHint}>
             Quer testar a partida rapidamente sem criar sala?
           </Text>
           <ExpressiveButton
-            label="Entrar na Sala Demo Offline (PG2026)"
+            label={demoButtonLabel}
             variant="outlined"
             icon="play-circle-outline"
             onPress={() => {
@@ -166,7 +182,8 @@ export const AdedonhaEntrySection = ({
 };
 
 const createStyles = (activeTokens: AppTokens) => {
-  const { color, font, radius, space, border, elevation } = activeTokens.semantic;
+  const { color, font, radius, space, border, elevation } =
+    activeTokens.semantic;
   const { card, banner } = activeTokens.component;
   return StyleSheet.create({
     container: {

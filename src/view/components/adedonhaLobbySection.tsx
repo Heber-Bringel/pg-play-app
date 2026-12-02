@@ -189,47 +189,69 @@ export const AdedonhaLobbySection = ({
         </View>
       ) : (
         <View style={styles.tabContent}>
-          {isCurrentPlayerHost && (
-            <View style={styles.cardBox}>
-              <Text allowFontScaling style={styles.sectionTitle}>
-                Parâmetros da Partida
-              </Text>
-
-              <Text allowFontScaling style={styles.sectionSubtitle}>
-                Tempo por rodada
-              </Text>
-              <View style={styles.chipsWrap}>
-                {DURATION_OPTIONS.map((sec) => (
-                  <ExpressiveChip
-                    key={sec}
-                    label={`${sec}s`}
-                    accessibilityLabel={`Tempo de ${sec} segundos`}
-                    selected={room.config.roundDurationSeconds === sec}
-                    onPress={() => {
-                      void onUpdateConfig({ roundDurationSeconds: sec });
-                    }}
-                  />
-                ))}
-              </View>
-
-              <Text allowFontScaling style={styles.sectionSubtitle}>
-                Quantidade de rodadas
-              </Text>
-              <View style={styles.chipsWrap}>
-                {ROUNDS_OPTIONS.map((total) => (
-                  <ExpressiveChip
-                    key={total}
-                    label={`${total} rodadas`}
-                    accessibilityLabel={`${total} rodadas`}
-                    selected={room.config.totalRounds === total}
-                    onPress={() => {
-                      void onUpdateConfig({ totalRounds: total });
-                    }}
-                  />
-                ))}
+          {!isCurrentPlayerHost && (
+            <View
+              style={styles.guestNoticeBanner}
+              accessibilityRole="text"
+              accessibilityLabel="Somente o moderador altera os parâmetros da sala."
+            >
+              <MaterialCommunityIcons
+                name="information-outline"
+                size={activeTokens.semantic.icon.md}
+                color={activeTokens.component.banner.info.text}
+              />
+              <View style={styles.guestNoticeContent}>
+                <Text allowFontScaling style={styles.guestNoticeTitle}>
+                  Somente o moderador altera os parâmetros da sala.
+                </Text>
+                <Text allowFontScaling style={styles.guestNoticeSummary}>
+                  {`Configuração atual: ${room.config.columns.length} coluna(s) · ${room.config.roundDurationSeconds}s por rodada · ${room.config.totalRounds} rodadas`}
+                </Text>
               </View>
             </View>
           )}
+
+          <View style={styles.cardBox}>
+            <Text allowFontScaling style={styles.sectionTitle}>
+              Parâmetros da Partida
+            </Text>
+
+            <Text allowFontScaling style={styles.sectionSubtitle}>
+              Tempo por rodada
+            </Text>
+            <View style={styles.chipsWrap}>
+              {DURATION_OPTIONS.map((sec) => (
+                <ExpressiveChip
+                  key={sec}
+                  label={`${sec}s`}
+                  accessibilityLabel={`Tempo de ${sec} segundos`}
+                  selected={room.config.roundDurationSeconds === sec}
+                  disabled={!isCurrentPlayerHost}
+                  onPress={() => {
+                    void onUpdateConfig({ roundDurationSeconds: sec });
+                  }}
+                />
+              ))}
+            </View>
+
+            <Text allowFontScaling style={styles.sectionSubtitle}>
+              Quantidade de rodadas
+            </Text>
+            <View style={styles.chipsWrap}>
+              {ROUNDS_OPTIONS.map((total) => (
+                <ExpressiveChip
+                  key={total}
+                  label={`${total} rodadas`}
+                  accessibilityLabel={`${total} rodadas`}
+                  selected={room.config.totalRounds === total}
+                  disabled={!isCurrentPlayerHost}
+                  onPress={() => {
+                    void onUpdateConfig({ totalRounds: total });
+                  }}
+                />
+              ))}
+            </View>
+          </View>
 
           <View style={styles.cardBox}>
             <Text allowFontScaling style={styles.sectionTitle}>
@@ -369,6 +391,31 @@ const createStyles = (activeTokens: AppTokens) => {
       fontFamily: font.body.family,
       fontSize: font.body.size,
       lineHeight: font.body.lineHeight,
+      color: banner.info.text,
+    },
+    guestNoticeBanner: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: space.sm,
+      padding: space.md,
+      borderRadius: banner.radius,
+      backgroundColor: banner.info.bg,
+    },
+    guestNoticeContent: {
+      flex: 1,
+      gap: space.xs,
+    },
+    guestNoticeTitle: {
+      fontFamily: font.label.family,
+      fontSize: font.label.size,
+      lineHeight: font.label.lineHeight,
+      fontWeight: font.label.weight,
+      color: banner.info.text,
+    },
+    guestNoticeSummary: {
+      fontFamily: font.caption.family,
+      fontSize: font.caption.size,
+      lineHeight: font.caption.lineHeight,
       color: banner.info.text,
     },
     columnList: {
