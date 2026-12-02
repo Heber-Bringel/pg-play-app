@@ -8,6 +8,11 @@ import type {
   QuizQuestion,
 } from '@/model/entities/arenaChallenge';
 import {
+  DIFFICULTY_FILTER_OPTIONS,
+  DIFFICULTY_LABELS,
+  type DifficultyFilter,
+} from '@/model/entities/difficulty';
+import {
   DEFAULT_MATCH_SETTINGS,
   type QuizDurationOption,
   type QuizQuestionCountOption,
@@ -23,6 +28,13 @@ export type QuizPhase = 'pass-turn' | 'playing' | 'answered' | 'finished';
 
 export type QuizAnswerOutcome = 'correct' | 'wrong' | 'timeout';
 
+export type DifficultyChip = { value: DifficultyFilter; label: string };
+
+/** Chips da fileira "Nível de dificuldade" (RF29, Spec 042). */
+export const DIFFICULTY_CHIPS: readonly DifficultyChip[] = DIFFICULTY_FILTER_OPTIONS.map(
+  (value) => ({ value, label: DIFFICULTY_LABELS[value] })
+);
+
 export type { QuizDurationOption, QuizQuestionCountOption } from '@/model/entities/matchSettings';
 
 export const ALL_QUIZ_CATEGORIES: QuizCategory[] = [
@@ -33,6 +45,7 @@ export const ALL_QUIZ_CATEGORIES: QuizCategory[] = [
   'Ciência',
   'Música e Cinema',
   'Esportes',
+  'Natureza e Animais',
 ];
 
 export type QuizState = {
@@ -62,6 +75,7 @@ export type QuizState = {
   loading: boolean;
   error: string | null;
   categoryWarning: string | null;
+  difficulty: DifficultyFilter;
 };
 
 export type QuizActions = {
@@ -72,6 +86,7 @@ export type QuizActions = {
   handleNextQuestion: () => void;
   handleSelectDuration: (seconds: QuizDurationOption) => Promise<void>;
   handleSelectQuestionCount: (count: QuizQuestionCountOption) => Promise<void>;
+  handleSelectDifficulty: (difficulty: DifficultyFilter) => Promise<void>;
   handleToggleCategory: (category: QuizCategory) => Promise<void>;
   handleRequestExit: () => void;
   handleCancelExit: () => void;
@@ -81,11 +96,26 @@ export type QuizActions = {
   handleRetry: () => Promise<void>;
 };
 
+/** Embaralha (Fisher–Yates) sem mutar a lista original; `randomFn` injetável para testes. */
+export function shuffleDeck<T>(items: T[], randomFn: () => number = Math.random): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(randomFn() * (i + 1));
+    const temp = copy[i];
+    copy[i] = copy[j];
+    copy[j] = temp;
+  }
+  return copy;
+}
+
 export function useQuizViewModel(
   useCase: IPgPlayUseCases = pgPlayUseCases,
-  gameFeedback: IGameFeedbackUseCases = gameFeedbackUseCases
+  gameFeedback: IGameFeedbackUseCases = gameFeedbackUseCases,
+  randomFn: () => number = Math.random
 ): [QuizState, QuizActions] {
   const router = useRouter();
+  const randomFnRef = useRef(randomFn);
+  randomFnRef.current = randomFn;
 
   const [phase, setPhase] = useState<QuizPhase>('pass-turn');
   const [teams, setTeams] = useState<Team[]>([]);
@@ -93,6 +123,9 @@ export function useQuizViewModel(
   const [selectedCategories, setSelectedCategories] =
     useState<QuizCategory[]>(ALL_QUIZ_CATEGORIES);
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
+  const [difficulty, setDifficulty] = useState<DifficultyFilter>(
+    DEFAULT_MATCH_SETTINGS.quiz.difficulty
+  );
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState<number>(0);
   const [selectedOptionKey, setSelectedOptionKey] = useState<QuizOptionKey | null>(null);
   const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
@@ -137,11 +170,15 @@ export function useQuizViewModel(
       setError(null);
       setCategoryWarning(null);
       try {
-        const [loadedTeams, loadedQuestions, settings] = await Promise.all([
+        const [loadedTeams, settings] = await Promise.all([
           useCase.listTeams(),
-          useCase.listQuizQuestions(categoriesToLoad),
           useCase.getMatchSettings(),
         ]);
+        setDifficulty(settings.quiz.difficulty);
+        const loadedQuestions = await useCase.listQuizQuestions(
+          categoriesToLoad,
+          settings.quiz.difficulty
+        );
 
         if (loadedTeams.length < 2) {
           setError('São necessárias pelo menos 2 equipes para jogar o Quiz Relâmpago.');
@@ -155,7 +192,7 @@ export function useQuizViewModel(
         }
 
         setTeams(loadedTeams);
-        setQuestions(loadedQuestions);
+        setQuestions(shuffleDeck(loadedQuestions, randomFnRef.current));
         setTurnDurationSeconds(settings.quiz.durationSeconds);
         setSecondsRemaining(settings.quiz.durationSeconds);
         setConfiguredQuestionCount(settings.quiz.questionCount);
@@ -326,6 +363,9 @@ export function useQuizViewModel(
     if (changes.questionCount !== undefined) {
       setConfiguredQuestionCount(changes.questionCount);
     }
+    if (changes.difficulty !== undefined) {
+      setDifficulty(changes.difficulty);
+    }
   }, []);
 
   // O chip responde na hora; se o UseCase rejeitar, volta ao que está salvo.
@@ -371,9 +411,9 @@ export function useQuizViewModel(
 
       try {
         setCategoryWarning(null);
-        const filteredQuestions = await useCase.listQuizQuestions(nextCategories);
+        const filteredQuestions = await useCase.listQuizQuestions(nextCategories, difficulty);
         setSelectedCategories(nextCategories);
-        setQuestions(filteredQuestions);
+        setQuestions(shuffleDeck(filteredQuestions, randomFnRef.current));
         setCurrentQuestionIndex(0);
       } catch (err: unknown) {
         if (err instanceof DomainError) {
@@ -383,7 +423,30 @@ export function useQuizViewModel(
         }
       }
     },
-    [selectedCategories, useCase]
+    [difficulty, selectedCategories, useCase]
+  );
+
+  // Troca o nível só se a combinação com os pacotes atuais tiver itens (RF29, Spec 042).
+  const handleSelectDifficulty = useCallback(
+    async (nextDifficulty: DifficultyFilter) => {
+      setCategoryWarning(null);
+      try {
+        const filteredQuestions = await useCase.listQuizQuestions(
+          selectedCategories,
+          nextDifficulty
+        );
+        setQuestions(shuffleDeck(filteredQuestions, randomFnRef.current));
+        setCurrentQuestionIndex(0);
+        await saveSettings({ difficulty: nextDifficulty });
+      } catch (err: unknown) {
+        if (err instanceof DomainError) {
+          setCategoryWarning(err.message);
+        } else {
+          setCategoryWarning('Não foi possível trocar o nível de dificuldade.');
+        }
+      }
+    },
+    [saveSettings, selectedCategories, useCase]
   );
 
   const handleRequestExit = useCallback(() => {
@@ -425,6 +488,7 @@ export function useQuizViewModel(
     configuredQuestionCount,
     availableQuestionCounts,
     questionCountNotice,
+    difficulty,
     currentQuestion,
     selectedCategories,
     selectedOptionKey,
@@ -448,6 +512,7 @@ export function useQuizViewModel(
     handleNextQuestion,
     handleSelectDuration,
     handleSelectQuestionCount,
+    handleSelectDifficulty,
     handleToggleCategory,
     handleRequestExit,
     handleCancelExit,

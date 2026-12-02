@@ -25,8 +25,8 @@ describe('AsyncStorageMatchSettingsDataSource — Parâmetros da Partida (RF29)'
     const dataSource = new AsyncStorageMatchSettingsDataSource();
     const settings = {
       mimica: { durationSeconds: 90 as const, totalRounds: 5 },
-      quiz: { durationSeconds: 30 as const, questionCount: 15 as const },
-      forca: { maxAttempts: 8 as const, totalRounds: 1 },
+      quiz: { durationSeconds: 30 as const, questionCount: 15 as const, difficulty: 'dificil' as const },
+      forca: { maxAttempts: 8 as const, totalRounds: 1, difficulty: 'facil' as const },
       desenho: { durationSeconds: 120 as const, totalRounds: 4 },
     };
 
@@ -42,7 +42,7 @@ describe('AsyncStorageMatchSettingsDataSource — Parâmetros da Partida (RF29)'
 
     const settings = await new AsyncStorageMatchSettingsDataSource().getSettings();
 
-    expect(settings.quiz).toEqual({ durationSeconds: 15, questionCount: 10 });
+    expect(settings.quiz).toEqual({ durationSeconds: 15, questionCount: 10, difficulty: 'misto' });
     expect(settings.mimica).toEqual(DEFAULT_MATCH_SETTINGS.mimica);
     expect(settings.desenho).toEqual(DEFAULT_MATCH_SETTINGS.desenho);
   });

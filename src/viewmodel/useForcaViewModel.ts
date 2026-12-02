@@ -3,6 +3,11 @@ import { useRouter } from 'expo-router';
 import { gameFeedbackUseCases, pgPlayUseCases } from '@/di/container';
 import type { ForcaCategory, ForcaPuzzle } from '@/model/entities/arenaChallenge';
 import {
+  DIFFICULTY_FILTER_OPTIONS,
+  DIFFICULTY_LABELS,
+  type DifficultyFilter,
+} from '@/model/entities/difficulty';
+import {
   DEFAULT_MATCH_SETTINGS,
   type ForcaAttemptsOption,
   type MatchSettings,
@@ -19,6 +24,13 @@ export type { ForcaAttemptsOption } from '@/model/entities/matchSettings';
 
 export const MAX_SWAPS_PER_TEAM = 1;
 
+export type DifficultyChip = { value: DifficultyFilter; label: string };
+
+/** Chips da fileira "Nível de dificuldade" (RF29, Spec 042). */
+export const DIFFICULTY_CHIPS: readonly DifficultyChip[] = DIFFICULTY_FILTER_OPTIONS.map(
+  (value) => ({ value, label: DIFFICULTY_LABELS[value] })
+);
+
 export const ALL_FORCA_CATEGORIES: ForcaCategory[] = [
   'Bíblico',
   'Animais',
@@ -27,6 +39,10 @@ export const ALL_FORCA_CATEGORIES: ForcaCategory[] = [
   'Filmes',
   'Profissões',
   'Esportes',
+  'Objetos',
+  'Instrumentos Musicais',
+  'Corpo Humano',
+  'Natureza',
 ];
 
 export type MaskedLetter = {
@@ -49,6 +65,7 @@ export type ForcaState = {
   currentRound: number;
   totalRounds: number;
   maxAttempts: ForcaAttemptsOption;
+  difficulty: DifficultyFilter;
   remainingAttempts: number;
   selectedCategories: ForcaCategory[];
   currentPuzzle: ForcaPuzzle | null;
@@ -78,6 +95,7 @@ export type ForcaActions = {
   handleConfirmSwapWord: () => void;
   handleNextWord: () => void;
   handleSelectAttempts: (attempts: ForcaAttemptsOption) => Promise<void>;
+  handleSelectDifficulty: (difficulty: DifficultyFilter) => Promise<void>;
   handleSelectRounds: (rounds: number) => Promise<void>;
   handleToggleCategory: (category: ForcaCategory) => Promise<void>;
   handleRequestExit: () => void;
@@ -165,6 +183,9 @@ export function useForcaViewModel(
     DEFAULT_MATCH_SETTINGS.forca.maxAttempts
   );
   const [selectedCategories, setSelectedCategories] = useState<ForcaCategory[]>(ALL_FORCA_CATEGORIES);
+  const [difficulty, setDifficulty] = useState<DifficultyFilter>(
+    DEFAULT_MATCH_SETTINGS.forca.difficulty
+  );
   const [freshDeck, setFreshDeck] = useState<ForcaPuzzle[]>([]);
   const [currentPuzzle, setCurrentPuzzle] = useState<ForcaPuzzle | null>(null);
   const [guessedLetters, setGuessedLetters] = useState<string[]>([]);
@@ -185,11 +206,15 @@ export function useForcaViewModel(
       setError(null);
       setCategoryWarning(null);
       try {
-        const [loadedTeams, loadedPuzzles, settings] = await Promise.all([
+        const [loadedTeams, settings] = await Promise.all([
           useCases.listTeams(),
-          useCases.listForcaPuzzles(categoriesToLoad),
           useCases.getMatchSettings(),
         ]);
+        const loadedPuzzles = await useCases.listForcaPuzzles(
+          categoriesToLoad,
+          settings.forca.difficulty
+        );
+        setDifficulty(settings.forca.difficulty);
         const shuffledPuzzles = shufflePuzzles(loadedPuzzles, randomFnRef.current);
         setTeams(loadedTeams);
         setFreshDeck(shuffledPuzzles);
@@ -428,6 +453,9 @@ export function useForcaViewModel(
     if (changes.totalRounds !== undefined) {
       setTotalRounds(changes.totalRounds);
     }
+    if (changes.difficulty !== undefined) {
+      setDifficulty(changes.difficulty);
+    }
   }, []);
 
   // O chip responde na hora; se o UseCase rejeitar, volta ao que está salvo.
@@ -474,7 +502,7 @@ export function useForcaViewModel(
       try {
         setError(null);
         setCategoryWarning(null);
-        const loadedPuzzles = await useCases.listForcaPuzzles(updated);
+        const loadedPuzzles = await useCases.listForcaPuzzles(updated, difficulty);
         const shuffledPuzzles = shufflePuzzles(loadedPuzzles, randomFnRef.current);
         setSelectedCategories(updated);
         setFreshDeck(shuffledPuzzles);
@@ -487,7 +515,31 @@ export function useForcaViewModel(
         }
       }
     },
-    [selectedCategories, useCases]
+    [difficulty, selectedCategories, useCases]
+  );
+
+  // Troca o nível só se a combinação com os pacotes atuais tiver itens (RF29, Spec 042).
+  const handleSelectDifficulty = useCallback(
+    async (nextDifficulty: DifficultyFilter) => {
+      setCategoryWarning(null);
+      try {
+        const loadedPuzzles = await useCases.listForcaPuzzles(
+          selectedCategories,
+          nextDifficulty
+        );
+        const shuffledPuzzles = shufflePuzzles(loadedPuzzles, randomFnRef.current);
+        setFreshDeck(shuffledPuzzles);
+        setCurrentPuzzle(shuffledPuzzles[0] ?? null);
+        await saveSettings({ difficulty: nextDifficulty });
+      } catch (err: unknown) {
+        if (err instanceof DomainError) {
+          setCategoryWarning(err.message);
+        } else {
+          setCategoryWarning('Não foi possível trocar o nível de dificuldade.');
+        }
+      }
+    },
+    [saveSettings, selectedCategories, useCases]
   );
 
   const handleRequestExit = useCallback(() => {
@@ -528,6 +580,7 @@ export function useForcaViewModel(
       currentRound,
       totalRounds,
       maxAttempts,
+      difficulty,
       remainingAttempts,
       selectedCategories,
       currentPuzzle,
@@ -556,6 +609,7 @@ export function useForcaViewModel(
       handleConfirmSwapWord,
       handleNextWord,
       handleSelectAttempts,
+      handleSelectDifficulty,
       handleSelectRounds,
       handleToggleCategory,
       handleRequestExit,

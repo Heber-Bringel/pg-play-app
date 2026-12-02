@@ -266,6 +266,7 @@ const DEFAULT_DESENHO_CATEGORIES: DesenhoCategory[] = [
   'Objetos',
   'Comidas',
   'Lugares e Natureza',
+  'Transportes',
 ];
 
 function normalizeDesenhoText(text: string): string {

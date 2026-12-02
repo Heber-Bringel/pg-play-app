@@ -58,6 +58,7 @@ export const QuizOption = ({
 
   return (
     <Pressable
+      testID={`quiz-option-${letter}`}
       onPress={onPress}
       disabled={disabled}
       onPressIn={keyboardFocus.onPressIn}

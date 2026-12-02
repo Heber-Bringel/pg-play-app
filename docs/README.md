@@ -23,6 +23,7 @@ docs/
 │   └── requisitos-e-casos-de-uso-pg-play.md         # RF, RNF, Atores, Casos de Uso (UC01–UC08) e Rastreabilidade
 ├── planejamento/
 │   └── milestones-e-issues.md                       # Labels, 3 Milestones (v0.1.0–v1.0.0) e as 11 Issues do GitHub
+├── fontes-de-conteudo.md                            # Fontes (Wikidata CC0, IBGE, curadoria) e como regenerar os pacotes
 └── jogos/
     ├── README.md                                    # Catálogo de jogos (Modo Sala Multiplayer vs. Modo 1 Celular)
     ├── cidade-dorme.md                              # Especificação completa do Cidade Dorme (Narrador por áudio)

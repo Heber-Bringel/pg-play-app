@@ -64,6 +64,7 @@ export const TeamsScreen = () => {
 
             <View style={styles.formCard}>
               <ExpressiveTextField
+                testID="team-name-input"
                 label="Nome da Equipe"
                 placeholder="Ex.: Tribo de Judá"
                 value={state.newTeamName}

@@ -1,3 +1,4 @@
+import type { DifficultyFilter } from '@/model/entities/difficulty';
 import type {
   ForcaCategory,
   ForcaPuzzle,
@@ -29,9 +30,15 @@ export interface IPgPlayUseCases {
   listMimicaCards(categories?: MimicaCategory[]): Promise<MimicaCard[]>;
   scoreMimicaHit(teamId: string, points?: number): Promise<Team[]>;
   scoreMimicaSkip(teamId: string, penalty?: number): Promise<Team[]>;
-  listForcaPuzzles(categories?: ForcaCategory[]): Promise<ForcaPuzzle[]>;
+  listForcaPuzzles(
+    categories?: ForcaCategory[],
+    difficulty?: DifficultyFilter
+  ): Promise<ForcaPuzzle[]>;
   scoreForcaWord(teamId: string, remainingAttempts?: number): Promise<Team[]>;
-  listQuizQuestions(categories?: QuizCategory[]): Promise<QuizQuestion[]>;
+  listQuizQuestions(
+    categories?: QuizCategory[],
+    difficulty?: DifficultyFilter
+  ): Promise<QuizQuestion[]>;
   scoreQuizAnswer(teamId: string, isCorrect: boolean, points?: number): Promise<Team[]>;
   listDesenhoCards(categories?: DesenhoCategory[]): Promise<DesenhoCard[]>;
   scoreDesenhoHit(teamId: string, points?: number): Promise<Team[]>;

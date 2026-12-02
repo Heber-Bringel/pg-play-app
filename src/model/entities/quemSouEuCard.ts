@@ -6,7 +6,8 @@ export type QuemSouEuPack =
   | 'Profissões'
   | 'Comidas'
   | 'Objetos do Dia a Dia'
-  | 'Lugares do Mundo';
+  | 'Lugares do Mundo'
+  | 'Personagens Históricos';
 
 export type QuemSouEuDurationOption = 45 | 60 | 90;
 

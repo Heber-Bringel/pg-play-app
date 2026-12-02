@@ -1,3 +1,5 @@
+import type { ContentDifficulty } from '@/model/entities/difficulty';
+
 export type MimicaCategory =
   | 'Bíblico'
   | 'Filmes e Séries'
@@ -5,7 +7,10 @@ export type MimicaCategory =
   | 'Profissões'
   | 'Esportes'
   | 'Ações do Dia a Dia'
-  | 'Cultura Pop';
+  | 'Cultura Pop'
+  | 'Objetos'
+  | 'Comidas'
+  | 'Brincadeiras';
 
 export type MimicaCard = {
   id: string;
@@ -21,13 +26,18 @@ export type ForcaCategory =
   | 'Frutas e Comidas'
   | 'Filmes'
   | 'Profissões'
-  | 'Esportes';
+  | 'Esportes'
+  | 'Objetos'
+  | 'Instrumentos Musicais'
+  | 'Corpo Humano'
+  | 'Natureza';
 
 export type ForcaPuzzle = {
   id: string;
   word: string;
   hint: string;
   category: ForcaCategory;
+  difficulty: ContentDifficulty;
 };
 
 export type QuizCategory =
@@ -37,7 +47,8 @@ export type QuizCategory =
   | 'História'
   | 'Ciência'
   | 'Música e Cinema'
-  | 'Esportes';
+  | 'Esportes'
+  | 'Natureza e Animais';
 
 export type QuizOptionKey = 'A' | 'B' | 'C' | 'D';
 
@@ -53,4 +64,5 @@ export type QuizQuestion = {
   correctKey: QuizOptionKey;
   explanation?: string;
   category: QuizCategory;
+  difficulty: ContentDifficulty;
 };

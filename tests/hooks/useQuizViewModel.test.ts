@@ -21,12 +21,15 @@ function finishPreGameCountdown() {
   });
 }
 
+// Mantém a ordem original do baralho (Fisher–Yates com j = i).
+const IDENTITY_RANDOM_FN = () => 0.999999;
+
 function createHookHarness(useCases: IPgPlayUseCases) {
   let latestState!: QuizState;
   let latestActions!: QuizActions;
 
   const Host = () => {
-    const [state, actions] = useQuizViewModel(useCases);
+    const [state, actions] = useQuizViewModel(useCases, undefined, IDENTITY_RANDOM_FN);
     latestState = state;
     latestActions = actions;
     return null;
@@ -109,7 +112,7 @@ describe('useQuizViewModel — Hook da Arena de Quiz Relâmpago (UC04)', () => {
     expect(harness.getState().totalQuestions).toBe(10);
     expect(harness.getState().questionCountNotice).toBeNull();
     const persisted = await useCases.getMatchSettings();
-    expect(persisted.quiz).toEqual({ durationSeconds: 30, questionCount: 10 });
+    expect(persisted.quiz).toEqual({ durationSeconds: 30, questionCount: 10, difficulty: 'misto' });
 
     harness.unmount();
   });
@@ -305,6 +308,7 @@ describe('useQuizViewModel — Hook da Arena de Quiz Relâmpago (UC04)', () => {
         ],
         correctKey: 'A' as const,
         category: 'Bíblico' as const,
+        difficulty: 'facil' as const,
       },
     ];
 
@@ -438,7 +442,7 @@ describe('useQuizViewModel — Hook da Arena de Quiz Relâmpago (UC04)', () => {
     await harness.mount();
 
     const initialCats = [...harness.getState().selectedCategories];
-    expect(initialCats).toHaveLength(7);
+    expect(initialCats).toHaveLength(8);
 
     // Desmarca todas menos a primeira ('Bíblico')
     for (let i = 1; i < initialCats.length; i += 1) {
@@ -466,6 +470,28 @@ describe('useQuizViewModel — Hook da Arena de Quiz Relâmpago (UC04)', () => {
     expect(harness.getState().selectedCategories).toEqual(['Bíblico', 'Ciência']);
     expect(harness.getState().categoryWarning).toBeNull();
 
+    harness.unmount();
+  });
+
+  it('deve filtrar as perguntas pelo nível escolhido e salvar o parâmetro (RF29, Spec 042)', async () => {
+    const useCases = new PgPlayUseCases(
+      new MemoryTeamDataSource(),
+      new MemoryGameCatalogDataSource(),
+      new MemoryMatchSettingsDataSource()
+    );
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+    expect(harness.getState().difficulty).toBe('misto');
+
+    await act(async () => {
+      await harness.getActions().handleSelectDifficulty('dificil');
+    });
+
+    const state = harness.getState();
+    expect(state.difficulty).toBe('dificil');
+    expect(state.currentQuestion?.difficulty).toBe('dificil');
+    expect(state.categoryWarning).toBeNull();
+    expect((await useCases.getMatchSettings()).quiz.difficulty).toBe('dificil');
     harness.unmount();
   });
 });

@@ -10,7 +10,7 @@ Referências: `UC04` e `RF09`–`RF12`, `RF14` em [`requisitos-e-casos-de-uso-pg
 
 - **Formato:** 1 celular compartilhado, por equipes (mínimo `2`, UC01).
 - **Dinâmica:** equipes se alternam; a equipe da vez conversa e escolhe **uma** alternativa em até `20s`.
-- **Conteúdo:** banco local de perguntas **misto** (bíblico e geral), em pacotes por tema: *Bíblico* (Antigo Testamento, Novo Testamento, Personagens), *Conhecimentos Gerais*, *Geografia*, *História*, *Ciência*, *Música e Cinema* e *Esportes* (ex.: *"Quem construiu a arca?"*, *"Qual é o maior planeta do Sistema Solar?"*). O grupo pode combinar vários pacotes.
+- **Conteúdo:** banco local de perguntas **misto** (bíblico e geral), em pacotes por tema: *Bíblico* (Antigo Testamento, Novo Testamento, Personagens), *Conhecimentos Gerais*, *Geografia*, *História*, *Ciência*, *Música e Cinema* e *Esportes* (ex.: *"Quem construiu a arca?"*, *"Qual é o maior planeta do Sistema Solar?"*). Os pacotes *Geografia*, *História*, *Ciência*, *Conhecimentos Gerais* e o novo *Natureza e Animais* (grupo biológico de cada animal) ganharam cerca de 50 perguntas cada, geradas a partir de fatos do Wikidata e do IBGE (capitais, regiões do Brasil, moedas, idiomas, autores, pintores, símbolos químicos, planetas e anos de eventos), sempre com 4 alternativas plausíveis e explicação curta (**Fonte: Wikidata (CC0) e curadoria PG PLAY — ver [`docs/fontes-de-conteudo.md`](../fontes-de-conteudo.md)**). O grupo pode combinar vários pacotes, e as perguntas são **embaralhadas a cada partida**.
 - **Sem cadastro e offline** (**RNF02**, **RNF03**).
 
 ---
@@ -19,11 +19,12 @@ Referências: `UC04` e `RF09`–`RF12`, `RF14` em [`requisitos-e-casos-de-uso-pg
 
 | Parâmetro | Padrão | Opções |
 | :--- | :---: | :--- |
+| Nível de dificuldade (RF29, Spec 042) | `Misto` | `Fácil`, `Médio`, `Difícil`, `Misto` — só filtra as perguntas; pontuação e tempo não mudam |
 | Tempo por pergunta | `20s` | `15s`, `20s`, `30s` |
 | Número de perguntas | `10` | `5`, `10`, `15` |
 | Pontos por acerto | `+10 pts` | fixo |
 | Erro ou tempo esgotado | `0 pts` | fixo |
-| Pacotes de perguntas | Todos (misto) | seleção múltipla por chips (Bíblico, Conhecimentos Gerais, Geografia, História, Ciência, Música e Cinema, Esportes) |
+| Pacotes de perguntas | Todos (misto) | seleção múltipla por chips (Bíblico, Conhecimentos Gerais, Geografia, História, Ciência, Música e Cinema, Esportes, Natureza e Animais) |
 
 > **Alternância justa:** como as equipes se revezam a cada pergunta, o total jogado é arredondado para baixo até um múltiplo do número de equipes, para que todas respondam a mesma quantidade (ex.: `5` perguntas com `2` equipes viram `4`, `2` por equipe). O total também respeita o tamanho do pacote escolhido. Quando o total efetivo difere do escolhido, a seção *"Parâmetros da Partida"* mostra um aviso com o total e a quantidade por equipe. Quantidades maiores que o pacote ficam desativadas nos chips (a menor opção fica sempre disponível).
 

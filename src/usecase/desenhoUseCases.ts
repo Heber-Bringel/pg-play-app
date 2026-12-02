@@ -51,8 +51,20 @@ export class DesenhoUseCases implements IDesenhoUseCases {
 
   constructor(
     private readonly roomService: IMultiplayerRoomService,
-    private readonly catalogDataSource: IGameCatalogDataSource
+    private readonly catalogDataSource: IGameCatalogDataSource,
+    private readonly randomFn: () => number = Math.random
   ) {}
+
+  private pickRandomCard(cards: DesenhoCard[]): DesenhoCard | undefined {
+    if (cards.length === 0) {
+      return undefined;
+    }
+    const index = Math.min(
+      cards.length - 1,
+      Math.floor(this.randomFn() * cards.length)
+    );
+    return cards[index];
+  }
 
   async getLocalPlayerId(roomId?: string): Promise<string | null> {
     return this.roomService.getLocalPlayerId(roomId);
@@ -170,7 +182,7 @@ export class DesenhoUseCases implements IDesenhoUseCases {
       );
     }
 
-    const firstCard = cards[0];
+    const firstCard = this.pickRandomCard(cards) ?? cards[0];
     const drawerOrder = room.players.map((p) => p.id);
     const phaseEndsAt = new Date(
       Date.now() + room.config.turnDurationSeconds * 1000
@@ -300,8 +312,8 @@ export class DesenhoUseCases implements IDesenhoUseCases {
       room.config.categories
     );
     const usedSet = new Set(room.usedCardIds);
-    const nextCard: DesenhoCard | undefined = cards.find(
-      (c) => !usedSet.has(c.id)
+    const nextCard: DesenhoCard | undefined = this.pickRandomCard(
+      cards.filter((c) => !usedSet.has(c.id))
     );
 
     if (!nextCard) {

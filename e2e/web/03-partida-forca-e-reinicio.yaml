@@ -1,0 +1,6 @@
+url: http://localhost:8081/welcome
+---
+- openLink: http://localhost:8081/welcome
+- clearState
+- openLink: http://localhost:8081/welcome
+- runFlow: ../flows/03-partida-forca-e-reinicio-steps.yaml

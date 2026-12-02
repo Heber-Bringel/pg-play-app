@@ -1,0 +1,12 @@
+appId: br.edu.ifpi.pgplay
+---
+- extendedWaitUntil:
+    notVisible: "Abrindo PG PLAY.*"
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "Iniciar Jogos"
+    timeout: 10000
+- tapOn: "Iniciar Jogos"
+- extendedWaitUntil:
+    visible: "Jogos do Encontro"
+    timeout: 10000

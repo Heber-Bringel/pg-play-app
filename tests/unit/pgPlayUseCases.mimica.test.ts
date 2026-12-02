@@ -25,7 +25,7 @@ describe('PgPlayUseCases — Regras de Negócio da Arena de Mímica Expressiva (
     const useCases = new PgPlayUseCases(teamDs, catalogDs, new MemoryMatchSettingsDataSource());
 
     const packs = await useCases.listContentPacks('mimica');
-    expect(packs).toHaveLength(7);
+    expect(packs).toHaveLength(10);
     expect(packs.every((pack) => pack.gameId === 'mimica')).toBe(true);
 
     const allPacks = await useCases.listContentPacks();
@@ -43,6 +43,27 @@ describe('PgPlayUseCases — Regras de Negócio da Arena de Mímica Expressiva (
         (card) => card.category === 'Bíblico' || card.category === 'Animais'
       )
     ).toBe(true);
+  });
+
+  it('deve oferecer ao menos 30 cenas bíblicas encenáveis, curtas e sem repetição (Spec 043, #119)', async () => {
+    const useCases = new PgPlayUseCases(
+      new MemoryTeamDataSource(),
+      new MemoryGameCatalogDataSource(),
+      new MemoryMatchSettingsDataSource()
+    );
+    const cards = await useCases.listMimicaCards(['Bíblico']);
+    const normalize = (text: string) =>
+      text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
+
+    expect(cards.length).toBeGreaterThanOrEqual(30);
+    for (const card of cards) {
+      expect(card.word.split(' ').length).toBeLessThanOrEqual(5);
+      expect(card.word).not.toMatch(/\d/);
+    }
+    expect(new Set(cards.map((card) => normalize(card.word))).size).toBe(cards.length);
+    expect(cards.map((card) => card.word)).not.toEqual(
+      expect.arrayContaining(['Davi e Golias', 'Travessia do Mar Vermelho'])
+    );
   });
 
   it('deve lançar ValidationError ao solicitar cartas da Mímica com lista de categorias vazia (RF28)', async () => {

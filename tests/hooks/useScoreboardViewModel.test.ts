@@ -143,8 +143,8 @@ describe('useScoreboardViewModel — Hook do Placar e Ranking Geral do PG (UC06)
       },
       getMatchSettings: async () => ({
         mimica: { durationSeconds: 60, totalRounds: 3 },
-        quiz: { durationSeconds: 20, questionCount: 5 },
-        forca: { maxAttempts: 5, totalRounds: 3 },
+        quiz: { durationSeconds: 20, questionCount: 5, difficulty: 'misto' },
+        forca: { maxAttempts: 5, totalRounds: 3, difficulty: 'misto' },
         desenho: { durationSeconds: 90, totalRounds: 3 },
       }),
       updateMimicaSettings: async () => {

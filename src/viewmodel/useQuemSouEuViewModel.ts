@@ -26,6 +26,7 @@ export const ALL_QUEM_SOU_EU_PACKS: QuemSouEuPack[] = [
   'Comidas',
   'Objetos do Dia a Dia',
   'Lugares do Mundo',
+  'Personagens Históricos',
 ];
 
 export const QUEM_SOU_EU_DURATION_OPTIONS: QuemSouEuDurationOption[] = [

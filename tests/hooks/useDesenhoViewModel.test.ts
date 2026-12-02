@@ -200,6 +200,7 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
       'Objetos',
       'Comidas',
       'Lugares e Natureza',
+      'Transportes',
     ] as const) {
       await act(async () => {
         await harness.getActions().handleToggleCategory(category);
@@ -383,10 +384,11 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
     await act(async () => {
       await harness.getActions().handleCreateRoom('Roger');
     });
-    await act(async () => {
-      await harness.getActions().handleToggleCategory('Transportes');
-    });
     expect(harness.getState().room?.config.categories).toContain('Transportes');
+    await act(async () => {
+      await harness.getActions().handleToggleCategory('Profissões');
+    });
+    expect(harness.getState().room?.config.categories).toContain('Profissões');
 
     await roomService.joinDesenhoRoom(harness.getState().room!.code, 'Ana');
     await act(async () => {

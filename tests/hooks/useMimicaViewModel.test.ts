@@ -22,12 +22,15 @@ function finishPreGameCountdown() {
   });
 }
 
+// Mantém a ordem original do baralho (Fisher–Yates com j = i).
+const IDENTITY_RANDOM_FN = () => 0.999999;
+
 function createHookHarness(useCases: IPgPlayUseCases) {
   let latestState!: MimicaState;
   let latestActions!: MimicaActions;
 
   const Host = () => {
-    const [state, actions] = useMimicaViewModel(useCases);
+    const [state, actions] = useMimicaViewModel(useCases, undefined, IDENTITY_RANDOM_FN);
     latestState = state;
     latestActions = actions;
     return null;
@@ -75,7 +78,7 @@ describe('useMimicaViewModel — Hook da Arena de Mímica Expressiva (UC03)', ()
     expect(state.phase).toBe('pass-turn');
     expect(state.currentTeam?.name).toBe('Tribo de Judá');
     expect(state.secondsRemaining).toBe(60);
-    expect(state.currentCard?.word).toBe('Davi e Golias');
+    expect(state.currentCard?.word).toBe('Noé Construindo a Arca');
 
     harness.unmount();
   });
@@ -173,7 +176,7 @@ describe('useMimicaViewModel — Hook da Arena de Mímica Expressiva (UC03)', ()
     expect(harness.getState().turnHits).toBe(1);
     expect(harness.getState().turnPointsDelta).toBe(20);
     expect(harness.getState().wordVisible).toBe(true);
-    expect(harness.getState().currentCard?.word).toBe('Arca de Noé');
+    expect(harness.getState().currentCard?.word).toBe('Davi Atirando a Funda');
 
     await act(async () => {
       await harness.getActions().handleSkip();
@@ -206,7 +209,7 @@ describe('useMimicaViewModel — Hook da Arena de Mímica Expressiva (UC03)', ()
     const hitFeedback = harness.getState().lastFeedback;
     expect(hitFeedback).toMatchObject({ outcome: 'hit', pointsDelta: 20 });
     // A carta já avançou enquanto o feedback está visível.
-    expect(harness.getState().currentCard?.word).toBe('Arca de Noé');
+    expect(harness.getState().currentCard?.word).toBe('Davi Atirando a Funda');
 
     act(() => {
       jest.advanceTimersByTime(MIMICA_FEEDBACK_DURATION_MS - 100);
@@ -459,8 +462,8 @@ describe('useMimicaViewModel — Hook da Arena de Mímica Expressiva (UC03)', ()
       resetScoreboard: async () => [],
       getMatchSettings: async () => ({
         mimica: { durationSeconds: 60, totalRounds: 3 },
-        quiz: { durationSeconds: 20, questionCount: 5 },
-        forca: { maxAttempts: 5, totalRounds: 3 },
+        quiz: { durationSeconds: 20, questionCount: 5, difficulty: 'misto' },
+        forca: { maxAttempts: 5, totalRounds: 3, difficulty: 'misto' },
         desenho: { durationSeconds: 90, totalRounds: 3 },
       }),
       updateMimicaSettings: async () => {
