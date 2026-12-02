@@ -2,7 +2,7 @@
 
 - **Branch da Feature:** `feat/044-uc12-desenho-quadro-gartic-pacotes`
 - **Criado em:** 2026-12-02
-- **Status:** Rascunho — aguardando aprovação
+- **Status:** Em Revisão (implementado na branch `feat/044-uc12-desenho-quadro-gartic-pacotes`)
 - **Autor / Perfil:** Roger Pierre (`RogerPierre`)
 - **Caso(s) de Uso / Requisito(s):** `UC12` (`RF41`, `RF42`, `RF44`, `RF28`, `RF30`, `RNF01`, `RNF05`, `RNF06`, `RNF07`, `RNF08`, `RNF09`, `RNF11`) — Ref.: `docs/requisitos/requisitos-e-casos-de-uso-pg-play.md` e `docs/jogos/desenho-relampago.md`
 - **Issue vinculada:** `#123`

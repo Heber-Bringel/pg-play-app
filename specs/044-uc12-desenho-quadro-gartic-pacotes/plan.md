@@ -2,7 +2,7 @@
 
 - **Branch:** `feat/044-uc12-desenho-quadro-gartic-pacotes`
 - **Data:** 2026-12-02
-- **Status:** Rascunho — aguardando aprovação
+- **Status:** Em Revisão
 - **Autor / Perfil:** Roger Pierre (`RogerPierre`)
 - **Especificação de Origem:** `specs/044-uc12-desenho-quadro-gartic-pacotes/spec.md`
 - **Issue vinculada:** `#123` (`v0.2.0 — Núcleo & Jogos em 1 Celular (UC01–UC06)`)
@@ -25,12 +25,12 @@ Evolução do quadro `DrawingCanvas` e do catálogo de palavras de **Desenho Rel
 
 *GATE OBRIGATÓRIO: Todos os itens abaixo devem estar verificados antes de iniciar `/speckit.implement`.*
 
-- [ ] **Artigo I (SDD)**: `spec.md`, `plan.md` e `tasks.md` revisados e aprovados pelo usuário antes de alterar `src/`.
-- [ ] **Artigo II (MVVM 7 Pastas)**: Alterações restritas às pastas canônicas (`model`, `infra`, `usecase`, `viewmodel`, `view`).
-- [ ] **Artigo II (Rotas Finas e View Burra)**: `src/app/desenho.tsx` permanece com 2 linhas; estado da pilha de redo e seleção de ferramentas permanecem em `useDesenhoViewModel.ts`.
-- [ ] **Artigo II (Vocabulário)**: Apenas `DataSource` e `Service` (zero `Repository` ou `Connector`).
-- [ ] **Artigo III (Design System — PENDÊNCIA ABERTA)**: Novos tokens `semantic.color.canvas*`, `canvas.pen.*` e `canvas.stroke.*` precisam de aprovação do usuário e registro em `design-system/02-tokens.md` / `design-system/04-componentes/tela-de-desenho.md` antes de editar `src/view/theme.ts` (Regra 10 do `AGENTS.md`).
-- [ ] **Artigo IV (Testabilidade Offline)**: Tudo testado offline com `MemoryMultiplayerRoomService` e `MemoryGameCatalogDataSource`.
+- [x] **Artigo I (SDD)**: `spec.md`, `plan.md` e `tasks.md` revisados e aprovados pelo usuário antes de alterar `src/`.
+- [x] **Artigo II (MVVM 7 Pastas)**: Alterações restritas às pastas canônicas (`model`, `infra`, `usecase`, `viewmodel`, `view`).
+- [x] **Artigo II (Rotas Finas e View Burra)**: `src/app/desenho.tsx` permanece com 2 linhas; estado da pilha de redo e seleção de ferramentas permanecem em `useDesenhoViewModel.ts`.
+- [x] **Artigo II (Vocabulário)**: Apenas `DataSource` e `Service` (zero `Repository` ou `Connector`).
+- [x] **Artigo III (Design System)**: Novos tokens `semantic.color.canvas*`, `canvas.pen.*` e `canvas.stroke.*` aprovados pelo usuário e registrados em `design-system/02-tokens.md`, `design-system/04-componentes/tela-de-desenho.md` e `design-system/CHANGELOG.md` (`v1.4.0`) antes de editar `src/view/theme.ts`.
+- [x] **Artigo IV (Testabilidade Offline)**: Tudo testado offline com `MemoryMultiplayerRoomService` e `MemoryGameCatalogDataSource`.
 
 ---
 
