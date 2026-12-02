@@ -142,7 +142,7 @@ describe('DesenhoScreen — Testes de Tela com Mock (UC12 Multiplayer)', () => {
     jest.useFakeTimers();
     const actions = createMockActions();
     mockUseDesenhoViewModel.mockReturnValue([
-      createMockState({ loading: true }),
+      createMockState({ loading: true, room: createMockRoom() }),
       actions,
     ]);
     const loadingScreen = await render(<DesenhoScreen />);
@@ -157,12 +157,15 @@ describe('DesenhoScreen — Testes de Tela com Mock (UC12 Multiplayer)', () => {
 
     mockUseDesenhoViewModel.mockReturnValue([createMockState(), actions]);
     const entryScreen = await render(<DesenhoScreen />);
-    expect(entryScreen.getByText('Criar Nova Sala')).toBeTruthy();
-    await fireEvent.press(entryScreen.getByText('Abrir Sala de Demonstração'));
+    expect(entryScreen.getByText('Identificação na Sala')).toBeTruthy();
+    expect(entryScreen.getByText('Criar Sala (Moderador)')).toBeTruthy();
+    await fireEvent.press(
+      entryScreen.getByText('Entrar na Sala Demo Offline (DR2026)')
+    );
     expect(actions.handleJoinDemoRoom).toHaveBeenCalledTimes(1);
   });
 
-  it('deve renderizar o Lobby do Anfitrião e iniciar a partida', async () => {
+  it('deve renderizar o Lobby do Anfitrião em 2 abas e iniciar a partida', async () => {
     const actions = createMockActions();
     const room = createMockRoom({ phase: 'lobby' });
     mockUseDesenhoViewModel.mockReturnValue([
@@ -175,11 +178,16 @@ describe('DesenhoScreen — Testes de Tela com Mock (UC12 Multiplayer)', () => {
     ]);
 
     const screen = await render(<DesenhoScreen />);
-    expect(screen.getByText('Sala DR2026 — Lobby')).toBeTruthy();
-    expect(screen.getByText('Transportes')).toBeTruthy();
-    expect(screen.getByText('Instrumentos Musicais')).toBeTruthy();
+    expect(screen.getByText('Sala DR2026 · Lobby Multiplayer')).toBeTruthy();
+    expect(screen.getByText('Roger (Você)')).toBeTruthy();
     await fireEvent.press(screen.getByText('Começar Partida!'));
     expect(actions.handleStartMatch).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(
+      screen.getByLabelText('Aba Configurar Pacotes e Regras')
+    );
+    expect(screen.getByText('Transportes')).toBeTruthy();
+    expect(screen.getByText('Instrumentos Musicais')).toBeTruthy();
   });
 
   it('deve renderizar visão do Desenhista com tema 5s, depois canvas expandido e botão Espiar palavra', async () => {

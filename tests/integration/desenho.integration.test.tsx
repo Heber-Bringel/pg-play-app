@@ -37,8 +37,10 @@ describe('Integração Real — Desenho Relâmpago Multiplayer (UC12)', () => {
   it('deve abrir a sala demo, iniciar partida, sumir tema após 5s, desenhar forma geométrica e receber palpite correto em tempo real', async () => {
     const screen = await render(<DesenhoScreen />);
 
-    await fireEvent.press(screen.getByText('Abrir Sala de Demonstração'));
-    expect(screen.getByText('Sala DR2026 — Lobby')).toBeTruthy();
+    await fireEvent.press(
+      screen.getByText('Entrar na Sala Demo Offline (DR2026)')
+    );
+    expect(screen.getByText('Sala DR2026 · Lobby Multiplayer')).toBeTruthy();
 
     await fireEvent.press(screen.getByText('Começar Partida!'));
     expect(screen.getByTestId('desenho-initial-theme-card')).toBeTruthy();

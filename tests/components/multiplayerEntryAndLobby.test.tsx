@@ -1,0 +1,351 @@
+import React from 'react';
+import { fireEvent, render } from '@testing-library/react-native';
+import type { DesenhoCategory } from '@/model/entities/drawingChallenge';
+import type {
+  AdedonhaRoom,
+  CidadeDormeRoom,
+  DesenhoRoom,
+} from '@/model/entities/multiplayerSession';
+import { AdedonhaLobbySection } from '@/view/components/adedonhaLobbySection';
+import { CidadeDormeLobbySection } from '@/view/components/cidadeDormeLobbySection';
+import { DesenhoLobbySection } from '@/view/components/desenhoLobbySection';
+import { MultiplayerEntrySection } from '@/view/components/multiplayerEntrySection';
+
+const ALL_CATEGORIES: DesenhoCategory[] = [
+  'Bíblico',
+  'Animais',
+  'Objetos',
+  'Comidas',
+  'Lugares e Natureza',
+  'Transportes',
+  'Profissões',
+  'Esportes',
+  'Ações',
+  'Instrumentos Musicais',
+];
+
+const sampleDesenhoRoom: DesenhoRoom = {
+  id: 'room-desenho-1',
+  code: 'DR2026',
+  gameType: 'desenho',
+  hostId: 'p1',
+  phase: 'lobby',
+  version: 1,
+  phaseEndsAt: null,
+  config: {
+    turnDurationSeconds: 90,
+    totalRounds: 2,
+    categories: ['Bíblico', 'Animais'],
+  },
+  currentRound: 1,
+  drawerOrder: [],
+  currentDrawerIndex: 0,
+  currentDrawerId: null,
+  currentCardCategory: null,
+  currentSecretWord: null,
+  usedCardIds: [],
+  elements: [],
+  guesses: [],
+  players: [
+    {
+      id: 'p1',
+      nickname: 'Roger',
+      isHost: true,
+      score: 0,
+      drawingScore: 0,
+      firstGuessCount: 0,
+      hasGuessedCurrentTurn: false,
+    },
+    {
+      id: 'p2',
+      nickname: 'Ana',
+      isHost: false,
+      score: 0,
+      drawingScore: 0,
+      firstGuessCount: 0,
+      hasGuessedCurrentTurn: false,
+    },
+  ],
+};
+
+const sampleAdedonhaRoom: AdedonhaRoom = {
+  id: 'room-ad-1',
+  code: 'PG2026',
+  gameType: 'adedonha',
+  hostId: 'p1',
+  phase: 'lobby',
+  version: 1,
+  phaseEndsAt: null,
+  config: {
+    columns: ['Personagem Bíblico', 'Livro da Bíblia'],
+    roundDurationSeconds: 90,
+    totalRounds: 5,
+    excludeHardLetters: true,
+  },
+  currentRound: 1,
+  currentLetter: null,
+  usedLetters: [],
+  currentTallyColumnIndex: 0,
+  stopTriggeredBy: null,
+  players: [
+    {
+      id: 'p1',
+      nickname: 'Heber',
+      isHost: true,
+      score: 0,
+      stopCount: 0,
+      uniqueAnswersCount: 0,
+    },
+    {
+      id: 'p2',
+      nickname: 'Ana',
+      isHost: false,
+      score: 0,
+      stopCount: 0,
+      uniqueAnswersCount: 0,
+    },
+  ],
+  submissions: [],
+};
+
+const sampleCidadeDormeRoom: CidadeDormeRoom = {
+  id: 'room-cd-1',
+  code: 'CD2026',
+  gameType: 'cidade-dorme',
+  hostId: 'p1',
+  phase: 'lobby',
+  version: 1,
+  config: {
+    narratorVoice: 'masculina',
+    assassinCount: 1,
+    dayDebateSeconds: 120,
+    nightTurnSeconds: 15,
+    revealRoleOnDeath: true,
+  },
+  currentRound: 1,
+  phaseEndsAt: null,
+  narratorCaption: 'Sala pronta no Lobby.',
+  players: [
+    {
+      id: 'p1',
+      nickname: 'Líder',
+      isHost: true,
+      isAlive: true,
+      isReady: false,
+      role: 'detetive',
+      hasVoted: false,
+    },
+    {
+      id: 'p2',
+      nickname: 'Ana',
+      isHost: false,
+      isAlive: true,
+      isReady: false,
+      role: 'cidadao',
+      hasVoted: false,
+    },
+  ],
+  allyAssassinIds: [],
+  nightTargetId: null,
+  nightProtectedId: null,
+  detectiveVerdict: null,
+  votesByPlayerId: {},
+  dawnReport: null,
+  voteReport: null,
+  winner: null,
+};
+
+describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
+  it('MultiplayerEntrySection alterna entre Criar Sala e Entrar com PIN preservando apelido, trata loading/erro e controla sala demo', async () => {
+    const onCreateRoom = jest.fn().mockResolvedValue(true);
+    const onJoinRoom = jest.fn().mockResolvedValue(true);
+    const onJoinDemoRoom = jest.fn().mockResolvedValue(true);
+    const onExitArena = jest.fn();
+
+    const screen = await render(
+      <MultiplayerEntrySection
+        gameTitle="Desenho Relâmpago · Sala Multiplayer"
+        gameDescription="Descrição do jogo"
+        playersTag="2 a 16 jogadores"
+        gameIcon="palette"
+        isRealtimeEnabled={false}
+        error="Informe um apelido válido."
+        demoButtonLabel="Entrar na Sala Demo Offline (DR2026)"
+        onExitArena={onExitArena}
+        onCreateRoom={onCreateRoom}
+        onJoinRoom={onJoinRoom}
+        onJoinDemoRoom={onJoinDemoRoom}
+      />
+    );
+
+    expect(screen.getByText('Modo Offline')).toBeTruthy();
+    expect(screen.getByText('Identificação na Sala')).toBeTruthy();
+    expect(screen.getByText('Informe um apelido válido.')).toBeTruthy();
+
+    await fireEvent.changeText(screen.getByLabelText('Seu Apelido'), 'Roger');
+    await fireEvent.press(screen.getByLabelText('Criar Sala (Moderador)'));
+    expect(onCreateRoom).toHaveBeenCalledWith('Roger');
+
+    // Alterna para Entrar com PIN mantendo o apelido digitado
+    await fireEvent.press(screen.getByLabelText('Modo Entrar com Código PIN'));
+    await fireEvent.changeText(
+      screen.getByLabelText('Código PIN da Sala'),
+      'DR2026'
+    );
+    await fireEvent.press(screen.getByLabelText('Entrar na Sala'));
+    expect(onJoinRoom).toHaveBeenCalledWith('DR2026', 'Roger');
+
+    // Rodapé demo visível quando offline + callback fornecido
+    await fireEvent.press(
+      screen.getByLabelText('Entrar na Sala Demo Offline (DR2026)')
+    );
+    expect(onJoinDemoRoom).toHaveBeenCalledTimes(1);
+
+    // Em loading=true e isRealtimeEnabled=true: formulário continua montado, botão desabilita e oculta demo
+    await screen.rerender(
+      <MultiplayerEntrySection
+        gameTitle="Desenho Relâmpago · Sala Multiplayer"
+        gameDescription="Descrição do jogo"
+        playersTag="2 a 16 jogadores"
+        gameIcon="palette"
+        isRealtimeEnabled
+        loading
+        error={null}
+        demoButtonLabel="Entrar na Sala Demo Offline (DR2026)"
+        onExitArena={onExitArena}
+        onCreateRoom={onCreateRoom}
+        onJoinRoom={onJoinRoom}
+        onJoinDemoRoom={onJoinDemoRoom}
+      />
+    );
+
+    expect(screen.getByText('Realtime Ativo')).toBeTruthy();
+    expect(screen.getByLabelText('Seu Apelido').props.value).toBe('Roger');
+    const loadingBtn = screen.getByLabelText('Entrando...');
+    expect(loadingBtn.props.accessibilityState?.disabled).toBe(true);
+    expect(
+      screen.queryByLabelText('Entrar na Sala Demo Offline (DR2026)')
+    ).toBeNull();
+  });
+
+  it('DesenhoLobbySection organiza Moderador e Convidado em 2 abas seguindo o modelo da Adedonha', async () => {
+    const onStartMatch = jest.fn().mockResolvedValue(undefined);
+    const onToggleCategory = jest.fn().mockResolvedValue(undefined);
+    const onSelectDuration = jest.fn().mockResolvedValue(undefined);
+    const onSelectRounds = jest.fn().mockResolvedValue(undefined);
+
+    const screen = await render(
+      <DesenhoLobbySection
+        room={sampleDesenhoRoom}
+        currentPlayerId="p1"
+        isCurrentPlayerHost
+        availableCategories={ALL_CATEGORIES}
+        categoryWarning="Mantenha ao menos 1 pacote ativo."
+        onStartMatch={onStartMatch}
+        onToggleCategory={onToggleCategory}
+        onSelectDuration={onSelectDuration}
+        onSelectRounds={onSelectRounds}
+      />
+    );
+
+    expect(screen.getByText('Sala DR2026 · Lobby Multiplayer')).toBeTruthy();
+    expect(screen.getByText('Participantes na Sala')).toBeTruthy();
+    expect(screen.getByText('Roger (Você)')).toBeTruthy();
+    expect(screen.getByText('Ana')).toBeTruthy();
+
+    await fireEvent.press(screen.getByText('Começar Partida!'));
+    expect(onStartMatch).toHaveBeenCalledTimes(1);
+
+    // Alterna para Aba 2 (Pacotes & Regras)
+    await fireEvent.press(
+      screen.getByLabelText('Aba Configurar Pacotes e Regras')
+    );
+    expect(
+      screen.getByText('Mantenha ao menos 1 pacote ativo.')
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('120 segundos por turno'));
+    expect(onSelectDuration).toHaveBeenCalledWith(120);
+    await fireEvent.press(screen.getByLabelText('3 rodadas'));
+    expect(onSelectRounds).toHaveBeenCalledWith(3);
+    await fireEvent.press(screen.getByLabelText('Pacote Transportes'));
+    expect(onToggleCategory).toHaveBeenCalledWith('Transportes');
+
+    // Visão do Convidado: aviso somente leitura na Aba 2 e waitingCard na Aba 1
+    await screen.rerender(
+      <DesenhoLobbySection
+        room={sampleDesenhoRoom}
+        currentPlayerId="p2"
+        isCurrentPlayerHost={false}
+        availableCategories={ALL_CATEGORIES}
+        categoryWarning={null}
+        onStartMatch={onStartMatch}
+        onToggleCategory={onToggleCategory}
+        onSelectDuration={onSelectDuration}
+        onSelectRounds={onSelectRounds}
+      />
+    );
+
+    expect(
+      screen.getByText('Somente o moderador altera os parâmetros da sala.')
+    ).toBeTruthy();
+    expect(
+      screen.getByLabelText('Pacote Transportes').props.accessibilityState
+        ?.disabled
+    ).toBe(true);
+
+    await fireEvent.press(screen.getByLabelText('Aba Jogar e Sala'));
+    expect(screen.getByText('Ana (Você)')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Aguardando o Moderador iniciar a partida de Desenho Relâmpago.'
+      )
+    ).toBeTruthy();
+  });
+
+  it('AdedonhaLobbySection e CidadeDormeLobbySection exibem Participantes na Sala padronizado e leitura de parâmetros para convidados', async () => {
+    const onRemovePlayer = jest.fn().mockResolvedValue(undefined);
+
+    const adedonhaGuest = await render(
+      <AdedonhaLobbySection
+        room={sampleAdedonhaRoom}
+        currentPlayerId="p2"
+        isCurrentPlayerHost={false}
+        suggestedColumns={['Milagre ou Parábola']}
+        onSpinRoulette={jest.fn()}
+        onAddColumn={jest.fn()}
+        onRemoveColumn={jest.fn()}
+        onUpdateConfig={jest.fn()}
+      />
+    );
+
+    await fireEvent.press(
+      adedonhaGuest.getByLabelText('Aba Configurar Colunas e Regras')
+    );
+    expect(
+      adedonhaGuest.getByText(
+        'Somente o moderador altera os parâmetros da sala.'
+      )
+    ).toBeTruthy();
+    expect(
+      adedonhaGuest.getByLabelText('Tempo de 120 segundos').props
+        .accessibilityState?.disabled
+    ).toBe(true);
+
+    const cdHost = await render(
+      <CidadeDormeLobbySection
+        room={sampleCidadeDormeRoom}
+        currentPlayerId="p1"
+        isCurrentPlayerHost
+        onStartMatch={jest.fn()}
+        onRemovePlayer={onRemovePlayer}
+        onUpdateConfig={jest.fn()}
+      />
+    );
+
+    expect(cdHost.getByText('Sala CD2026 · Lobby Multiplayer')).toBeTruthy();
+    expect(cdHost.getByText('Participantes na Sala')).toBeTruthy();
+    expect(cdHost.getByText('Líder (Você)')).toBeTruthy();
+    await fireEvent.press(cdHost.getByLabelText('Remover participante Ana'));
+    expect(onRemovePlayer).toHaveBeenCalledWith('p2');
+  });
+});
