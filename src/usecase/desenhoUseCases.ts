@@ -30,6 +30,11 @@ const VALID_CATEGORIES = new Set<DesenhoCategory>([
   'Objetos',
   'Comidas',
   'Lugares e Natureza',
+  'Transportes',
+  'Profissões',
+  'Esportes',
+  'Ações',
+  'Instrumentos Musicais',
 ]);
 
 export function normalizeDesenhoGuessText(text: string): string {
@@ -206,6 +211,16 @@ export class DesenhoUseCases implements IDesenhoUseCases {
         tool: 'freehand',
         points: draft.points.map((p) => ({ x: p.x, y: p.y })),
         colorId: draft.colorId,
+        widthId: draft.widthId,
+      };
+    } else if (draft.tool === 'eraser') {
+      if (draft.points.length === 0) {
+        throw new ValidationError('O traço da borracha precisa conter ao menos 1 ponto.');
+      }
+      element = {
+        id,
+        tool: 'eraser',
+        points: draft.points.map((p) => ({ x: p.x, y: p.y })),
         widthId: draft.widthId,
       };
     } else {
