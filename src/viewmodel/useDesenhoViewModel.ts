@@ -33,6 +33,11 @@ export const ALL_DESENHO_CATEGORIES: DesenhoCategory[] = [
   'Objetos',
   'Comidas',
   'Lugares e Natureza',
+  'Transportes',
+  'Profissões',
+  'Esportes',
+  'Ações',
+  'Instrumentos Musicais',
 ];
 
 export type DesenhoState = {
@@ -53,6 +58,7 @@ export type DesenhoState = {
   selectedFillMode: DrawingFillMode;
   selectedColor: DrawingPenColorId;
   selectedWidth: DrawingStrokeWidthId;
+  canRedo: boolean;
   guessDraft: string;
   guessFeedback: string | null;
   rankedPlayers: DesenhoPlayer[];
@@ -78,6 +84,7 @@ export type DesenhoActions = {
   handleSelectWidth: (widthId: DrawingStrokeWidthId) => void;
   handleCompleteElement: (draft: DrawingElementDraft) => Promise<void>;
   handleUndoElement: () => Promise<void>;
+  handleRedoElement: () => Promise<void>;
   handleClearCanvas: () => Promise<void>;
   handlePeekWord: () => void;
   handleChangeGuessDraft: (text: string) => void;
@@ -97,6 +104,64 @@ const EMPTY_AWARDS: DesenhoAwards = {
   bestArtist: null,
   eagleEye: null,
 };
+
+function toElementDraft(element: DrawingElement): DrawingElementDraft {
+  if (element.tool === 'freehand') {
+    return {
+      tool: 'freehand',
+      points: element.points.map((p) => ({ x: p.x, y: p.y })),
+      colorId: element.colorId,
+      widthId: element.widthId,
+    };
+  }
+  if (element.tool === 'eraser') {
+    return {
+      tool: 'eraser',
+      points: element.points.map((p) => ({ x: p.x, y: p.y })),
+      widthId: element.widthId,
+    };
+  }
+  return {
+    tool: element.tool,
+    start: { x: element.start.x, y: element.start.y },
+    end: { x: element.end.x, y: element.end.y },
+    fillMode: element.fillMode,
+    colorId: element.colorId,
+    widthId: element.widthId,
+  };
+}
+
+function buildOptimisticElement(
+  id: string,
+  draft: DrawingElementDraft
+): DrawingElement {
+  if (draft.tool === 'freehand') {
+    return {
+      id,
+      tool: 'freehand',
+      points: draft.points.map((p) => ({ x: p.x, y: p.y })),
+      colorId: draft.colorId,
+      widthId: draft.widthId,
+    };
+  }
+  if (draft.tool === 'eraser') {
+    return {
+      id,
+      tool: 'eraser',
+      points: draft.points.map((p) => ({ x: p.x, y: p.y })),
+      widthId: draft.widthId,
+    };
+  }
+  return {
+    id,
+    tool: draft.tool,
+    start: { x: draft.start.x, y: draft.start.y },
+    end: { x: draft.end.x, y: draft.end.y },
+    fillMode: draft.tool === 'line' ? 'stroke' : draft.fillMode,
+    colorId: draft.colorId,
+    widthId: draft.widthId,
+  };
+}
 
 function computeSecondsFromEndsAt(
   phaseEndsAt: string | null,
@@ -129,6 +194,7 @@ export function useDesenhoViewModel(
   const [selectedColor, setSelectedColor] = useState<DrawingPenColorId>('ink');
   const [selectedWidth, setSelectedWidth] =
     useState<DrawingStrokeWidthId>('thin');
+  const [redoStack, setRedoStack] = useState<DrawingElement[]>([]);
 
   const [guessDraft, setGuessDraft] = useState<string>('');
   const [guessFeedback, setGuessFeedback] = useState<string | null>(null);
@@ -216,6 +282,7 @@ export function useDesenhoViewModel(
       lastTurnKeyRef.current = null;
       timedOutTurnKeyRef.current = null;
       pendingElementsRef.current = [];
+      setRedoStack([]);
       setThemeBannerSecondsLeft(0);
       setIsPeekingTheme(false);
       return;
@@ -225,6 +292,7 @@ export function useDesenhoViewModel(
       lastTurnKeyRef.current = currentTurnKey;
       timedOutTurnKeyRef.current = null;
       pendingElementsRef.current = [];
+      setRedoStack([]);
       setGuessDraft('');
       setGuessFeedback(null);
       setSecondsRemaining(
@@ -466,7 +534,7 @@ export function useDesenhoViewModel(
     setSelectedWidth(widthId);
   }, []);
 
-  const handleCompleteElement = useCallback(
+  const submitElementDraft = useCallback(
     async (draft: DrawingElementDraft) => {
       const activeRoom = roomRef.current;
       if (!activeRoom || !currentPlayerId || activeRoom.phase !== 'drawing') {
@@ -475,7 +543,7 @@ export function useDesenhoViewModel(
       if (!isCurrentPlayerDrawer || confirmingExit) return;
 
       const isRenderableDraft =
-        draft.tool === 'freehand'
+        draft.tool === 'freehand' || draft.tool === 'eraser'
           ? draft.points.length > 0
           : Math.abs(draft.end.x - draft.start.x) >= 2 ||
             Math.abs(draft.end.y - draft.start.y) >= 2;
@@ -484,24 +552,7 @@ export function useDesenhoViewModel(
       if (isRenderableDraft) {
         optimisticCounterRef.current += 1;
         optimisticId = `optimistic-${Date.now()}-${optimisticCounterRef.current}`;
-        const optimisticElement: DrawingElement =
-          draft.tool === 'freehand'
-            ? {
-                id: optimisticId,
-                tool: 'freehand',
-                points: draft.points.map((p) => ({ x: p.x, y: p.y })),
-                colorId: draft.colorId,
-                widthId: draft.widthId,
-              }
-            : {
-                id: optimisticId,
-                tool: draft.tool,
-                start: { x: draft.start.x, y: draft.start.y },
-                end: { x: draft.end.x, y: draft.end.y },
-                fillMode: draft.tool === 'line' ? 'stroke' : draft.fillMode,
-                colorId: draft.colorId,
-                widthId: draft.widthId,
-              };
+        const optimisticElement = buildOptimisticElement(optimisticId, draft);
 
         pendingElementsRef.current = [
           ...pendingElementsRef.current,
@@ -562,11 +613,29 @@ export function useDesenhoViewModel(
     ]
   );
 
+  const handleCompleteElement = useCallback(
+    async (draft: DrawingElementDraft) => {
+      const activeRoom = roomRef.current;
+      if (!activeRoom || !currentPlayerId || activeRoom.phase !== 'drawing') {
+        return;
+      }
+      if (!isCurrentPlayerDrawer || confirmingExit) return;
+      setRedoStack([]);
+      await submitElementDraft(draft);
+    },
+    [currentPlayerId, isCurrentPlayerDrawer, confirmingExit, submitElementDraft]
+  );
+
   const handleUndoElement = useCallback(async () => {
     const activeRoom = roomRef.current;
     if (!activeRoom || !currentPlayerId || !isCurrentPlayerDrawer) return;
     const previousElements = activeRoom.elements;
-    if (previousElements.length > 0) {
+    const undoneElement =
+      previousElements.length > 0
+        ? previousElements[previousElements.length - 1]
+        : null;
+    if (undoneElement) {
+      setRedoStack((prev) => [...prev, undoneElement]);
       setRoom((prev) =>
         prev && prev.id === activeRoom.id && prev.elements.length > 0
           ? { ...prev, elements: prev.elements.slice(0, -1) }
@@ -581,6 +650,13 @@ export function useDesenhoViewModel(
       );
       setRoom(mergePendingElements(updated));
     } catch (err: unknown) {
+      if (undoneElement) {
+        setRedoStack((prev) =>
+          prev[prev.length - 1]?.id === undoneElement.id
+            ? prev.slice(0, -1)
+            : prev
+        );
+      }
       setRoom((prev) =>
         prev && prev.id === activeRoom.id
           ? { ...prev, elements: previousElements }
@@ -592,12 +668,37 @@ export function useDesenhoViewModel(
     }
   }, [currentPlayerId, isCurrentPlayerDrawer, useCase, mergePendingElements]);
 
+  const handleRedoElement = useCallback(async () => {
+    const activeRoom = roomRef.current;
+    if (
+      !activeRoom ||
+      !currentPlayerId ||
+      !isCurrentPlayerDrawer ||
+      activeRoom.phase !== 'drawing' ||
+      confirmingExit ||
+      redoStack.length === 0
+    ) {
+      return;
+    }
+    const elementToRedo = redoStack[redoStack.length - 1];
+    setRedoStack((prev) => prev.slice(0, -1));
+    await submitElementDraft(toElementDraft(elementToRedo));
+  }, [
+    currentPlayerId,
+    isCurrentPlayerDrawer,
+    confirmingExit,
+    redoStack,
+    submitElementDraft,
+  ]);
+
   const handleClearCanvas = useCallback(async () => {
     const activeRoom = roomRef.current;
     if (!activeRoom || !currentPlayerId || !isCurrentPlayerDrawer) return;
     const previousElements = activeRoom.elements;
     const previousPending = pendingElementsRef.current;
+    const previousRedoStack = redoStack;
     pendingElementsRef.current = [];
+    setRedoStack([]);
     setRoom((prev) =>
       prev && prev.id === activeRoom.id ? { ...prev, elements: [] } : prev
     );
@@ -610,6 +711,7 @@ export function useDesenhoViewModel(
       setRoom(mergePendingElements(updated));
     } catch (err: unknown) {
       pendingElementsRef.current = previousPending;
+      setRedoStack(previousRedoStack);
       setRoom((prev) =>
         prev && prev.id === activeRoom.id
           ? { ...prev, elements: previousElements }
@@ -619,7 +721,13 @@ export function useDesenhoViewModel(
         setError(err.message);
       }
     }
-  }, [currentPlayerId, isCurrentPlayerDrawer, useCase, mergePendingElements]);
+  }, [
+    currentPlayerId,
+    isCurrentPlayerDrawer,
+    redoStack,
+    useCase,
+    mergePendingElements,
+  ]);
 
   const handlePeekWord = useCallback(() => {
     if (!room || room.phase !== 'drawing' || !isCurrentPlayerDrawer) return;
@@ -791,6 +899,10 @@ export function useDesenhoViewModel(
     [room, useCase]
   );
 
+  const canRedo = Boolean(
+    room?.phase === 'drawing' && isCurrentPlayerDrawer && redoStack.length > 0
+  );
+
   const state: DesenhoState = {
     room,
     currentPlayerId,
@@ -809,6 +921,7 @@ export function useDesenhoViewModel(
     selectedFillMode,
     selectedColor,
     selectedWidth,
+    canRedo,
     guessDraft,
     guessFeedback,
     rankedPlayers,
@@ -834,6 +947,7 @@ export function useDesenhoViewModel(
     handleSelectWidth,
     handleCompleteElement,
     handleUndoElement,
+    handleRedoElement,
     handleClearCanvas,
     handlePeekWord,
     handleChangeGuessDraft,
