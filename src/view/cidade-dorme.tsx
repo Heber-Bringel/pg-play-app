@@ -21,6 +21,7 @@ import { CidadeDormeRoleSection } from '@/view/components/cidadeDormeRoleSection
 import { ConfirmModal } from '@/view/components/confirmModal';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
+import { FadeThroughView } from '@/view/components/fadeThroughView';
 import {
   // ds-ignore-next-line DS-USE-THEME: a transição dia/noite interpola a superfície clara e a escura ao mesmo tempo
   darkTokens,
@@ -334,55 +335,64 @@ export const CidadeDormeScreen = () => {
 
   if (state.loading && state.room) {
     return (
-      <View
-        style={styles.centerScreen}
-        accessibilityRole="progressbar"
-        accessibilityLabel="Conectando à Sala Multiplayer do Cidade Dorme"
-      >
-        <Text
-          allowFontScaling
-          maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
-          style={styles.title}
-        >
-          Conectando à Sala do Cidade Dorme...
-        </Text>
-      </View>
+      <FadeThroughView
+        ready={false}
+        fallback={
+          <View
+            style={styles.centerScreen}
+            accessibilityRole="progressbar"
+            accessibilityLabel="Conectando à Sala Multiplayer do Cidade Dorme"
+          >
+            <Text
+              allowFontScaling
+              maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
+              style={styles.title}
+            >
+              Conectando à Sala do Cidade Dorme...
+            </Text>
+          </View>
+        }
+      />
     );
   }
 
   if (!state.room) {
     return (
-      <KeyboardAvoidingView
-        style={styles.scroll}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      >
-        <ScrollView
+      <FadeThroughView>
+        <KeyboardAvoidingView
           style={styles.scroll}
-          contentContainerStyle={styles.screenContent}
-          keyboardShouldPersistTaps="handled"
-          automaticallyAdjustKeyboardInsets
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
-          <CidadeDormeEntrySection
-            isRealtimeEnabled={state.isRealtimeEnabled}
-            loading={state.loading}
-            error={state.error}
-            onExitArena={actions.handleExitArena}
-            onCreateRoom={actions.handleCreateRoom}
-            onJoinRoom={actions.handleJoinRoom}
-          />
-        </ScrollView>
-      </KeyboardAvoidingView>
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={styles.screenContent}
+            keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
+          >
+            <CidadeDormeEntrySection
+              isRealtimeEnabled={state.isRealtimeEnabled}
+              loading={state.loading}
+              error={state.error}
+              onExitArena={actions.handleExitArena}
+              onCreateRoom={actions.handleCreateRoom}
+              onJoinRoom={actions.handleJoinRoom}
+            />
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </FadeThroughView>
     );
   }
 
   return (
-    <ThemeProvider mode={state.isNightPhase ? 'dark' : 'light'}>
-      <CidadeDormeRoomContent
-        state={state}
-        actions={actions}
-        room={state.room}
-      />
-    </ThemeProvider>
+    <FadeThroughView>
+      <ThemeProvider mode={state.isNightPhase ? 'dark' : 'light'}>
+        <CidadeDormeRoomContent
+          state={state}
+          actions={actions}
+          room={state.room}
+        />
+      </ThemeProvider>
+    </FadeThroughView>
   );
 };
 

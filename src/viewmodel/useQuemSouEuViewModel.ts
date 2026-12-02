@@ -11,6 +11,7 @@ import type {
   QuemSouEuPack,
   QuemSouEuTurnOutcome,
 } from '@/model/entities/quemSouEuCard';
+import type { PreGameCountdownStep } from '@/model/entities/preGameCountdown';
 import type { Team } from '@/model/entities/team';
 import { DomainError } from '@/model/errors';
 import type { IQuemSouEuUseCases } from '@/usecase/iQuemSouEuUseCases';
@@ -25,6 +26,7 @@ export const ALL_QUEM_SOU_EU_PACKS: QuemSouEuPack[] = [
   'Comidas',
   'Objetos do Dia a Dia',
   'Lugares do Mundo',
+  'Personagens Históricos',
 ];
 
 export const QUEM_SOU_EU_DURATION_OPTIONS: QuemSouEuDurationOption[] = [
@@ -35,7 +37,8 @@ export const QUEM_SOU_EU_ROUNDS_OPTIONS: number[] = [1, 2, 3, 4, 5];
 
 const PREP_COUNTDOWN_SECONDS = 3;
 const TILT_COOLDOWN_MS = 1000;
-const FEEDBACK_DISPLAY_MS = 1000;
+// Exportado para a View animar o selo no mesmo tempo (issue #90).
+export const QUEM_SOU_EU_FEEDBACK_DURATION_MS = 1000;
 
 export type QuemSouEuPhase =
   'setup' | 'handoff' | 'countdown' | 'playing' | 'summary' | 'finished';
@@ -64,6 +67,7 @@ export type QuemSouEuState = {
   currentRound: number;
   currentTeam: Team | null;
   countdownSeconds: number;
+  preGameStep: PreGameCountdownStep | null;
   secondsRemaining: number;
   turnResults: QuemSouEuCardResult[];
   turnPoints: number;
@@ -261,7 +265,7 @@ export function useQuemSouEuViewModel(
           setDeckExhausted(true);
           setPhase('summary');
         }
-      }, FEEDBACK_DISPLAY_MS);
+      }, QUEM_SOU_EU_FEEDBACK_DURATION_MS);
     },
     [cards, exitConfirmVisible, gameFeedback, phase, updateCardIndex, useCase]
   );
@@ -280,6 +284,8 @@ export function useQuemSouEuViewModel(
     }
 
     if (countdownSeconds <= 0) {
+      // Largada (issue #99): som de "VAI!" e vibração ao começar o turno.
+      void gameFeedback.notifyGameStart();
       setSecondsRemaining(durationSeconds);
       setPhase('playing');
       return;
@@ -290,7 +296,28 @@ export function useQuemSouEuViewModel(
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [countdownSeconds, durationSeconds, exitConfirmVisible, phase]);
+  }, [countdownSeconds, durationSeconds, exitConfirmVisible, gameFeedback, phase]);
+
+  // Bipe e pulso em "3", "2" e "1" (issue #99). Só depende do número, para
+  // abrir/fechar a confirmação de saída não repetir o aviso.
+  const reduceMotionRef = useRef(reduceMotion);
+  reduceMotionRef.current = reduceMotion;
+  useEffect(() => {
+    if (phase === 'countdown' && countdownSeconds > 0) {
+      void gameFeedback.notifyCountdownStep({
+        reduceMotion: reduceMotionRef.current,
+      });
+    }
+  }, [phase, countdownSeconds, gameFeedback]);
+
+  const preGameStep: PreGameCountdownStep | null =
+    phase === 'countdown'
+      ? countdownSeconds >= 3
+        ? 3
+        : countdownSeconds === 2
+          ? 2
+          : 1
+      : null;
 
   // Cronômetro principal do turno (RF10). O intervalo não depende da carta
   // atual, para que responder cartas não reinicie a contagem do segundo.
@@ -564,6 +591,7 @@ export function useQuemSouEuViewModel(
       currentRound,
       currentTeam,
       countdownSeconds,
+      preGameStep,
       secondsRemaining,
       turnResults,
       turnPoints,

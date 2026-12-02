@@ -1,5 +1,6 @@
 import type { IGameCatalogDataSource } from '@/model/datasources/iGameCatalogDataSource';
 import type { IIbgeForcaDataSource } from '@/model/datasources/iIbgeForcaDataSource';
+import type { IOpenContentDataSource } from '@/model/datasources/iOpenContentDataSource';
 import type {
   ForcaCategory,
   ForcaPuzzle,
@@ -134,11 +135,40 @@ const DEFAULT_MINIGAMES: Minigame[] = [
 ];
 
 const DEFAULT_MIMICA_CARDS: MimicaCard[] = [
-  { id: 'mimica-1', word: 'Davi e Golias', category: 'Bíblico', points: 20 },
-  { id: 'mimica-2', word: 'Arca de Noé', category: 'Bíblico', points: 20 },
-  { id: 'mimica-3', word: 'Jonas e a Baleia', category: 'Bíblico', points: 20 },
-  { id: 'mimica-4', word: 'Travessia do Mar Vermelho', category: 'Bíblico', points: 20 },
-  { id: 'mimica-5', word: 'Rei Leão', category: 'Filmes e Séries', points: 20 },
+  // Bíblico: cenas encenáveis só com o corpo, até 5 palavras (Spec 043, issue #119).
+  { id: 'mimica-biblico-1', word: 'Noé Construindo a Arca', category: 'Bíblico', points: 20 },
+  { id: 'mimica-biblico-2', word: 'Davi Atirando a Funda', category: 'Bíblico', points: 20 },
+  { id: 'mimica-biblico-3', word: 'Jonas Dentro do Grande Peixe', category: 'Bíblico', points: 20 },
+  { id: 'mimica-biblico-4', word: 'Moisés Abrindo o Mar', category: 'Bíblico', points: 20 },
+  { id: 'mimica-biblico-5', word: 'Pedro Andando Sobre as Águas', category: 'Bíblico', points: 20 },
+  { id: 'mimica-biblico-6', word: 'Jesus Multiplicando os Pães', category: 'Bíblico', points: 20 },
+  { id: 'mimica-biblico-7', word: 'Zaqueu Subindo na Árvore', category: 'Bíblico', points: 20 },
+  { id: 'mimica-biblico-8', word: 'Daniel na Cova dos Leões', category: 'Bíblico', points: 20 },
+  { id: 'mimica-biblico-9', word: 'Jesus Acalmando a Tempestade', category: 'Bíblico', points: 20 },
+  { id: 'mimica-biblico-10', word: 'Jesus Lavando os Pés', category: 'Bíblico', points: 20 },
+  { id: 'mimica-biblico-11', word: 'Tocando Trombeta em Jericó', category: 'Bíblico', points: 20 },
+  { id: 'mimica-biblico-12', word: 'Moisés Segurando as Tábuas', category: 'Bíblico', points: 20 },
+  { id: 'mimica-biblico-13', word: 'Abraão Contando as Estrelas', category: 'Bíblico', points: 20 },
+  { id: 'mimica-biblico-14', word: 'Jacó Sonhando com a Escada', category: 'Bíblico', points: 20 },
+  { id: 'mimica-biblico-15', word: 'José com Túnica Colorida', category: 'Bíblico', points: 20 },
+  { id: 'mimica-biblico-16', word: 'Rute Colhendo Espigas', category: 'Bíblico', points: 20 },
+  { id: 'mimica-biblico-17', word: 'Elias no Carro de Fogo', category: 'Bíblico', points: 20 },
+  { id: 'mimica-biblico-18', word: 'Pedro Puxando a Rede Cheia', category: 'Bíblico', points: 20 },
+  { id: 'mimica-biblico-19', word: 'Samaritano Cuidando do Ferido', category: 'Bíblico', points: 20 },
+  { id: 'mimica-biblico-20', word: 'Filho Pródigo Voltando para Casa', category: 'Bíblico', points: 20 },
+  { id: 'mimica-biblico-21', word: 'Pastor Carregando a Ovelha', category: 'Bíblico', points: 20 },
+  { id: 'mimica-biblico-22', word: 'Cego Bartimeu Voltando a Ver', category: 'Bíblico', points: 20 },
+  { id: 'mimica-biblico-23', word: 'Paralítico Descendo pelo Telhado', category: 'Bíblico', points: 20 },
+  { id: 'mimica-biblico-24', word: 'Jesus Abençoando as Crianças', category: 'Bíblico', points: 20 },
+  { id: 'mimica-biblico-25', word: 'Povo Acenando com Ramos', category: 'Bíblico', points: 20 },
+  { id: 'mimica-biblico-26', word: 'Lázaro Saindo do Túmulo', category: 'Bíblico', points: 20 },
+  { id: 'mimica-biblico-27', word: 'Moisés Tirando as Sandálias', category: 'Bíblico', points: 20 },
+  { id: 'mimica-biblico-28', word: 'Neemias Reconstruindo o Muro', category: 'Bíblico', points: 20 },
+  { id: 'mimica-biblico-29', word: 'Saulo Cego na Estrada', category: 'Bíblico', points: 20 },
+  { id: 'mimica-biblico-30', word: 'Semeador Jogando Sementes', category: 'Bíblico', points: 20 },
+  { id: 'mimica-biblico-31', word: 'Viúva Dando Duas Moedas', category: 'Bíblico', points: 20 },
+  { id: 'mimica-biblico-32', word: 'Bebê Moisés no Cesto', category: 'Bíblico', points: 20 },
+  { id: 'mimica-5', word: 'Super-Herói Voando', category: 'Filmes e Séries', points: 20 },
   { id: 'mimica-6', word: 'Homem-Aranha', category: 'Filmes e Séries', points: 20 },
   { id: 'mimica-7', word: 'Canguru Saltando', category: 'Animais', points: 20 },
   { id: 'mimica-8', word: 'Pinguim no Gelo', category: 'Animais', points: 20 },
@@ -146,7 +176,7 @@ const DEFAULT_MIMICA_CARDS: MimicaCard[] = [
   { id: 'mimica-10', word: 'Maestro de Orquestra', category: 'Profissões', points: 20 },
   { id: 'mimica-11', word: 'Cobrança de Pênalti', category: 'Esportes', points: 20 },
   { id: 'mimica-12', word: 'Surfando Onda Gigante', category: 'Esportes', points: 20 },
-  { id: 'mimica-13', word: 'Escovando os Dentes com Pressa', category: 'Ações do Dia a Dia', points: 20 },
+  { id: 'mimica-13', word: 'Escovando os Dentes', category: 'Ações do Dia a Dia', points: 20 },
   { id: 'mimica-14', word: 'Procurando Chave Perdida', category: 'Ações do Dia a Dia', points: 20 },
   { id: 'mimica-15', word: 'Tirando Selfie em Grupo', category: 'Cultura Pop', points: 20 },
 ];
@@ -157,60 +187,70 @@ const DEFAULT_FORCA_PUZZLES: ForcaPuzzle[] = [
     word: 'COMUNHÃO',
     hint: 'Propósito essencial de um Pequeno Grupo (PG)',
     category: 'Bíblico',
+    difficulty: 'medio',
   },
   {
     id: 'forca-2',
     word: 'ESTER',
     hint: 'Rainha corajosa que intercedeu pelo povo',
     category: 'Bíblico',
+    difficulty: 'medio',
   },
   {
     id: 'forca-3',
     word: 'SALMOS',
     hint: 'Livro poético repleto de orações e louvores',
     category: 'Bíblico',
+    difficulty: 'facil',
   },
   {
     id: 'forca-4',
     word: 'PENTECOSTES',
     hint: 'Festa onde houve a descida do Espírito Santo',
     category: 'Bíblico',
+    difficulty: 'dificil',
   },
   {
     id: 'forca-5',
     word: 'GIRAFA',
     hint: 'Mamífero terrestre mais alto do mundo',
     category: 'Animais',
+    difficulty: 'facil',
   },
   {
     id: 'forca-6',
     word: 'PORTUGAL',
     hint: 'País europeu de onde partiu Pedro Álvares Cabral',
     category: 'Países e Cidades',
+    difficulty: 'facil',
   },
   {
     id: 'forca-7',
     word: 'MELANCIA',
     hint: 'Fruta grande, doce e cheia de água',
     category: 'Frutas e Comidas',
+    difficulty: 'facil',
   },
   {
     id: 'forca-8',
     word: 'MATARIX',
     hint: 'Filme onde Neo escolhe entre a pílula azul e vermelha',
     category: 'Filmes',
+    difficulty: 'medio',
   },
   {
     id: 'forca-9',
     word: 'ENFERMEIRO',
     hint: 'Profissional dedicado ao cuidado dos enfermos',
     category: 'Profissões',
+    difficulty: 'facil',
   },
   {
     id: 'forca-10',
     word: 'BASQUETE',
     hint: 'Esporte disputado com cesta e bola laranja',
     category: 'Esportes',
+    difficulty: 'facil',
   },
 ];
 
@@ -219,6 +259,7 @@ const DEFAULT_QUIZ_QUESTIONS: QuizQuestion[] = [
     id: 'quiz-1',
     question: 'Quem construiu a arca sob instrução de Deus para salvar sua família?',
     category: 'Bíblico',
+    difficulty: 'facil',
     correctKey: 'B',
     explanation: 'Noé construiu a arca conforme narrado no livro de Gênesis (capítulo 6).',
     options: [
@@ -232,6 +273,7 @@ const DEFAULT_QUIZ_QUESTIONS: QuizQuestion[] = [
     id: 'quiz-2',
     question: 'Quantos discípulos mais próximos acompanhavam o ministério de Jesus?',
     category: 'Bíblico',
+    difficulty: 'facil',
     correctKey: 'C',
     explanation: 'Jesus chamou 12 apóstolos para segui-lo de perto (Mateus 10:1-4).',
     options: [
@@ -245,6 +287,7 @@ const DEFAULT_QUIZ_QUESTIONS: QuizQuestion[] = [
     id: 'quiz-3',
     question: 'Qual livro da Bíblia possui o maior número de capítulos (150 no total)?',
     category: 'Bíblico',
+    difficulty: 'medio',
     correctKey: 'C',
     explanation: 'O livro de Salmos é o maior da Bíblia, reunindo orações, cânticos e louvores.',
     options: [
@@ -258,6 +301,7 @@ const DEFAULT_QUIZ_QUESTIONS: QuizQuestion[] = [
     id: 'quiz-4',
     question: 'Qual é o maior planeta do nosso Sistema Solar?',
     category: 'Ciência',
+    difficulty: 'facil',
     correctKey: 'B',
     explanation: 'Júpiter é o maior planeta, com massa superior a todos os outros planetas juntos.',
     options: [
@@ -271,6 +315,7 @@ const DEFAULT_QUIZ_QUESTIONS: QuizQuestion[] = [
     id: 'quiz-5',
     question: 'Qual elemento químico é representado pela letra O na Tabela Periódica?',
     category: 'Ciência',
+    difficulty: 'medio',
     correctKey: 'B',
     explanation: 'O oxigênio tem número atômico 8 e símbolo químico O.',
     options: [
@@ -284,6 +329,7 @@ const DEFAULT_QUIZ_QUESTIONS: QuizQuestion[] = [
     id: 'quiz-6',
     question: 'Qual é o país com maior extensão territorial do planeta?',
     category: 'Geografia',
+    difficulty: 'medio',
     correctKey: 'C',
     explanation: 'A Rússia possui mais de 17 milhões de quilômetros quadrados de território.',
     options: [
@@ -297,6 +343,7 @@ const DEFAULT_QUIZ_QUESTIONS: QuizQuestion[] = [
     id: 'quiz-7',
     question: 'Em qual continente se localiza o Deserto do Saara?',
     category: 'Geografia',
+    difficulty: 'medio',
     correctKey: 'B',
     explanation: 'O Saara estende-se por grande parte do norte do continente africano.',
     options: [
@@ -310,6 +357,7 @@ const DEFAULT_QUIZ_QUESTIONS: QuizQuestion[] = [
     id: 'quiz-8',
     question: 'Em que ano a missão Apollo 11 pousou o homem na Lua pela primeira vez?',
     category: 'História',
+    difficulty: 'dificil',
     correctKey: 'B',
     explanation: 'Neil Armstrong e Buzz Aldrin pisaram na Lua em 20 de julho de 1969.',
     options: [
@@ -323,6 +371,7 @@ const DEFAULT_QUIZ_QUESTIONS: QuizQuestion[] = [
     id: 'quiz-9',
     question: 'Quem proclamou a Independência do Brasil às margens do Ipiranga em 1822?',
     category: 'História',
+    difficulty: 'medio',
     correctKey: 'A',
     explanation: 'Dom Pedro I declarou a separação de Portugal em 7 de setembro de 1822.',
     options: [
@@ -336,6 +385,7 @@ const DEFAULT_QUIZ_QUESTIONS: QuizQuestion[] = [
     id: 'quiz-10',
     question: 'Quantas cores compõem o arco-íris na física óptica tradicional?',
     category: 'Conhecimentos Gerais',
+    difficulty: 'facil',
     correctKey: 'C',
     explanation: 'As 7 cores são: vermelho, laranja, amarelo, verde, azul, anil e violeta.',
     options: [
@@ -349,6 +399,7 @@ const DEFAULT_QUIZ_QUESTIONS: QuizQuestion[] = [
     id: 'quiz-11',
     question: 'Quantos minutos dura o tempo regulamentar de uma partida de futebol?',
     category: 'Esportes',
+    difficulty: 'medio',
     correctKey: 'B',
     explanation: 'Uma partida oficial tem 90 minutos, divididos em dois tempos de 45 minutos.',
     options: [
@@ -362,6 +413,7 @@ const DEFAULT_QUIZ_QUESTIONS: QuizQuestion[] = [
     id: 'quiz-12',
     question: 'Quantas teclas tem um piano moderno de tamanho padrão?',
     category: 'Música e Cinema',
+    difficulty: 'dificil',
     correctKey: 'C',
     explanation: 'O piano tradicional possui 88 teclas no total (52 brancas e 36 pretas).',
     options: [
@@ -431,6 +483,30 @@ const DEFAULT_CONTENT_PACKS: ContentPack[] = [
     description: 'Tendências, tecnologia e momentos em grupo',
     icon: 'camera',
   },
+  {
+    id: 'mimica-objetos',
+    gameId: 'mimica',
+    category: 'Objetos',
+    label: 'Objetos',
+    description: 'Objetos do dia a dia para mostrar como se usa',
+    icon: 'hammer-screwdriver',
+  },
+  {
+    id: 'mimica-comidas',
+    gameId: 'mimica',
+    category: 'Comidas',
+    label: 'Comidas',
+    description: 'Jeitos engraçados de comer e preparar comidas',
+    icon: 'silverware-fork-knife',
+  },
+  {
+    id: 'mimica-brincadeiras',
+    gameId: 'mimica',
+    category: 'Brincadeiras',
+    label: 'Brincadeiras',
+    description: 'Brincadeiras de infância para todo mundo lembrar',
+    icon: 'kite',
+  },
   // Quiz Relâmpago
   {
     id: 'quiz-biblico',
@@ -487,6 +563,14 @@ const DEFAULT_CONTENT_PACKS: ContentPack[] = [
     label: 'Esportes',
     description: 'Regras, recordes e curiosidades do mundo esportivo',
     icon: 'trophy',
+  },
+  {
+    id: 'quiz-natureza-animais',
+    gameId: 'quiz',
+    category: 'Natureza e Animais',
+    label: 'Natureza e Animais',
+    description: 'Bichos, plantas e curiosidades da natureza',
+    icon: 'leaf',
   },
   // Jogo da Forca
   {
@@ -546,6 +630,38 @@ const DEFAULT_CONTENT_PACKS: ContentPack[] = [
     icon: 'basketball',
   },
   {
+    id: 'forca-objetos',
+    gameId: 'forca',
+    category: 'Objetos',
+    label: 'Objetos',
+    description: 'Coisas da casa, da escola e do dia a dia',
+    icon: 'lamp',
+  },
+  {
+    id: 'forca-instrumentos',
+    gameId: 'forca',
+    category: 'Instrumentos Musicais',
+    label: 'Instrumentos Musicais',
+    description: 'Cordas, sopros e percussão do Brasil e do mundo',
+    icon: 'guitar-acoustic',
+  },
+  {
+    id: 'forca-corpo-humano',
+    gameId: 'forca',
+    category: 'Corpo Humano',
+    label: 'Corpo Humano',
+    description: 'Órgãos, ossos e partes do corpo',
+    icon: 'human',
+  },
+  {
+    id: 'forca-natureza',
+    gameId: 'forca',
+    category: 'Natureza',
+    label: 'Natureza',
+    description: 'Paisagens, fenômenos e seres da natureza',
+    icon: 'pine-tree',
+  },
+  {
     id: 'desenho-biblico',
     gameId: 'desenho',
     category: 'Bíblico',
@@ -585,6 +701,14 @@ const DEFAULT_CONTENT_PACKS: ContentPack[] = [
     description: 'Paisagens, construções e fenômenos naturais',
     icon: 'pine-tree',
   },
+  {
+    id: 'desenho-transportes',
+    gameId: 'desenho',
+    category: 'Transportes',
+    label: 'Transportes',
+    description: 'Veículos de terra, água e ar para rabiscar',
+    icon: 'car',
+  },
 ];
 
 const DEFAULT_DESENHO_CARDS: DesenhoCard[] = [
@@ -615,6 +739,45 @@ const DEFAULT_DESENHO_CARDS: DesenhoCard[] = [
   { id: 'desenho-25', word: 'Arco-íris', category: 'Lugares e Natureza', points: 20 },
 ];
 
+export type ExternalContentSources = {
+  ibge?: IIbgeForcaDataSource;
+  openContent?: IOpenContentDataSource;
+};
+
+/**
+ * Mescla listas preservando a ordem de prioridade (manual → IBGE → conteúdo aberto)
+ * e descartando itens cuja chave normalizada já apareceu.
+ */
+function mergeUnique<T>(sources: T[][], keyOf: (item: T) => string): T[] {
+  const seen = new Set<string>();
+  const merged: T[] = [];
+  for (const source of sources) {
+    for (const item of source) {
+      const key = normalizeWordKey(keyOf(item));
+      if (!seen.has(key)) {
+        seen.add(key);
+        merged.push(item);
+      }
+    }
+  }
+  return merged;
+}
+
+function filterByCategory<T extends { category: string }>(
+  items: T[],
+  categories?: readonly string[]
+): T[] {
+  if (!categories || categories.length === 0) {
+    return items;
+  }
+  const allowed = new Set(categories);
+  return items.filter((item) => allowed.has(item.category));
+}
+
+function copyQuestion(question: QuizQuestion): QuizQuestion {
+  return { ...question, options: question.options.map((opt) => ({ ...opt })) };
+}
+
 export class MemoryGameCatalogDataSource implements IGameCatalogDataSource {
   private minigames: Minigame[];
   private mimicaCards: MimicaCard[];
@@ -623,6 +786,7 @@ export class MemoryGameCatalogDataSource implements IGameCatalogDataSource {
   private contentPacks: ContentPack[];
   private desenhoCards: DesenhoCard[];
   private readonly ibgeForcaDataSource?: IIbgeForcaDataSource;
+  private readonly openContentDataSource?: IOpenContentDataSource;
 
   constructor(
     initialCards: MimicaCard[] = DEFAULT_MIMICA_CARDS,
@@ -631,7 +795,8 @@ export class MemoryGameCatalogDataSource implements IGameCatalogDataSource {
     initialMinigames: Minigame[] = DEFAULT_MINIGAMES,
     initialContentPacks: ContentPack[] = DEFAULT_CONTENT_PACKS,
     initialDesenhoCards: DesenhoCard[] = DEFAULT_DESENHO_CARDS,
-    ibgeForcaDataSource?: IIbgeForcaDataSource
+    ibgeForcaDataSource?: IIbgeForcaDataSource,
+    openContentDataSource?: IOpenContentDataSource
   ) {
     this.minigames = initialMinigames.map((game) => ({
       ...game,
@@ -639,17 +804,21 @@ export class MemoryGameCatalogDataSource implements IGameCatalogDataSource {
     }));
     this.mimicaCards = initialCards.map((card) => ({ ...card }));
     this.forcaPuzzles = initialPuzzles.map((puzzle) => ({ ...puzzle }));
-    this.quizQuestions = initialQuestions.map((q) => ({
-      ...q,
-      options: q.options.map((opt) => ({ ...opt })),
-    }));
+    this.quizQuestions = initialQuestions.map(copyQuestion);
     this.contentPacks = initialContentPacks.map((pack) => ({ ...pack }));
     this.desenhoCards = initialDesenhoCards.map((card) => ({ ...card }));
     this.ibgeForcaDataSource = ibgeForcaDataSource;
+    this.openContentDataSource = openContentDataSource;
   }
 
   static withIbgeLocalidades(
     ibgeForcaDataSource: IIbgeForcaDataSource
+  ): MemoryGameCatalogDataSource {
+    return MemoryGameCatalogDataSource.withExternalContent({ ibge: ibgeForcaDataSource });
+  }
+
+  static withExternalContent(
+    sources: ExternalContentSources
   ): MemoryGameCatalogDataSource {
     return new MemoryGameCatalogDataSource(
       DEFAULT_MIMICA_CARDS,
@@ -658,7 +827,8 @@ export class MemoryGameCatalogDataSource implements IGameCatalogDataSource {
       DEFAULT_MINIGAMES,
       DEFAULT_CONTENT_PACKS,
       DEFAULT_DESENHO_CARDS,
-      ibgeForcaDataSource
+      sources.ibge,
+      sources.openContent
     );
   }
 
@@ -686,13 +856,11 @@ export class MemoryGameCatalogDataSource implements IGameCatalogDataSource {
 
   async listMimicaCards(categories?: MimicaCategory[]): Promise<MimicaCard[]> {
     try {
-      if (!categories || categories.length === 0) {
-        return this.mimicaCards.map((card) => ({ ...card }));
-      }
-      const allowed = new Set(categories);
-      return this.mimicaCards
-        .filter((card) => allowed.has(card.category))
-        .map((card) => ({ ...card }));
+      const openCards = this.openContentDataSource
+        ? await this.openContentDataSource.listMimicaCards()
+        : [];
+      const merged = mergeUnique([this.mimicaCards, openCards], (card) => card.word);
+      return filterByCategory(merged, categories).map((card) => ({ ...card }));
     } catch {
       throw new DataSourceError('Não foi possível carregar o banco de palavras da Mímica.');
     }
@@ -700,35 +868,17 @@ export class MemoryGameCatalogDataSource implements IGameCatalogDataSource {
 
   async listForcaPuzzles(categories?: ForcaCategory[]): Promise<ForcaPuzzle[]> {
     try {
-      const mergedPuzzles: ForcaPuzzle[] = [];
-      const seenWords = new Set<string>();
-
-      for (const puzzle of this.forcaPuzzles) {
-        const key = normalizeWordKey(puzzle.word);
-        if (!seenWords.has(key)) {
-          seenWords.add(key);
-          mergedPuzzles.push(puzzle);
-        }
-      }
-
-      if (this.ibgeForcaDataSource) {
-        const ibgePuzzles = await this.ibgeForcaDataSource.listForcaPuzzles();
-        for (const puzzle of ibgePuzzles) {
-          const key = normalizeWordKey(puzzle.word);
-          if (!seenWords.has(key)) {
-            seenWords.add(key);
-            mergedPuzzles.push(puzzle);
-          }
-        }
-      }
-
-      if (!categories || categories.length === 0) {
-        return mergedPuzzles.map((puzzle) => ({ ...puzzle }));
-      }
-      const allowed = new Set(categories);
-      return mergedPuzzles
-        .filter((puzzle) => allowed.has(puzzle.category))
-        .map((puzzle) => ({ ...puzzle }));
+      const ibgePuzzles = this.ibgeForcaDataSource
+        ? await this.ibgeForcaDataSource.listForcaPuzzles()
+        : [];
+      const openPuzzles = this.openContentDataSource
+        ? await this.openContentDataSource.listForcaPuzzles()
+        : [];
+      const merged = mergeUnique(
+        [this.forcaPuzzles, ibgePuzzles, openPuzzles],
+        (puzzle) => puzzle.word
+      );
+      return filterByCategory(merged, categories).map((puzzle) => ({ ...puzzle }));
     } catch {
       throw new DataSourceError('Não foi possível carregar o banco de palavras do Jogo da Forca.');
     }
@@ -736,19 +886,14 @@ export class MemoryGameCatalogDataSource implements IGameCatalogDataSource {
 
   async listQuizQuestions(categories?: QuizCategory[]): Promise<QuizQuestion[]> {
     try {
-      if (!categories || categories.length === 0) {
-        return this.quizQuestions.map((q) => ({
-          ...q,
-          options: q.options.map((opt) => ({ ...opt })),
-        }));
-      }
-      const allowed = new Set(categories);
-      return this.quizQuestions
-        .filter((q) => allowed.has(q.category))
-        .map((q) => ({
-          ...q,
-          options: q.options.map((opt) => ({ ...opt })),
-        }));
+      const openQuestions = this.openContentDataSource
+        ? await this.openContentDataSource.listQuizQuestions()
+        : [];
+      const merged = mergeUnique(
+        [this.quizQuestions, openQuestions],
+        (question) => question.question
+      );
+      return filterByCategory(merged, categories).map(copyQuestion);
     } catch {
       throw new DataSourceError('Não foi possível carregar o banco de perguntas do Quiz.');
     }
@@ -756,13 +901,11 @@ export class MemoryGameCatalogDataSource implements IGameCatalogDataSource {
 
   async listDesenhoCards(categories?: DesenhoCategory[]): Promise<DesenhoCard[]> {
     try {
-      if (!categories || categories.length === 0) {
-        return this.desenhoCards.map((card) => ({ ...card }));
-      }
-      const allowed = new Set(categories);
-      return this.desenhoCards
-        .filter((card) => allowed.has(card.category))
-        .map((card) => ({ ...card }));
+      const openCards = this.openContentDataSource
+        ? await this.openContentDataSource.listDesenhoCards()
+        : [];
+      const merged = mergeUnique([this.desenhoCards, openCards], (card) => card.word);
+      return filterByCategory(merged, categories).map((card) => ({ ...card }));
     } catch {
       throw new DataSourceError('Não foi possível carregar o banco de palavras do Desenho Relâmpago.');
     }

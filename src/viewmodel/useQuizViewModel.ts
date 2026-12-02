@@ -1,19 +1,39 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { pgPlayUseCases, gameFeedbackUseCases } from '@/di/container';
-import type { QuizCategory, QuizOptionKey, QuizQuestion } from '@/model/entities/arenaChallenge';
+import type {
+  QuizCategory,
+  QuizOptionItem,
+  QuizOptionKey,
+  QuizQuestion,
+} from '@/model/entities/arenaChallenge';
+import {
+  DIFFICULTY_FILTER_OPTIONS,
+  DIFFICULTY_LABELS,
+  type DifficultyFilter,
+} from '@/model/entities/difficulty';
 import {
   DEFAULT_MATCH_SETTINGS,
   type QuizDurationOption,
   type QuizQuestionCountOption,
   type QuizSettings,
 } from '@/model/entities/matchSettings';
+import type { PreGameCountdownStep } from '@/model/entities/preGameCountdown';
 import type { Team } from '@/model/entities/team';
 import { DomainError } from '@/model/errors';
 import type { IPgPlayUseCases } from '@/usecase/iPgPlayUseCases';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
 
 export type QuizPhase = 'pass-turn' | 'playing' | 'answered' | 'finished';
+
+export type QuizAnswerOutcome = 'correct' | 'wrong' | 'timeout';
+
+export type DifficultyChip = { value: DifficultyFilter; label: string };
+
+/** Chips da fileira "Nível de dificuldade" (RF29, Spec 042). */
+export const DIFFICULTY_CHIPS: readonly DifficultyChip[] = DIFFICULTY_FILTER_OPTIONS.map(
+  (value) => ({ value, label: DIFFICULTY_LABELS[value] })
+);
 
 export type { QuizDurationOption, QuizQuestionCountOption } from '@/model/entities/matchSettings';
 
@@ -25,10 +45,12 @@ export const ALL_QUIZ_CATEGORIES: QuizCategory[] = [
   'Ciência',
   'Música e Cinema',
   'Esportes',
+  'Natureza e Animais',
 ];
 
 export type QuizState = {
   reduceMotion: boolean;
+  preGameStep: PreGameCountdownStep | null;
   phase: QuizPhase;
   teams: Team[];
   currentTeamIndex: number;
@@ -44,6 +66,8 @@ export type QuizState = {
   selectedCategories: QuizCategory[];
   selectedOptionKey: QuizOptionKey | null;
   isCorrect: boolean | null;
+  answerOutcome: QuizAnswerOutcome | null;
+  correctOption: QuizOptionItem | null;
   secondsRemaining: number;
   turnDurationSeconds: QuizDurationOption;
   turnScoreDelta: number;
@@ -51,6 +75,7 @@ export type QuizState = {
   loading: boolean;
   error: string | null;
   categoryWarning: string | null;
+  difficulty: DifficultyFilter;
 };
 
 export type QuizActions = {
@@ -61,6 +86,7 @@ export type QuizActions = {
   handleNextQuestion: () => void;
   handleSelectDuration: (seconds: QuizDurationOption) => Promise<void>;
   handleSelectQuestionCount: (count: QuizQuestionCountOption) => Promise<void>;
+  handleSelectDifficulty: (difficulty: DifficultyFilter) => Promise<void>;
   handleToggleCategory: (category: QuizCategory) => Promise<void>;
   handleRequestExit: () => void;
   handleCancelExit: () => void;
@@ -70,11 +96,26 @@ export type QuizActions = {
   handleRetry: () => Promise<void>;
 };
 
+/** Embaralha (Fisher–Yates) sem mutar a lista original; `randomFn` injetável para testes. */
+export function shuffleDeck<T>(items: T[], randomFn: () => number = Math.random): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(randomFn() * (i + 1));
+    const temp = copy[i];
+    copy[i] = copy[j];
+    copy[j] = temp;
+  }
+  return copy;
+}
+
 export function useQuizViewModel(
   useCase: IPgPlayUseCases = pgPlayUseCases,
-  gameFeedback: IGameFeedbackUseCases = gameFeedbackUseCases
+  gameFeedback: IGameFeedbackUseCases = gameFeedbackUseCases,
+  randomFn: () => number = Math.random
 ): [QuizState, QuizActions] {
   const router = useRouter();
+  const randomFnRef = useRef(randomFn);
+  randomFnRef.current = randomFn;
 
   const [phase, setPhase] = useState<QuizPhase>('pass-turn');
   const [teams, setTeams] = useState<Team[]>([]);
@@ -82,9 +123,13 @@ export function useQuizViewModel(
   const [selectedCategories, setSelectedCategories] =
     useState<QuizCategory[]>(ALL_QUIZ_CATEGORIES);
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
+  const [difficulty, setDifficulty] = useState<DifficultyFilter>(
+    DEFAULT_MATCH_SETTINGS.quiz.difficulty
+  );
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState<number>(0);
   const [selectedOptionKey, setSelectedOptionKey] = useState<QuizOptionKey | null>(null);
   const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
+  const [answerOutcome, setAnswerOutcome] = useState<QuizAnswerOutcome | null>(null);
   const [turnScoreDelta, setTurnScoreDelta] = useState<number>(0);
   const [turnDurationSeconds, setTurnDurationSeconds] = useState<QuizDurationOption>(
     DEFAULT_MATCH_SETTINGS.quiz.durationSeconds
@@ -125,11 +170,15 @@ export function useQuizViewModel(
       setError(null);
       setCategoryWarning(null);
       try {
-        const [loadedTeams, loadedQuestions, settings] = await Promise.all([
+        const [loadedTeams, settings] = await Promise.all([
           useCase.listTeams(),
-          useCase.listQuizQuestions(categoriesToLoad),
           useCase.getMatchSettings(),
         ]);
+        setDifficulty(settings.quiz.difficulty);
+        const loadedQuestions = await useCase.listQuizQuestions(
+          categoriesToLoad,
+          settings.quiz.difficulty
+        );
 
         if (loadedTeams.length < 2) {
           setError('São necessárias pelo menos 2 equipes para jogar o Quiz Relâmpago.');
@@ -143,12 +192,16 @@ export function useQuizViewModel(
         }
 
         setTeams(loadedTeams);
-        setQuestions(loadedQuestions);
+        setQuestions(shuffleDeck(loadedQuestions, randomFnRef.current));
         setTurnDurationSeconds(settings.quiz.durationSeconds);
         setSecondsRemaining(settings.quiz.durationSeconds);
         setConfiguredQuestionCount(settings.quiz.questionCount);
         setCurrentTeamIndex(0);
         setCurrentQuestionIndex(0);
+        setSelectedOptionKey(null);
+        setIsCorrect(null);
+        setAnswerOutcome(null);
+        setTurnScoreDelta(0);
         setPhase('pass-turn');
       } catch (err: unknown) {
         if (err instanceof DomainError) {
@@ -169,12 +222,16 @@ export function useQuizViewModel(
 
   const currentTeam: Team | null = teams[currentTeamIndex] ?? null;
   const currentQuestion: QuizQuestion | null = questions[currentQuestionIndex] ?? null;
+  const correctOption: QuizOptionItem | null = currentQuestion
+    ? (currentQuestion.options.find((opt) => opt.key === currentQuestion.correctKey) ?? null)
+    : null;
 
   const handleTick = useCallback(() => {
     setSecondsRemaining((prev) => {
       if (prev <= 1) {
         setPhase('answered');
         setIsCorrect(false);
+        setAnswerOutcome('timeout');
         setTurnScoreDelta(0);
         return 0;
       }
@@ -193,18 +250,45 @@ export function useQuizViewModel(
     return () => clearInterval(timerId);
   }, [phase, confirmingExit, handleTick]);
 
+  // Contagem pré-jogo "3, 2, 1, VAI!" (issue #99): a pergunta só abre no fim.
+  const [preGameStep, setPreGameStep] = useState<PreGameCountdownStep | null>(null);
+  const cancelPreGameRef = useRef<(() => void) | null>(null);
+
+  useEffect(
+    () => () => {
+      cancelPreGameRef.current?.();
+    },
+    []
+  );
+
+  const beginTurn = useCallback(() => {
+    setSelectedOptionKey(null);
+    setIsCorrect(null);
+    setAnswerOutcome(null);
+    setTurnScoreDelta(0);
+    setSecondsRemaining(turnDurationSeconds);
+    setPhase('playing');
+  }, [turnDurationSeconds]);
+
   const handleStartTurn = useCallback(() => {
+    if (preGameStep !== null) {
+      return;
+    }
     if (!currentTeam) {
       setError('Cadastre pelo menos 2 equipes antes de iniciar o Quiz.');
       return;
     }
     setCategoryWarning(null);
-    setSelectedOptionKey(null);
-    setIsCorrect(null);
-    setTurnScoreDelta(0);
-    setSecondsRemaining(turnDurationSeconds);
-    setPhase('playing');
-  }, [currentTeam, turnDurationSeconds]);
+    cancelPreGameRef.current = gameFeedback.startPreGameCountdown({
+      reduceMotion,
+      onStep: setPreGameStep,
+      onDone: () => {
+        cancelPreGameRef.current = null;
+        setPreGameStep(null);
+        beginTurn();
+      },
+    });
+  }, [preGameStep, currentTeam, gameFeedback, reduceMotion, beginTurn]);
 
   const handleSelectOption = useCallback(
     async (key: QuizOptionKey) => {
@@ -215,6 +299,7 @@ export function useQuizViewModel(
       const match = key === currentQuestion.correctKey;
       setSelectedOptionKey(key);
       setIsCorrect(match);
+      setAnswerOutcome(match ? 'correct' : 'wrong');
       setPhase('answered');
       // Só a escolha da equipe vibra; o tempo esgotado já tem a vibração própria.
       void gameFeedback.notifyAnswer(match ? 'correct' : 'wrong');
@@ -256,6 +341,7 @@ export function useQuizViewModel(
   const handleNextQuestion = useCallback(() => {
     const nextIndex = currentQuestionIndex + 1;
     if (nextIndex >= totalQuestions) {
+      setAnswerOutcome(null);
       setPhase('finished');
       return;
     }
@@ -264,6 +350,7 @@ export function useQuizViewModel(
     setCurrentTeamIndex((prev) => (prev + 1) % teams.length);
     setSelectedOptionKey(null);
     setIsCorrect(null);
+    setAnswerOutcome(null);
     setTurnScoreDelta(0);
     setPhase('pass-turn');
   }, [currentQuestionIndex, teams.length, totalQuestions]);
@@ -275,6 +362,9 @@ export function useQuizViewModel(
     }
     if (changes.questionCount !== undefined) {
       setConfiguredQuestionCount(changes.questionCount);
+    }
+    if (changes.difficulty !== undefined) {
+      setDifficulty(changes.difficulty);
     }
   }, []);
 
@@ -321,9 +411,9 @@ export function useQuizViewModel(
 
       try {
         setCategoryWarning(null);
-        const filteredQuestions = await useCase.listQuizQuestions(nextCategories);
+        const filteredQuestions = await useCase.listQuizQuestions(nextCategories, difficulty);
         setSelectedCategories(nextCategories);
-        setQuestions(filteredQuestions);
+        setQuestions(shuffleDeck(filteredQuestions, randomFnRef.current));
         setCurrentQuestionIndex(0);
       } catch (err: unknown) {
         if (err instanceof DomainError) {
@@ -333,7 +423,30 @@ export function useQuizViewModel(
         }
       }
     },
-    [selectedCategories, useCase]
+    [difficulty, selectedCategories, useCase]
+  );
+
+  // Troca o nível só se a combinação com os pacotes atuais tiver itens (RF29, Spec 042).
+  const handleSelectDifficulty = useCallback(
+    async (nextDifficulty: DifficultyFilter) => {
+      setCategoryWarning(null);
+      try {
+        const filteredQuestions = await useCase.listQuizQuestions(
+          selectedCategories,
+          nextDifficulty
+        );
+        setQuestions(shuffleDeck(filteredQuestions, randomFnRef.current));
+        setCurrentQuestionIndex(0);
+        await saveSettings({ difficulty: nextDifficulty });
+      } catch (err: unknown) {
+        if (err instanceof DomainError) {
+          setCategoryWarning(err.message);
+        } else {
+          setCategoryWarning('Não foi possível trocar o nível de dificuldade.');
+        }
+      }
+    },
+    [saveSettings, selectedCategories, useCase]
   );
 
   const handleRequestExit = useCallback(() => {
@@ -363,6 +476,7 @@ export function useQuizViewModel(
 
   const state: QuizState = {
     reduceMotion,
+    preGameStep,
     phase,
     teams,
     currentTeamIndex,
@@ -374,10 +488,13 @@ export function useQuizViewModel(
     configuredQuestionCount,
     availableQuestionCounts,
     questionCountNotice,
+    difficulty,
     currentQuestion,
     selectedCategories,
     selectedOptionKey,
     isCorrect,
+    answerOutcome,
+    correctOption,
     secondsRemaining,
     turnDurationSeconds,
     turnScoreDelta,
@@ -395,6 +512,7 @@ export function useQuizViewModel(
     handleNextQuestion,
     handleSelectDuration,
     handleSelectQuestionCount,
+    handleSelectDifficulty,
     handleToggleCategory,
     handleRequestExit,
     handleCancelExit,

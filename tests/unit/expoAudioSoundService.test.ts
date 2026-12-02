@@ -13,19 +13,22 @@ const TEST_SOURCES: SoundSourcesMap = {
   wrong: 'src-wrong',
   letterWrong: 'src-letter-wrong',
   pass: 'src-pass',
+  timerCalmTick: 'src-timer-calm-tick',
   timerTick: 'src-timer-tick',
   timerCritical: 'src-timer-critical',
   timerExpired: 'src-timer-expired',
+  countdownStep: 'src-countdown-step',
+  gameStart: 'src-game-start',
 };
 
-describe('ExpoAudioSoundService (#84, #92)', () => {
+describe('ExpoAudioSoundService (#84, #92, spec 034)', () => {
   beforeEach(() => {
     createAudioPlayer.mockClear();
     preload.mockClear();
     setAudioModeAsync.mockClear();
   });
 
-  it('pré-carrega os 7 sons, configura modo silencioso do iOS e reproduz cada efeito', async () => {
+  it('pré-carrega os 10 sons, configura modo silencioso do iOS e reproduz cada efeito', async () => {
     const service = new ExpoAudioSoundService(TEST_SOURCES);
     await Promise.resolve();
     await Promise.resolve();
@@ -36,16 +39,19 @@ describe('ExpoAudioSoundService (#84, #92)', () => {
         interruptionMode: 'mixWithOthers',
       })
     );
-    expect(preload).toHaveBeenCalledTimes(7);
-    expect(createAudioPlayer).toHaveBeenCalledTimes(7);
+    expect(preload).toHaveBeenCalledTimes(10);
+    expect(createAudioPlayer).toHaveBeenCalledTimes(10);
 
     await service.playCorrect();
     await service.playWrong();
     await service.playLetterWrong();
     await service.playPass();
+    await service.playTimerCalmTick();
     await service.playTimerTick();
     await service.playTimerCritical();
     await service.playTimerExpired();
+    await service.playCountdownStep();
+    await service.playGameStart();
 
     const players = createAudioPlayer.mock.results.map((r) => r.value);
     for (const player of players) {
@@ -67,8 +73,11 @@ describe('ExpoAudioSoundService (#84, #92)', () => {
     await expect(service.playWrong()).resolves.toBeUndefined();
     await expect(service.playLetterWrong()).resolves.toBeUndefined();
     await expect(service.playPass()).resolves.toBeUndefined();
+    await expect(service.playTimerCalmTick()).resolves.toBeUndefined();
     await expect(service.playTimerTick()).resolves.toBeUndefined();
     await expect(service.playTimerCritical()).resolves.toBeUndefined();
     await expect(service.playTimerExpired()).resolves.toBeUndefined();
+    await expect(service.playCountdownStep()).resolves.toBeUndefined();
+    await expect(service.playGameStart()).resolves.toBeUndefined();
   });
 });

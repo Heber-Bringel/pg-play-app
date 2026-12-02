@@ -16,6 +16,35 @@ const VALID_WORD_REGEX = /^[A-ZÁÀÂÃÉÊÍÓÔÕÚÜÇ -]+$/;
 const IGNORED_CONNECTIVES = new Set(['DE', 'DO', 'DA', 'DOS', 'DAS', 'E']);
 
 /**
+ * Nível de dificuldade (Spec 042 — RF29): capitais muito conhecidas = fácil, demais = médio.
+ */
+const CAPITAIS_FACEIS_UF = new Set([13, 15, 23, 26, 29, 31, 33, 35, 41, 43, 53]);
+
+/** Países muito conhecidos = fácil; conhecidos = médio; demais = difícil. */
+const PAISES_FACEIS = new Set([
+  'ARGENTINA', 'AUSTRÁLIA', 'BRASIL', 'CANADÁ', 'CHILE', 'CHINA', 'COLÔMBIA', 'CUBA', 'EGITO', 'ESPANHA',
+  'ESTADOS UNIDOS', 'FRANÇA', 'ALEMANHA', 'GRÉCIA', 'ÍNDIA', 'ITÁLIA', 'JAPÃO', 'MÉXICO', 'PARAGUAI',
+  'PERU', 'PORTUGAL', 'REINO UNIDO', 'RÚSSIA', 'URUGUAI', 'VENEZUELA', 'ÁFRICA DO SUL', 'BOLÍVIA',
+  'EQUADOR', 'COREIA DO SUL', 'ANGOLA', 'MOÇAMBIQUE', 'SUÍÇA',
+]);
+const PAISES_MEDIOS = new Set([
+  'ÁUSTRIA', 'BÉLGICA', 'DINAMARCA', 'FINLÂNDIA', 'IRLANDA', 'NORUEGA', 'SUÉCIA', 'POLÔNIA', 'UCRÂNIA',
+  'TURQUIA', 'ISRAEL', 'ARÁBIA SAUDITA', 'IRÃ', 'IRAQUE', 'AFEGANISTÃO', 'PAQUISTÃO', 'TAILÂNDIA',
+  'VIETNÃ', 'INDONÉSIA', 'FILIPINAS', 'NOVA ZELÂNDIA', 'MARROCOS', 'NIGÉRIA', 'QUÊNIA', 'ETIÓPIA',
+  'CABO VERDE', 'GUINÉ-BISSAU', 'TIMOR-LESTE', 'COSTA RICA', 'PANAMÁ', 'JAMAICA', 'HAITI',
+  'COREIA DO NORTE', 'PAÍSES BAIXOS', 'CROÁCIA', 'HUNGRIA', 'ROMÊNIA', 'BULGÁRIA', 'SÉRVIA', 'ISLÂNDIA',
+  'MÔNACO', 'LUXEMBURGO', 'SENEGAL', 'CAMARÕES', 'GANA', 'ARGÉLIA', 'TUNÍSIA', 'SÍRIA', 'LÍBANO',
+  'MONGÓLIA', 'NEPAL', 'CAMBOJA', 'MALÁSIA', 'SINGAPURA', 'CATAR', 'GUATEMALA', 'HONDURAS',
+  'EL SALVADOR', 'NICARÁGUA', 'REPÚBLICA DOMINICANA', 'REPÚBLICA TCHECA', 'MADAGASCAR', 'BAHAMAS',
+]);
+
+function nivelDoPais(word) {
+  if (PAISES_FACEIS.has(word)) return 'facil';
+  if (PAISES_MEDIOS.has(word)) return 'medio';
+  return 'dificil';
+}
+
+/**
  * Mapa das 27 capitais brasileiras indexadas pelo código IBGE da UF (id),
  * com a preposição correta ("do" ou "de") ou dica especial anti-vazamento (RF-03).
  */
@@ -182,6 +211,7 @@ function buildCapitalPuzzles(estados) {
       word: entry.capital,
       hint: entry.hint,
       category: 'Países e Cidades',
+      difficulty: CAPITAIS_FACEIS_UF.has(ufId) ? 'facil' : 'medio',
     });
   }
 
@@ -236,6 +266,7 @@ function buildCountryPuzzles(paises) {
       word,
       hint,
       category: 'Países e Cidades',
+      difficulty: nivelDoPais(word),
     });
   }
 
@@ -328,6 +359,7 @@ function renderTypeScriptFile(puzzles) {
     lines.push(`    word: '${escapeSingleQuotes(puzzle.word)}',`);
     lines.push(`    hint: '${escapeSingleQuotes(puzzle.hint)}',`);
     lines.push(`    category: '${escapeSingleQuotes(puzzle.category)}',`);
+    lines.push(`    difficulty: '${escapeSingleQuotes(puzzle.difficulty)}',`);
     lines.push('  },');
   }
 

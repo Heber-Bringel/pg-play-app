@@ -3,18 +3,33 @@ import { useRouter } from 'expo-router';
 import { gameFeedbackUseCases, pgPlayUseCases } from '@/di/container';
 import type { ForcaCategory, ForcaPuzzle } from '@/model/entities/arenaChallenge';
 import {
+  DIFFICULTY_FILTER_OPTIONS,
+  DIFFICULTY_LABELS,
+  type DifficultyFilter,
+} from '@/model/entities/difficulty';
+import {
   DEFAULT_MATCH_SETTINGS,
   type ForcaAttemptsOption,
   type MatchSettings,
 } from '@/model/entities/matchSettings';
+import type { PreGameCountdownStep } from '@/model/entities/preGameCountdown';
 import type { Team } from '@/model/entities/team';
 import { DomainError } from '@/model/errors';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
 import type { IPgPlayUseCases } from '@/usecase/iPgPlayUseCases';
 
-export type ForcaPhase = 'pass-turn' | 'playing' | 'word-result' | 'finished';
+export type ForcaPhase = 'setup' | 'pass-turn' | 'playing' | 'word-result' | 'finished';
 
 export type { ForcaAttemptsOption } from '@/model/entities/matchSettings';
+
+export const MAX_SWAPS_PER_TEAM = 1;
+
+export type DifficultyChip = { value: DifficultyFilter; label: string };
+
+/** Chips da fileira "Nível de dificuldade" (RF29, Spec 042). */
+export const DIFFICULTY_CHIPS: readonly DifficultyChip[] = DIFFICULTY_FILTER_OPTIONS.map(
+  (value) => ({ value, label: DIFFICULTY_LABELS[value] })
+);
 
 export const ALL_FORCA_CATEGORIES: ForcaCategory[] = [
   'Bíblico',
@@ -24,6 +39,10 @@ export const ALL_FORCA_CATEGORIES: ForcaCategory[] = [
   'Filmes',
   'Profissões',
   'Esportes',
+  'Objetos',
+  'Instrumentos Musicais',
+  'Corpo Humano',
+  'Natureza',
 ];
 
 export type MaskedLetter = {
@@ -34,13 +53,19 @@ export type MaskedLetter = {
 };
 
 export type ForcaState = {
+  reduceMotion: boolean;
+  preGameStep: PreGameCountdownStep | null;
   phase: ForcaPhase;
   teams: Team[];
+  sortedTeams: Team[];
   currentTeamIndex: number;
   currentTeam: Team | null;
+  nextTeamName: string | null;
+  isLastTurn: boolean;
   currentRound: number;
   totalRounds: number;
   maxAttempts: ForcaAttemptsOption;
+  difficulty: DifficultyFilter;
   remainingAttempts: number;
   selectedCategories: ForcaCategory[];
   currentPuzzle: ForcaPuzzle | null;
@@ -52,17 +77,25 @@ export type ForcaState = {
   earnedPoints: number;
   bonusPoints: number;
   confirmingExit: boolean;
+  confirmingSwap: boolean;
+  remainingSwapsForCurrentTeam: number;
+  canSwapWord: boolean;
   loading: boolean;
   error: string | null;
   categoryWarning: string | null;
 };
 
 export type ForcaActions = {
+  handleSetReduceMotion: (enabled: boolean) => void;
+  handleStartMatch: () => void;
   handleStartTurn: () => void;
   handleGuessLetter: (letter: string) => Promise<void>;
-  handleResetWord: () => void;
+  handleRequestSwapWord: () => void;
+  handleCancelSwapWord: () => void;
+  handleConfirmSwapWord: () => void;
   handleNextWord: () => void;
   handleSelectAttempts: (attempts: ForcaAttemptsOption) => Promise<void>;
+  handleSelectDifficulty: (difficulty: DifficultyFilter) => Promise<void>;
   handleSelectRounds: (rounds: number) => Promise<void>;
   handleToggleCategory: (category: ForcaCategory) => Promise<void>;
   handleRequestExit: () => void;
@@ -136,7 +169,7 @@ export function useForcaViewModel(
   const randomFnRef = useRef(randomFn);
   randomFnRef.current = randomFn;
 
-  const [phase, setPhase] = useState<ForcaPhase>('pass-turn');
+  const [phase, setPhase] = useState<ForcaPhase>('setup');
   const [teams, setTeams] = useState<Team[]>([]);
   const [currentTeamIndex, setCurrentTeamIndex] = useState<number>(0);
   const [currentRound, setCurrentRound] = useState<number>(1);
@@ -150,6 +183,9 @@ export function useForcaViewModel(
     DEFAULT_MATCH_SETTINGS.forca.maxAttempts
   );
   const [selectedCategories, setSelectedCategories] = useState<ForcaCategory[]>(ALL_FORCA_CATEGORIES);
+  const [difficulty, setDifficulty] = useState<DifficultyFilter>(
+    DEFAULT_MATCH_SETTINGS.forca.difficulty
+  );
   const [freshDeck, setFreshDeck] = useState<ForcaPuzzle[]>([]);
   const [currentPuzzle, setCurrentPuzzle] = useState<ForcaPuzzle | null>(null);
   const [guessedLetters, setGuessedLetters] = useState<string[]>([]);
@@ -158,6 +194,8 @@ export function useForcaViewModel(
   const [earnedPoints, setEarnedPoints] = useState<number>(0);
   const [bonusPoints, setBonusPoints] = useState<number>(0);
   const [confirmingExit, setConfirmingExit] = useState<boolean>(false);
+  const [confirmingSwap, setConfirmingSwap] = useState<boolean>(false);
+  const [usedSwapTeamIds, setUsedSwapTeamIds] = useState<string[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [categoryWarning, setCategoryWarning] = useState<string | null>(null);
@@ -168,11 +206,15 @@ export function useForcaViewModel(
       setError(null);
       setCategoryWarning(null);
       try {
-        const [loadedTeams, loadedPuzzles, settings] = await Promise.all([
+        const [loadedTeams, settings] = await Promise.all([
           useCases.listTeams(),
-          useCases.listForcaPuzzles(categoriesToLoad),
           useCases.getMatchSettings(),
         ]);
+        const loadedPuzzles = await useCases.listForcaPuzzles(
+          categoriesToLoad,
+          settings.forca.difficulty
+        );
+        setDifficulty(settings.forca.difficulty);
         const shuffledPuzzles = shufflePuzzles(loadedPuzzles, randomFnRef.current);
         setTeams(loadedTeams);
         setFreshDeck(shuffledPuzzles);
@@ -203,12 +245,39 @@ export function useForcaViewModel(
 
   const currentTeam = teams[currentTeamIndex] ?? null;
 
+  const sortedTeams = [...teams].sort((a, b) => b.score - a.score);
+
+  const isLastTeam = teams.length > 0 && currentTeamIndex >= teams.length - 1;
+  const nextRoundPreview = isLastTeam ? currentRound + 1 : currentRound;
+  const nextTeamIndexPreview = isLastTeam ? 0 : currentTeamIndex + 1;
+  const isLastTurn = nextRoundPreview > totalRounds || freshDeck.length <= 1;
+  const nextTeamName = isLastTurn ? null : (teams[nextTeamIndexPreview]?.name ?? null);
+
+  const remainingSwapsForCurrentTeam =
+    currentTeam && !usedSwapTeamIds.includes(currentTeam.id) ? MAX_SWAPS_PER_TEAM : 0;
+  const canSwapWord =
+    phase === 'playing' && remainingSwapsForCurrentTeam > 0 && freshDeck.length > 1;
+
   const maskedWord = currentPuzzle
     ? buildMaskedWord(currentPuzzle.word, guessedLetters, wordWon || wordLost)
     : [];
 
-  const handleStartTurn = useCallback(() => {
-    setCategoryWarning(null);
+  // Contagem pré-jogo "3, 2, 1, VAI!" (issue #99): o teclado só abre no fim.
+  const [reduceMotion, setReduceMotionState] = useState<boolean>(false);
+  const handleSetReduceMotion = useCallback((enabled: boolean) => {
+    setReduceMotionState(enabled);
+  }, []);
+  const [preGameStep, setPreGameStep] = useState<PreGameCountdownStep | null>(null);
+  const cancelPreGameRef = useRef<(() => void) | null>(null);
+
+  useEffect(
+    () => () => {
+      cancelPreGameRef.current?.();
+    },
+    []
+  );
+
+  const beginTurn = useCallback(() => {
     setGuessedLetters([]);
     setRemainingAttempts(maxAttempts);
     setWordWon(false);
@@ -217,6 +286,27 @@ export function useForcaViewModel(
     setBonusPoints(0);
     setPhase('playing');
   }, [maxAttempts]);
+
+  const handleStartMatch = useCallback(() => {
+    setCategoryWarning(null);
+    setPhase('pass-turn');
+  }, []);
+
+  const handleStartTurn = useCallback(() => {
+    if (preGameStep !== null) {
+      return;
+    }
+    setCategoryWarning(null);
+    cancelPreGameRef.current = gameFeedback.startPreGameCountdown({
+      reduceMotion,
+      onStep: setPreGameStep,
+      onDone: () => {
+        cancelPreGameRef.current = null;
+        setPreGameStep(null);
+        beginTurn();
+      },
+    });
+  }, [preGameStep, gameFeedback, reduceMotion, beginTurn]);
 
   const handleGuessLetter = useCallback(
     async (letter: string) => {
@@ -290,17 +380,36 @@ export function useForcaViewModel(
     ]
   );
 
-  const handleResetWord = useCallback(() => {
+  const handleRequestSwapWord = useCallback(() => {
+    if (!canSwapWord) {
+      return;
+    }
+    setConfirmingSwap(true);
+  }, [canSwapWord]);
+
+  const handleCancelSwapWord = useCallback(() => {
+    setConfirmingSwap(false);
+  }, []);
+
+  const handleConfirmSwapWord = useCallback(() => {
+    if (!canSwapWord || !currentTeam) {
+      setConfirmingSwap(false);
+      return;
+    }
+    const nextDeck = freshDeck.slice(1);
+    setFreshDeck(nextDeck);
+    setCurrentPuzzle(nextDeck[0] ?? null);
     setGuessedLetters([]);
     setRemainingAttempts(maxAttempts);
     setWordWon(false);
     setWordLost(false);
     setEarnedPoints(0);
     setBonusPoints(0);
-    if (phase === 'word-result') {
-      setPhase('playing');
-    }
-  }, [maxAttempts, phase]);
+    setUsedSwapTeamIds((prev) =>
+      prev.includes(currentTeam.id) ? prev : [...prev, currentTeam.id]
+    );
+    setConfirmingSwap(false);
+  }, [canSwapWord, currentTeam, freshDeck, maxAttempts]);
 
   const handleNextWord = useCallback(() => {
     const nextDeck = freshDeck.slice(1);
@@ -343,6 +452,9 @@ export function useForcaViewModel(
     }
     if (changes.totalRounds !== undefined) {
       setTotalRounds(changes.totalRounds);
+    }
+    if (changes.difficulty !== undefined) {
+      setDifficulty(changes.difficulty);
     }
   }, []);
 
@@ -390,7 +502,7 @@ export function useForcaViewModel(
       try {
         setError(null);
         setCategoryWarning(null);
-        const loadedPuzzles = await useCases.listForcaPuzzles(updated);
+        const loadedPuzzles = await useCases.listForcaPuzzles(updated, difficulty);
         const shuffledPuzzles = shufflePuzzles(loadedPuzzles, randomFnRef.current);
         setSelectedCategories(updated);
         setFreshDeck(shuffledPuzzles);
@@ -403,7 +515,31 @@ export function useForcaViewModel(
         }
       }
     },
-    [selectedCategories, useCases]
+    [difficulty, selectedCategories, useCases]
+  );
+
+  // Troca o nível só se a combinação com os pacotes atuais tiver itens (RF29, Spec 042).
+  const handleSelectDifficulty = useCallback(
+    async (nextDifficulty: DifficultyFilter) => {
+      setCategoryWarning(null);
+      try {
+        const loadedPuzzles = await useCases.listForcaPuzzles(
+          selectedCategories,
+          nextDifficulty
+        );
+        const shuffledPuzzles = shufflePuzzles(loadedPuzzles, randomFnRef.current);
+        setFreshDeck(shuffledPuzzles);
+        setCurrentPuzzle(shuffledPuzzles[0] ?? null);
+        await saveSettings({ difficulty: nextDifficulty });
+      } catch (err: unknown) {
+        if (err instanceof DomainError) {
+          setCategoryWarning(err.message);
+        } else {
+          setCategoryWarning('Não foi possível trocar o nível de dificuldade.');
+        }
+      }
+    },
+    [saveSettings, selectedCategories, useCases]
   );
 
   const handleRequestExit = useCallback(() => {
@@ -432,13 +568,19 @@ export function useForcaViewModel(
 
   return [
     {
+      reduceMotion,
+      preGameStep,
       phase,
       teams,
+      sortedTeams,
       currentTeamIndex,
       currentTeam,
+      nextTeamName,
+      isLastTurn,
       currentRound,
       totalRounds,
       maxAttempts,
+      difficulty,
       remainingAttempts,
       selectedCategories,
       currentPuzzle,
@@ -450,16 +592,24 @@ export function useForcaViewModel(
       earnedPoints,
       bonusPoints,
       confirmingExit,
+      confirmingSwap,
+      remainingSwapsForCurrentTeam,
+      canSwapWord,
       loading,
       error,
       categoryWarning,
     },
     {
+      handleSetReduceMotion,
+      handleStartMatch,
       handleStartTurn,
       handleGuessLetter,
-      handleResetWord,
+      handleRequestSwapWord,
+      handleCancelSwapWord,
+      handleConfirmSwapWord,
       handleNextWord,
       handleSelectAttempts,
+      handleSelectDifficulty,
       handleSelectRounds,
       handleToggleCategory,
       handleRequestExit,

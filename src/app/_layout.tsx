@@ -50,9 +50,13 @@ const LayoutShell = () => {
         `}</style>
       </Head>
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
+        {/* Transição padronizada (spec 040): a pilha não anima em nenhuma rota e
+            cada tela entra com o "fade through" do M3 pelo FadeThroughView
+            (abas, jogos e boas-vindas). */}
         <Stack
           screenOptions={{
             headerShown: false,
+            animation: 'none',
             contentStyle: { backgroundColor: activeTokens.semantic.color.surface },
           }}
         />

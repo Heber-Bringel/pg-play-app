@@ -5,9 +5,12 @@ export type SoundFeedbackCounts = {
   wrong: number;
   letterWrong: number;
   pass: number;
+  timerCalmTick: number;
   timerTick: number;
   timerCritical: number;
   timerExpired: number;
+  countdownStep: number;
+  gameStart: number;
 };
 
 export class MemorySoundService implements ISoundService {
@@ -15,9 +18,12 @@ export class MemorySoundService implements ISoundService {
   private wrong = 0;
   private letterWrong = 0;
   private pass = 0;
+  private timerCalmTick = 0;
   private timerTick = 0;
   private timerCritical = 0;
   private timerExpired = 0;
+  private countdownStep = 0;
+  private gameStart = 0;
 
   async playCorrect(): Promise<void> {
     this.correct += 1;
@@ -35,6 +41,10 @@ export class MemorySoundService implements ISoundService {
     this.pass += 1;
   }
 
+  async playTimerCalmTick(): Promise<void> {
+    this.timerCalmTick += 1;
+  }
+
   async playTimerTick(): Promise<void> {
     this.timerTick += 1;
     this.timerCritical += 1;
@@ -49,15 +59,26 @@ export class MemorySoundService implements ISoundService {
     this.timerExpired += 1;
   }
 
+  async playCountdownStep(): Promise<void> {
+    this.countdownStep += 1;
+  }
+
+  async playGameStart(): Promise<void> {
+    this.gameStart += 1;
+  }
+
   getSoundCounts(): SoundFeedbackCounts {
     return {
       correct: this.correct,
       wrong: this.wrong,
       letterWrong: this.letterWrong,
       pass: this.pass,
+      timerCalmTick: this.timerCalmTick,
       timerTick: this.timerTick,
       timerCritical: this.timerCritical,
       timerExpired: this.timerExpired,
+      countdownStep: this.countdownStep,
+      gameStart: this.gameStart,
     };
   }
 }

@@ -33,6 +33,7 @@ export const ALL_DESENHO_CATEGORIES: DesenhoCategory[] = [
   'Objetos',
   'Comidas',
   'Lugares e Natureza',
+  'Transportes',
 ];
 
 export type DesenhoState = {

@@ -7,6 +7,7 @@ import {
   type MatchSettings,
   type MimicaDurationOption,
 } from '@/model/entities/matchSettings';
+import type { PreGameCountdownStep } from '@/model/entities/preGameCountdown';
 import type { Team } from '@/model/entities/team';
 import { DomainError } from '@/model/errors';
 import type { IPgPlayUseCases } from '@/usecase/iPgPlayUseCases';
@@ -24,10 +25,37 @@ export const ALL_MIMICA_CATEGORIES: MimicaCategory[] = [
   'Esportes',
   'Ações do Dia a Dia',
   'Cultura Pop',
+  'Objetos',
+  'Comidas',
+  'Brincadeiras',
 ];
+
+/** Embaralha (Fisher–Yates) sem mutar a lista original; `randomFn` injetável para testes. */
+export function shuffleDeck<T>(items: T[], randomFn: () => number = Math.random): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(randomFn() * (i + 1));
+    const temp = copy[i];
+    copy[i] = copy[j];
+    copy[j] = temp;
+  }
+  return copy;
+}
+
+// Feedback visual de acerto/pulo (issue #90). `seq` muda a cada toque para a
+// View reiniciar a animação mesmo quando o resultado se repete.
+export type MimicaFeedback = {
+  outcome: 'hit' | 'skip';
+  pointsDelta: number;
+  seq: number;
+};
+
+export const MIMICA_FEEDBACK_DURATION_MS = 900;
 
 export type MimicaState = {
   reduceMotion: boolean;
+  preGameStep: PreGameCountdownStep | null;
+  lastFeedback: MimicaFeedback | null;
   phase: MimicaPhase;
   teams: Team[];
   currentTeamIndex: number;
@@ -71,9 +99,12 @@ export type MimicaActions = {
 
 export function useMimicaViewModel(
   useCases: IPgPlayUseCases = pgPlayUseCases,
-  gameFeedback: IGameFeedbackUseCases = gameFeedbackUseCases
+  gameFeedback: IGameFeedbackUseCases = gameFeedbackUseCases,
+  randomFn: () => number = Math.random
 ): [MimicaState, MimicaActions] {
   const router = useRouter();
+  const randomFnRef = useRef(randomFn);
+  randomFnRef.current = randomFn;
 
   const [phase, setPhase] = useState<MimicaPhase>('pass-turn');
   const [teams, setTeams] = useState<Team[]>([]);
@@ -117,6 +148,48 @@ export function useMimicaViewModel(
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [categoryWarning, setCategoryWarning] = useState<string | null>(null);
+  const [lastFeedback, setLastFeedback] = useState<MimicaFeedback | null>(null);
+  const feedbackSeqRef = useRef<number>(0);
+  const feedbackTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearFeedback = useCallback(() => {
+    if (feedbackTimeoutRef.current) {
+      clearTimeout(feedbackTimeoutRef.current);
+      feedbackTimeoutRef.current = null;
+    }
+    setLastFeedback(null);
+  }, []);
+
+  // A carta avança na hora; o feedback só some depois, sem travar o jogo.
+  const showFeedback = useCallback(
+    (outcome: MimicaFeedback['outcome'], pointsDelta: number) => {
+      if (feedbackTimeoutRef.current) {
+        clearTimeout(feedbackTimeoutRef.current);
+      }
+      feedbackSeqRef.current += 1;
+      setLastFeedback({ outcome, pointsDelta, seq: feedbackSeqRef.current });
+      feedbackTimeoutRef.current = setTimeout(() => {
+        feedbackTimeoutRef.current = null;
+        setLastFeedback(null);
+      }, MIMICA_FEEDBACK_DURATION_MS);
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (phase !== 'playing') {
+      clearFeedback();
+    }
+  }, [phase, clearFeedback]);
+
+  useEffect(
+    () => () => {
+      if (feedbackTimeoutRef.current) {
+        clearTimeout(feedbackTimeoutRef.current);
+      }
+    },
+    []
+  );
 
   const loadSession = useCallback(
     async (categoriesToLoad: MimicaCategory[]) => {
@@ -130,7 +203,7 @@ export function useMimicaViewModel(
           useCases.getMatchSettings(),
         ]);
         setTeams(loadedTeams);
-        setFreshDeck(loadedCards);
+        setFreshDeck(shuffleDeck(loadedCards, randomFnRef.current));
         setSkippedDeck([]);
         setTotalRounds(settings.mimica.totalRounds);
         setTurnDurationSeconds(settings.mimica.durationSeconds);
@@ -186,7 +259,30 @@ export function useMimicaViewModel(
     return () => clearInterval(timerId);
   }, [phase, confirmingExit, handleTick]);
 
+  // Contagem pré-jogo "3, 2, 1, VAI!" (issue #99): o turno só começa no fim.
+  const [preGameStep, setPreGameStep] = useState<PreGameCountdownStep | null>(null);
+  const cancelPreGameRef = useRef<(() => void) | null>(null);
+
+  useEffect(
+    () => () => {
+      cancelPreGameRef.current?.();
+    },
+    []
+  );
+
+  const beginTurn = useCallback(() => {
+    setWordVisible(true);
+    setTurnHits(0);
+    setTurnSkips(0);
+    setTurnPointsDelta(0);
+    setSecondsRemaining(turnDurationSeconds);
+    setPhase('playing');
+  }, [turnDurationSeconds]);
+
   const handleStartTurn = useCallback(() => {
+    if (preGameStep !== null) {
+      return;
+    }
     if (!currentTeam) {
       setError('Cadastre pelo menos 2 equipes antes de iniciar a rodada.');
       return;
@@ -197,13 +293,16 @@ export function useMimicaViewModel(
     }
     setError(null);
     setCategoryWarning(null);
-    setWordVisible(true);
-    setTurnHits(0);
-    setTurnSkips(0);
-    setTurnPointsDelta(0);
-    setSecondsRemaining(turnDurationSeconds);
-    setPhase('playing');
-  }, [currentTeam, currentCard, turnDurationSeconds]);
+    cancelPreGameRef.current = gameFeedback.startPreGameCountdown({
+      reduceMotion,
+      onStep: setPreGameStep,
+      onDone: () => {
+        cancelPreGameRef.current = null;
+        setPreGameStep(null);
+        beginTurn();
+      },
+    });
+  }, [preGameStep, currentTeam, currentCard, gameFeedback, reduceMotion, beginTurn]);
 
   const handleToggleWordVisibility = useCallback(() => {
     setWordVisible((prev) => !prev);
@@ -228,6 +327,7 @@ export function useMimicaViewModel(
       setTurnPointsDelta((prev) => prev + gained);
       setWordVisible(true);
       void gameFeedback.notifyAnswer('correct');
+      showFeedback('hit', gained);
 
       const nextFresh = freshDeck.length > 0 ? freshDeck.slice(1) : freshDeck;
       const nextSkipped =
@@ -248,7 +348,7 @@ export function useMimicaViewModel(
         setError('Erro ao registrar acerto na rodada.');
       }
     }
-  }, [phase, currentTeam, currentCard, useCases, gameFeedback, freshDeck, skippedDeck]);
+  }, [phase, currentTeam, currentCard, useCases, gameFeedback, showFeedback, freshDeck, skippedDeck]);
 
   const handleSkip = useCallback(async () => {
     if (phase !== 'playing' || !currentTeam || !currentCard) {
@@ -266,6 +366,7 @@ export function useMimicaViewModel(
       setTurnPointsDelta((prev) => prev + diff);
       setWordVisible(true);
       void gameFeedback.notifyPass();
+      showFeedback('skip', diff);
 
       if (freshDeck.length > 0) {
         const [skippedCard, ...restFresh] = freshDeck;
@@ -282,7 +383,7 @@ export function useMimicaViewModel(
         setError('Erro ao pular palavra na rodada.');
       }
     }
-  }, [phase, currentTeam, currentCard, useCases, gameFeedback, freshDeck, skippedDeck]);
+  }, [phase, currentTeam, currentCard, useCases, gameFeedback, showFeedback, freshDeck, skippedDeck]);
 
   const handleNextTurn = useCallback(() => {
     if (remainingCardsCount === 0) {
@@ -366,7 +467,7 @@ export function useMimicaViewModel(
         setCategoryWarning(null);
         const cards = await useCases.listMimicaCards(nextCategories);
         setSelectedCategories(nextCategories);
-        setFreshDeck(cards);
+        setFreshDeck(shuffleDeck(cards, randomFnRef.current));
         setSkippedDeck([]);
       } catch (err: unknown) {
         if (err instanceof DomainError) {
@@ -406,6 +507,8 @@ export function useMimicaViewModel(
 
   const state: MimicaState = {
     reduceMotion,
+    preGameStep,
+    lastFeedback,
     phase,
     teams,
     currentTeamIndex,

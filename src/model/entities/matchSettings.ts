@@ -1,3 +1,5 @@
+import type { DifficultyFilter } from '@/model/entities/difficulty';
+
 export type MimicaDurationOption = 45 | 60 | 90;
 export type QuizDurationOption = 15 | 20 | 30;
 export type QuizQuestionCountOption = 5 | 10 | 15;
@@ -14,11 +16,13 @@ export type MimicaSettings = {
 export type QuizSettings = {
   durationSeconds: QuizDurationOption;
   questionCount: QuizQuestionCountOption;
+  difficulty: DifficultyFilter;
 };
 
 export type ForcaSettings = {
   maxAttempts: ForcaAttemptsOption;
   totalRounds: number;
+  difficulty: DifficultyFilter;
 };
 
 export type DesenhoSettings = {
@@ -41,10 +45,12 @@ export const DEFAULT_MATCH_SETTINGS: MatchSettings = {
   quiz: {
     durationSeconds: 20,
     questionCount: 10,
+    difficulty: 'misto',
   },
   forca: {
     maxAttempts: 6,
     totalRounds: 3,
+    difficulty: 'misto',
   },
   desenho: {
     durationSeconds: 90,

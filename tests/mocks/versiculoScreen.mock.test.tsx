@@ -39,6 +39,7 @@ const createMockActions = (): VersiculoActions => ({
 
 const baseState = (): VersiculoState => ({
   reduceMotion: false,
+  preGameStep: null,
   loading: false,
   error: null,
   phase: 'setup',

@@ -1,7 +1,9 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import TeamsRoute from '@/app/teams';
+import { ShortNavigationBar } from '@/view/components/shortNavigationBar';
 import TeamsScreen from '@/view/teams';
+import { tokens } from '@/view/theme';
 import * as teamsVmModule from '@/viewmodel/useTeamsViewModel';
 import type { TeamsActions, TeamsState } from '@/viewmodel/useTeamsViewModel';
 
@@ -10,7 +12,6 @@ const createMockActions = (): TeamsActions => ({
   handleAddTeam: jest.fn(async () => {}),
   handleRemoveTeam: jest.fn(async () => {}),
   handleStartRound: jest.fn(),
-  handleBack: jest.fn(),
   handleSelectNav: jest.fn(),
   clearError: jest.fn(),
   handleRetry: jest.fn(async () => {}),
@@ -36,7 +37,8 @@ describe('TeamsScreen — Testes de Tela com Mocks de ViewModel (UC01 / UC02)', 
     expect(TeamsRoute).toBe(TeamsScreen);
   });
 
-  it('deve renderizar o estado de carregamento (loading)', () => {
+  it('mantém a barra inferior no carregamento e só mostra o texto após 300 ms (#114)', () => {
+    jest.useFakeTimers();
     const actions = createMockActions();
     jest
       .spyOn(teamsVmModule, 'useTeamsViewModel')
@@ -47,12 +49,22 @@ describe('TeamsScreen — Testes de Tela com Mocks de ViewModel (UC01 / UC02)', 
       tree = renderer.create(<TeamsScreen />);
     });
 
-    const texts = tree.root.findAllByType('Text' as any);
-    expect(
-      texts.some(
-        (t) => t.props.children === 'Carregando equipes do Pequeno Grupo...'
-      )
-    ).toBe(true);
+    const hasLoadingText = () =>
+      tree.root
+        .findAllByType('Text' as any)
+        .some((t) => t.props.children === 'Carregando equipes do Pequeno Grupo...');
+
+    expect(tree.root.findAllByType(ShortNavigationBar)).toHaveLength(1);
+    expect(tree.root.findByProps({ testID: 'fade-through-view-pending' })).toBeTruthy();
+    expect(hasLoadingText()).toBe(false);
+
+    act(() => {
+      jest.advanceTimersByTime(tokens.semantic.motion.duration.medium);
+    });
+    expect(hasLoadingText()).toBe(true);
+    expect(tree.root.findAllByType(ShortNavigationBar)).toHaveLength(1);
+
+    jest.useRealTimers();
   });
 
   it('deve renderizar o estado com equipes cadastradas, contador 2/6 e botão Escolher Jogo habilitado', () => {
@@ -137,7 +149,7 @@ describe('TeamsScreen — Testes de Tela com Mocks de ViewModel (UC01 / UC02)', 
     expect(actions.handleStartRound).toHaveBeenCalled();
   });
 
-  it('deve navegar pelas abas da ShortNavigationBar', () => {
+  it('deve navegar pelas abas da ShortNavigationBar sem exibir botão Voltar', () => {
     const actions = createMockActions();
     jest
       .spyOn(teamsVmModule, 'useTeamsViewModel')
@@ -147,6 +159,11 @@ describe('TeamsScreen — Testes de Tela com Mocks de ViewModel (UC01 / UC02)', 
     act(() => {
       tree = renderer.create(<TeamsScreen />);
     });
+
+    const backButtons = tree.root.findAll(
+      (node) => node.props?.accessibilityLabel === 'Voltar'
+    );
+    expect(backButtons).toHaveLength(0);
 
     const homeTab = tree.root.findByProps({
       accessibilityLabel: 'Ir para Início',

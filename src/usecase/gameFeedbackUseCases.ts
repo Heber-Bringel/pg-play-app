@@ -1,4 +1,11 @@
 import type { ISoundPreferenceDataSource } from '@/model/datasources/iSoundPreferenceDataSource';
+import {
+  PRE_GAME_FIRST_STEP,
+  PRE_GAME_GO_MS,
+  PRE_GAME_STEP_MS,
+  type PreGameCountdownCallbacks,
+  type PreGameCountdownStep,
+} from '@/model/entities/preGameCountdown';
 import type { IHapticService } from '@/model/services/iHapticService';
 import type { ISoundService } from '@/model/services/iSoundService';
 import type {
@@ -13,12 +20,16 @@ export const TIMER_CRITICAL_SECONDS = 10;
 // Feedback tátil e sonoro dos jogos de 1 celular (issues #77 e #84, specs 026 e 027).
 // Cronômetro:
 //   - tátil: um pulso leve por segundo nos 10 finais (salvo com "Reduzir movimento") e uma vibração forte ao zerar.
-//   - sonoro (se som ligado): um bipe a cada segundo nos 10 finais (10s -> 1s) e um som de tempo esgotado ao zerar (1 -> 0).
+//   - sonoro (se som ligado): tic-tac suave a cada segundo acima de 10s (spec 034, sem vibrar),
+//     um bipe a cada segundo nos 10 finais (10s -> 1s) e um som de tempo esgotado ao zerar (1 -> 0).
 // Resposta e letra:
 //   - acerto: vibração de sucesso + som de acerto;
 //   - erro: vibração de erro + som de erro;
 //   - letra errada (Forca): toque curto + som discreto de letra errada;
 //   - passe/pular (Mímica e Quem Sou Eu): toque médio + som curto de passe.
+// Contagem pré-jogo (issue #99, spec 035):
+//   - "3", "2", "1": pulso leve (salvo com "Reduzir movimento") + bipe curto;
+//   - "VAI!": vibração de sucesso + som de largada.
 export class GameFeedbackUseCases implements IGameFeedbackUseCases {
   constructor(
     private readonly hapticService: IHapticService,
@@ -59,6 +70,14 @@ export class GameFeedbackUseCases implements IGameFeedbackUseCases {
       ]);
       if (this.soundService && soundEnabled) {
         await this.soundService.playTimerExpired();
+      }
+      return;
+    }
+
+    if (currentSeconds > TIMER_CRITICAL_SECONDS) {
+      // Tempo correndo: só o tic-tac suave, sem vibrar, para não cansar o grupo.
+      if (this.soundService && (await this.isSoundEnabled())) {
+        await this.soundService.playTimerCalmTick();
       }
       return;
     }
@@ -107,5 +126,68 @@ export class GameFeedbackUseCases implements IGameFeedbackUseCases {
     if (this.soundService && (await this.isSoundEnabled())) {
       await this.soundService.playPass();
     }
+  }
+
+  async notifyCountdownStep(options: TimerFeedbackOptions): Promise<void> {
+    // Como no cronômetro: o pulso leve sai com "Reduzir movimento", o bipe fica.
+    const [, soundEnabled] = await Promise.all([
+      !options.reduceMotion
+        ? this.hapticService.triggerTimerPulse()
+        : Promise.resolve(),
+      this.isSoundEnabled(),
+    ]);
+    if (this.soundService && soundEnabled) {
+      await this.soundService.playCountdownStep();
+    }
+  }
+
+  async notifyGameStart(): Promise<void> {
+    // A largada sempre vibra (critério 5 da #99: sem som, fica só a vibração).
+    const [, soundEnabled] = await Promise.all([
+      this.hapticService.triggerHit(),
+      this.isSoundEnabled(),
+    ]);
+    if (this.soundService && soundEnabled) {
+      await this.soundService.playGameStart();
+    }
+  }
+
+  startPreGameCountdown({
+    reduceMotion,
+    onStep,
+    onDone,
+  }: PreGameCountdownCallbacks): () => void {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let cancelled = false;
+
+    const runStep = (step: PreGameCountdownStep) => {
+      if (cancelled) {
+        return;
+      }
+      onStep(step);
+      if (step > 0) {
+        void this.notifyCountdownStep({ reduceMotion });
+        const next = (step - 1) as PreGameCountdownStep;
+        timer = setTimeout(() => runStep(next), PRE_GAME_STEP_MS);
+        return;
+      }
+      void this.notifyGameStart();
+      timer = setTimeout(() => {
+        timer = null;
+        if (!cancelled) {
+          onDone();
+        }
+      }, PRE_GAME_GO_MS);
+    };
+
+    runStep(PRE_GAME_FIRST_STEP);
+
+    return () => {
+      cancelled = true;
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    };
   }
 }

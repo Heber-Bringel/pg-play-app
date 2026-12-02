@@ -5,6 +5,7 @@ import { AsyncStorageThemePreferenceDataSource } from '@/infra/datasources/async
 import { HelloAoVerseDataSource } from '@/infra/datasources/helloAoVerseDataSource';
 import { MemoryGameCatalogDataSource } from '@/infra/datasources/memoryGameCatalogDataSource';
 import { MemoryIbgeForcaDataSource } from '@/infra/datasources/memoryIbgeForcaDataSource';
+import { MemoryOpenContentDataSource } from '@/infra/datasources/memoryOpenContentDataSource';
 import { MemoryQuemSouEuDataSource } from '@/infra/datasources/memoryQuemSouEuDataSource';
 import { MemoryVerseDataSource } from '@/infra/datasources/memoryVerseDataSource';
 import { ExpoAudioSoundService } from '@/infra/services/expoAudioSoundService';
@@ -45,12 +46,18 @@ import { VersiculoUseCases } from '@/usecase/versiculoUseCases';
 const teamDataSource = new AsyncStorageTeamDataSource();
 const themePreferenceDataSource = new AsyncStorageThemePreferenceDataSource();
 const soundPreferenceDataSource = new AsyncStorageSoundPreferenceDataSource();
-const gameCatalogDataSource = MemoryGameCatalogDataSource.withIbgeLocalidades(
-  new MemoryIbgeForcaDataSource()
-);
+// Pacotes não-bíblicos: manual → IBGE → Wikidata (CC0), gerados offline (Spec 041 — RF28).
+const openContentDataSource = new MemoryOpenContentDataSource();
+const gameCatalogDataSource = MemoryGameCatalogDataSource.withExternalContent({
+  ibge: new MemoryIbgeForcaDataSource(),
+  openContent: openContentDataSource,
+});
 const verseDataSource = new HelloAoVerseDataSource(new MemoryVerseDataSource());
 const matchSettingsDataSource = new AsyncStorageMatchSettingsDataSource();
-const quemSouEuDataSource = new MemoryQuemSouEuDataSource();
+const quemSouEuDataSource = new MemoryQuemSouEuDataSource(
+  undefined,
+  openContentDataSource
+);
 const tiltSensorService: ITiltSensorService =
   new ExpoSensorsTiltSensorService();
 const screenOrientationService: IScreenOrientationService =

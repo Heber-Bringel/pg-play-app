@@ -3,6 +3,7 @@ import { StyleSheet, useColorScheme } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 import HubRoute from '@/app/index';
 import type { Minigame } from '@/model/entities/minigame';
+import { ShortNavigationBar } from '@/view/components/shortNavigationBar';
 import HubScreen from '@/view/index';
 import { darkTokens, ThemeProvider, tokens } from '@/view/theme';
 import * as hubVmModule from '@/viewmodel/useHubViewModel';
@@ -65,7 +66,8 @@ describe('HubScreen — Testes de Tela com Mocks de ViewModel (UC01)', () => {
     expect(HubRoute).toBe(HubScreen);
   });
 
-  it('deve renderizar o estado de carregamento (loading)', () => {
+  it('mantém a barra inferior no carregamento e só mostra o texto após 300 ms (#114)', () => {
+    jest.useFakeTimers();
     const actions = createMockActions();
     jest
       .spyOn(hubVmModule, 'useHubViewModel')
@@ -76,10 +78,22 @@ describe('HubScreen — Testes de Tela com Mocks de ViewModel (UC01)', () => {
       tree = renderer.create(<HubScreen />);
     });
 
-    const texts = tree.root.findAllByType('Text' as any);
-    expect(
-      texts.some((t) => t.props.children === 'Carregando Hub de Jogos do PG...')
-    ).toBe(true);
+    const hasLoadingText = () =>
+      tree.root
+        .findAllByType('Text' as any)
+        .some((t) => t.props.children === 'Carregando Hub de Jogos do PG...');
+
+    expect(tree.root.findAllByType(ShortNavigationBar)).toHaveLength(1);
+    expect(tree.root.findByProps({ testID: 'fade-through-view-pending' })).toBeTruthy();
+    expect(hasLoadingText()).toBe(false);
+
+    act(() => {
+      jest.advanceTimersByTime(tokens.semantic.motion.duration.medium);
+    });
+    expect(hasLoadingText()).toBe(true);
+    expect(tree.root.findAllByType(ShortNavigationBar)).toHaveLength(1);
+
+    jest.useRealTimers();
   });
 
   it('deve renderizar o estado de erro e permitir tentar novamente', () => {

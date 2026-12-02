@@ -42,17 +42,31 @@ export const Animated = {
     start: (cb?: any) => {
       if (cb) cb({ finished: true });
     },
+    stop: () => {},
   }),
   timing: (_val: any, _config: any) => ({
     start: (cb?: any) => {
       if (cb) cb({ finished: true });
     },
+    stop: () => {},
   }),
   sequence: (_animations: any[]) => ({
     start: (cb?: any) => {
       if (cb) cb({ finished: true });
     },
+    stop: () => {},
   }),
+  parallel: (_animations: any[]) => ({
+    start: (cb?: any) => {
+      if (cb) cb({ finished: true });
+    },
+    stop: () => {},
+  }),
+};
+
+export const Easing = {
+  bezier: (_x1: number, _y1: number, _x2: number, _y2: number) => (t: number) => t,
+  linear: (t: number) => t,
 };
 
 export const StyleSheet = {

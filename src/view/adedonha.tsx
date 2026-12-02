@@ -16,6 +16,7 @@ import { AdedonhaTallySection } from '@/view/components/adedonhaTallySection';
 import { ConfirmModal } from '@/view/components/confirmModal';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
+import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { useTheme, type AppTokens } from '@/view/theme';
 import { useAdedonhaViewModel } from '@/viewmodel/useAdedonhaViewModel';
 
@@ -26,24 +27,59 @@ export const AdedonhaScreen = () => {
 
   if (state.loading && state.room) {
     return (
-      <View
-        style={styles.centerScreen}
-        accessibilityRole="progressbar"
-        accessibilityLabel="Conectando à Sala Multiplayer da Adedonha Bíblica"
-      >
-        <Text
-          allowFontScaling
-          maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
-          style={styles.title}
-        >
-          Conectando à Sala da Adedonha Bíblica...
-        </Text>
-      </View>
+      <FadeThroughView
+        ready={false}
+        fallback={
+          <View
+            style={styles.centerScreen}
+            accessibilityRole="progressbar"
+            accessibilityLabel="Conectando à Sala Multiplayer da Adedonha Bíblica"
+          >
+            <Text
+              allowFontScaling
+              maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
+              style={styles.title}
+            >
+              Conectando à Sala da Adedonha Bíblica...
+            </Text>
+          </View>
+        }
+      />
     );
   }
 
   if (!state.room) {
     return (
+      <FadeThroughView>
+        <KeyboardAvoidingView
+          style={styles.scroll}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={styles.screenContent}
+            keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
+          >
+            <AdedonhaEntrySection
+              isRealtimeEnabled={state.isRealtimeEnabled}
+              loading={state.loading}
+              error={state.error}
+              onExitArena={actions.handleExitArena}
+              onCreateRoom={actions.handleCreateRoom}
+              onJoinRoom={actions.handleJoinRoom}
+              onJoinDemoRoom={actions.handleJoinDemoRoom}
+            />
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </FadeThroughView>
+    );
+  }
+
+  const { room } = state;
+
+  return (
+    <FadeThroughView>
       <KeyboardAvoidingView
         style={styles.scroll}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -54,123 +90,97 @@ export const AdedonhaScreen = () => {
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
         >
-          <AdedonhaEntrySection
-            isRealtimeEnabled={state.isRealtimeEnabled}
-            loading={state.loading}
-            error={state.error}
-            onExitArena={actions.handleExitArena}
-            onCreateRoom={actions.handleCreateRoom}
-            onJoinRoom={actions.handleJoinRoom}
-            onJoinDemoRoom={actions.handleJoinDemoRoom}
+          <View style={styles.topBar}>
+            <ExpressiveButton
+              label="Sair"
+              variant="outlined"
+              icon="arrow-left"
+              onPress={actions.handleRequestExit}
+            />
+            <ExpressiveTag
+              label={`PIN ${room.code} · Rodada ${room.currentRound}/${room.config.totalRounds}`}
+              icon="access-point"
+              tone="action"
+              accessibilityLabel={`Sala ${room.code}, Rodada ${room.currentRound} de ${room.config.totalRounds}`}
+            />
+          </View>
+
+          <ConfirmModal
+            visible={state.confirmingExit}
+            title="Deseja sair da sala da Adedonha?"
+            description="A rodada continua para os outros jogadores da sala."
+            onCancel={actions.handleCancelExit}
+            onConfirm={actions.handleExitArena}
           />
+
+          {state.error && (
+            <View style={styles.errorBanner} accessibilityLiveRegion="assertive">
+              <MaterialCommunityIcons
+                name="alert-circle"
+                size={activeTokens.semantic.icon.md}
+                color={activeTokens.component.banner.error.text}
+              />
+              <Text allowFontScaling style={styles.errorBannerText}>
+                {state.error}
+              </Text>
+            </View>
+          )}
+
+          {room.phase === 'lobby' && (
+            <AdedonhaLobbySection
+              room={room}
+              currentPlayerId={state.currentPlayerId}
+              isCurrentPlayerHost={state.isCurrentPlayerHost}
+              suggestedColumns={state.suggestedColumns}
+              onSpinRoulette={actions.handleSpinRoulette}
+              onAddColumn={actions.handleAddColumn}
+              onRemoveColumn={actions.handleRemoveColumn}
+              onUpdateConfig={actions.handleUpdateConfig}
+            />
+          )}
+
+          {(room.phase === 'filling' ||
+            room.phase === 'roulette' ||
+            room.phase === 'stop_countdown') && (
+            <AdedonhaFillingSection
+              room={room}
+              answers={state.answers}
+              fieldErrors={state.fieldErrors}
+              canTriggerAdedonha={state.canTriggerAdedonha}
+              secondsRemaining={state.secondsRemaining}
+              isCurrentPlayerHost={state.isCurrentPlayerHost}
+              onChangeAnswer={actions.handleChangeAnswer}
+              onTriggerAdedonha={actions.handleTriggerAdedonha}
+              onFinalizeStopNow={actions.handleFinalizeStopNow}
+              onTimeOut={actions.handleTimeOut}
+            />
+          )}
+
+          {room.phase === 'tally' && (
+            <AdedonhaTallySection
+              room={room}
+              currentTallyColumnName={state.currentTallyColumnName}
+              submissions={state.currentColumnSubmissions}
+              isCurrentPlayerHost={state.isCurrentPlayerHost}
+              onRaiseDoubt={actions.handleRaiseDoubt}
+              onJudgeSubmission={actions.handleJudgeSubmission}
+              onAdvanceTallyColumn={actions.handleAdvanceTallyColumn}
+            />
+          )}
+
+          {(room.phase === 'round_summary' || room.phase === 'finished') && (
+            <AdedonhaSummarySection
+              room={room}
+              awards={state.awards}
+              rankedPlayers={state.rankedPlayers}
+              isCurrentPlayerHost={state.isCurrentPlayerHost}
+              onAdvanceToNextRound={actions.handleAdvanceToNextRound}
+              onGoToScoreboard={actions.handleGoToScoreboard}
+            />
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
-    );
-  }
-
-  const { room } = state;
-
-  return (
-    <KeyboardAvoidingView
-      style={styles.scroll}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-    >
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.screenContent}
-        keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets
-      >
-        <View style={styles.topBar}>
-          <ExpressiveButton
-            label="Sair"
-            variant="outlined"
-            icon="arrow-left"
-            onPress={actions.handleRequestExit}
-          />
-          <ExpressiveTag
-            label={`PIN ${room.code} · Rodada ${room.currentRound}/${room.config.totalRounds}`}
-            icon="access-point"
-            tone="action"
-            accessibilityLabel={`Sala ${room.code}, Rodada ${room.currentRound} de ${room.config.totalRounds}`}
-          />
-        </View>
-
-        <ConfirmModal
-          visible={state.confirmingExit}
-          title="Deseja sair da sala da Adedonha?"
-          description="A rodada continua para os outros jogadores da sala."
-          onCancel={actions.handleCancelExit}
-          onConfirm={actions.handleExitArena}
-        />
-
-        {state.error && (
-          <View style={styles.errorBanner} accessibilityLiveRegion="assertive">
-            <MaterialCommunityIcons
-              name="alert-circle"
-              size={activeTokens.semantic.icon.md}
-              color={activeTokens.component.banner.error.text}
-            />
-            <Text allowFontScaling style={styles.errorBannerText}>
-              {state.error}
-            </Text>
-          </View>
-        )}
-
-        {room.phase === 'lobby' && (
-          <AdedonhaLobbySection
-            room={room}
-            currentPlayerId={state.currentPlayerId}
-            isCurrentPlayerHost={state.isCurrentPlayerHost}
-            suggestedColumns={state.suggestedColumns}
-            onSpinRoulette={actions.handleSpinRoulette}
-            onAddColumn={actions.handleAddColumn}
-            onRemoveColumn={actions.handleRemoveColumn}
-            onUpdateConfig={actions.handleUpdateConfig}
-          />
-        )}
-
-        {(room.phase === 'filling' ||
-          room.phase === 'roulette' ||
-          room.phase === 'stop_countdown') && (
-          <AdedonhaFillingSection
-            room={room}
-            answers={state.answers}
-            fieldErrors={state.fieldErrors}
-            canTriggerAdedonha={state.canTriggerAdedonha}
-            secondsRemaining={state.secondsRemaining}
-            isCurrentPlayerHost={state.isCurrentPlayerHost}
-            onChangeAnswer={actions.handleChangeAnswer}
-            onTriggerAdedonha={actions.handleTriggerAdedonha}
-            onFinalizeStopNow={actions.handleFinalizeStopNow}
-            onTimeOut={actions.handleTimeOut}
-          />
-        )}
-
-        {room.phase === 'tally' && (
-          <AdedonhaTallySection
-            room={room}
-            currentTallyColumnName={state.currentTallyColumnName}
-            submissions={state.currentColumnSubmissions}
-            isCurrentPlayerHost={state.isCurrentPlayerHost}
-            onRaiseDoubt={actions.handleRaiseDoubt}
-            onJudgeSubmission={actions.handleJudgeSubmission}
-            onAdvanceTallyColumn={actions.handleAdvanceTallyColumn}
-          />
-        )}
-
-        {(room.phase === 'round_summary' || room.phase === 'finished') && (
-          <AdedonhaSummarySection
-            room={room}
-            awards={state.awards}
-            rankedPlayers={state.rankedPlayers}
-            isCurrentPlayerHost={state.isCurrentPlayerHost}
-            onAdvanceToNextRound={actions.handleAdvanceToNextRound}
-            onGoToScoreboard={actions.handleGoToScoreboard}
-          />
-        )}
-      </ScrollView>
-    </KeyboardAvoidingView>
+    </FadeThroughView>
   );
 };
 

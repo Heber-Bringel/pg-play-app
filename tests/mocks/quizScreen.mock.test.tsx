@@ -1,12 +1,16 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
+import { tokens } from '@/view/theme';
 import QuizRoute from '@/app/quiz';
+import { ExpressiveTag } from '@/view/components/expressiveTag';
+import { GameCard } from '@/view/components/gameCard';
 import QuizScreen from '@/view/quiz';
 import * as quizVmModule from '@/viewmodel/useQuizViewModel';
 import type { QuizActions, QuizState } from '@/viewmodel/useQuizViewModel';
 
 const createMockActions = (): QuizActions => ({
   handleSetReduceMotion: jest.fn(),
+  handleSelectDifficulty: jest.fn(async () => {}),
   handleStartTurn: jest.fn(),
   handleSelectOption: jest.fn(async () => {}),
   handleTick: jest.fn(),
@@ -24,6 +28,8 @@ const createMockActions = (): QuizActions => ({
 
 const baseState: QuizState = {
   reduceMotion: false,
+  difficulty: 'misto',
+  preGameStep: null,
   phase: 'pass-turn',
   teams: [
     { id: 't1', name: 'Tribo de Judá', score: 0 },
@@ -42,6 +48,7 @@ const baseState: QuizState = {
     id: 'q1',
     question: 'Quem construiu a arca sob instrução de Deus?',
     category: 'Bíblico',
+    difficulty: 'facil',
     correctKey: 'B',
     explanation: 'Noé construiu a arca conforme narrado em Gênesis 6.',
     options: [
@@ -54,6 +61,8 @@ const baseState: QuizState = {
   selectedCategories: ['Bíblico', 'Ciência'],
   selectedOptionKey: null,
   isCorrect: null,
+  answerOutcome: null,
+  correctOption: { key: 'B', text: 'Noé' },
   secondsRemaining: 20,
   turnDurationSeconds: 20,
   turnScoreDelta: 0,
@@ -73,6 +82,7 @@ describe('QuizScreen — Testes de Tela com Mocks de ViewModel (UC04)', () => {
   });
 
   it('deve renderizar o estado de carregamento (loading)', () => {
+    jest.useFakeTimers();
     const actions = createMockActions();
     jest
       .spyOn(quizVmModule, 'useQuizViewModel')
@@ -82,11 +92,16 @@ describe('QuizScreen — Testes de Tela com Mocks de ViewModel (UC04)', () => {
     act(() => {
       tree = renderer.create(<QuizScreen />);
     });
+    // O texto de carregamento só aparece após motion.duration.medium (#114, spec 040).
+    act(() => {
+      jest.advanceTimersByTime(tokens.semantic.motion.duration.medium);
+    });
 
     const texts = tree.root.findAllByType('Text' as any);
     expect(
       texts.some((t) => t.props.children === 'Carregando perguntas do Quiz Relâmpago...')
     ).toBe(true);
+    jest.useRealTimers();
   });
 
   it('deve renderizar erro e oferecer botão para configurar equipes quando houver menos de 2 equipes', () => {
@@ -198,7 +213,32 @@ describe('QuizScreen — Testes de Tela com Mocks de ViewModel (UC04)', () => {
     expect(actions.handleSelectOption).toHaveBeenCalledWith('B');
   });
 
-  it('deve renderizar a fase answered com explicação e botão Próxima Pergunta', () => {
+  it('deve mostrar "Pergunta X/Y" na tag do card da pergunta, sem repetir no topo nem mostrar categoria e pontos', () => {
+    const actions = createMockActions();
+    jest
+      .spyOn(quizVmModule, 'useQuizViewModel')
+      .mockReturnValue([{ ...baseState, phase: 'playing' }, actions]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<QuizScreen />);
+    });
+
+    const card = tree.root.findByType(GameCard);
+    expect(card.props.playersTag).toBe('Pergunta 1/4');
+    const tags = tree.root
+      .findAllByType(ExpressiveTag)
+      .map((tag) => tag.props.label);
+    // Só a tag do próprio card; o topo fica apenas com a equipe.
+    expect(tags.filter((label) => label === 'Pergunta 1/4')).toHaveLength(1);
+    expect(tags).toContain('Tribo de Judá');
+    const texts = tree.root
+      .findAllByType('Text' as any)
+      .map((text) => text.props.children);
+    expect(texts).not.toContain('Bíblico · +10 pts');
+  });
+
+  it('deve abrir o modal sobreposto na fase answered com resposta correta, explicação e botão Próxima Pergunta sem empurrar o layout (#91)', () => {
     const actions = createMockActions();
     jest.spyOn(quizVmModule, 'useQuizViewModel').mockReturnValue([
       {
@@ -206,6 +246,8 @@ describe('QuizScreen — Testes de Tela com Mocks de ViewModel (UC04)', () => {
         phase: 'answered',
         selectedOptionKey: 'B',
         isCorrect: true,
+        answerOutcome: 'correct',
+        turnScoreDelta: 10,
       },
       actions,
     ]);
@@ -215,18 +257,90 @@ describe('QuizScreen — Testes de Tela com Mocks de ViewModel (UC04)', () => {
       tree = renderer.create(<QuizScreen />);
     });
 
-    const texts = tree.root.findAllByType('Text' as any);
+    const modals = tree.root.findAllByType('Modal' as any);
+    expect(modals).toHaveLength(1);
+
+    const modalTexts = modals[0].findAllByType('Text' as any);
     expect(
-      texts.some((t) => t.props.children === 'Resposta Correta! (+10 pts)')
+      modalTexts.some((t) => t.props.children === 'Resposta Correta! (+10 pts)')
+    ).toBe(true);
+    expect(
+      modalTexts.some((t) => t.props.children === 'B · Noé')
+    ).toBe(true);
+    expect(
+      modalTexts.some(
+        (t) => t.props.children === 'Noé construiu a arca conforme narrado em Gênesis 6.'
+      )
     ).toBe(true);
 
-    const nextBtn = tree.root.findByProps({
+    // O ScrollView principal da tela não deve conter o título do feedback empurrando as alternativas
+    const mainScrollView = tree.root.findAllByType('ScrollView' as any)[0];
+    const mainTexts = mainScrollView.findAllByType('Text' as any);
+    expect(
+      mainTexts.some((t) => t.props.children === 'Resposta Correta! (+10 pts)')
+    ).toBe(false);
+
+    const nextBtn = modals[0].findByProps({
       accessibilityLabel: 'Próxima Pergunta',
     });
     act(() => {
       nextBtn.props.onPress();
     });
     expect(actions.handleNextQuestion).toHaveBeenCalled();
+  });
+
+  it('deve exibir erro no modal sobreposto e ocultar o modal de resposta se confirmingExit estiver ativo (#91)', () => {
+    const actions = createMockActions();
+    jest.spyOn(quizVmModule, 'useQuizViewModel').mockReturnValue([
+      {
+        ...baseState,
+        phase: 'answered',
+        selectedOptionKey: 'A',
+        isCorrect: false,
+        answerOutcome: 'wrong',
+        turnScoreDelta: 0,
+      },
+      actions,
+    ]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<QuizScreen />);
+    });
+
+    const wrongTexts = tree.root.findAllByType('Text' as any);
+    expect(
+      wrongTexts.some((t) => t.props.children === 'Não foi dessa vez... (0 pts)')
+    ).toBe(true);
+    expect(
+      wrongTexts.some((t) => t.props.children === 'B · Noé')
+    ).toBe(true);
+
+    // Com confirmingExit ativo, apenas o ConfirmModal fica aberto (evita conflito de 2 Modals nativos)
+    jest.spyOn(quizVmModule, 'useQuizViewModel').mockReturnValue([
+      {
+        ...baseState,
+        phase: 'answered',
+        selectedOptionKey: 'A',
+        isCorrect: false,
+        answerOutcome: 'wrong',
+        confirmingExit: true,
+      },
+      actions,
+    ]);
+
+    act(() => {
+      tree.update(<QuizScreen />);
+    });
+
+    const modals = tree.root.findAllByType('Modal' as any);
+    expect(modals).toHaveLength(1);
+    expect(
+      tree.root.findAllByProps({ accessibilityLabel: 'Próxima Pergunta' })
+    ).toHaveLength(0);
+    expect(
+      tree.root.findByProps({ accessibilityLabel: 'Confirmar Saída' })
+    ).toBeDefined();
   });
 
   it('deve desativar quantidades de perguntas que o pacote não cumpre', () => {
@@ -279,6 +393,8 @@ describe('QuizScreen — Testes de Tela com Mocks de ViewModel (UC04)', () => {
         isLastQuestion: true,
         selectedOptionKey: 'B',
         isCorrect: true,
+        answerOutcome: 'correct',
+        turnScoreDelta: 10,
       },
       actions,
     ]);
@@ -346,5 +462,25 @@ describe('QuizScreen — Testes de Tela com Mocks de ViewModel (UC04)', () => {
 
     const texts = tree.root.findAllByType('Text' as any);
     expect(texts.some((t) => String(t.props.children).includes('2 por equipe'))).toBe(true);
+  });
+
+  it('deve exibir a fileira Nível de dificuldade nos parâmetros e acionar handleSelectDifficulty (RF29, Spec 042)', () => {
+    const actions = createMockActions();
+    jest.spyOn(quizVmModule, 'useQuizViewModel').mockReturnValue([
+      { ...baseState, difficulty: 'misto' },
+      actions,
+    ]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<QuizScreen />);
+    });
+
+    const misto = tree.root.findAllByProps({ accessibilityLabel: 'Nível Misto' })[0];
+    expect(misto.props.selected).toBe(true);
+    act(() => {
+      tree.root.findAllByProps({ accessibilityLabel: 'Nível Médio' })[0].props.onPress();
+    });
+    expect(actions.handleSelectDifficulty).toHaveBeenCalledWith('medio');
   });
 });

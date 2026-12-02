@@ -1,9 +1,17 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
+import { StyleSheet } from 'react-native';
 import MimicaRoute from '@/app/mimica';
+import { TurnCountdownOverlay } from '@/view/components/turnCountdownOverlay';
+import { FeedbackBurst } from '@/view/components/feedbackBurst';
 import MimicaScreen from '@/view/mimica';
+import { tokens } from '@/view/theme';
 import * as mimicaVmModule from '@/viewmodel/useMimicaViewModel';
-import type { MimicaActions, MimicaState } from '@/viewmodel/useMimicaViewModel';
+import {
+  MIMICA_FEEDBACK_DURATION_MS,
+  type MimicaActions,
+  type MimicaState,
+} from '@/viewmodel/useMimicaViewModel';
 
 const createMockActions = (): MimicaActions => ({
   handleSetReduceMotion: jest.fn(),
@@ -26,6 +34,8 @@ const createMockActions = (): MimicaActions => ({
 
 const baseState: MimicaState = {
   reduceMotion: false,
+  preGameStep: null,
+  lastFeedback: null,
   phase: 'pass-turn',
   teams: [
     { id: 't1', name: 'Tribo de Judá', score: 40 },
@@ -61,6 +71,7 @@ describe('MimicaScreen — Testes de Tela com Mocks de ViewModel (UC03)', () => 
   });
 
   it('deve renderizar o estado de carregamento (loading)', () => {
+    jest.useFakeTimers();
     const actions = createMockActions();
     jest
       .spyOn(mimicaVmModule, 'useMimicaViewModel')
@@ -70,11 +81,16 @@ describe('MimicaScreen — Testes de Tela com Mocks de ViewModel (UC03)', () => 
     act(() => {
       tree = renderer.create(<MimicaScreen />);
     });
+    // O texto de carregamento só aparece após motion.duration.medium (#114, spec 040).
+    act(() => {
+      jest.advanceTimersByTime(tokens.semantic.motion.duration.medium);
+    });
 
     const texts = tree.root.findAllByType('Text' as any);
     expect(
       texts.some((t) => t.props.children === 'Preparando a Arena de Mímica...')
     ).toBe(true);
+    jest.useRealTimers();
   });
 
   it('deve renderizar o estado de erro semântico e permitir tentar novamente', () => {
@@ -220,5 +236,93 @@ describe('MimicaScreen — Testes de Tela com Mocks de ViewModel (UC03)', () => 
       resultBtn.props.onPress();
     });
     expect(actions.handleNextTurn).toHaveBeenCalledTimes(1);
+  });
+
+  it('deve trocar a passagem de turno pela contagem 3, 2, 1, VAI! enquanto ela roda (#99)', () => {
+    const actions = createMockActions();
+    jest
+      .spyOn(mimicaVmModule, 'useMimicaViewModel')
+      .mockReturnValue([{ ...baseState, phase: 'pass-turn', preGameStep: 2 }, actions]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<MimicaScreen />);
+    });
+
+    const overlay = tree.root.findByType(TurnCountdownOverlay);
+    expect(overlay.props.step).toBe(2);
+    expect(overlay.props.title).toBe('Vez da equipe Tribo de Judá, vamos lá!');
+    expect(
+      tree.root.findAllByProps({ accessibilityLabel: 'Estou Pronto!' } as any)
+    ).toHaveLength(0);
+  });
+
+  it('deve pintar o card e mostrar o selo de acerto e de pulo (#90)', () => {
+    const actions = createMockActions();
+    const spy = jest.spyOn(mimicaVmModule, 'useMimicaViewModel');
+    const cardLabel = 'Palavra secreta: Arca de Noé. Categoria: Bíblico';
+
+    spy.mockReturnValue([{ ...baseState, phase: 'playing' }, actions]);
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<MimicaScreen />);
+    });
+    expect(tree.root.findAllByType(FeedbackBurst)).toHaveLength(0);
+    const idleCard = StyleSheet.flatten(
+      tree.root.findByProps({ accessibilityLabel: cardLabel }).props.style
+    );
+    expect(idleCard.backgroundColor).toBe(tokens.component.card.bg);
+
+    spy.mockReturnValue([
+      {
+        ...baseState,
+        phase: 'playing',
+        reduceMotion: true,
+        lastFeedback: { outcome: 'hit', pointsDelta: 20, seq: 1 },
+      },
+      actions,
+    ]);
+    act(() => {
+      tree.update(<MimicaScreen />);
+    });
+    const hitCard = StyleSheet.flatten(
+      tree.root.findByProps({ accessibilityLabel: cardLabel }).props.style
+    );
+    expect(hitCard.backgroundColor).toBe(tokens.semantic.color.successContainer);
+    expect(hitCard.borderColor).toBe(tokens.semantic.color.success);
+    const hitBurst = tree.root.findByType(FeedbackBurst);
+    expect(hitBurst.props).toMatchObject({
+      label: 'ACERTOU! +20 pts',
+      accessibilityLabel: 'Acertou! Mais 20 pontos',
+      icon: 'check-circle',
+      tone: 'success',
+      triggerKey: 1,
+      durationMs: MIMICA_FEEDBACK_DURATION_MS,
+      reduceMotion: true,
+    });
+
+    spy.mockReturnValue([
+      {
+        ...baseState,
+        phase: 'playing',
+        lastFeedback: { outcome: 'skip', pointsDelta: -5, seq: 2 },
+      },
+      actions,
+    ]);
+    act(() => {
+      tree.update(<MimicaScreen />);
+    });
+    const skipCard = StyleSheet.flatten(
+      tree.root.findByProps({ accessibilityLabel: cardLabel }).props.style
+    );
+    expect(skipCard.backgroundColor).toBe(tokens.semantic.color.highlightContainer);
+    expect(skipCard.borderColor).toBe(tokens.semantic.color.highlightBorder);
+    expect(tree.root.findByType(FeedbackBurst).props).toMatchObject({
+      label: 'PULOU -5 pts',
+      accessibilityLabel: 'Pulou a palavra. Menos 5 pontos',
+      icon: 'skip-next',
+      tone: 'highlight',
+      triggerKey: 2,
+    });
   });
 });

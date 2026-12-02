@@ -1,0 +1,113 @@
+{
+  "fonte": "IBGE — API de Localidades (https://servicodados.ibge.gov.br/api/docs/localidades)",
+  "estados": {
+    "11": {
+      "nome": "Rondônia",
+      "regiao": "Norte"
+    },
+    "12": {
+      "nome": "Acre",
+      "regiao": "Norte"
+    },
+    "13": {
+      "nome": "Amazonas",
+      "regiao": "Norte"
+    },
+    "14": {
+      "nome": "Roraima",
+      "regiao": "Norte"
+    },
+    "15": {
+      "nome": "Pará",
+      "regiao": "Norte"
+    },
+    "16": {
+      "nome": "Amapá",
+      "regiao": "Norte"
+    },
+    "17": {
+      "nome": "Tocantins",
+      "regiao": "Norte"
+    },
+    "21": {
+      "nome": "Maranhão",
+      "regiao": "Nordeste"
+    },
+    "22": {
+      "nome": "Piauí",
+      "regiao": "Nordeste"
+    },
+    "23": {
+      "nome": "Ceará",
+      "regiao": "Nordeste"
+    },
+    "24": {
+      "nome": "Rio Grande do Norte",
+      "regiao": "Nordeste"
+    },
+    "25": {
+      "nome": "Paraíba",
+      "regiao": "Nordeste"
+    },
+    "26": {
+      "nome": "Pernambuco",
+      "regiao": "Nordeste"
+    },
+    "27": {
+      "nome": "Alagoas",
+      "regiao": "Nordeste"
+    },
+    "28": {
+      "nome": "Sergipe",
+      "regiao": "Nordeste"
+    },
+    "29": {
+      "nome": "Bahia",
+      "regiao": "Nordeste"
+    },
+    "31": {
+      "nome": "Minas Gerais",
+      "regiao": "Sudeste"
+    },
+    "32": {
+      "nome": "Espírito Santo",
+      "regiao": "Sudeste"
+    },
+    "33": {
+      "nome": "Rio de Janeiro",
+      "regiao": "Sudeste"
+    },
+    "35": {
+      "nome": "São Paulo",
+      "regiao": "Sudeste"
+    },
+    "41": {
+      "nome": "Paraná",
+      "regiao": "Sul"
+    },
+    "42": {
+      "nome": "Santa Catarina",
+      "regiao": "Sul"
+    },
+    "43": {
+      "nome": "Rio Grande do Sul",
+      "regiao": "Sul"
+    },
+    "50": {
+      "nome": "Mato Grosso do Sul",
+      "regiao": "Centro-Oeste"
+    },
+    "51": {
+      "nome": "Mato Grosso",
+      "regiao": "Centro-Oeste"
+    },
+    "52": {
+      "nome": "Goiás",
+      "regiao": "Centro-Oeste"
+    },
+    "53": {
+      "nome": "Distrito Federal",
+      "regiao": "Centro-Oeste"
+    }
+  }
+}

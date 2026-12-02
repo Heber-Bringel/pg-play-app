@@ -1,9 +1,10 @@
 import React, { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { AppHeader } from '@/view/components/appHeader';
 import { ConfirmModal } from '@/view/components/confirmModal';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
-import { ExpressiveTag } from '@/view/components/expressiveTag';
+import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { GameCard } from '@/view/components/gameCard';
 import { ShortNavigationBar } from '@/view/components/shortNavigationBar';
 import { useTheme, type AppTokens } from '@/view/theme';
@@ -14,19 +15,19 @@ export const ScoreboardScreen = () => {
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
 
-  if (state.loading) {
-    return (
-      <View
-        style={styles.screen}
-        accessibilityRole="progressbar"
-        accessibilityLabel="Carregando Placar e Ranking do PG"
-      >
-        <Text allowFontScaling style={styles.title}>
-          Calculando o Ranking do Encontro...
-        </Text>
-      </View>
-    );
-  }
+  // Estado de carregamento dentro da área de conteúdo: a barra inferior
+  // fica montada e o texto só aparece se a leitura passar de 300 ms (#114).
+  const loadingFallback = (
+    <View
+      style={styles.screen}
+      accessibilityRole="progressbar"
+      accessibilityLabel="Carregando Placar e Ranking do PG"
+    >
+      <Text allowFontScaling style={styles.title}>
+        Calculando o Ranking do Encontro...
+      </Text>
+    </View>
+  );
 
   if (state.error) {
     return (
@@ -53,33 +54,27 @@ export const ScoreboardScreen = () => {
   if (state.teams.length === 0) {
     return (
       <View style={styles.root}>
-        <ScrollView
-          style={styles.screen}
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={styles.topBar}>
-            <ExpressiveButton
-              label="Voltar"
-              variant="outlined"
-              icon="arrow-left"
-              onPress={actions.handleBack}
+        <FadeThroughView ready={!state.loading} fallback={loadingFallback}>
+          <ScrollView
+            style={styles.screen}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+          >
+            <AppHeader />
+            <GameCard
+              title="Nenhuma Equipe no Placar"
+              description="Cadastre equipes e jogue uma rodada para visualizar o ranking do PG."
+              playersTag="0 equipes"
+              icon="account-group-outline"
             />
-            <ExpressiveTag label="0 equipes" tone="neutral" />
-          </View>
-          <GameCard
-            title="Nenhuma Equipe no Placar"
-            description="Cadastre equipes e jogue uma rodada para visualizar o ranking do PG."
-            playersTag="0 equipes"
-            icon="account-group-outline"
-          />
-          <ExpressiveButton
-            label="Escolher Outro Jogo"
-            variant="primaryJumbo"
-            icon="gamepad-variant"
-            onPress={actions.handleChooseAnotherGame}
-          />
-        </ScrollView>
+            <ExpressiveButton
+              label="Escolher Outro Jogo"
+              variant="primaryJumbo"
+              icon="gamepad-variant"
+              onPress={actions.handleChooseAnotherGame}
+            />
+          </ScrollView>
+        </FadeThroughView>
 
         <ShortNavigationBar
           activeKey="scoreboard"
@@ -99,99 +94,90 @@ export const ScoreboardScreen = () => {
 
   return (
     <View style={styles.root}>
-      <ScrollView
-        style={styles.screen}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.topSection}>
-          <View style={styles.topBar}>
-            <ExpressiveButton
-              label="Voltar"
-              variant="outlined"
-              icon="arrow-left"
-              onPress={actions.handleBack}
-            />
-            <ExpressiveTag
-              label={`${teamsCountLabel} · ${state.totalPoints} pts`}
-              tone="neutral"
-            />
-          </View>
+      <FadeThroughView ready={!state.loading} fallback={loadingFallback}>
+        <ScrollView
+          style={styles.screen}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.topSection}>
+            <AppHeader />
 
-          <View style={styles.header}>
-            <View style={styles.trophyBadge}>
-              <MaterialCommunityIcons
-                name="trophy-award"
-                size={activeTokens.semantic.icon.lg}
-                color={activeTokens.semantic.color.onHighlight}
-              />
-            </View>
-            <Text allowFontScaling style={styles.title}>
-              Ranking do Encontro
-            </Text>
-            <Text allowFontScaling style={styles.subtitle}>
-              Pontuação oficial das dinâmicas de hoje!
-            </Text>
-          </View>
-
-          <View style={styles.summaryCard}>
-            <Text allowFontScaling style={styles.summaryMetric}>
-              {`${teamsCountLabel} · ${state.totalPoints} pts no encontro`}
-            </Text>
-            <Text allowFontScaling style={styles.summaryStatus}>
-              {summaryStatus}
-            </Text>
-          </View>
-
-          <View style={styles.list}>
-            {state.teams.map((team, index) => {
-              const isLeader = state.leaderTeam?.id === team.id;
-              return (
-                <GameCard
-                  key={team.id}
-                  title={`${index + 1}º · ${team.name} — ${team.score} pts`}
-                  playersTag={isLeader ? 'Líder' : `${index + 1}º lugar`}
-                  description={
-                    isLeader ? 'Equipe na liderança do encontro' : 'Equipe participante'
-                  }
-                  icon={isLeader ? 'crown' : 'account-group'}
-                  highlightLeader={isLeader}
+            <View style={styles.header}>
+              <View style={styles.trophyBadge}>
+                <MaterialCommunityIcons
+                  name="trophy-award"
+                  size={activeTokens.semantic.icon.lg}
+                  color={activeTokens.semantic.color.onHighlight}
                 />
-              );
-            })}
+              </View>
+              <Text allowFontScaling style={styles.title}>
+                Ranking do Encontro
+              </Text>
+              <Text allowFontScaling style={styles.subtitle}>
+                Pontuação oficial das dinâmicas de hoje!
+              </Text>
+            </View>
+
+            <View style={styles.summaryCard}>
+              <Text allowFontScaling style={styles.summaryMetric}>
+                {`${teamsCountLabel} · ${state.totalPoints} pts no encontro`}
+              </Text>
+              <Text allowFontScaling style={styles.summaryStatus}>
+                {summaryStatus}
+              </Text>
+            </View>
+
+            <View style={styles.list}>
+              {state.teams.map((team, index) => {
+                const isLeader = state.leaderTeam?.id === team.id;
+                return (
+                  <GameCard
+                    key={team.id}
+                    title={`${index + 1}º · ${team.name} — ${team.score} pts`}
+                    playersTag={isLeader ? 'Líder' : `${index + 1}º lugar`}
+                    description={
+                      isLeader ? 'Equipe na liderança do encontro' : 'Equipe participante'
+                    }
+                    icon={isLeader ? 'crown' : 'account-group'}
+                    highlightLeader={isLeader}
+                  />
+                );
+              })}
+            </View>
           </View>
-        </View>
 
-        <View style={styles.actions}>
-          <ExpressiveButton
-            label="Escolher Outro Jogo"
-            icon="gamepad-variant"
-            variant="primaryJumbo"
-            onPress={actions.handleChooseAnotherGame}
-          />
-          <ExpressiveButton
-            label="Zerar Placar do PG"
+          <View style={styles.actions}>
+            <ExpressiveButton
+              label="Escolher Outro Jogo"
+              icon="gamepad-variant"
+              variant="primaryJumbo"
+              onPress={actions.handleChooseAnotherGame}
+            />
+            <ExpressiveButton
+              label="Zerar Placar do PG"
+              icon="refresh"
+              variant="outlined"
+              disabled={state.totalPoints === 0}
+              onPress={actions.handleRequestReset}
+            />
+          </View>
+
+          <ConfirmModal
+            visible={state.confirmingReset}
+            title="Zerar o placar do PG?"
+            description="Todas as equipes voltam a 0 pts. Essa ação não pode ser desfeita."
+            cancelLabel="Cancelar"
+            confirmLabel="Confirmar e Zerar"
+            confirmIcon="refresh"
             icon="refresh"
-            variant="outlined"
-            disabled={state.totalPoints === 0}
-            onPress={actions.handleRequestReset}
+            onCancel={actions.handleCancelReset}
+            onConfirm={() => {
+              void actions.handleResetScoreboard();
+            }}
           />
-        </View>
-
-        <ConfirmModal
-          visible={state.confirmingReset}
-          title="Zerar o placar do PG?"
-          description="Todas as equipes voltam a 0 pts. Essa ação não pode ser desfeita."
-          cancelLabel="Cancelar"
-          confirmLabel="Confirmar e Zerar"
-          confirmIcon="refresh"
-          icon="refresh"
-          onCancel={actions.handleCancelReset}
-          onConfirm={() => {
-            void actions.handleResetScoreboard();
-          }}
-        />
-      </ScrollView>
+        </ScrollView>
+      </FadeThroughView>
 
       <ShortNavigationBar
         activeKey="scoreboard"
@@ -215,18 +201,12 @@ const createStyles = (activeTokens: AppTokens) => {
     scrollContent: {
       flexGrow: 1,
       paddingHorizontal: space.lg,
-      paddingTop: space.lg,
+      paddingTop: space.md,
       paddingBottom: space['3xl'],
       gap: space.xl,
     },
     topSection: {
       gap: space.lg,
-    },
-    topBar: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: space.sm,
     },
     header: {
       alignItems: 'center',

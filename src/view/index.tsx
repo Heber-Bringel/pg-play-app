@@ -5,6 +5,7 @@ import type { GameModalityFilter } from '@/model/entities/minigame';
 import { AppHeader } from '@/view/components/appHeader';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
+import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { GameCard } from '@/view/components/gameCard';
 import { ShortNavigationBar } from '@/view/components/shortNavigationBar';
 import { useTheme, type AppTokens } from '@/view/theme';
@@ -31,19 +32,19 @@ export const HubScreen = () => {
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
 
-  if (state.loading) {
-    return (
-      <View
-        style={styles.centerScreen}
-        accessibilityRole="progressbar"
-        accessibilityLabel="Carregando Catálogo de Jogos do PG"
-      >
-        <Text allowFontScaling style={styles.loadingTitle}>
-          Carregando Hub de Jogos do PG...
-        </Text>
-      </View>
-    );
-  }
+  // Estado de carregamento dentro da área de conteúdo: a barra inferior
+  // fica montada e o texto só aparece se a leitura passar de 300 ms (#114).
+  const loadingFallback = (
+    <View
+      style={styles.centerScreen}
+      accessibilityRole="progressbar"
+      accessibilityLabel="Carregando Catálogo de Jogos do PG"
+    >
+      <Text allowFontScaling style={styles.loadingTitle}>
+        Carregando Hub de Jogos do PG...
+      </Text>
+    </View>
+  );
 
   if (state.error) {
     return (
@@ -69,78 +70,80 @@ export const HubScreen = () => {
 
   return (
     <View style={styles.screen}>
-      <ScrollView
-        style={styles.screen}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        <AppHeader />
+      <FadeThroughView ready={!state.loading} fallback={loadingFallback}>
+        <ScrollView
+          style={styles.screen}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          <AppHeader />
 
-        <Text allowFontScaling style={styles.pageTitle}>
-          Jogos do Encontro
-        </Text>
+          <Text allowFontScaling style={styles.pageTitle}>
+            Jogos do Encontro
+          </Text>
 
-        <View style={styles.chipsRow}>
-          {MODALITY_OPTIONS.map((option) => {
-            const selected = state.selectedModality === option.value;
-            return (
-              <ExpressiveChip
-                key={option.value}
-                label={option.label}
-                icon={selected ? 'check-circle' : option.iconName}
-                selected={selected}
-                accessibilityLabel={`Filtrar por ${option.label}`}
+          <View style={styles.chipsRow}>
+            {MODALITY_OPTIONS.map((option) => {
+              const selected = state.selectedModality === option.value;
+              return (
+                <ExpressiveChip
+                  key={option.value}
+                  label={option.label}
+                  icon={selected ? 'check-circle' : option.iconName}
+                  selected={selected}
+                  accessibilityLabel={`Filtrar por ${option.label}`}
+                  onPress={() => {
+                    void actions.setSelectedModality(option.value);
+                  }}
+                />
+              );
+            })}
+          </View>
+
+          {state.games.length === 0 ? (
+            <View style={styles.emptyCard}>
+              <MaterialCommunityIcons
+                name="magnify-close"
+                size={activeTokens.semantic.icon.lg}
+                color={activeTokens.semantic.color.onSurfaceMuted}
+              />
+              <Text allowFontScaling style={styles.emptyTitle}>
+                Nenhum minigame encontrado
+              </Text>
+              <Text allowFontScaling style={styles.emptyDescription}>
+                Nenhum jogo disponível para esta modalidade.
+              </Text>
+              <ExpressiveButton
+                label="Limpar filtros"
+                variant="tonal"
+                icon="filter-remove"
                 onPress={() => {
-                  void actions.setSelectedModality(option.value);
+                  void actions.handleClearFilters();
                 }}
               />
-            );
-          })}
-        </View>
-
-        {state.games.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <MaterialCommunityIcons
-              name="magnify-close"
-              size={activeTokens.semantic.icon.lg}
-              color={activeTokens.semantic.color.onSurfaceMuted}
-            />
-            <Text allowFontScaling style={styles.emptyTitle}>
-              Nenhum minigame encontrado
-            </Text>
-            <Text allowFontScaling style={styles.emptyDescription}>
-              Nenhum jogo disponível para esta modalidade.
-            </Text>
-            <ExpressiveButton
-              label="Limpar filtros"
-              variant="tonal"
-              icon="filter-remove"
-              onPress={() => {
-                void actions.handleClearFilters();
-              }}
-            />
-          </View>
-        ) : (
-          <View style={styles.gamesList}>
-            {state.games.map((game) => (
-              <GameCard
-                key={game.id}
-                title={game.title}
-                description={game.description}
-                playersTag={game.playersTag}
-                icon={game.icon}
-                disabled={!game.available}
-                onPress={
-                  game.available
-                    ? () => actions.handleSelectGame(game)
-                    : undefined
-                }
-              />
-            ))}
-          </View>
-        )}
-      </ScrollView>
+            </View>
+          ) : (
+            <View style={styles.gamesList}>
+              {state.games.map((game) => (
+                <GameCard
+                  key={game.id}
+                  title={game.title}
+                  description={game.description}
+                  playersTag={game.playersTag}
+                  icon={game.icon}
+                  disabled={!game.available}
+                  onPress={
+                    game.available
+                      ? () => actions.handleSelectGame(game)
+                      : undefined
+                  }
+                />
+              ))}
+            </View>
+          )}
+        </ScrollView>
+      </FadeThroughView>
 
       <ShortNavigationBar
         activeKey="games"

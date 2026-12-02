@@ -34,13 +34,14 @@ describe('PgPlayUseCases — Regras de Negócio do Desenho Relâmpago (UC12)', (
     });
 
     const packs = await useCases.listContentPacks('desenho');
-    expect(packs).toHaveLength(5);
+    expect(packs).toHaveLength(6);
     expect(packs.map((pack) => pack.category)).toEqual([
       'Bíblico',
       'Animais',
       'Objetos',
       'Comidas',
       'Lugares e Natureza',
+      'Transportes',
     ]);
   });
 

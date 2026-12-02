@@ -10,12 +10,17 @@ import * as forcaVmModule from '@/viewmodel/useForcaViewModel';
 import type { ForcaActions, ForcaState } from '@/viewmodel/useForcaViewModel';
 
 const createMockActions = (): ForcaActions => ({
+  handleSetReduceMotion: jest.fn(),
+  handleSelectDifficulty: jest.fn(async () => {}),
+  handleStartMatch: jest.fn(),
   handleStartTurn: jest.fn(),
   handleGuessLetter: jest.fn(async () => {}),
-  handleResetWord: jest.fn(),
+  handleRequestSwapWord: jest.fn(),
+  handleCancelSwapWord: jest.fn(),
+  handleConfirmSwapWord: jest.fn(),
   handleNextWord: jest.fn(),
-  handleSelectAttempts: jest.fn(),
-  handleSelectRounds: jest.fn(),
+  handleSelectAttempts: jest.fn(async () => {}),
+  handleSelectRounds: jest.fn(async () => {}),
   handleToggleCategory: jest.fn(async () => {}),
   handleRequestExit: jest.fn(),
   handleCancelExit: jest.fn(),
@@ -26,13 +31,22 @@ const createMockActions = (): ForcaActions => ({
 });
 
 const baseState: ForcaState = {
-  phase: 'pass-turn',
+  reduceMotion: false,
+  difficulty: 'misto',
+  preGameStep: null,
+  phase: 'setup',
   teams: [
+    { id: 't1', name: 'Tribo de Judá', score: 30 },
+    { id: 't2', name: 'Leões da Fé', score: 10 },
+  ],
+  sortedTeams: [
     { id: 't1', name: 'Tribo de Judá', score: 30 },
     { id: 't2', name: 'Leões da Fé', score: 10 },
   ],
   currentTeamIndex: 0,
   currentTeam: { id: 't1', name: 'Tribo de Judá', score: 30 },
+  nextTeamName: 'Leões da Fé',
+  isLastTurn: false,
   currentRound: 1,
   totalRounds: 3,
   maxAttempts: 5,
@@ -43,6 +57,7 @@ const baseState: ForcaState = {
     word: 'COMUNHÃO',
     hint: 'Propósito essencial de um Pequeno Grupo (PG)',
     category: 'Bíblico',
+    difficulty: 'medio',
   },
   remainingPuzzlesCount: 10,
   guessedLetters: ['A', 'C'],
@@ -61,6 +76,9 @@ const baseState: ForcaState = {
   earnedPoints: 0,
   bonusPoints: 0,
   confirmingExit: false,
+  confirmingSwap: false,
+  remainingSwapsForCurrentTeam: 1,
+  canSwapWord: true,
   loading: false,
   error: null,
   categoryWarning: null,
@@ -76,6 +94,7 @@ describe('ForcaScreen — Testes de Tela com Mocks de ViewModel (UC05)', () => {
   });
 
   it('deve renderizar o estado de carregamento (loading) centralizado com padding e gap do tema (#97)', () => {
+    jest.useFakeTimers();
     const actions = createMockActions();
     jest
       .spyOn(forcaVmModule, 'useForcaViewModel')
@@ -84,6 +103,10 @@ describe('ForcaScreen — Testes de Tela com Mocks de ViewModel (UC05)', () => {
     let tree!: renderer.ReactTestRenderer;
     act(() => {
       tree = renderer.create(<ForcaScreen />);
+    });
+    // O texto de carregamento só aparece após motion.duration.medium (#114, spec 040).
+    act(() => {
+      jest.advanceTimersByTime(tokens.semantic.motion.duration.medium);
     });
 
     const root = tree.root.findByProps({
@@ -98,6 +121,7 @@ describe('ForcaScreen — Testes de Tela com Mocks de ViewModel (UC05)', () => {
       gap: tokens.semantic.space.md,
       justifyContent: 'center',
     });
+    jest.useRealTimers();
   });
 
   it('deve renderizar o estado de erro com espaçamento centerScreen e acionar handleRetry (#97)', () => {
@@ -196,15 +220,33 @@ describe('ForcaScreen — Testes de Tela com Mocks de ViewModel (UC05)', () => {
     (useColorScheme as jest.Mock).mockReturnValue('light');
   });
 
-  it('deve renderizar as fases pass-turn, playing, word-result, finished e ações de jogo', () => {
+  it('deve renderizar as fases setup, pass-turn, playing, word-result, finished e ações de jogo (#111)', () => {
     const actions = createMockActions();
     const spy = jest.spyOn(forcaVmModule, 'useForcaViewModel');
 
-    // 1. pass-turn
-    spy.mockReturnValue([{ ...baseState, phase: 'pass-turn', confirmingExit: true }, actions]);
+    // 0. setup (Pacotes + Começar Partida)
+    spy.mockReturnValue([{ ...baseState, phase: 'setup', confirmingExit: true }, actions]);
     let tree!: renderer.ReactTestRenderer;
     act(() => {
       tree = renderer.create(<ForcaScreen />);
+    });
+
+    const biblicoChip = tree.root.findByProps({ accessibilityLabel: 'Pacote Bíblico' } as any);
+    act(() => {
+      biblicoChip.props.onPress();
+    });
+    expect(actions.handleToggleCategory).toHaveBeenCalledWith('Bíblico');
+
+    const startMatchBtn = tree.root.findByProps({ accessibilityLabel: 'Começar Partida' } as any);
+    act(() => {
+      startMatchBtn.props.onPress();
+    });
+    expect(actions.handleStartMatch).toHaveBeenCalledTimes(1);
+
+    // 1. pass-turn (handoff limpo)
+    spy.mockReturnValue([{ ...baseState, phase: 'pass-turn' }, actions]);
+    act(() => {
+      tree.update(<ForcaScreen />);
     });
 
     const readyBtn = tree.root.findByProps({ accessibilityLabel: 'Estou Pronto!' } as any);
@@ -213,40 +255,79 @@ describe('ForcaScreen — Testes de Tela com Mocks de ViewModel (UC05)', () => {
     });
     expect(actions.handleStartTurn).toHaveBeenCalledTimes(1);
 
-    const biblicoChip = tree.root.findByProps({ accessibilityLabel: 'Pacote Bíblico' } as any);
-    act(() => {
-      biblicoChip.props.onPress();
-    });
-    expect(actions.handleToggleCategory).toHaveBeenCalledWith('Bíblico');
-
-    // 2. playing com teclado e botão Reiniciar Palavra
-    spy.mockReturnValue([{ ...baseState, phase: 'playing' }, actions]);
-    act(() => {
-      tree.update(<ForcaScreen />);
-    });
-
-    const resetBtn = tree.root.findByProps({ accessibilityLabel: 'Reiniciar Palavra' } as any);
-    act(() => {
-      resetBtn.props.onPress();
-    });
-    expect(actions.handleResetWord).toHaveBeenCalledTimes(1);
-
-    // 3. word-result vitória
+    // 2. playing com botão ícone Trocar palavra e ConfirmModal de troca
     spy.mockReturnValue([
-      { ...baseState, phase: 'word-result', wordWon: true, earnedPoints: 40, bonusPoints: 10 },
+      { ...baseState, phase: 'playing', confirmingSwap: true },
       actions,
     ]);
     act(() => {
       tree.update(<ForcaScreen />);
     });
 
-    const nextWordBtn = tree.root.findByProps({ accessibilityLabel: 'Próxima Palavra' } as any);
+    const swapIconBtn = tree.root.findByProps({ accessibilityLabel: 'Trocar palavra' } as any);
+    act(() => {
+      swapIconBtn.props.onPress();
+    });
+    expect(actions.handleRequestSwapWord).toHaveBeenCalledTimes(1);
+
+    const confirmSwapBtn = tree.root.findByProps({
+      accessibilityLabel: 'Trocar Palavra (1 restante)',
+    } as any);
+    act(() => {
+      confirmSwapBtn.props.onPress();
+    });
+    expect(actions.handleConfirmSwapWord).toHaveBeenCalledTimes(1);
+
+    // 3. word-result vitória com Placar Parcial e CTA com próxima equipe
+    spy.mockReturnValue([
+      {
+        ...baseState,
+        phase: 'word-result',
+        wordWon: true,
+        earnedPoints: 40,
+        bonusPoints: 10,
+      },
+      actions,
+    ]);
+    act(() => {
+      tree.update(<ForcaScreen />);
+    });
+
+    const resultTexts = tree.root.findAllByType('Text' as any);
+    expect(resultTexts.some((t) => t.props.children === 'Placar Parcial')).toBe(true);
+    expect(resultTexts.some((t) => t.props.children === '+40 pts')).toBe(true);
+
+    const nextWordBtn = tree.root.findByProps({
+      accessibilityLabel: 'Passar para Leões da Fé',
+    } as any);
     act(() => {
       nextWordBtn.props.onPress();
     });
     expect(actions.handleNextWord).toHaveBeenCalledTimes(1);
 
-    // 4. finished
+    // 4. word-result derrota exibe HangmanFigure completo (6/6) e palavra revelada
+    spy.mockReturnValue([
+      {
+        ...baseState,
+        phase: 'word-result',
+        wordWon: false,
+        wordLost: true,
+        isLastTurn: true,
+        nextTeamName: null,
+      },
+      actions,
+    ]);
+    act(() => {
+      tree.update(<ForcaScreen />);
+    });
+    expect(
+      tree.root.findByProps({ testID: 'hangman-figure' } as any)
+    ).toBeDefined();
+    expect(
+      tree.root.findByProps({ accessibilityLabel: 'Ver Placar Final' } as any)
+    ).toBeDefined();
+
+    // 5. finished
     spy.mockReturnValue([{ ...baseState, phase: 'finished' }, actions]);
     act(() => {
       tree.update(<ForcaScreen />);
@@ -267,7 +348,7 @@ describe('ForcaScreen — Testes de Tela com Mocks de ViewModel (UC05)', () => {
       {
         ...baseState,
         phase: 'playing',
-        currentPuzzle: { id: 'f1', word: 'TESTE', hint: 'Dica', category: 'Bíblico' },
+        currentPuzzle: { id: 'f1', word: 'TESTE', hint: 'Dica', category: 'Bíblico', difficulty: 'facil' },
         guessedLetters: [],
         maskedWord: [
           { original: 'T', normalized: 'T', revealed: false, isSpecial: false },
@@ -302,11 +383,11 @@ describe('ForcaScreen — Testes de Tela com Mocks de ViewModel (UC05)', () => {
     dimSpy.mockRestore();
   });
 
-  it('deve exibir os Parâmetros da Partida só no 1º turno e repassar a escolha (RF29)', () => {
+  it('deve exibir os Parâmetros da Partida na fase setup e ocultá-los no pass-turn (RF29, #111)', () => {
     const actions = createMockActions();
     const spy = jest
       .spyOn(forcaVmModule, 'useForcaViewModel')
-      .mockReturnValue([{ ...baseState, phase: 'pass-turn' }, actions]);
+      .mockReturnValue([{ ...baseState, phase: 'setup' }, actions]);
 
     let tree!: renderer.ReactTestRenderer;
     act(() => {
@@ -322,12 +403,12 @@ describe('ForcaScreen — Testes de Tela com Mocks de ViewModel (UC05)', () => {
     expect(actions.handleSelectAttempts).toHaveBeenCalledWith(8);
     expect(actions.handleSelectRounds).toHaveBeenCalledWith(1);
 
-    spy.mockReturnValue([{ ...baseState, phase: 'pass-turn', currentRound: 2 }, actions]);
+    spy.mockReturnValue([{ ...baseState, phase: 'pass-turn', currentRound: 1 }, actions]);
     act(() => {
       tree.update(<ForcaScreen />);
     });
     const texts = tree.root.findAllByType('Text' as any);
-    expect(texts.some((t) => t.props.children === 'Parâmetros da Partida')).toBe(false);
+    expect(texts.some((t) => t.props.children === 'Tentativas por palavra')).toBe(false);
   });
 
   it('deve agrupar palavras compostas por espaço, renderizar hífen sem sublinhado e expor accessibilityLabel dinâmico (RF28, RNF06)', () => {
@@ -341,6 +422,7 @@ describe('ForcaScreen — Testes de Tela com Mocks de ViewModel (UC05)', () => {
           word: 'GUINÉ-BISSAU',
           hint: 'País do Oeste da África',
           category: 'Países e Cidades',
+          difficulty: 'medio',
         },
         guessedLetters: ['G'],
         maskedWord: [
@@ -366,5 +448,56 @@ describe('ForcaScreen — Testes de Tela com Mocks de ViewModel (UC05)', () => {
 
     const texts = tree.root.findAllByType('Text' as any);
     expect(texts.some((t) => t.props.children === '-')).toBe(true);
+  });
+
+  it('deve exibir HangmanFigure na fase playing e ocultar a tag numérica redundante (#107)', () => {
+    const actions = createMockActions();
+    jest.spyOn(forcaVmModule, 'useForcaViewModel').mockReturnValue([
+      {
+        ...baseState,
+        phase: 'playing',
+        maxAttempts: 6,
+        remainingAttempts: 4,
+      },
+      actions,
+    ]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<ForcaScreen />);
+    });
+
+    const figure = tree.root.findByProps({
+      testID: 'hangman-figure',
+    } as any);
+    expect(figure.props.accessibilityLabel).toBe(
+      'Progresso da forca: 2 de 6 erros, 4 tentativas restantes'
+    );
+
+    const oldTagMatches = tree.root.findAllByProps({
+      accessibilityLabel: '4 tentativas restantes',
+    } as any);
+    expect(oldTagMatches).toHaveLength(0);
+  });
+
+  it('deve exibir a fileira Nível de dificuldade e acionar handleSelectDifficulty (RF29, Spec 042)', () => {
+    const actions = createMockActions();
+    jest
+      .spyOn(forcaVmModule, 'useForcaViewModel')
+      .mockReturnValue([{ ...baseState, phase: 'setup', difficulty: 'facil' }, actions]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<ForcaScreen />);
+    });
+
+    const facil = tree.root.findAllByProps({ accessibilityLabel: 'Nível Fácil' })[0];
+    const misto = tree.root.findAllByProps({ accessibilityLabel: 'Nível Misto' })[0];
+    expect(facil.props.selected).toBe(true);
+    expect(misto.props.selected).toBe(false);
+    act(() => {
+      tree.root.findAllByProps({ accessibilityLabel: 'Nível Difícil' })[0].props.onPress();
+    });
+    expect(actions.handleSelectDifficulty).toHaveBeenCalledWith('dificil');
   });
 });

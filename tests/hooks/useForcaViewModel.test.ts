@@ -13,6 +13,14 @@ import {
 } from '@/viewmodel/useForcaViewModel';
 import { mockPush, mockReplace } from '../__mocks__/expo-router';
 import { MemoryMatchSettingsDataSource } from '@/infra/datasources/memoryMatchSettingsDataSource';
+import { PRE_GAME_GO_MS, PRE_GAME_STEP_MS } from '@/model/entities/preGameCountdown';
+
+// Contagem "3, 2, 1, VAI!" (issue #99): a rodada só começa depois dela.
+function finishPreGameCountdown() {
+  act(() => {
+    jest.advanceTimersByTime(PRE_GAME_STEP_MS * 3 + PRE_GAME_GO_MS);
+  });
+}
 
 const IDENTITY_RANDOM_FN = () => 0.999999;
 
@@ -49,11 +57,16 @@ function createHookHarness(
 
 describe('useForcaViewModel — Hook da Arena do Jogo da Forca (UC05)', () => {
   beforeEach(() => {
+    jest.useFakeTimers();
     mockPush.mockClear();
     mockReplace.mockClear();
   });
 
-  it('deve inicializar na fase pass-turn com palavra mascarada e tentativas configuradas (RF09, RF15)', async () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('deve inicializar na fase setup e transitar para pass-turn com handleStartMatch (#111, RF09, RF15)', async () => {
     const teamDs = new MemoryTeamDataSource();
     const catalogDs = new MemoryGameCatalogDataSource();
     const useCases = new PgPlayUseCases(teamDs, catalogDs, new MemoryMatchSettingsDataSource());
@@ -62,7 +75,7 @@ describe('useForcaViewModel — Hook da Arena do Jogo da Forca (UC05)', () => {
     await harness.mount();
 
     const state = harness.getState();
-    expect(state.phase).toBe('pass-turn');
+    expect(state.phase).toBe('setup');
     expect(state.teams).toHaveLength(2);
     expect(state.currentTeam?.name).toBe('Tribo de Judá');
     expect(state.maxAttempts).toBe(6);
@@ -70,6 +83,12 @@ describe('useForcaViewModel — Hook da Arena do Jogo da Forca (UC05)', () => {
     expect(state.currentPuzzle?.word).toBe('COMUNHÃO');
     expect(state.maskedWord.length).toBe('COMUNHÃO'.length);
     expect(state.maskedWord.every((l) => !l.revealed)).toBe(true);
+    expect(state.remainingSwapsForCurrentTeam).toBe(1);
+
+    act(() => {
+      harness.getActions().handleStartMatch();
+    });
+    expect(harness.getState().phase).toBe('pass-turn');
 
     harness.unmount();
   });
@@ -85,6 +104,7 @@ describe('useForcaViewModel — Hook da Arena do Jogo da Forca (UC05)', () => {
     act(() => {
       harness.getActions().handleStartTurn();
     });
+    finishPreGameCountdown();
 
     expect(harness.getState().phase).toBe('playing');
     expect(harness.getState().remainingAttempts).toBe(6);
@@ -103,6 +123,7 @@ describe('useForcaViewModel — Hook da Arena do Jogo da Forca (UC05)', () => {
     act(() => {
       harness.getActions().handleStartTurn();
     });
+    finishPreGameCountdown();
 
     await act(async () => {
       await harness.getActions().handleGuessLetter('C');
@@ -139,6 +160,7 @@ describe('useForcaViewModel — Hook da Arena do Jogo da Forca (UC05)', () => {
     act(() => {
       harness.getActions().handleStartTurn();
     });
+    finishPreGameCountdown();
 
     await act(async () => {
       await harness.getActions().handleGuessLetter('Z');
@@ -163,6 +185,7 @@ describe('useForcaViewModel — Hook da Arena do Jogo da Forca (UC05)', () => {
     act(() => {
       harness.getActions().handleStartTurn();
     });
+    finishPreGameCountdown();
 
     const wrongLetters = ['Z', 'X', 'V', 'K', 'J', 'W'];
     for (const char of wrongLetters) {
@@ -192,6 +215,7 @@ describe('useForcaViewModel — Hook da Arena do Jogo da Forca (UC05)', () => {
     act(() => {
       harness.getActions().handleStartTurn();
     });
+    finishPreGameCountdown();
 
     // COMUNHÃO possui letras únicas: C, O, M, U, N, H, A
     const letters = ['C', 'O', 'M', 'U', 'N', 'H', 'A'];
@@ -214,7 +238,7 @@ describe('useForcaViewModel — Hook da Arena do Jogo da Forca (UC05)', () => {
     harness.unmount();
   });
 
-  it('deve reiniciar a palavra com handleResetWord restaurando tentativas e palpites', async () => {
+  it('deve trocar a palavra com confirmação respeitando o limite de 1 troca por equipe (#111)', async () => {
     const teamDs = new MemoryTeamDataSource();
     const catalogDs = new MemoryGameCatalogDataSource();
     const useCases = new PgPlayUseCases(teamDs, catalogDs, new MemoryMatchSettingsDataSource());
@@ -223,8 +247,12 @@ describe('useForcaViewModel — Hook da Arena do Jogo da Forca (UC05)', () => {
     await harness.mount();
 
     act(() => {
+      harness.getActions().handleStartMatch();
       harness.getActions().handleStartTurn();
     });
+    finishPreGameCountdown();
+
+    const originalWord = harness.getState().currentPuzzle?.word;
 
     await act(async () => {
       await harness.getActions().handleGuessLetter('C');
@@ -235,15 +263,30 @@ describe('useForcaViewModel — Hook da Arena do Jogo da Forca (UC05)', () => {
 
     expect(harness.getState().remainingAttempts).toBe(5);
     expect(harness.getState().guessedLetters).toHaveLength(2);
+    expect(harness.getState().canSwapWord).toBe(true);
 
     act(() => {
-      harness.getActions().handleResetWord();
+      harness.getActions().handleRequestSwapWord();
+    });
+    expect(harness.getState().confirmingSwap).toBe(true);
+
+    act(() => {
+      harness.getActions().handleCancelSwapWord();
+    });
+    expect(harness.getState().confirmingSwap).toBe(false);
+
+    act(() => {
+      harness.getActions().handleRequestSwapWord();
+      harness.getActions().handleConfirmSwapWord();
     });
 
-    const resetState = harness.getState();
-    expect(resetState.remainingAttempts).toBe(6);
-    expect(resetState.guessedLetters).toHaveLength(0);
-    expect(resetState.maskedWord.every((l) => !l.revealed)).toBe(true);
+    const swappedState = harness.getState();
+    expect(swappedState.confirmingSwap).toBe(false);
+    expect(swappedState.currentPuzzle?.word).not.toBe(originalWord);
+    expect(swappedState.remainingAttempts).toBe(6);
+    expect(swappedState.guessedLetters).toHaveLength(0);
+    expect(swappedState.remainingSwapsForCurrentTeam).toBe(0);
+    expect(swappedState.canSwapWord).toBe(false);
 
     harness.unmount();
   });
@@ -333,8 +376,8 @@ describe('useForcaViewModel — Hook da Arena do Jogo da Forca (UC05)', () => {
       resetScoreboard: async () => [],
       getMatchSettings: async () => ({
         mimica: { durationSeconds: 60, totalRounds: 3 },
-        quiz: { durationSeconds: 20, questionCount: 5 },
-        forca: { maxAttempts: 5, totalRounds: 3 },
+        quiz: { durationSeconds: 20, questionCount: 5, difficulty: 'misto' },
+        forca: { maxAttempts: 5, totalRounds: 3, difficulty: 'misto' },
         desenho: { durationSeconds: 90, totalRounds: 3 },
       }),
       updateMimicaSettings: async () => {
@@ -408,5 +451,52 @@ describe('useForcaViewModel — Hook da Arena do Jogo da Forca (UC05)', () => {
     expect(harnessZero.getState().currentPuzzle?.word).not.toBe('COMUNHÃO');
 
     harnessZero.unmount();
+  });
+
+  it('deve filtrar o baralho pelo nível escolhido e salvar o parâmetro (RF29, Spec 042)', async () => {
+    const useCases = new PgPlayUseCases(
+      new MemoryTeamDataSource(),
+      new MemoryGameCatalogDataSource(),
+      new MemoryMatchSettingsDataSource()
+    );
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+    expect(harness.getState().difficulty).toBe('misto');
+
+    await act(async () => {
+      await harness.getActions().handleSelectDifficulty('dificil');
+    });
+
+    const state = harness.getState();
+    expect(state.difficulty).toBe('dificil');
+    expect(state.currentPuzzle?.difficulty).toBe('dificil');
+    expect(state.categoryWarning).toBeNull();
+    expect((await useCases.getMatchSettings()).forca.difficulty).toBe('dificil');
+    harness.unmount();
+  });
+
+  it('deve manter o nível e avisar quando a combinação fica sem palavras (RF29, Spec 042)', async () => {
+    const catalogDs = new MemoryGameCatalogDataSource(undefined, [
+      { id: 'f1', word: 'GATO', hint: 'Mia', category: 'Bíblico', difficulty: 'facil' },
+    ]);
+    const useCases = new PgPlayUseCases(
+      new MemoryTeamDataSource(),
+      catalogDs,
+      new MemoryMatchSettingsDataSource()
+    );
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+
+    await act(async () => {
+      await harness.getActions().handleSelectDifficulty('dificil');
+    });
+
+    const state = harness.getState();
+    expect(state.difficulty).toBe('misto');
+    expect(state.categoryWarning).toBe(
+      'Nenhuma palavra neste nível de dificuldade para os pacotes escolhidos.'
+    );
+    expect(state.currentPuzzle?.word).toBe('GATO');
+    harness.unmount();
   });
 });

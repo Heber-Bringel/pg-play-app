@@ -42,7 +42,8 @@ export type DesenhoCategory =
   | 'Animais'
   | 'Objetos'
   | 'Comidas'
-  | 'Lugares e Natureza';
+  | 'Lugares e Natureza'
+  | 'Transportes';
 
 export type DesenhoCard = {
   id: string;

@@ -4,6 +4,14 @@ import { MemoryTeamDataSource } from '@/infra/datasources/memoryTeamDataSource';
 import { MemoryVerseDataSource } from '@/infra/datasources/memoryVerseDataSource';
 import { VersiculoUseCases } from '@/usecase/versiculoUseCases';
 import { useVersiculoViewModel } from '@/viewmodel/useVersiculoViewModel';
+import { PRE_GAME_GO_MS, PRE_GAME_STEP_MS } from '@/model/entities/preGameCountdown';
+
+// Contagem "3, 2, 1, VAI!" (issue #99): a rodada só começa depois dela.
+function finishPreGameCountdown() {
+  act(() => {
+    jest.advanceTimersByTime(PRE_GAME_STEP_MS * 3 + PRE_GAME_GO_MS);
+  });
+}
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
@@ -96,6 +104,7 @@ describe('useVersiculoViewModel', () => {
     act(() => {
       hook.actions.startTurn();
     });
+    finishPreGameCountdown();
 
     expect(hook.state.phase).toBe('playing');
     expect(hook.state.secondsRemaining).toBe(30);
@@ -131,6 +140,7 @@ describe('useVersiculoViewModel', () => {
     act(() => {
       hook.actions.startTurn();
     });
+    finishPreGameCountdown();
     act(() => {
       hook.actions.submitAnswers();
     });

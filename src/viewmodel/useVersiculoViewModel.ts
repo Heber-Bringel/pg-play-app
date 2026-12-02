@@ -4,6 +4,7 @@ import {
   versiculoUseCases as defaultVersiculoUseCases,
   gameFeedbackUseCases,
 } from '@/di/container';
+import type { PreGameCountdownStep } from '@/model/entities/preGameCountdown';
 import type { Team } from '@/model/entities/team';
 import type {
   VerseBlankResult,
@@ -36,6 +37,7 @@ export type VersiculoPhase =
 
 export type VersiculoState = {
   reduceMotion: boolean;
+  preGameStep: PreGameCountdownStep | null;
   loading: boolean;
   error: string | null;
   phase: VersiculoPhase;
@@ -248,8 +250,18 @@ export function useVersiculoViewModel(
     }
   }, [durationSeconds, passagesPerTeam, selectedPacks, useCase]);
 
-  const startTurn = useCallback(() => {
-    setError(null);
+  // Contagem pré-jogo "3, 2, 1, VAI!" (issue #99): a passagem só abre no fim.
+  const [preGameStep, setPreGameStep] = useState<PreGameCountdownStep | null>(null);
+  const cancelPreGameRef = useRef<(() => void) | null>(null);
+
+  useEffect(
+    () => () => {
+      cancelPreGameRef.current?.();
+    },
+    []
+  );
+
+  const beginTurn = useCallback(() => {
     setAnswersByIndex({});
     setActiveBlankIndex(currentPassage?.blanks[0]?.index ?? 1);
     setUsedHint(false);
@@ -258,6 +270,22 @@ export function useVersiculoViewModel(
     setSecondsRemaining(durationSeconds);
     setPhase('playing');
   }, [currentPassage, durationSeconds]);
+
+  const startTurn = useCallback(() => {
+    if (preGameStep !== null) {
+      return;
+    }
+    setError(null);
+    cancelPreGameRef.current = gameFeedback.startPreGameCountdown({
+      reduceMotion,
+      onStep: setPreGameStep,
+      onDone: () => {
+        cancelPreGameRef.current = null;
+        setPreGameStep(null);
+        beginTurn();
+      },
+    });
+  }, [preGameStep, gameFeedback, reduceMotion, beginTurn]);
 
   const selectBlank = useCallback((blankIndex: number) => {
     setActiveBlankIndex(blankIndex);
@@ -395,6 +423,7 @@ export function useVersiculoViewModel(
   return [
     {
       reduceMotion,
+      preGameStep,
       loading,
       error,
       phase,
