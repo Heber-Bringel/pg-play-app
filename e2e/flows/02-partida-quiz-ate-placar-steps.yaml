@@ -1,0 +1,52 @@
+appId: br.edu.ifpi.pgplay
+---
+- runFlow: 00-entrar-no-hub.yaml
+- tapOn: "Quiz Relâmpago"
+- extendedWaitUntil:
+    visible: "Estou Pronto!"
+    timeout: 10000
+- assertVisible: "Passe o celular para:"
+- assertVisible: "Parâmetros da Partida"
+- swipe:
+    start: "50%, 70%"
+    end: "50%, 15%"
+    duration: 400
+- tapOn:
+    text: "5"
+    below: "Quantidade de perguntas"
+    above: "Estou Pronto!"
+- assertVisible: ".*4 perguntas.*"
+- evalScript: ${output.quizStep = 0}
+- repeat:
+    while:
+      notVisible: "Quiz Relâmpago Concluído!"
+      true: ${output.quizStep < 6}
+    commands:
+      - evalScript: ${output.quizStep = output.quizStep + 1}
+      - extendedWaitUntil:
+          visible: "Estou Pronto!"
+          timeout: 10000
+      - tapOn: "Estou Pronto!"
+      - extendedWaitUntil:
+          visible: "Pergunta .*/4"
+          timeout: 15000
+      - tapOn:
+          id: "(quiz-option-A|Alternativa A:.*)"
+      - extendedWaitUntil:
+          visible: "(Resposta Correta!.*|Não foi dessa vez.*|Tempo Esgotado!.*)"
+          timeout: 10000
+      - runFlow:
+          when:
+            visible: "Próxima Pergunta"
+          commands:
+            - tapOn: "Próxima Pergunta"
+      - runFlow:
+          when:
+            visible: "Ver Resultado"
+          commands:
+            - tapOn: "Ver Resultado"
+- assertVisible: "Quiz Relâmpago Concluído!"
+- tapOn: "Ir para o Placar Final"
+- extendedWaitUntil:
+    visible: "Ranking do Encontro"
+    timeout: 10000

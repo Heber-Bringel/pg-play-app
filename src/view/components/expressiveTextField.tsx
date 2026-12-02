@@ -13,6 +13,7 @@ export type ExpressiveTextFieldProps = {
   maxLength?: number;
   disabled?: boolean;
   themeMode?: ThemeMode;
+  testID?: string;
   onChangeText: (text: string) => void;
   onSubmitEditing?: () => void;
 };
@@ -27,6 +28,7 @@ export const ExpressiveTextField = ({
   maxLength = 20,
   disabled = false,
   themeMode,
+  testID,
   onChangeText,
   onSubmitEditing,
 }: ExpressiveTextFieldProps) => {
@@ -73,6 +75,7 @@ export const ExpressiveTextField = ({
           }
         />
         <TextInput
+          testID={testID}
           value={value}
           onChangeText={onChangeText}
           onSubmitEditing={onSubmitEditing}

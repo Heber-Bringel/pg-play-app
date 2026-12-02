@@ -1,0 +1,6 @@
+url: http://localhost:8081/welcome
+---
+- openLink: http://localhost:8081/welcome
+- clearState
+- openLink: http://localhost:8081/welcome
+- runFlow: ../flows/01-hub-e-cadastro-equipes-steps.yaml
