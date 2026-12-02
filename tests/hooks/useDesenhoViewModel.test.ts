@@ -58,7 +58,8 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
     const roomService = new MemoryMultiplayerRoomService();
     const useCases = new DesenhoUseCases(
       roomService,
-      new MemoryGameCatalogDataSource()
+      new MemoryGameCatalogDataSource(),
+      () => 0
     );
     const harness = createHookHarness(useCases);
     await harness.mount();
@@ -115,7 +116,8 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
     const roomService = new MemoryMultiplayerRoomService();
     const useCases = new DesenhoUseCases(
       roomService,
-      new MemoryGameCatalogDataSource()
+      new MemoryGameCatalogDataSource(),
+      () => 0
     );
     const harness = createHookHarness(useCases);
     await harness.mount();
@@ -180,7 +182,8 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
     const roomService = new MemoryMultiplayerRoomService();
     const useCases = new DesenhoUseCases(
       roomService,
-      new MemoryGameCatalogDataSource()
+      new MemoryGameCatalogDataSource(),
+      () => 0
     );
     const harness = createHookHarness(useCases);
     await harness.mount();
@@ -337,7 +340,8 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
     const roomService = new MemoryMultiplayerRoomService();
     const useCases = new DesenhoUseCases(
       roomService,
-      new MemoryGameCatalogDataSource()
+      new MemoryGameCatalogDataSource(),
+      () => 0
     );
     const harness = createHookHarness(useCases);
     await harness.mount();
@@ -379,7 +383,8 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
     const roomService = new MemoryMultiplayerRoomService();
     const useCases = new DesenhoUseCases(
       roomService,
-      new MemoryGameCatalogDataSource()
+      new MemoryGameCatalogDataSource(),
+      () => 0
     );
     const harness = createHookHarness(useCases);
     await harness.mount();
@@ -451,7 +456,8 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
     const roomService = new MemoryMultiplayerRoomService();
     const useCases = new DesenhoUseCases(
       roomService,
-      new MemoryGameCatalogDataSource()
+      new MemoryGameCatalogDataSource(),
+      () => 0
     );
 
     const created = await useCases.createRoom('Roger');
