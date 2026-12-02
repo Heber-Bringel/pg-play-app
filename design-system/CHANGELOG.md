@@ -4,6 +4,15 @@ Versões no formato `MAIOR.MENOR.CORREÇÃO` (Semantic Versioning). Mudanças qu
 
 ---
 
+## 1.4.0 · 02/12/2026
+
+- Evolução do `DrawingCanvas` para quadro estilo **Gartic** (`UC12`, Issue `#123` / `specs/044-uc12-desenho-quadro-gartic-pacotes/`):
+  - **Paleta de 10 cores (`02-tokens.md`):** adição dos primitivos `orange-600`, `blue-700`, `pink-600`, `brown-800`, dos tokens semânticos `color.canvas-{white,orange,yellow,blue,pink,brown}`, de `canvas.pen.*` correspondentes e de `canvas.pen.onPenLight` (`#1D1B20`) para contraste do ícone `check` em cores claras (`white` e `yellow`).
+  - **4 espessuras proporcionais:** ampliação de `canvas.stroke` para `thin` (`4 dp`), `medium` (`8 dp`), `thick` (`12 dp`) e `xthick` (`16 dp`) com indicador circular proporcional.
+  - **Borracha, Refazer e Suavização (`04-componentes/tela-de-desenho.md`):** adição da ferramenta `eraser` (traço na cor `canvas.paperBg`), suporte a `Refazer` (`onRedo` / `canRedo`) e suavização por curvas de Bézier quadráticas no `<Path>`.
+
+---
+
 ## 1.3.0 · 25/11/2026
 
 - Evolução do componente `DrawingCanvas` e dos tokens `canvas.*` para a refatoração multiplayer do **Desenho Relâmpago** (`UC12`, Issue `#83`):

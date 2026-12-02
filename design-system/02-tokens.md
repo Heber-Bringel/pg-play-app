@@ -1,6 +1,6 @@
 # Tokens
 
-Os tokens do **PG Play Expressive (v1.3.0)** organizam todas as decisões visuais em três níveis: **Primitivo** (o valor bruto), **Semântico** (o propósito no tema claro e escuro) e **Componente** (onde o token é aplicado). Os componentes de código em React Native nunca referenciam valores literais ou tokens primitivos diretamente — apenas tokens semânticos e de componente, consumidos via `useTheme()` de `@/view/theme`.
+Os tokens do **PG Play Expressive (v1.4.0)** organizam todas as decisões visuais em três níveis: **Primitivo** (o valor bruto), **Semântico** (o propósito no tema claro e escuro) e **Componente** (onde o token é aplicado). Os componentes de código em React Native nunca referenciam valores literais ou tokens primitivos diretamente — apenas tokens semânticos e de componente, consumidos via `useTheme()` de `@/view/theme`.
 
 ---
 
@@ -35,6 +35,10 @@ Os tokens do **PG Play Expressive (v1.3.0)** organizam todas as decisões visuai
 | `red-300` | `#FCA5A5` | Herdado (M3 Error Tonal Palette - Erro no Escuro) |
 | `red-700` | `#B91C1C` | Herdado (M3 Error Tonal Palette - Erro no Claro) |
 | `red-950` | `#450A0A` | Herdado (M3 Error Tonal Palette - Contraste Escuro) |
+| `orange-600` | `#EA580C` | Novo (v1.4.0 — Caneta Laranja na Tela de Desenho `DrawingCanvas`) |
+| `blue-700` | `#1D4ED8` | Novo (v1.4.0 — Caneta Azul na Tela de Desenho `DrawingCanvas`) |
+| `pink-600` | `#DB2777` | Novo (v1.4.0 — Caneta Rosa na Tela de Desenho `DrawingCanvas`) |
+| `brown-800` | `#92400E` | Novo (v1.4.0 — Caneta Marrom na Tela de Desenho `DrawingCanvas`) |
 | `neutral-0` | `#FFFFFF` | Herdado (M3 Neutral Palette 100) |
 | `neutral-50` | `#FDF8FF` | Herdado (M3 Surface Bright / Neutral Tinted 98) |
 | `neutral-100` | `#F3EDF7` | Herdado (M3 Surface Container Low 96) |
@@ -104,9 +108,15 @@ Os tokens do **PG Play Expressive (v1.3.0)** organizam todas as decisões visuai
 | `color.disabled-text` | `neutral-600` (`#49454F`) | `neutral-400` (`#938F99`) | Texto e ícone de elementos desabilitados (≥ 4,53:1 no escuro) | Adaptado (v1.1.0 — corrige legibilidade no escuro) |
 | `color.canvas-paper` | `neutral-50` (`#FDF8FF`) | `neutral-50` (`#FDF8FF`) | Superfície de papel clara fixa na Tela de Desenho (`UC12`) | Novo (v1.2.0 — mantém contraste constante nos dois temas) |
 | `color.canvas-ink` | `neutral-900` (`#1D1B20`) | `neutral-900` (`#1D1B20`) | Caneta Grafite sobre `color.canvas-paper` (16,42:1) | Novo (v1.2.0 — traço principal `DrawingCanvas`) |
+| `color.canvas-white` | `neutral-0` (`#FFFFFF`) | `neutral-0` (`#FFFFFF`) | Caneta Branca / destaque claro sobre `color.canvas-paper` (borda `color.outline`) | Novo (v1.4.0 — paleta estilo Gartic `DrawingCanvas`) |
 | `color.canvas-purple` | `purple-600` (`#5B21B6`) | `purple-600` (`#5B21B6`) | Caneta Roxo sobre `color.canvas-paper` (8,84:1) | Novo (v1.2.0 — traço expressivo `DrawingCanvas`) |
-| `color.canvas-coral` | `coral-700` (`#C2410C`) | `coral-700` (`#C2410C`) | Caneta Coral sobre `color.canvas-paper` (4,90:1) | Novo (v1.2.0 — traço expressivo `DrawingCanvas`) |
+| `color.canvas-coral` | `coral-700` (`#C2410C`) | `coral-700` (`#C2410C`) | Caneta Coral/Vermelho sobre `color.canvas-paper` (4,90:1) | Novo (v1.2.0 — traço expressivo `DrawingCanvas`) |
+| `color.canvas-orange` | `orange-600` (`#EA580C`) | `orange-600` (`#EA580C`) | Caneta Laranja sobre `color.canvas-paper` | Novo (v1.4.0 — paleta estilo Gartic `DrawingCanvas`) |
+| `color.canvas-yellow` | `gold-400` (`#FACC15`) | `gold-400` (`#FACC15`) | Caneta Amarela sobre `color.canvas-paper` (borda `color.outline` no seletor) | Novo (v1.4.0 — paleta estilo Gartic `DrawingCanvas`) |
 | `color.canvas-green` | `green-700` (`#15803D`) | `green-700` (`#15803D`) | Caneta Verde sobre `color.canvas-paper` (4,88:1) | Novo (v1.2.0 — traço expressivo `DrawingCanvas`) |
+| `color.canvas-blue` | `blue-700` (`#1D4ED8`) | `blue-700` (`#1D4ED8`) | Caneta Azul sobre `color.canvas-paper` | Novo (v1.4.0 — paleta estilo Gartic `DrawingCanvas`) |
+| `color.canvas-pink` | `pink-600` (`#DB2777`) | `pink-600` (`#DB2777`) | Caneta Rosa sobre `color.canvas-paper` | Novo (v1.4.0 — paleta estilo Gartic `DrawingCanvas`) |
+| `color.canvas-brown` | `brown-800` (`#92400E`) | `brown-800` (`#92400E`) | Caneta Marrom sobre `color.canvas-paper` | Novo (v1.4.0 — paleta estilo Gartic `DrawingCanvas`) |
 
 ### Tipografia
 
@@ -237,12 +247,21 @@ Todas as escalas utilizam a família **Plus Jakarta Sans** mapeada por peso expl
 | `canvas.minHeight` | `space.3xl * 5` (`320 dp`) | Atualizado (v1.3.0 — altura mínima da folha no modo padrão / visualização de adivinhadores) |
 | `canvas.expandedMinHeight` | `space.3xl * 6` (`384 dp`) | Novo (v1.3.0 — altura expandida da folha quando o tema temporário de 5s desaparece e o canvas ocupa a área do tema) |
 | `canvas.pen.ink` | `color.canvas-ink` | Novo (v1.2.0 — caneta Grafite 16,42:1 sobre `canvas.paperBg`) |
+| `canvas.pen.white` | `color.canvas-white` | Novo (v1.4.0 — caneta Branca com borda `canvas.tool.border.default` no seletor) |
 | `canvas.pen.purple` | `color.canvas-purple` | Novo (v1.2.0 — caneta Roxo 8,84:1 sobre `canvas.paperBg`) |
-| `canvas.pen.coral` | `color.canvas-coral` | Novo (v1.2.0 — caneta Coral 4,90:1 sobre `canvas.paperBg`) |
+| `canvas.pen.coral` | `color.canvas-coral` | Novo (v1.2.0 — caneta Coral/Vermelho 4,90:1 sobre `canvas.paperBg`) |
+| `canvas.pen.orange` | `color.canvas-orange` | Novo (v1.4.0 — caneta Laranja na Tela de Desenho) |
+| `canvas.pen.yellow` | `color.canvas-yellow` | Novo (v1.4.0 — caneta Amarela com borda no seletor) |
 | `canvas.pen.green` | `color.canvas-green` | Novo (v1.2.0 — caneta Verde 4,88:1 sobre `canvas.paperBg`) |
-| `canvas.pen.onPen` | `color.canvas-paper` | Novo (v1.2.0 — ícone `check` sobre as 4 canetas, ≥ 4,88:1 no claro e no escuro) |
+| `canvas.pen.blue` | `color.canvas-blue` | Novo (v1.4.0 — caneta Azul na Tela de Desenho) |
+| `canvas.pen.pink` | `color.canvas-pink` | Novo (v1.4.0 — caneta Rosa na Tela de Desenho) |
+| `canvas.pen.brown` | `color.canvas-brown` | Novo (v1.4.0 — caneta Marrom na Tela de Desenho) |
+| `canvas.pen.onPen` | `color.canvas-paper` | Novo (v1.2.0 — ícone `check` sobre as cores escuras/saturadas) |
+| `canvas.pen.onPenLight` | `color.canvas-ink` | Novo (v1.4.0 — ícone `check` sobre `white` e `yellow`, garantindo contraste >= 11:1) |
 | `canvas.stroke.thin` | `space.xs` (`4 dp`) | Novo (v1.2.0 — traço fino na Tela de Desenho) |
-| `canvas.stroke.thick` | `space.sm` (`8 dp`) | Novo (v1.2.0 — traço grosso na Tela de Desenho) |
+| `canvas.stroke.medium` | `space.sm` (`8 dp`) | Novo (v1.4.0 — traço médio na Tela de Desenho) |
+| `canvas.stroke.thick` | `space.xs * 3` (`12 dp`) | Atualizado (v1.4.0 — traço grosso na Tela de Desenho) |
+| `canvas.stroke.xthick` | `space.md` (`16 dp`) | Novo (v1.4.0 — traço extra-grosso na Tela de Desenho) |
 | `canvas.tool.size` | `space.2xl` (`48 dp`) | Novo (v1.2.0 — alvo mínimo dos seletores de cor/espessura) |
 | `canvas.tool.radius` | `radius.full` | Novo (v1.2.0 — forma circular em repouso) |
 | `canvas.tool.radiusSelected` | `radius.md` (`16 dp`) | Novo (v1.2.0 — *shape morphing* na seleção ativa) |
@@ -297,6 +316,10 @@ Na `v1.1.0`, o aplicativo acompanha automaticamente o tema do sistema operaciona
       "red-300": { "$value": "#FCA5A5", "$type": "color" },
       "red-700": { "$value": "#B91C1C", "$type": "color" },
       "red-950": { "$value": "#450A0A", "$type": "color" },
+      "orange-600": { "$value": "#EA580C", "$type": "color" },
+      "blue-700": { "$value": "#1D4ED8", "$type": "color" },
+      "pink-600": { "$value": "#DB2777", "$type": "color" },
+      "brown-800": { "$value": "#92400E", "$type": "color" },
       "neutral-0": { "$value": "#FFFFFF", "$type": "color" },
       "neutral-50": { "$value": "#FDF8FF", "$type": "color" },
       "neutral-100": { "$value": "#F3EDF7", "$type": "color" },
@@ -347,6 +370,11 @@ Na `v1.1.0`, o aplicativo acompanha automaticamente o tema do sistema operaciona
         "$value": "{primitive.color.neutral-900}",
         "$extensions": { "mode": { "dark": "{primitive.color.neutral-900}" } }
       },
+      "canvas-white": {
+        "$type": "color",
+        "$value": "{primitive.color.neutral-0}",
+        "$extensions": { "mode": { "dark": "{primitive.color.neutral-0}" } }
+      },
       "canvas-purple": {
         "$type": "color",
         "$value": "{primitive.color.purple-600}",
@@ -357,10 +385,35 @@ Na `v1.1.0`, o aplicativo acompanha automaticamente o tema do sistema operaciona
         "$value": "{primitive.color.coral-700}",
         "$extensions": { "mode": { "dark": "{primitive.color.coral-700}" } }
       },
+      "canvas-orange": {
+        "$type": "color",
+        "$value": "{primitive.color.orange-600}",
+        "$extensions": { "mode": { "dark": "{primitive.color.orange-600}" } }
+      },
+      "canvas-yellow": {
+        "$type": "color",
+        "$value": "{primitive.color.gold-400}",
+        "$extensions": { "mode": { "dark": "{primitive.color.gold-400}" } }
+      },
       "canvas-green": {
         "$type": "color",
         "$value": "{primitive.color.green-700}",
         "$extensions": { "mode": { "dark": "{primitive.color.green-700}" } }
+      },
+      "canvas-blue": {
+        "$type": "color",
+        "$value": "{primitive.color.blue-700}",
+        "$extensions": { "mode": { "dark": "{primitive.color.blue-700}" } }
+      },
+      "canvas-pink": {
+        "$type": "color",
+        "$value": "{primitive.color.pink-600}",
+        "$extensions": { "mode": { "dark": "{primitive.color.pink-600}" } }
+      },
+      "canvas-brown": {
+        "$type": "color",
+        "$value": "{primitive.color.brown-800}",
+        "$extensions": { "mode": { "dark": "{primitive.color.brown-800}" } }
       }
     }
   }

@@ -1,6 +1,6 @@
 # Tela de Desenho (`DrawingCanvas`)
 
-Origem no sistema base: Adaptado dos subsistemas de *Shape Morphing*, barras de ferramentas contextuais e controles de toque amplos do Material 3 Expressive (2025), alinhado à **Issue `#83`** (`UC12` — **Desenho Relâmpago Multiplayer**) e aos tokens em [`02-tokens.md`](../02-tokens.md). Situação: **Atualizado** (`v1.3.0`).
+Origem no sistema base: Adaptado dos subsistemas de *Shape Morphing*, barras de ferramentas contextuais e controles de toque amplos do Material 3 Expressive (2025), alinhado às **Issues `#83` e `#123`** (`UC12` — **Desenho Relâmpago Multiplayer**) e aos tokens em [`02-tokens.md`](../02-tokens.md). Situação: **Atualizado** (`v1.4.0`).
 
 ---
 
@@ -34,11 +34,12 @@ O componente `DrawingCanvas` (`src/view/components/drawingCanvas.tsx`) é purame
    - Ao expirar o temporizador (`5s` / `3s`), o overlay desaparece automaticamente e o canvas ocupa 100% da área disponível sem saltos de navegação nem perda dos traços já desenhados.
 
 3. **Barra de Ferramentas Expressiva (exibida apenas quando `readOnly={false}`):**
-   - **Seletor de Ferramenta / Forma (`freehand`, `line`, `rectangle`, `circle`, `triangle`):** 5 botões com ícones `draw`, `vector-line`, `rectangle-outline`, `circle-outline` e `triangle-outline`, alvo `canvas.tool.size` (`48 dp × 48 dp`), *shape morphing* (`radius.full` → `radius.md`) e `accessibilityState={{ selected }}`.
-   - **Alternador de Preenchimento (`stroke` | `fill`):** 2 botões (*Contorno* `shape-outline` e *Preenchido* `shape`, `48 dp × 48 dp`), ativo para `rectangle`, `circle` e `triangle` (e automaticamente desabilitado com rótulo explicativo quando a ferramenta ativa é `freehand` ou `line`).
-   - **Seletor de 4 Cores de Caneta (`ink`, `purple`, `coral`, `green`):** amostras `48 dp × 48 dp` com ícone `check` em `canvas.pen.onPen` e espaçamento `space.sm` (`8 dp`).
-   - **Seletor de 2 Espessuras (`thin` = `4 dp`, `thick` = `8 dp`):** controles `48 dp × 48 dp` com indicador proporcional.
-   - **Ações Rápidas (`Desfazer` e `Limpar`):** `ExpressiveButton` (`tonal` / `outlined`) com ícones `undo-variant` e `trash-can-outline`, desabilitados automaticamente quando `elements.length === 0` ou `disabled === true`.
+   - **Seletor de Ferramenta / Forma (`freehand`, `eraser`, `line`, `rectangle`, `circle`, `triangle`):** 6 botões com ícones `draw`, `eraser`, `vector-line`, `rectangle-outline`, `circle-outline` e `triangle-outline`, alvo `canvas.tool.size` (`48 dp × 48 dp`), *shape morphing* (`radius.full` → `radius.md`) e `accessibilityState={{ selected }}`. A borracha renderiza traços suavizados na cor da lousa (`canvas.paperBg`).
+   - **Alternador de Preenchimento (`stroke` | `fill`):** 2 botões (*Contorno* `shape-outline` e *Preenchido* `shape`, `48 dp × 48 dp`), ativo para `rectangle`, `circle` e `triangle` (e automaticamente desabilitado quando a ferramenta ativa é `freehand`, `eraser` ou `line`).
+   - **Seletor de 10 Cores de Caneta (`ink`, `white`, `coral`, `orange`, `yellow`, `green`, `blue`, `purple`, `pink`, `brown`):** amostras `48 dp × 48 dp` com borda visível (`canvas.tool.border.default`), ícone `check` em `canvas.pen.onPen` (ou `canvas.pen.onPenLight` sobre `white` e `yellow`) e espaçamento `space.sm` (`8 dp`).
+   - **Seletor de 4 Espessuras (`thin` = `4 dp`, `medium` = `8 dp`, `thick` = `12 dp`, `xthick` = `16 dp`):** controles `48 dp × 48 dp` com indicador circular proporcional de diâmetro crescente estilo *Gartic*.
+   - **Ações Rápidas (`Desfazer`, `Refazer` e `Limpar`):** `ExpressiveButton` (`tonal` / `outlined`) com ícones `undo-variant`, `redo-variant` e `trash-can-outline`; `Desfazer`/`Limpar` desabilitam quando `elements.length === 0` e `Refazer` desabilita quando `canRedo === false`.
+   - **Suavização de traços livres e borracha:** o `<Path>` utiliza curvas de Bézier quadráticas passando pelos pontos médios, e o gesto livre decima pontos redundantes antes de sincronizar.
 
 ---
 
@@ -52,12 +53,21 @@ O componente `DrawingCanvas` (`src/view/components/drawingCanvas.tsx`) é purame
 | `canvas.minHeight` | `space.3xl * 5` | `320 dp` | Altura mínima padrão da folha (ex.: adivinhadores com campo de palpite) |
 | `canvas.expandedMinHeight` | `space.3xl * 6` | `384 dp` | Altura expandida da folha ao ocupar a área do tema após `5s` |
 | `canvas.pen.ink` | `color.canvas-ink` | `#1D1B20` (16,42:1) | Caneta/forma Grafite (padrão inicial) |
+| `canvas.pen.white` | `color.canvas-white` | `#FFFFFF` | Caneta/forma Branca (seletor com borda `outline`) |
 | `canvas.pen.purple` | `color.canvas-purple` | `#5B21B6` (8,84:1) | Caneta/forma Roxo Expressivo |
-| `canvas.pen.coral` | `color.canvas-coral` | `#C2410C` (4,90:1) | Caneta/forma Coral Vibrante |
+| `canvas.pen.coral` | `color.canvas-coral` | `#C2410C` (4,90:1) | Caneta/forma Coral / Vermelho |
+| `canvas.pen.orange` | `color.canvas-orange` | `#EA580C` | Caneta/forma Laranja |
+| `canvas.pen.yellow` | `color.canvas-yellow` | `#FACC15` | Caneta/forma Amarela (seletor com borda `outline`) |
 | `canvas.pen.green` | `color.canvas-green` | `#15803D` (4,88:1) | Caneta/forma Verde Folha |
-| `canvas.pen.onPen` | `color.canvas-paper` | `#FDF8FF` (≥ 4,88:1) | Ícone `check` contrastante sobre qualquer uma das 4 cores (Claro/Escuro) |
+| `canvas.pen.blue` | `color.canvas-blue` | `#1D4ED8` | Caneta/forma Azul |
+| `canvas.pen.pink` | `color.canvas-pink` | `#DB2777` | Caneta/forma Rosa |
+| `canvas.pen.brown` | `color.canvas-brown` | `#92400E` | Caneta/forma Marrom |
+| `canvas.pen.onPen` | `color.canvas-paper` | `#FDF8FF` | Ícone `check` contrastante sobre cores escuras/saturadas |
+| `canvas.pen.onPenLight` | `color.canvas-ink` | `#1D1B20` | Ícone `check` contrastante sobre `white` e `yellow` |
 | `canvas.stroke.thin` | `space.xs` | `4 dp` | Traço/contorno fino para detalhes |
-| `canvas.stroke.thick` | `space.sm` | `8 dp` | Traço/contorno grosso para destaques |
+| `canvas.stroke.medium` | `space.sm` | `8 dp` | Traço/contorno médio |
+| `canvas.stroke.thick` | `space.xs * 3` | `12 dp` | Traço/contorno grosso |
+| `canvas.stroke.xthick` | `space.md` | `16 dp` | Traço/contorno extra-grosso para preenchimento rápido |
 | `canvas.tool.size` | `space.2xl` | `48 dp` | Largura e altura mínimas dos seletores (ferramenta, forma, preenchimento, cor e espessura) |
 | `canvas.tool.radius` | `radius.full` | `9999 dp` | Forma circular em repouso |
 | `canvas.tool.radiusSelected` | `radius.md` | `16 dp` | *Shape Morphing* quando a ferramenta/forma/cor/espessura está ativa |
@@ -83,7 +93,7 @@ O componente `DrawingCanvas` (`src/view/components/drawingCanvas.tsx`) é purame
 
 ## 6. Acessibilidade (`WCAG 2.1 AA` / `RNF05`–`RNF09`)
 
-- **Alvos de toque (`RNF07`):** Todos os seletores (pincel, 4 formas, contorno/preenchido, 4 cores, 2 espessuras, *Desfazer* e *Limpar*) possuem no mínimo `48 dp × 48 dp` (`canvas.tool.size`) e espaçamento mínimo de `8 dp` (`space.sm`).
-- **Independência de cor (`RNF06` / WCAG 1.4.1):** Seleções combinam **mudança de forma** (`9999 dp` → `16 dp`), **borda ativa** (`canvas.tool.border.selected`), **ícone** (`check` nas cores; ícones distintos por forma e preenchimento) e **rótulo textual** (`"Pincel livre"`, `"Forma Linha"`, `"Forma Retângulo"`, `"Forma Círculo"`, `"Forma Triângulo"`, `"Estilo Contorno"`, `"Estilo Preenchido"`, `"Cor Grafite"`, etc.).
-- **Contraste não textual (`RNF05` / WCAG 1.4.11):** Todas as 4 cores atingem contraste `>= 4,88:1` sobre `canvas.paperBg` (`#FDF8FF`), tanto em contorno quanto preenchidas.
+- **Alvos de toque (`RNF07`):** Todos os seletores (pincel, borracha, 4 formas, contorno/preenchido, 10 cores, 4 espessuras, *Desfazer*, *Refazer* e *Limpar*) possuem no mínimo `48 dp × 48 dp` (`canvas.tool.size`) e espaçamento mínimo de `8 dp` (`space.sm`).
+- **Independência de cor (`RNF06` / WCAG 1.4.1):** Seleções combinam **mudança de forma** (`9999 dp` → `16 dp`), **borda ativa** (`canvas.tool.border.selected`), **ícone** (`check` em `onPen` ou `onPenLight` nas cores; ícones distintos por ferramenta, forma e preenchimento; bolinhas de tamanho crescente nas espessuras) e **rótulo textual** (`"Pincel livre"`, `"Borracha"`, `"Forma Linha"`, `"Forma Retângulo"`, `"Forma Círculo"`, `"Forma Triângulo"`, `"Estilo Contorno"`, `"Estilo Preenchido"`, `"Cor Grafite"`, etc.).
+- **Contraste não textual (`RNF05` / WCAG 1.4.11):** Cores claras no seletor (`white`, `yellow`) usam borda obrigatória (`canvas.tool.border.default`) e ícone de confirmação `canvas.pen.onPenLight` (`#1D1B20`). Todas as demais cores usam `canvas.pen.onPen` (`#FDF8FF`).
 - **Redução de movimento (`RNF09`):** Quando `reduceMotion === true`, transições de forma e desaparecimento do overlay de tema ocorrem sem animação elástica.
