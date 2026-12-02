@@ -152,12 +152,21 @@ describe('Sistema de Design PG Play Expressive v1.1.0 - Tokens (02-tokens.md)', 
     expect(canvas.expandedMinHeight).toBe(384);
     expect(canvas.radius).toBe(20);
     expect(canvas.pen.ink).toBe('#1D1B20');
+    expect(canvas.pen.white).toBe('#FFFFFF');
     expect(canvas.pen.purple).toBe('#5B21B6');
     expect(canvas.pen.coral).toBe('#C2410C');
+    expect(canvas.pen.orange).toBe('#EA580C');
+    expect(canvas.pen.yellow).toBe('#FACC15');
     expect(canvas.pen.green).toBe('#15803D');
+    expect(canvas.pen.blue).toBe('#1D4ED8');
+    expect(canvas.pen.pink).toBe('#DB2777');
+    expect(canvas.pen.brown).toBe('#92400E');
     expect(canvas.pen.onPen).toBe('#FDF8FF');
+    expect(canvas.pen.onPenLight).toBe('#1D1B20');
     expect(canvas.stroke.thin).toBe(4);
-    expect(canvas.stroke.thick).toBe(8);
+    expect(canvas.stroke.medium).toBe(8);
+    expect(canvas.stroke.thick).toBe(12);
+    expect(canvas.stroke.xthick).toBe(16);
     expect(canvas.tool.size).toBe(48);
     expect(canvas.tool.radius).toBe(9999);
     expect(canvas.tool.radiusSelected).toBe(16);
@@ -219,9 +228,27 @@ describe('Sistema de Design PG Play Expressive v1.1.0 - Tokens (02-tokens.md)', 
         canvasPalette.pen.purple,
         canvasPalette.pen.coral,
         canvasPalette.pen.green,
+        canvasPalette.pen.blue,
+        canvasPalette.pen.brown,
       ]) {
         expect(contrastRatio(penColor, canvasPalette.paperBg)).toBeGreaterThanOrEqual(4.5);
         expect(contrastRatio(canvasPalette.pen.onPen, penColor)).toBeGreaterThanOrEqual(4.5);
+      }
+      for (const graphicPenColor of [
+        canvasPalette.pen.orange,
+        canvasPalette.pen.pink,
+      ]) {
+        expect(
+          contrastRatio(graphicPenColor, canvasPalette.paperBg)
+        ).toBeGreaterThanOrEqual(3);
+      }
+      for (const lightPenColor of [
+        canvasPalette.pen.white,
+        canvasPalette.pen.yellow,
+      ]) {
+        expect(
+          contrastRatio(canvasPalette.pen.onPenLight, lightPenColor)
+        ).toBeGreaterThanOrEqual(11);
       }
     }
   });

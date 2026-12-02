@@ -168,8 +168,55 @@ describe('DesenhoUseCases — Sala Multiplayer, Formas Geométricas e Palpites (
     const afterUndo = await useCases.undoElement(room.id, drawerId);
     expect(afterUndo.elements).toHaveLength(4);
 
+    // Borracha (eraser) aceita pontos e rejeita traço vazio
+    const afterEraser = await useCases.addElement(room.id, drawerId, {
+      tool: 'eraser',
+      points: [
+        { x: 10, y: 10 },
+        { x: 25, y: 25 },
+      ],
+      widthId: 'xthick',
+    });
+    expect(afterEraser.elements[4]).toMatchObject({
+      tool: 'eraser',
+      widthId: 'xthick',
+    });
+
+    await expect(
+      useCases.addElement(room.id, drawerId, {
+        tool: 'eraser',
+        points: [],
+        widthId: 'medium',
+      })
+    ).rejects.toThrow(ValidationError);
+
     const afterClear = await useCases.clearCanvas(room.id, drawerId);
     expect(afterClear.elements).toHaveLength(0);
+  });
+
+  it('deve aceitar e sortear cartas dos novos pacotes temáticos (RF44)', async () => {
+    const { useCases } = buildSut();
+    const room = await useCases.createRoom('Roger', ['Transportes']);
+    await useCases.joinRoom(room.code, 'Ana');
+
+    const updated = await useCases.updateConfig(room.id, {
+      categories: ['Profissões', 'Esportes', 'Ações', 'Instrumentos Musicais'],
+    });
+    expect(updated.config.categories).toEqual([
+      'Profissões',
+      'Esportes',
+      'Ações',
+      'Instrumentos Musicais',
+    ]);
+
+    const started = await useCases.startMatch(room.id);
+    expect(started.phase).toBe('drawing');
+    expect([
+      'Profissões',
+      'Esportes',
+      'Ações',
+      'Instrumentos Musicais',
+    ]).toContain(started.currentCardCategory);
   });
 
   it('deve validar palpites normalizados sem vazar resposta, pontuar (+20/+15/+10 e +10/+5) e encerrar turno quando todos acertam (RF43)', async () => {

@@ -279,7 +279,7 @@ function normalizeDesenhoText(text: string): string {
 }
 
 function cloneDrawingElement(element: DrawingElement): DrawingElement {
-  if (element.tool === 'freehand') {
+  if (element.tool === 'freehand' || element.tool === 'eraser') {
     return {
       ...element,
       points: element.points.map((p) => ({ x: p.x, y: p.y })),

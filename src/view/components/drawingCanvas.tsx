@@ -34,6 +34,7 @@ export type DrawingCanvasProps = {
   expanded?: boolean;
   readOnly?: boolean;
   disabled?: boolean;
+  canRedo?: boolean;
   reduceMotion?: boolean;
   themeMode?: ThemeMode;
   themeOverlay?: DrawingThemeOverlay | null;
@@ -43,6 +44,7 @@ export type DrawingCanvasProps = {
   onSelectColor?: (colorId: DrawingPenColorId) => void;
   onSelectWidth?: (widthId: DrawingStrokeWidthId) => void;
   onUndo?: () => void;
+  onRedo?: () => void;
   onClear?: () => void;
   onDrawingStart?: () => void;
   onDrawingEnd?: () => void;
@@ -60,6 +62,7 @@ type StrokeWidthOption = {
 
 type ToolIconName =
   | 'draw'
+  | 'eraser'
   | 'vector-line'
   | 'rectangle-outline'
   | 'circle-outline'
@@ -81,6 +84,7 @@ type FillModeOption = {
 
 const TOOL_OPTIONS: readonly ToolOption[] = [
   { id: 'freehand', label: 'Pincel livre', icon: 'draw' },
+  { id: 'eraser', label: 'Borracha', icon: 'eraser' },
   { id: 'line', label: 'Forma Linha', icon: 'vector-line' },
   { id: 'rectangle', label: 'Forma Retângulo', icon: 'rectangle-outline' },
   { id: 'circle', label: 'Forma Círculo', icon: 'circle-outline' },
@@ -94,32 +98,73 @@ const FILL_MODE_OPTIONS: readonly FillModeOption[] = [
 
 const PEN_COLOR_OPTIONS: readonly PenColorOption[] = [
   { id: 'ink', label: 'Cor Grafite' },
-  { id: 'purple', label: 'Cor Roxo' },
+  { id: 'white', label: 'Cor Branco' },
   { id: 'coral', label: 'Cor Coral' },
+  { id: 'orange', label: 'Cor Laranja' },
+  { id: 'yellow', label: 'Cor Amarelo' },
   { id: 'green', label: 'Cor Verde' },
+  { id: 'blue', label: 'Cor Azul' },
+  { id: 'purple', label: 'Cor Roxo' },
+  { id: 'pink', label: 'Cor Rosa' },
+  { id: 'brown', label: 'Cor Marrom' },
 ];
 
 const STROKE_WIDTH_OPTIONS: readonly StrokeWidthOption[] = [
   { id: 'thin', label: 'Traço Fino' },
+  { id: 'medium', label: 'Traço Médio' },
   { id: 'thick', label: 'Traço Grosso' },
+  { id: 'xthick', label: 'Traço Extra Grosso' },
 ];
 
-const MIN_FREEHAND_POINT_DISTANCE_SQ = 9;
+const LIGHT_PEN_COLORS = new Set<DrawingPenColorId>(['white', 'yellow']);
+
+const isPathTool = (tool: DrawingToolId): boolean =>
+  tool === 'freehand' || tool === 'eraser';
 
 const isFillableTool = (tool: DrawingToolId): boolean =>
   tool === 'rectangle' || tool === 'circle' || tool === 'triangle';
 
-const buildSvgPath = (points: DrawingPoint[]): string => {
+const decimatePoints = (
+  points: DrawingPoint[],
+  minDistance: number
+): DrawingPoint[] => {
+  if (points.length <= 2) {
+    return points.map((p) => ({ x: p.x, y: p.y }));
+  }
+  const minDistSq = minDistance * minDistance;
+  const kept: DrawingPoint[] = [{ x: points[0].x, y: points[0].y }];
+  for (let i = 1; i < points.length; i += 1) {
+    const prev = kept[kept.length - 1];
+    const curr = points[i];
+    const dx = curr.x - prev.x;
+    const dy = curr.y - prev.y;
+    if (dx * dx + dy * dy >= minDistSq) {
+      kept.push({ x: curr.x, y: curr.y });
+    }
+  }
+  return kept;
+};
+
+const buildSmoothSvgPath = (points: DrawingPoint[]): string => {
   if (points.length === 0) return '';
   const first = points[0];
   if (points.length === 1) {
     return `M ${first.x} ${first.y} L ${first.x} ${first.y}`;
   }
-  const rest = points
-    .slice(1)
-    .map((point) => `L ${point.x} ${point.y}`)
-    .join(' ');
-  return `M ${first.x} ${first.y} ${rest}`;
+  if (points.length === 2) {
+    return `M ${first.x} ${first.y} L ${points[1].x} ${points[1].y}`;
+  }
+  let path = `M ${first.x} ${first.y}`;
+  for (let i = 1; i < points.length - 1; i += 1) {
+    const curr = points[i];
+    const next = points[i + 1];
+    const midX = (curr.x + next.x) / 2;
+    const midY = (curr.y + next.y) / 2;
+    path += ` Q ${curr.x} ${curr.y} ${midX} ${midY}`;
+  }
+  const last = points[points.length - 1];
+  path += ` L ${last.x} ${last.y}`;
+  return path;
 };
 
 const buildTrianglePoints = (
@@ -139,12 +184,15 @@ const renderSvgElement = (
   activeTokens: AppTokens
 ): React.ReactNode => {
   const canvasTokens = activeTokens.component.canvas;
-  const strokeColor = canvasTokens.pen[element.colorId];
   const strokeWidth = canvasTokens.stroke[element.widthId];
 
-  if (element.tool === 'freehand') {
-    const path = buildSvgPath(element.points);
+  if (element.tool === 'freehand' || element.tool === 'eraser') {
+    const path = buildSmoothSvgPath(element.points);
     if (!path) return null;
+    const strokeColor =
+      element.tool === 'eraser'
+        ? canvasTokens.paperBg
+        : canvasTokens.pen[element.colorId];
     return (
       <Path
         key={element.id}
@@ -157,6 +205,8 @@ const renderSvgElement = (
       />
     );
   }
+
+  const strokeColor = canvasTokens.pen[element.colorId];
 
   const { start, end, fillMode } = element;
   if (element.tool === 'line') {
@@ -363,7 +413,9 @@ const ColorSwatchButton = ({
           color={
             disabled
               ? activeTokens.semantic.color.disabledText
-              : canvasTokens.pen.onPen
+              : LIGHT_PEN_COLORS.has(option.id)
+                ? canvasTokens.pen.onPenLight
+                : canvasTokens.pen.onPen
           }
         />
       )}
@@ -431,7 +483,7 @@ const WidthToggleButton = ({
     >
       <View
         style={{
-          width: activeTokens.semantic.space.lg,
+          width: strokeThickness,
           height: strokeThickness,
           borderRadius: activeTokens.semantic.radius.full,
           backgroundColor: disabled
@@ -454,6 +506,7 @@ export const DrawingCanvas = ({
   expanded = false,
   readOnly = false,
   disabled = false,
+  canRedo = false,
   themeMode,
   themeOverlay = null,
   onElementComplete,
@@ -462,6 +515,7 @@ export const DrawingCanvas = ({
   onSelectColor,
   onSelectWidth,
   onUndo,
+  onRedo,
   onClear,
   onDrawingStart,
   onDrawingEnd,
@@ -478,6 +532,8 @@ export const DrawingCanvas = ({
   const interactiveBlocked = readOnly || disabled;
   const blockedRef = useRef<boolean>(interactiveBlocked);
   blockedRef.current = interactiveBlocked;
+  const minPointDistanceRef = useRef<number>(activeTokens.semantic.space.xs);
+  minPointDistanceRef.current = activeTokens.semantic.space.xs;
 
   const toolConfigRef = useRef({
     selectedTool,
@@ -538,14 +594,20 @@ export const DrawingCanvas = ({
                   colorId,
                   widthId,
                 }
-              : {
-                  tool: tool as DrawingShapeToolId,
-                  start: startPoint,
-                  end: startPoint,
-                  fillMode: tool === 'line' ? 'stroke' : fillMode,
-                  colorId,
-                  widthId,
-                };
+              : tool === 'eraser'
+                ? {
+                    tool: 'eraser',
+                    points: [startPoint],
+                    widthId,
+                  }
+                : {
+                    tool: tool as DrawingShapeToolId,
+                    start: startPoint,
+                    end: startPoint,
+                    fillMode: tool === 'line' ? 'stroke' : fillMode,
+                    colorId,
+                    widthId,
+                  };
 
           isDrawingRef.current = true;
           activeDraftRef.current = draft;
@@ -558,22 +620,33 @@ export const DrawingCanvas = ({
           if (!current) return;
           const x = Math.round(event.nativeEvent.locationX ?? 0);
           const y = Math.round(event.nativeEvent.locationY ?? 0);
+          const minDistSq = minPointDistanceRef.current * minPointDistanceRef.current;
 
-          if (current.tool === 'freehand') {
-            const lastPoint = current.points[current.points.length - 1];
+          if (isPathTool(current.tool)) {
+            const pathCurrent = current as Extract<
+              DrawingElementDraft,
+              { points: DrawingPoint[] }
+            >;
+            const lastPoint =
+              pathCurrent.points[pathCurrent.points.length - 1];
             if (lastPoint) {
               const dx = x - lastPoint.x;
               const dy = y - lastPoint.y;
-              if (dx * dx + dy * dy < MIN_FREEHAND_POINT_DISTANCE_SQ) {
+              if (dx * dx + dy * dy < minDistSq) {
                 return;
               }
             }
-          } else if (current.end.x === x && current.end.y === y) {
+          } else if (
+            (current as Extract<DrawingElementDraft, { end: DrawingPoint }>).end
+              .x === x &&
+            (current as Extract<DrawingElementDraft, { end: DrawingPoint }>).end
+              .y === y
+          ) {
             return;
           }
 
           const next: DrawingElementDraft =
-            current.tool === 'freehand'
+            current.tool === 'freehand' || current.tool === 'eraser'
               ? {
                   ...current,
                   points: [...current.points, { x, y }],
@@ -594,9 +667,16 @@ export const DrawingCanvas = ({
           callbacksRef.current.onDrawingEnd?.();
 
           if (!blockedRef.current && finished) {
-            if (finished.tool === 'freehand') {
-              if (finished.points.length > 0) {
-                callbacksRef.current.onElementComplete?.(finished);
+            if (finished.tool === 'freehand' || finished.tool === 'eraser') {
+              const decimatedPoints = decimatePoints(
+                finished.points,
+                minPointDistanceRef.current
+              );
+              if (decimatedPoints.length > 0) {
+                callbacksRef.current.onElementComplete?.({
+                  ...finished,
+                  points: decimatedPoints,
+                });
               }
             } else {
               const dx = Math.abs(finished.end.x - finished.start.x);
@@ -790,6 +870,16 @@ export const DrawingCanvas = ({
             </View>
             <View style={styles.actionItem}>
               <ExpressiveButton
+                label="Refazer"
+                variant="tonal"
+                icon="redo-variant"
+                disabled={disabled || !canRedo}
+                themeMode={themeMode}
+                onPress={() => onRedo?.()}
+              />
+            </View>
+            <View style={styles.actionItem}>
+              <ExpressiveButton
                 label="Limpar"
                 variant="outlined"
                 icon="trash-can-outline"
@@ -942,10 +1032,12 @@ const createStyles = (activeTokens: AppTokens) => {
     },
     actionsRow: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       gap: space.sm,
     },
     actionItem: {
-      flex: 1,
+      flexGrow: 1,
+      minWidth: canvas.tool.size,
     },
   });
 };

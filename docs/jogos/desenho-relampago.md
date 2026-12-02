@@ -12,7 +12,7 @@ O **Desenho Relâmpago** é uma dinâmica visual em **Sala Multiplayer** (estilo
 
 - **Participantes:** `2` a `16` jogadores na mesma sala (o próprio Anfitrião/Moderador joga normalmente).
 - **Duração padrão de um turno:** `90s` por desenhista (ajustável entre `60s`, `90s` e `120s`).
-- **Conteúdo:** banco próprio de palavras concretas e "desenháveis", organizado em 6 pacotes selecionáveis por chips no Lobby: **Bíblico** (ex.: *Arca de Noé*, *Tábua dos Dez Mandamentos*, *Cova dos Leões*), **Animais** (ex.: *Girafa*, *Polvo*, *Borboleta*), **Objetos** (ex.: *Guarda-chuva*, *Violão*, *Lanterna*), **Comidas** (ex.: *Melancia*, *Pipoca*, *Sorvete*) e **Lugares e Natureza** (ex.: *Vulcão*, *Farol*, *Ilha Deserta*) e **Transportes** (ex.: *Avião*, *Trem*, *Submarino*). Os pacotes não-bíblicos têm cerca de 50 palavras cada (**Fonte: Wikidata (CC0) e curadoria PG PLAY — ver [`docs/fontes-de-conteudo.md`](../fontes-de-conteudo.md)**), e a palavra secreta de cada turno é **sorteada** entre as ainda não usadas na sala.
+- **Conteúdo:** banco próprio de palavras concretas e "desenháveis", organizado em 10 pacotes selecionáveis por chips no Lobby (`>= 15` cartas cada): **Bíblico** (ex.: *Arca de Noé*, *Tábua dos Dez Mandamentos*, *Cova dos Leões*), **Animais** (ex.: *Girafa*, *Polvo*, *Borboleta*), **Objetos** (ex.: *Guarda-chuva*, *Violão*, *Lanterna*), **Comidas** (ex.: *Melancia*, *Pipoca*, *Sorvete*), **Lugares e Natureza** (ex.: *Vulcão*, *Farol*, *Ilha Deserta*), **Transportes** (ex.: *Avião*, *Submarino*, *Balão de Ar Quente*), **Profissões** (ex.: *Astronauta*, *Bombeiro*, *Pescador*), **Esportes** (ex.: *Futebol*, *Natação*, *Surfe*), **Ações** (ex.: *Pular Corda*, *Soltar Pipa*, *Ler um Livro*) e **Instrumentos Musicais** (ex.: *Bateria*, *Harpa*, *Saxofone*). Os pacotes *Animais*, *Objetos*, *Comidas*, *Lugares e Natureza* e *Transportes* são complementados com conteúdo aberto (**Fonte: Wikidata (CC0) e curadoria PG PLAY — ver [`docs/fontes-de-conteudo.md`](../fontes-de-conteudo.md)**), e a palavra secreta de cada turno é **sorteada** entre as ainda não usadas na sala.
 - **Isolamento do segredo (`RNF11`):** apenas o Desenhista da vez recebe a palavra secreta; os adivinhadores recebem somente a categoria e os traços/formas sincronizados em tempo real.
 - **Regra de honra (`RF42`):** é proibido desenhar letras, sílabas ou números; o aviso *"Sem letras nem números"* permanece indicado na folha de desenho.
 
@@ -27,7 +27,7 @@ Configurados pelo **Anfitrião** no Lobby antes de iniciar a partida:
 | Jogadores na sala | `2+` | `2` a `16` participantes (entrada por código PIN + apelido, sem login) |
 | Tempo por turno | `90s` | `60s`, `90s`, `120s` |
 | Número de rodadas | `2` | `1` a `5` (cada rodada = todos os jogadores da sala desenham 1 vez) |
-| Pacotes desenháveis (`RF44`) | Todos selecionados | seleção múltipla por `ExpressiveChip` (*Bíblico*, *Animais*, *Objetos*, *Comidas*, *Lugares e Natureza*, *Transportes*); ao menos 1 ativo |
+| Pacotes desenháveis (`RF44`) | `6` iniciais | seleção múltipla por `ExpressiveChip` entre os `10` pacotes (*Bíblico*, *Animais*, *Objetos*, *Comidas*, *Lugares e Natureza*, *Transportes*, *Profissões*, *Esportes*, *Ações*, *Instrumentos Musicais*); ao menos 1 ativo |
 | Exibição inicial do tema (`RF42`) | `5s` | fixo (`5s` no início do turno; botão discreto **"Espiar palavra"** exibe novamente por `3s` para o desenhista) |
 
 ---
@@ -48,13 +48,14 @@ Configurados pelo **Anfitrião** no Lobby antes de iniciar a partida:
 3. **Tela de Desenho com Formas Geométricas (`DrawingCanvas` — `RF41`):**
    - Folha de papel clara fixa (`canvas.paperBg` = `#FDF8FF`) ocupando a área principal da tela (`canvas.expandedMinHeight`), com `react-native-svg` + `PanResponder` e trava de rolagem vertical durante o gesto.
    - **Ferramentas de Desenho:**
-     - **Pincel Livre (`freehand`)**: traço contínuo acompanhando o movimento do dedo.
+     - **Pincel Livre (`freehand`)**: traço contínuo suavizado por curvas de Bézier quadráticas acompanhando o movimento do dedo.
+     - **Borracha (`eraser`)**: apaga visualmente sobre a lousa pintando na cor fixa do papel (`canvas.paperBg`).
      - **4 Formas Geométricas (`line`, `rectangle`, `circle`, `triangle`)**: arraste o dedo do ponto inicial ao ponto final para dimensionar **Linha**, **Retângulo**, **Círculo** ou **Triângulo** com pré-visualização em tempo real antes de soltar.
-     - **Modo de Preenchimento (`stroke` | `fill`)**: alterna entre **Contorno** e **Preenchido** para *Retângulo*, *Círculo* e *Triângulo* (na ferramenta *Linha*, o modo permanece sempre contorno/traço).
+     - **Modo de Preenchimento (`stroke` | `fill`)**: alterna entre **Contorno** e **Preenchido** para *Retângulo*, *Círculo* e *Triângulo* (em *Pincel*, *Borracha* e *Linha*, o modo permanece desabilitado).
    - **Cores, Espessuras e Edição:**
-     - **4 cores acessíveis** (*Grafite*, *Roxo*, *Coral* e *Verde*);
-     - **2 espessuras** (*Fina 4 dp* e *Grossa 8 dp*);
-     - **"Desfazer"** (remove o último traço/forma sincronizado) e **"Limpar"** (apaga todos os elementos da folha atual).
+     - **10 cores estilo Gartic** (*Grafite*, *Branco*, *Coral*, *Laranja*, *Amarelo*, *Verde*, *Azul*, *Roxo*, *Rosa* e *Marrom*);
+     - **4 espessuras proporcionais** (*Fino 4 dp*, *Médio 8 dp*, *Grosso 12 dp* e *Extra Grosso 16 dp*);
+     - **"Desfazer"** (remove o último elemento sincronizado), **"Refazer"** (reenvia o último elemento desfeito a partir da pilha local) e **"Limpar"** (apaga todos os elementos da folha atual).
    - Cada elemento finalizado (traço ou forma), bem como *"Desfazer"* e *"Limpar"*, é sincronizado em tempo real para todos os jogadores da sala.
 4. **Visão dos Adivinhadores — Acompanhamento em Tempo Real e Palpites (`RF43`):**
    - Exibem o `DrawingCanvas` expandido em modo **somente leitura** (`readOnly={true}`, sem barra de ferramentas e sem opacidade reduzida), renderizando traços e formas conforme o desenhista cria.
@@ -103,7 +104,7 @@ Configurados pelo **Anfitrião** no Lobby antes de iniciar a partida:
 | **Lobby, PIN e jogadores** | `GameCard` + `ExpressiveTextField` + `ExpressiveChip` + `ExpressiveButton` | Entrada rápida sem login (`RNF03`); alvos `>= 48 dp` e botão iniciar Jumbo `64 dp`. |
 | **Contagem regressiva** | `ExpressiveTimer` (`reduceMotion`) | Modo crítico (`<= 10s`) combina cor + forma (`16 dp`) + ícone `alert`; pulsos táteis via `IGameFeedbackUseCases`. |
 | **Tema temporário (5s) + Espiar (3s)** | Banner/Overlay temático (`card.*` / `banner.warning.*`) + `ExpressiveButton` (`variant="tonal"`) | Tipografia `font.display` (`30 dp`); anúncio via `accessibilityLiveRegion="polite"` ao exibir e ao recolher; botão *"Espiar palavra"* com `accessibilityLabel` explícito. |
-| **Folha expandida + Formas + Preenchimento** | [`DrawingCanvas`](../../design-system/04-componentes/tela-de-desenho.md) (`component.canvas`) | Área ampliada (`canvas.expandedMinHeight`); alvos `>= 48 dp`; 4 cores `>= 4,88:1` sobre `canvas.paperBg`; seleção de ferramenta/forma/cor/preenchimento indicada por forma (`9999 dp` → `16 dp`) + borda + ícone + rótulo textual. |
+| **Folha expandida + Formas + Preenchimento** | [`DrawingCanvas`](../../design-system/04-componentes/tela-de-desenho.md) (`component.canvas`) | Área ampliada (`canvas.expandedMinHeight`); alvos `>= 48 dp`; 10 cores (`onPen` / `onPenLight` nas cores claras); seleção de ferramenta/forma/cor/espessura/preenchimento indicada por forma (`9999 dp` → `16 dp`) + borda + ícone + rótulo textual. |
 | **Campo de palpite e feed** | `ExpressiveTextField` (`56 dp`) + `ExpressiveButton` + `ExpressiveTag` | Acerto comunicado por cor `success` + ícone `check-circle` + texto (`RNF06`); nunca vaza resposta correta aos demais. |
 | **Saída Segura** | `ExpressiveButton` (`outlined`) + `ConfirmModal` | Isolado no topo esquerdo para evitar saída acidental durante o desenho (`RF11`). |
 
