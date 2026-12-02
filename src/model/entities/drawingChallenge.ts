@@ -1,10 +1,20 @@
-export type DrawingPenColorId = 'ink' | 'purple' | 'coral' | 'green';
+export type DrawingPenColorId =
+  | 'ink'
+  | 'white'
+  | 'coral'
+  | 'orange'
+  | 'yellow'
+  | 'green'
+  | 'blue'
+  | 'purple'
+  | 'pink'
+  | 'brown';
 
-export type DrawingStrokeWidthId = 'thin' | 'thick';
+export type DrawingStrokeWidthId = 'thin' | 'medium' | 'thick' | 'xthick';
 
 export type DrawingShapeToolId = 'line' | 'rectangle' | 'circle' | 'triangle';
 
-export type DrawingToolId = 'freehand' | DrawingShapeToolId;
+export type DrawingToolId = 'freehand' | 'eraser' | DrawingShapeToolId;
 
 export type DrawingFillMode = 'stroke' | 'fill';
 
@@ -21,6 +31,13 @@ export type DrawingFreehandElement = {
   widthId: DrawingStrokeWidthId;
 };
 
+export type DrawingEraserElement = {
+  id: string;
+  tool: 'eraser';
+  points: DrawingPoint[];
+  widthId: DrawingStrokeWidthId;
+};
+
 export type DrawingShapeElement = {
   id: string;
   tool: DrawingShapeToolId;
@@ -31,10 +48,14 @@ export type DrawingShapeElement = {
   widthId: DrawingStrokeWidthId;
 };
 
-export type DrawingElement = DrawingFreehandElement | DrawingShapeElement;
+export type DrawingElement =
+  | DrawingFreehandElement
+  | DrawingEraserElement
+  | DrawingShapeElement;
 
 export type DrawingElementDraft =
   | Omit<DrawingFreehandElement, 'id'>
+  | Omit<DrawingEraserElement, 'id'>
   | Omit<DrawingShapeElement, 'id'>;
 
 export type DesenhoCategory =
@@ -42,7 +63,12 @@ export type DesenhoCategory =
   | 'Animais'
   | 'Objetos'
   | 'Comidas'
-  | 'Lugares e Natureza';
+  | 'Lugares e Natureza'
+  | 'Transportes'
+  | 'Profissões'
+  | 'Esportes'
+  | 'Ações'
+  | 'Instrumentos Musicais';
 
 export type DesenhoCard = {
   id: string;
