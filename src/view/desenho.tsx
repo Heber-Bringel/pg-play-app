@@ -1,8 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { DesenhoTurnDuration } from '@/model/entities/multiplayerSession';
 import { ConfirmModal } from '@/view/components/confirmModal';
+import { DesenhoGuessFeed } from '@/view/components/desenhoGuessFeed';
 import { DrawingCanvas } from '@/view/components/drawingCanvas';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
@@ -181,13 +189,18 @@ export const DesenhoScreen = () => {
 
   return (
     <FadeThroughView>
-      <ScrollView
-        testID="desenho-scroll-view"
-        style={styles.scroll}
-        contentContainerStyle={styles.screen}
-        keyboardShouldPersistTaps="handled"
-        scrollEnabled={!isDrawing && !isResizingCanvas}
+      <KeyboardAvoidingView
+        testID="desenho-keyboard-avoiding"
+        style={styles.keyboardAvoiding}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
+        <ScrollView
+          testID="desenho-scroll-view"
+          style={styles.scroll}
+          contentContainerStyle={styles.screen}
+          keyboardShouldPersistTaps="handled"
+          scrollEnabled={!isDrawing && !isResizingCanvas}
+        >
         <View style={styles.topBar}>
           <ExpressiveButton
             label="Sair"
@@ -448,6 +461,12 @@ export const DesenhoScreen = () => {
               onResizeEnd={() => setIsResizingCanvas(false)}
             />
 
+            <DesenhoGuessFeed
+              guesses={room.guesses}
+              currentPlayerId={state.currentPlayerId}
+              reduceMotion={state.reduceMotion}
+            />
+
             {!state.isCurrentPlayerDrawer && (
               <View style={styles.sectionCard}>
                 {state.currentPlayer?.hasGuessedCurrentTurn ? (
@@ -486,40 +505,6 @@ export const DesenhoScreen = () => {
                     </Text>
                   </View>
                 )}
-              </View>
-            )}
-
-            {room.guesses.length > 0 && (
-              <View style={styles.sectionCard}>
-                <Text allowFontScaling style={styles.sectionTitle}>
-                  Palpites da Sala
-                </Text>
-                <View style={styles.guessList}>
-                  {room.guesses.slice(-6).map((guess) => (
-                    <View
-                      key={guess.id}
-                      style={[
-                        styles.guessRow,
-                        guess.isCorrect && styles.guessRowCorrect,
-                      ]}
-                    >
-                      <Text allowFontScaling style={styles.guessAuthor}>
-                        {guess.playerNickname}
-                      </Text>
-                      <Text
-                        allowFontScaling
-                        style={[
-                          styles.guessText,
-                          guess.isCorrect && styles.guessTextCorrect,
-                        ]}
-                      >
-                        {guess.isCorrect
-                          ? `Acertou! (+${guess.pointsAwarded} pts)`
-                          : guess.text}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
               </View>
             )}
           </View>
@@ -654,6 +639,7 @@ export const DesenhoScreen = () => {
           </View>
         )}
       </ScrollView>
+      </KeyboardAvoidingView>
     </FadeThroughView>
   );
 };
@@ -663,6 +649,9 @@ const createStyles = (activeTokens: AppTokens) => {
   const { card, banner } = activeTokens.component;
 
   return StyleSheet.create({
+    keyboardAvoiding: {
+      flex: 1,
+    },
     scroll: {
       flex: 1,
       backgroundColor: color.surface,
@@ -795,43 +784,6 @@ const createStyles = (activeTokens: AppTokens) => {
     },
     guessForm: {
       gap: space.sm,
-    },
-    guessList: {
-      gap: space.xs,
-    },
-    guessRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      gap: space.sm,
-      paddingHorizontal: space.sm,
-      paddingVertical: space.xs,
-      borderRadius: radius.sm,
-      backgroundColor: color.surfaceVariant,
-    },
-    guessRowCorrect: {
-      backgroundColor: banner.success.bg,
-      borderColor: banner.success.border,
-      borderWidth: border.thin,
-    },
-    guessAuthor: {
-      fontFamily: font.label.family,
-      fontSize: font.label.size,
-      fontWeight: font.label.weight,
-      lineHeight: font.label.lineHeight,
-      color: color.onSurface,
-    },
-    guessText: {
-      fontFamily: font.body.family,
-      fontSize: font.body.size,
-      fontWeight: font.body.weight,
-      lineHeight: font.body.lineHeight,
-      color: color.onSurfaceMuted,
-      flexShrink: 1,
-    },
-    guessTextCorrect: {
-      color: banner.success.text,
-      fontWeight: font.label.weight,
     },
     rankRow: {
       flexDirection: 'row',
