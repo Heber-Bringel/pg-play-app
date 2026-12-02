@@ -2560,6 +2560,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
         player_nickname: string;
         guess_text: string;
         is_correct: boolean;
+        is_close?: boolean;
         points_awarded: number;
         created_at: string;
         round_number?: number;
@@ -2595,6 +2596,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       playerNickname: g.player_nickname,
       text: g.guess_text,
       isCorrect: g.is_correct,
+      isClose: Boolean(g.is_close),
       pointsAwarded: g.points_awarded,
       createdAt: g.created_at,
     }));
@@ -3030,6 +3032,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       }
       const payload = (data ?? {}) as {
         isCorrect?: boolean;
+        isClose?: boolean;
         pointsAwarded?: number;
       };
       await this.broadcastDesenhoUpdate(roomId);
@@ -3037,6 +3040,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       return {
         room,
         isCorrect: Boolean(payload.isCorrect),
+        isClose: Boolean(payload.isClose),
         pointsAwarded: payload.pointsAwarded ?? 0,
       };
     } catch (err: unknown) {

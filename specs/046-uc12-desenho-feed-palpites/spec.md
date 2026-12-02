@@ -2,7 +2,7 @@
 
 - **Branch da Feature:** `feat/046-uc12-desenho-feed-palpites`
 - **Criado em:** 2026-12-02
-- **Status:** Rascunho — aguardando aprovação
+- **Status:** Implementado
 - **Autor / Perfil:** Roger Pierre (`RogerPierre`)
 - **Caso(s) de Uso / Requisito(s):** `UC12` (`RF43`, `RNF01`, `RNF06`, `RNF07`, `RNF09`, `RNF11`) — Ref.: `docs/requisitos/requisitos-e-casos-de-uso-pg-play.md` e `docs/jogos/desenho-relampago.md`
 - **Issue vinculada:** `#125`
@@ -93,7 +93,7 @@ Como **Participante da Sala**, quero distinguir instantaneamente no feed um palp
 - **`CS-02` (Arquitetura MVVM)**: `npm run check` executa com **0 violações**.
 
 ### Critérios de Aceite da Issue `#125`
-1. [ ] Feed de palpites ocupa área controlada com rolagem própria e rolagem automática para o último palpite, sem empurrar nem acumular visualmente a tela.
-2. [ ] Diferenciação clara entre palpite comum e acerto (cor + ícone + texto, `RNF06`), preservando sigilo da resposta (`RNF11`).
-3. [ ] Funciona adequadamente com o teclado aberto em telas pequenas e com `useReduceMotion`.
-4. [ ] Interface 100% com tokens de `src/view/theme.ts` e `npm run check` passando com 0 violações.
+1. [x] Feed de palpites ocupa área controlada com rolagem própria e rolagem automática para o último palpite, sem empurrar nem acumular visualmente a tela.
+2. [x] Diferenciação clara entre palpite comum e acerto (cor + ícone + texto, `RNF06`), preservando sigilo da resposta (`RNF11`).
+3. [x] Funciona adequadamente com o teclado aberto em telas pequenas e com `useReduceMotion`.
+4. [x] Interface 100% com tokens de `src/view/theme.ts` e `npm run check` passando com 0 violações.

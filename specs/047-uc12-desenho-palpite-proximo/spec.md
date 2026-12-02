@@ -2,7 +2,7 @@
 
 - **Branch da Feature:** `feat/047-uc12-desenho-palpite-proximo`
 - **Criado em:** 2026-12-02
-- **Status:** Rascunho — aguardando aprovação
+- **Status:** Implementado
 - **Autor / Perfil:** Roger Pierre (`RogerPierre`)
 - **Caso(s) de Uso / Requisito(s):** `UC12` (`RF43`, `RNF06`, `RNF11`) — Ref.: `docs/requisitos/requisitos-e-casos-de-uso-pg-play.md` e `docs/jogos/desenho-relampago.md`
 - **Issue vinculada:** `#126`
@@ -97,7 +97,7 @@ Como **Desenhista e Colega de Sala**, quero que o feed público nunca exiba o te
 - **`CS-02` (Arquitetura MVVM)**: `npm run check` executa com **0 violações**.
 
 ### Critérios de Aceite da Issue `#126`
-1. [ ] Palpites muito próximos da palavra secreta retornam aviso claro estilo Gartic (*"É quase isso!"*) ao jogador, sem marcar como acerto nem bloquear novas tentativas.
-2. [ ] A palavra secreta nunca é exposta ao cliente dos adivinhadores (`RNF11`), funcionando tanto no modo local (`MemoryMultiplayerRoomService`) quanto no online (`SupabaseMultiplayerRoomService` + RPC).
-3. [ ] Feedback visual usa tokens de `src/view/theme.ts` com redundância visual (cor + ícone + texto, `RNF06`).
-4. [ ] Testes unitários, de hook e de tela cobrindo o fluxo e `npm run check` passando com 0 violações.
+1. [x] Palpites muito próximos da palavra secreta retornam aviso claro estilo Gartic (*"É quase isso!"*) ao jogador, sem marcar como acerto nem bloquear novas tentativas.
+2. [x] A palavra secreta nunca é exposta ao cliente dos adivinhadores (`RNF11`), funcionando tanto no modo local (`MemoryMultiplayerRoomService`) quanto no online (`SupabaseMultiplayerRoomService` + RPC).
+3. [x] Feedback visual usa tokens de `src/view/theme.ts` com redundância visual (cor + ícone + texto, `RNF06`).
+4. [x] Testes unitários, de hook e de tela cobrindo o fluxo e `npm run check` passando com 0 violações.
