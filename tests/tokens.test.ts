@@ -22,6 +22,7 @@ import {
   quiz,
   key,
   canvas,
+  guessFeed,
   navBar,
   podium,
   splash,
@@ -182,6 +183,17 @@ describe('Sistema de Design PG Play Expressive v1.1.0 - Tokens (02-tokens.md)', 
     expect(canvas.tool.size).toBe(48);
     expect(canvas.tool.radius).toBe(9999);
     expect(canvas.tool.radiusSelected).toBe(16);
+    expect(guessFeed.maxHeight).toBe(192);
+    expect(guessFeed.bg).toBe(color.surfaceContainer);
+    expect(guessFeed.border).toBe(color.outline);
+    expect(guessFeed.radius).toBe(20);
+    expect(guessFeed.padding).toBe(8);
+    expect(guessFeed.gap).toBe(8);
+    expect(guessFeed.bubble.commonBg).toBe(color.surfaceVariant);
+    expect(guessFeed.bubble.ownBg).toBe(color.actionContainer);
+    expect(guessFeed.bubble.successBg).toBe(color.successContainer);
+    expect(guessFeed.bubble.warningBg).toBe(color.secondaryContainer);
+    expect(guessFeed.bubble.radius).toBe(16);
     expect(navBar.itemMinHeight).toBe(48);
     expect(navBar.indicatorWidth).toBe(56);
     expect(navBar.indicatorHeight).toBe(32);
@@ -277,6 +289,25 @@ describe('Sistema de Design PG Play Expressive v1.1.0 - Tokens (02-tokens.md)', 
           contrastRatio(canvasPalette.pen.onPenLight, lightPenColor)
         ).toBeGreaterThanOrEqual(11);
       }
+
+      const feedPalette = theme.component.guessFeed;
+      expect(feedPalette.maxHeight).toBe(192);
+      expect(contrastRatio(feedPalette.border, feedPalette.bg)).toBeGreaterThanOrEqual(3);
+      expect(
+        contrastRatio(feedPalette.bubble.commonText, feedPalette.bubble.commonBg)
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrastRatio(feedPalette.bubble.commonAuthor, feedPalette.bubble.commonBg)
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrastRatio(feedPalette.bubble.ownText, feedPalette.bubble.ownBg)
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrastRatio(feedPalette.bubble.successText, feedPalette.bubble.successBg)
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrastRatio(feedPalette.bubble.warningText, feedPalette.bubble.warningBg)
+      ).toBeGreaterThanOrEqual(4.5);
     }
   });
 });
