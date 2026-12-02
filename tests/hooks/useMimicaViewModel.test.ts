@@ -78,7 +78,7 @@ describe('useMimicaViewModel — Hook da Arena de Mímica Expressiva (UC03)', ()
     expect(state.phase).toBe('pass-turn');
     expect(state.currentTeam?.name).toBe('Tribo de Judá');
     expect(state.secondsRemaining).toBe(60);
-    expect(state.currentCard?.word).toBe('Davi e Golias');
+    expect(state.currentCard?.word).toBe('Noé Construindo a Arca');
 
     harness.unmount();
   });
@@ -176,7 +176,7 @@ describe('useMimicaViewModel — Hook da Arena de Mímica Expressiva (UC03)', ()
     expect(harness.getState().turnHits).toBe(1);
     expect(harness.getState().turnPointsDelta).toBe(20);
     expect(harness.getState().wordVisible).toBe(true);
-    expect(harness.getState().currentCard?.word).toBe('Arca de Noé');
+    expect(harness.getState().currentCard?.word).toBe('Davi Atirando a Funda');
 
     await act(async () => {
       await harness.getActions().handleSkip();
@@ -209,7 +209,7 @@ describe('useMimicaViewModel — Hook da Arena de Mímica Expressiva (UC03)', ()
     const hitFeedback = harness.getState().lastFeedback;
     expect(hitFeedback).toMatchObject({ outcome: 'hit', pointsDelta: 20 });
     // A carta já avançou enquanto o feedback está visível.
-    expect(harness.getState().currentCard?.word).toBe('Arca de Noé');
+    expect(harness.getState().currentCard?.word).toBe('Davi Atirando a Funda');
 
     act(() => {
       jest.advanceTimersByTime(MIMICA_FEEDBACK_DURATION_MS - 100);
