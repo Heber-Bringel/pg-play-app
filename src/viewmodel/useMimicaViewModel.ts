@@ -25,7 +25,22 @@ export const ALL_MIMICA_CATEGORIES: MimicaCategory[] = [
   'Esportes',
   'Ações do Dia a Dia',
   'Cultura Pop',
+  'Objetos',
+  'Comidas',
+  'Brincadeiras',
 ];
+
+/** Embaralha (Fisher–Yates) sem mutar a lista original; `randomFn` injetável para testes. */
+export function shuffleDeck<T>(items: T[], randomFn: () => number = Math.random): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(randomFn() * (i + 1));
+    const temp = copy[i];
+    copy[i] = copy[j];
+    copy[j] = temp;
+  }
+  return copy;
+}
 
 // Feedback visual de acerto/pulo (issue #90). `seq` muda a cada toque para a
 // View reiniciar a animação mesmo quando o resultado se repete.
@@ -84,9 +99,12 @@ export type MimicaActions = {
 
 export function useMimicaViewModel(
   useCases: IPgPlayUseCases = pgPlayUseCases,
-  gameFeedback: IGameFeedbackUseCases = gameFeedbackUseCases
+  gameFeedback: IGameFeedbackUseCases = gameFeedbackUseCases,
+  randomFn: () => number = Math.random
 ): [MimicaState, MimicaActions] {
   const router = useRouter();
+  const randomFnRef = useRef(randomFn);
+  randomFnRef.current = randomFn;
 
   const [phase, setPhase] = useState<MimicaPhase>('pass-turn');
   const [teams, setTeams] = useState<Team[]>([]);
@@ -185,7 +203,7 @@ export function useMimicaViewModel(
           useCases.getMatchSettings(),
         ]);
         setTeams(loadedTeams);
-        setFreshDeck(loadedCards);
+        setFreshDeck(shuffleDeck(loadedCards, randomFnRef.current));
         setSkippedDeck([]);
         setTotalRounds(settings.mimica.totalRounds);
         setTurnDurationSeconds(settings.mimica.durationSeconds);
@@ -449,7 +467,7 @@ export function useMimicaViewModel(
         setCategoryWarning(null);
         const cards = await useCases.listMimicaCards(nextCategories);
         setSelectedCategories(nextCategories);
-        setFreshDeck(cards);
+        setFreshDeck(shuffleDeck(cards, randomFnRef.current));
         setSkippedDeck([]);
       } catch (err: unknown) {
         if (err instanceof DomainError) {

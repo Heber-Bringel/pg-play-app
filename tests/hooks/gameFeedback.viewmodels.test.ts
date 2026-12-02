@@ -125,7 +125,7 @@ describe('Feedback tátil do cronômetro nas ViewModels (#77)', () => {
   it('Mímica: 10 pulsos táteis e 10 ticks sonoros nos segundos finais e 1 aviso ao zerar (#77, #92)', async () => {
     const { haptic, sound, feedback } = buildFeedback();
     const useCases = buildPgPlay();
-    const hook = renderHook(() => useMimicaViewModel(useCases, feedback));
+    const hook = renderHook(() => useMimicaViewModel(useCases, feedback, IDENTITY_RANDOM_FN));
     await hook.mount();
 
     act(() => {
@@ -154,7 +154,7 @@ describe('Feedback tátil do cronômetro nas ViewModels (#77)', () => {
   it('Quiz: 10 pulsos e 1 vibração forte; com "Reduzir movimento", só a forte', async () => {
     const { haptic, feedback } = buildFeedback();
     const useCases = buildPgPlay();
-    const hook = renderHook(() => useQuizViewModel(useCases, feedback));
+    const hook = renderHook(() => useQuizViewModel(useCases, feedback, IDENTITY_RANDOM_FN));
     await hook.mount();
 
     act(() => {
@@ -282,7 +282,7 @@ describe('Vibração de acerto e erro nas ViewModels (#77)', () => {
   it('Quiz: acerto vibra sucesso, erro vibra erro e tempo esgotado não vibra erro junto', async () => {
     const { haptic, feedback } = buildFeedback();
     const useCases = buildPgPlay();
-    const hook = renderHook(() => useQuizViewModel(useCases, feedback));
+    const hook = renderHook(() => useQuizViewModel(useCases, feedback, IDENTITY_RANDOM_FN));
     await hook.mount();
 
     // 1ª pergunta: alternativa correta.
@@ -470,7 +470,7 @@ describe('Vibração de acerto e erro nas ViewModels (#77)', () => {
   it('Mímica e Quem Sou Eu: acerto toca playCorrect, pular/passar toca playPass e alerta de 10s toca uma vez (#84)', async () => {
     const { haptic, sound, feedback } = buildFeedback(true);
     const pgPlay = buildPgPlay();
-    const mimicaHook = renderHook(() => useMimicaViewModel(pgPlay, feedback));
+    const mimicaHook = renderHook(() => useMimicaViewModel(pgPlay, feedback, IDENTITY_RANDOM_FN));
     await mimicaHook.mount();
 
     act(() => {

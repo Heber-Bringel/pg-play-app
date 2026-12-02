@@ -25,7 +25,7 @@ describe('PgPlayUseCases — Regras de Negócio da Arena de Mímica Expressiva (
     const useCases = new PgPlayUseCases(teamDs, catalogDs, new MemoryMatchSettingsDataSource());
 
     const packs = await useCases.listContentPacks('mimica');
-    expect(packs).toHaveLength(7);
+    expect(packs).toHaveLength(10);
     expect(packs.every((pack) => pack.gameId === 'mimica')).toBe(true);
 
     const allPacks = await useCases.listContentPacks();

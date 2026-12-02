@@ -1,5 +1,6 @@
 import type { IGameCatalogDataSource } from '@/model/datasources/iGameCatalogDataSource';
 import type { IIbgeForcaDataSource } from '@/model/datasources/iIbgeForcaDataSource';
+import type { IOpenContentDataSource } from '@/model/datasources/iOpenContentDataSource';
 import type {
   ForcaCategory,
   ForcaPuzzle,
@@ -138,7 +139,7 @@ const DEFAULT_MIMICA_CARDS: MimicaCard[] = [
   { id: 'mimica-2', word: 'Arca de Noé', category: 'Bíblico', points: 20 },
   { id: 'mimica-3', word: 'Jonas e a Baleia', category: 'Bíblico', points: 20 },
   { id: 'mimica-4', word: 'Travessia do Mar Vermelho', category: 'Bíblico', points: 20 },
-  { id: 'mimica-5', word: 'Rei Leão', category: 'Filmes e Séries', points: 20 },
+  { id: 'mimica-5', word: 'Super-Herói Voando', category: 'Filmes e Séries', points: 20 },
   { id: 'mimica-6', word: 'Homem-Aranha', category: 'Filmes e Séries', points: 20 },
   { id: 'mimica-7', word: 'Canguru Saltando', category: 'Animais', points: 20 },
   { id: 'mimica-8', word: 'Pinguim no Gelo', category: 'Animais', points: 20 },
@@ -146,7 +147,7 @@ const DEFAULT_MIMICA_CARDS: MimicaCard[] = [
   { id: 'mimica-10', word: 'Maestro de Orquestra', category: 'Profissões', points: 20 },
   { id: 'mimica-11', word: 'Cobrança de Pênalti', category: 'Esportes', points: 20 },
   { id: 'mimica-12', word: 'Surfando Onda Gigante', category: 'Esportes', points: 20 },
-  { id: 'mimica-13', word: 'Escovando os Dentes com Pressa', category: 'Ações do Dia a Dia', points: 20 },
+  { id: 'mimica-13', word: 'Escovando os Dentes', category: 'Ações do Dia a Dia', points: 20 },
   { id: 'mimica-14', word: 'Procurando Chave Perdida', category: 'Ações do Dia a Dia', points: 20 },
   { id: 'mimica-15', word: 'Tirando Selfie em Grupo', category: 'Cultura Pop', points: 20 },
 ];
@@ -431,6 +432,30 @@ const DEFAULT_CONTENT_PACKS: ContentPack[] = [
     description: 'Tendências, tecnologia e momentos em grupo',
     icon: 'camera',
   },
+  {
+    id: 'mimica-objetos',
+    gameId: 'mimica',
+    category: 'Objetos',
+    label: 'Objetos',
+    description: 'Objetos do dia a dia para mostrar como se usa',
+    icon: 'hammer-screwdriver',
+  },
+  {
+    id: 'mimica-comidas',
+    gameId: 'mimica',
+    category: 'Comidas',
+    label: 'Comidas',
+    description: 'Jeitos engraçados de comer e preparar comidas',
+    icon: 'silverware-fork-knife',
+  },
+  {
+    id: 'mimica-brincadeiras',
+    gameId: 'mimica',
+    category: 'Brincadeiras',
+    label: 'Brincadeiras',
+    description: 'Brincadeiras de infância para todo mundo lembrar',
+    icon: 'kite',
+  },
   // Quiz Relâmpago
   {
     id: 'quiz-biblico',
@@ -487,6 +512,14 @@ const DEFAULT_CONTENT_PACKS: ContentPack[] = [
     label: 'Esportes',
     description: 'Regras, recordes e curiosidades do mundo esportivo',
     icon: 'trophy',
+  },
+  {
+    id: 'quiz-natureza-animais',
+    gameId: 'quiz',
+    category: 'Natureza e Animais',
+    label: 'Natureza e Animais',
+    description: 'Bichos, plantas e curiosidades da natureza',
+    icon: 'leaf',
   },
   // Jogo da Forca
   {
@@ -546,6 +579,38 @@ const DEFAULT_CONTENT_PACKS: ContentPack[] = [
     icon: 'basketball',
   },
   {
+    id: 'forca-objetos',
+    gameId: 'forca',
+    category: 'Objetos',
+    label: 'Objetos',
+    description: 'Coisas da casa, da escola e do dia a dia',
+    icon: 'lamp',
+  },
+  {
+    id: 'forca-instrumentos',
+    gameId: 'forca',
+    category: 'Instrumentos Musicais',
+    label: 'Instrumentos Musicais',
+    description: 'Cordas, sopros e percussão do Brasil e do mundo',
+    icon: 'guitar-acoustic',
+  },
+  {
+    id: 'forca-corpo-humano',
+    gameId: 'forca',
+    category: 'Corpo Humano',
+    label: 'Corpo Humano',
+    description: 'Órgãos, ossos e partes do corpo',
+    icon: 'human',
+  },
+  {
+    id: 'forca-natureza',
+    gameId: 'forca',
+    category: 'Natureza',
+    label: 'Natureza',
+    description: 'Paisagens, fenômenos e seres da natureza',
+    icon: 'pine-tree',
+  },
+  {
     id: 'desenho-biblico',
     gameId: 'desenho',
     category: 'Bíblico',
@@ -585,6 +650,14 @@ const DEFAULT_CONTENT_PACKS: ContentPack[] = [
     description: 'Paisagens, construções e fenômenos naturais',
     icon: 'pine-tree',
   },
+  {
+    id: 'desenho-transportes',
+    gameId: 'desenho',
+    category: 'Transportes',
+    label: 'Transportes',
+    description: 'Veículos de terra, água e ar para rabiscar',
+    icon: 'car',
+  },
 ];
 
 const DEFAULT_DESENHO_CARDS: DesenhoCard[] = [
@@ -615,6 +688,45 @@ const DEFAULT_DESENHO_CARDS: DesenhoCard[] = [
   { id: 'desenho-25', word: 'Arco-íris', category: 'Lugares e Natureza', points: 20 },
 ];
 
+export type ExternalContentSources = {
+  ibge?: IIbgeForcaDataSource;
+  openContent?: IOpenContentDataSource;
+};
+
+/**
+ * Mescla listas preservando a ordem de prioridade (manual → IBGE → conteúdo aberto)
+ * e descartando itens cuja chave normalizada já apareceu.
+ */
+function mergeUnique<T>(sources: T[][], keyOf: (item: T) => string): T[] {
+  const seen = new Set<string>();
+  const merged: T[] = [];
+  for (const source of sources) {
+    for (const item of source) {
+      const key = normalizeWordKey(keyOf(item));
+      if (!seen.has(key)) {
+        seen.add(key);
+        merged.push(item);
+      }
+    }
+  }
+  return merged;
+}
+
+function filterByCategory<T extends { category: string }>(
+  items: T[],
+  categories?: readonly string[]
+): T[] {
+  if (!categories || categories.length === 0) {
+    return items;
+  }
+  const allowed = new Set(categories);
+  return items.filter((item) => allowed.has(item.category));
+}
+
+function copyQuestion(question: QuizQuestion): QuizQuestion {
+  return { ...question, options: question.options.map((opt) => ({ ...opt })) };
+}
+
 export class MemoryGameCatalogDataSource implements IGameCatalogDataSource {
   private minigames: Minigame[];
   private mimicaCards: MimicaCard[];
@@ -623,6 +735,7 @@ export class MemoryGameCatalogDataSource implements IGameCatalogDataSource {
   private contentPacks: ContentPack[];
   private desenhoCards: DesenhoCard[];
   private readonly ibgeForcaDataSource?: IIbgeForcaDataSource;
+  private readonly openContentDataSource?: IOpenContentDataSource;
 
   constructor(
     initialCards: MimicaCard[] = DEFAULT_MIMICA_CARDS,
@@ -631,7 +744,8 @@ export class MemoryGameCatalogDataSource implements IGameCatalogDataSource {
     initialMinigames: Minigame[] = DEFAULT_MINIGAMES,
     initialContentPacks: ContentPack[] = DEFAULT_CONTENT_PACKS,
     initialDesenhoCards: DesenhoCard[] = DEFAULT_DESENHO_CARDS,
-    ibgeForcaDataSource?: IIbgeForcaDataSource
+    ibgeForcaDataSource?: IIbgeForcaDataSource,
+    openContentDataSource?: IOpenContentDataSource
   ) {
     this.minigames = initialMinigames.map((game) => ({
       ...game,
@@ -639,17 +753,21 @@ export class MemoryGameCatalogDataSource implements IGameCatalogDataSource {
     }));
     this.mimicaCards = initialCards.map((card) => ({ ...card }));
     this.forcaPuzzles = initialPuzzles.map((puzzle) => ({ ...puzzle }));
-    this.quizQuestions = initialQuestions.map((q) => ({
-      ...q,
-      options: q.options.map((opt) => ({ ...opt })),
-    }));
+    this.quizQuestions = initialQuestions.map(copyQuestion);
     this.contentPacks = initialContentPacks.map((pack) => ({ ...pack }));
     this.desenhoCards = initialDesenhoCards.map((card) => ({ ...card }));
     this.ibgeForcaDataSource = ibgeForcaDataSource;
+    this.openContentDataSource = openContentDataSource;
   }
 
   static withIbgeLocalidades(
     ibgeForcaDataSource: IIbgeForcaDataSource
+  ): MemoryGameCatalogDataSource {
+    return MemoryGameCatalogDataSource.withExternalContent({ ibge: ibgeForcaDataSource });
+  }
+
+  static withExternalContent(
+    sources: ExternalContentSources
   ): MemoryGameCatalogDataSource {
     return new MemoryGameCatalogDataSource(
       DEFAULT_MIMICA_CARDS,
@@ -658,7 +776,8 @@ export class MemoryGameCatalogDataSource implements IGameCatalogDataSource {
       DEFAULT_MINIGAMES,
       DEFAULT_CONTENT_PACKS,
       DEFAULT_DESENHO_CARDS,
-      ibgeForcaDataSource
+      sources.ibge,
+      sources.openContent
     );
   }
 
@@ -686,13 +805,11 @@ export class MemoryGameCatalogDataSource implements IGameCatalogDataSource {
 
   async listMimicaCards(categories?: MimicaCategory[]): Promise<MimicaCard[]> {
     try {
-      if (!categories || categories.length === 0) {
-        return this.mimicaCards.map((card) => ({ ...card }));
-      }
-      const allowed = new Set(categories);
-      return this.mimicaCards
-        .filter((card) => allowed.has(card.category))
-        .map((card) => ({ ...card }));
+      const openCards = this.openContentDataSource
+        ? await this.openContentDataSource.listMimicaCards()
+        : [];
+      const merged = mergeUnique([this.mimicaCards, openCards], (card) => card.word);
+      return filterByCategory(merged, categories).map((card) => ({ ...card }));
     } catch {
       throw new DataSourceError('Não foi possível carregar o banco de palavras da Mímica.');
     }
@@ -700,35 +817,17 @@ export class MemoryGameCatalogDataSource implements IGameCatalogDataSource {
 
   async listForcaPuzzles(categories?: ForcaCategory[]): Promise<ForcaPuzzle[]> {
     try {
-      const mergedPuzzles: ForcaPuzzle[] = [];
-      const seenWords = new Set<string>();
-
-      for (const puzzle of this.forcaPuzzles) {
-        const key = normalizeWordKey(puzzle.word);
-        if (!seenWords.has(key)) {
-          seenWords.add(key);
-          mergedPuzzles.push(puzzle);
-        }
-      }
-
-      if (this.ibgeForcaDataSource) {
-        const ibgePuzzles = await this.ibgeForcaDataSource.listForcaPuzzles();
-        for (const puzzle of ibgePuzzles) {
-          const key = normalizeWordKey(puzzle.word);
-          if (!seenWords.has(key)) {
-            seenWords.add(key);
-            mergedPuzzles.push(puzzle);
-          }
-        }
-      }
-
-      if (!categories || categories.length === 0) {
-        return mergedPuzzles.map((puzzle) => ({ ...puzzle }));
-      }
-      const allowed = new Set(categories);
-      return mergedPuzzles
-        .filter((puzzle) => allowed.has(puzzle.category))
-        .map((puzzle) => ({ ...puzzle }));
+      const ibgePuzzles = this.ibgeForcaDataSource
+        ? await this.ibgeForcaDataSource.listForcaPuzzles()
+        : [];
+      const openPuzzles = this.openContentDataSource
+        ? await this.openContentDataSource.listForcaPuzzles()
+        : [];
+      const merged = mergeUnique(
+        [this.forcaPuzzles, ibgePuzzles, openPuzzles],
+        (puzzle) => puzzle.word
+      );
+      return filterByCategory(merged, categories).map((puzzle) => ({ ...puzzle }));
     } catch {
       throw new DataSourceError('Não foi possível carregar o banco de palavras do Jogo da Forca.');
     }
@@ -736,19 +835,14 @@ export class MemoryGameCatalogDataSource implements IGameCatalogDataSource {
 
   async listQuizQuestions(categories?: QuizCategory[]): Promise<QuizQuestion[]> {
     try {
-      if (!categories || categories.length === 0) {
-        return this.quizQuestions.map((q) => ({
-          ...q,
-          options: q.options.map((opt) => ({ ...opt })),
-        }));
-      }
-      const allowed = new Set(categories);
-      return this.quizQuestions
-        .filter((q) => allowed.has(q.category))
-        .map((q) => ({
-          ...q,
-          options: q.options.map((opt) => ({ ...opt })),
-        }));
+      const openQuestions = this.openContentDataSource
+        ? await this.openContentDataSource.listQuizQuestions()
+        : [];
+      const merged = mergeUnique(
+        [this.quizQuestions, openQuestions],
+        (question) => question.question
+      );
+      return filterByCategory(merged, categories).map(copyQuestion);
     } catch {
       throw new DataSourceError('Não foi possível carregar o banco de perguntas do Quiz.');
     }
@@ -756,13 +850,11 @@ export class MemoryGameCatalogDataSource implements IGameCatalogDataSource {
 
   async listDesenhoCards(categories?: DesenhoCategory[]): Promise<DesenhoCard[]> {
     try {
-      if (!categories || categories.length === 0) {
-        return this.desenhoCards.map((card) => ({ ...card }));
-      }
-      const allowed = new Set(categories);
-      return this.desenhoCards
-        .filter((card) => allowed.has(card.category))
-        .map((card) => ({ ...card }));
+      const openCards = this.openContentDataSource
+        ? await this.openContentDataSource.listDesenhoCards()
+        : [];
+      const merged = mergeUnique([this.desenhoCards, openCards], (card) => card.word);
+      return filterByCategory(merged, categories).map((card) => ({ ...card }));
     } catch {
       throw new DataSourceError('Não foi possível carregar o banco de palavras do Desenho Relâmpago.');
     }

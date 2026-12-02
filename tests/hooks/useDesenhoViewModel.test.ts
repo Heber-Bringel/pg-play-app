@@ -200,6 +200,7 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
       'Objetos',
       'Comidas',
       'Lugares e Natureza',
+      'Transportes',
     ] as const) {
       await act(async () => {
         await harness.getActions().handleToggleCategory(category);

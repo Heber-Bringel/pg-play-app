@@ -27,6 +27,10 @@ export const ALL_FORCA_CATEGORIES: ForcaCategory[] = [
   'Filmes',
   'Profissões',
   'Esportes',
+  'Objetos',
+  'Instrumentos Musicais',
+  'Corpo Humano',
+  'Natureza',
 ];
 
 export type MaskedLetter = {

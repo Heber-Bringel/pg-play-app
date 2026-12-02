@@ -28,7 +28,7 @@ describe('PgPlayUseCases — Regras de Negócio do Quiz Relâmpago (UC04)', () =
     const useCases = new PgPlayUseCases(teamDs, catalogDs, new MemoryMatchSettingsDataSource());
 
     const packs = await useCases.listContentPacks('quiz');
-    expect(packs).toHaveLength(7);
+    expect(packs).toHaveLength(8);
     expect(packs.every((pack) => pack.gameId === 'quiz')).toBe(true);
 
     const biblical = await useCases.listQuizQuestions(['Bíblico']);

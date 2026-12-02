@@ -12,7 +12,7 @@ O **Desenho Relâmpago** é uma dinâmica visual em **Sala Multiplayer** (estilo
 
 - **Participantes:** `2` a `16` jogadores na mesma sala (o próprio Anfitrião/Moderador joga normalmente).
 - **Duração padrão de um turno:** `90s` por desenhista (ajustável entre `60s`, `90s` e `120s`).
-- **Conteúdo:** banco próprio de palavras concretas e "desenháveis", organizado em 5 pacotes selecionáveis por chips no Lobby: **Bíblico** (ex.: *Arca de Noé*, *Tábua dos Dez Mandamentos*, *Cova dos Leões*), **Animais** (ex.: *Girafa*, *Polvo*, *Borboleta*), **Objetos** (ex.: *Guarda-chuva*, *Violão*, *Lanterna*), **Comidas** (ex.: *Melancia*, *Pipoca*, *Sorvete*) e **Lugares e Natureza** (ex.: *Vulcão*, *Farol*, *Ilha Deserta*).
+- **Conteúdo:** banco próprio de palavras concretas e "desenháveis", organizado em 6 pacotes selecionáveis por chips no Lobby: **Bíblico** (ex.: *Arca de Noé*, *Tábua dos Dez Mandamentos*, *Cova dos Leões*), **Animais** (ex.: *Girafa*, *Polvo*, *Borboleta*), **Objetos** (ex.: *Guarda-chuva*, *Violão*, *Lanterna*), **Comidas** (ex.: *Melancia*, *Pipoca*, *Sorvete*) e **Lugares e Natureza** (ex.: *Vulcão*, *Farol*, *Ilha Deserta*) e **Transportes** (ex.: *Avião*, *Trem*, *Submarino*). Os pacotes não-bíblicos têm cerca de 50 palavras cada (**Fonte: Wikidata (CC0) e curadoria PG PLAY — ver [`docs/fontes-de-conteudo.md`](../fontes-de-conteudo.md)**), e a palavra secreta de cada turno é **sorteada** entre as ainda não usadas na sala.
 - **Isolamento do segredo (`RNF11`):** apenas o Desenhista da vez recebe a palavra secreta; os adivinhadores recebem somente a categoria e os traços/formas sincronizados em tempo real.
 - **Regra de honra (`RF42`):** é proibido desenhar letras, sílabas ou números; o aviso *"Sem letras nem números"* permanece indicado na folha de desenho.
 
@@ -27,7 +27,7 @@ Configurados pelo **Anfitrião** no Lobby antes de iniciar a partida:
 | Jogadores na sala | `2+` | `2` a `16` participantes (entrada por código PIN + apelido, sem login) |
 | Tempo por turno | `90s` | `60s`, `90s`, `120s` |
 | Número de rodadas | `2` | `1` a `5` (cada rodada = todos os jogadores da sala desenham 1 vez) |
-| Pacotes desenháveis (`RF44`) | Todos selecionados | seleção múltipla por `ExpressiveChip` (*Bíblico*, *Animais*, *Objetos*, *Comidas*, *Lugares e Natureza*); ao menos 1 ativo |
+| Pacotes desenháveis (`RF44`) | Todos selecionados | seleção múltipla por `ExpressiveChip` (*Bíblico*, *Animais*, *Objetos*, *Comidas*, *Lugares e Natureza*, *Transportes*); ao menos 1 ativo |
 | Exibição inicial do tema (`RF42`) | `5s` | fixo (`5s` no início do turno; botão discreto **"Espiar palavra"** exibe novamente por `3s` para o desenhista) |
 
 ---

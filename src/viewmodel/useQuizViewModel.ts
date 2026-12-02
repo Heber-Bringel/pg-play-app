@@ -33,6 +33,7 @@ export const ALL_QUIZ_CATEGORIES: QuizCategory[] = [
   'Ciência',
   'Música e Cinema',
   'Esportes',
+  'Natureza e Animais',
 ];
 
 export type QuizState = {
@@ -81,11 +82,26 @@ export type QuizActions = {
   handleRetry: () => Promise<void>;
 };
 
+/** Embaralha (Fisher–Yates) sem mutar a lista original; `randomFn` injetável para testes. */
+export function shuffleDeck<T>(items: T[], randomFn: () => number = Math.random): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(randomFn() * (i + 1));
+    const temp = copy[i];
+    copy[i] = copy[j];
+    copy[j] = temp;
+  }
+  return copy;
+}
+
 export function useQuizViewModel(
   useCase: IPgPlayUseCases = pgPlayUseCases,
-  gameFeedback: IGameFeedbackUseCases = gameFeedbackUseCases
+  gameFeedback: IGameFeedbackUseCases = gameFeedbackUseCases,
+  randomFn: () => number = Math.random
 ): [QuizState, QuizActions] {
   const router = useRouter();
+  const randomFnRef = useRef(randomFn);
+  randomFnRef.current = randomFn;
 
   const [phase, setPhase] = useState<QuizPhase>('pass-turn');
   const [teams, setTeams] = useState<Team[]>([]);
@@ -155,7 +171,7 @@ export function useQuizViewModel(
         }
 
         setTeams(loadedTeams);
-        setQuestions(loadedQuestions);
+        setQuestions(shuffleDeck(loadedQuestions, randomFnRef.current));
         setTurnDurationSeconds(settings.quiz.durationSeconds);
         setSecondsRemaining(settings.quiz.durationSeconds);
         setConfiguredQuestionCount(settings.quiz.questionCount);
@@ -373,7 +389,7 @@ export function useQuizViewModel(
         setCategoryWarning(null);
         const filteredQuestions = await useCase.listQuizQuestions(nextCategories);
         setSelectedCategories(nextCategories);
-        setQuestions(filteredQuestions);
+        setQuestions(shuffleDeck(filteredQuestions, randomFnRef.current));
         setCurrentQuestionIndex(0);
       } catch (err: unknown) {
         if (err instanceof DomainError) {
