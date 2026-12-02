@@ -499,8 +499,45 @@ export const DesenhoScreen = () => {
                 )}
 
                 {state.guessFeedback && (
-                  <View style={styles.infoBanner} accessibilityLiveRegion="polite">
-                    <Text allowFontScaling style={styles.infoText}>
+                  <View
+                    testID="desenho-guess-feedback-banner"
+                    style={[
+                      styles.feedbackBannerBase,
+                      state.guessFeedbackTone === 'warning'
+                        ? styles.warningFeedbackBanner
+                        : state.guessFeedbackTone === 'success'
+                          ? styles.successFeedbackBanner
+                          : styles.infoFeedbackBanner,
+                    ]}
+                    accessibilityLiveRegion="polite"
+                  >
+                    <MaterialCommunityIcons
+                      name={
+                        state.guessFeedbackTone === 'warning'
+                          ? 'fire'
+                          : state.guessFeedbackTone === 'success'
+                            ? 'check-circle'
+                            : 'information-outline'
+                      }
+                      size={activeTokens.semantic.icon.sm}
+                      color={
+                        state.guessFeedbackTone === 'warning'
+                          ? activeTokens.component.banner.warning.text
+                          : state.guessFeedbackTone === 'success'
+                            ? activeTokens.component.banner.success.text
+                            : activeTokens.component.banner.info.text
+                      }
+                    />
+                    <Text
+                      allowFontScaling
+                      style={
+                        state.guessFeedbackTone === 'warning'
+                          ? styles.warningFeedbackText
+                          : state.guessFeedbackTone === 'success'
+                            ? styles.successFeedbackText
+                            : styles.infoFeedbackText
+                      }
+                    >
                       {state.guessFeedback}
                     </Text>
                   </View>
@@ -828,6 +865,53 @@ const createStyles = (activeTokens: AppTokens) => {
       lineHeight: font.caption.lineHeight,
       color: banner.info.text,
       textAlign: 'center',
+    },
+    feedbackBannerBase: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: space.xs,
+      borderWidth: border.thin,
+      padding: space.md,
+    },
+    warningFeedbackBanner: {
+      backgroundColor: banner.warning.bg,
+      borderColor: banner.warning.border,
+      borderRadius: radius.md,
+    },
+    warningFeedbackText: {
+      fontFamily: font.label.family,
+      fontSize: font.label.size,
+      fontWeight: font.label.weight,
+      lineHeight: font.label.lineHeight,
+      color: banner.warning.text,
+      flexShrink: 1,
+    },
+    successFeedbackBanner: {
+      backgroundColor: banner.success.bg,
+      borderColor: banner.success.border,
+      borderRadius: banner.radius,
+    },
+    successFeedbackText: {
+      fontFamily: font.label.family,
+      fontSize: font.label.size,
+      fontWeight: font.label.weight,
+      lineHeight: font.label.lineHeight,
+      color: banner.success.text,
+      flexShrink: 1,
+    },
+    infoFeedbackBanner: {
+      backgroundColor: banner.info.bg,
+      borderColor: banner.info.border,
+      borderRadius: banner.radius,
+    },
+    infoFeedbackText: {
+      fontFamily: font.caption.family,
+      fontSize: font.caption.size,
+      fontWeight: font.caption.weight,
+      lineHeight: font.caption.lineHeight,
+      color: banner.info.text,
+      flexShrink: 1,
     },
     successBanner: {
       backgroundColor: banner.success.bg,

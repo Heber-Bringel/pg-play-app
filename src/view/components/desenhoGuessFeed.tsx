@@ -10,12 +10,10 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { DesenhoGuess } from '@/model/entities/multiplayerSession';
 import { useTheme, type AppTokens } from '@/view/theme';
 
-export type DesenhoGuessFeedItem = DesenhoGuess & {
-  isClose?: boolean;
-};
+export type DesenhoGuessFeedItem = DesenhoGuess;
 
 export type DesenhoGuessFeedProps = {
-  guesses: DesenhoGuessFeedItem[];
+  guesses: DesenhoGuess[];
   currentPlayerId: string | null;
   reduceMotion?: boolean;
 };
@@ -43,7 +41,7 @@ export const DesenhoGuessFeed = ({
     const isOwn = currentPlayerId !== null && item.playerId === currentPlayerId;
     const isLast = index === guesses.length - 1;
     const isCorrect = item.isCorrect;
-    const isClose = !isCorrect && item.isClose === true;
+    const isClose = !isCorrect && item.isClose;
 
     const variantStyle = isCorrect
       ? styles.bubbleSuccess
@@ -74,9 +72,7 @@ export const DesenhoGuessFeed = ({
     const messageText = isCorrect
       ? `${item.playerNickname} acertou! (+${item.pointsAwarded} pts)`
       : isClose
-        ? isOwn
-          ? 'É quase isso! Continue tentando!'
-          : `${item.playerNickname} chegou muito perto!`
+        ? `🔥 ${item.playerNickname} está quase lá!`
         : item.text;
 
     return (
