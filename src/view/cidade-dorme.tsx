@@ -13,7 +13,6 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { CidadeDormeRoom } from '@/model/entities/multiplayerSession';
 import { CidadeDormeCityPanel } from '@/view/components/cidadeDormeCityPanel';
 import { CidadeDormeDaySection } from '@/view/components/cidadeDormeDaySection';
-import { CidadeDormeEntrySection } from '@/view/components/cidadeDormeEntrySection';
 import { CidadeDormeLobbySection } from '@/view/components/cidadeDormeLobbySection';
 import { CidadeDormeNightSection } from '@/view/components/cidadeDormeNightSection';
 import { CidadeDormePhaseTimeline } from '@/view/components/cidadeDormePhaseTimeline';
@@ -22,6 +21,7 @@ import { ConfirmModal } from '@/view/components/confirmModal';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
+import { MultiplayerEntrySection } from '@/view/components/multiplayerEntrySection';
 import {
   // ds-ignore-next-line DS-USE-THEME: a transição dia/noite interpola a superfície clara e a escura ao mesmo tempo
   darkTokens,
@@ -369,10 +369,17 @@ export const CidadeDormeScreen = () => {
             keyboardShouldPersistTaps="handled"
             automaticallyAdjustKeyboardInsets
           >
-            <CidadeDormeEntrySection
+            <MultiplayerEntrySection
+              gameTitle="Cidade Dorme · Narrador por Áudio"
+              gameDescription="Dedução social em Sala Multiplayer! O Narrador por áudio conduz A Noite e O Dia para que 100% da roda jogue."
+              playersTag="5 a 16 jogadores"
+              gameIcon="weather-night"
               isRealtimeEnabled={state.isRealtimeEnabled}
               loading={state.loading}
               error={state.error}
+              nicknamePlaceholder="Ex.: Héber ou Ana"
+              nicknameHelperText="Mínimo de 2 letras para entrar na roda"
+              pinPlaceholder="Ex.: CD2026"
               onExitArena={actions.handleExitArena}
               onCreateRoom={actions.handleCreateRoom}
               onJoinRoom={actions.handleJoinRoom}

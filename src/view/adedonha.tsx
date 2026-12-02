@@ -8,7 +8,6 @@ import {
   View,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { AdedonhaEntrySection } from '@/view/components/adedonhaEntrySection';
 import { AdedonhaFillingSection } from '@/view/components/adedonhaFillingSection';
 import { AdedonhaLobbySection } from '@/view/components/adedonhaLobbySection';
 import { AdedonhaSummarySection } from '@/view/components/adedonhaSummarySection';
@@ -17,6 +16,7 @@ import { ConfirmModal } from '@/view/components/confirmModal';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
+import { MultiplayerEntrySection } from '@/view/components/multiplayerEntrySection';
 import { useTheme, type AppTokens } from '@/view/theme';
 import { useAdedonhaViewModel } from '@/viewmodel/useAdedonhaViewModel';
 
@@ -61,10 +61,18 @@ export const AdedonhaScreen = () => {
             keyboardShouldPersistTaps="handled"
             automaticallyAdjustKeyboardInsets
           >
-            <AdedonhaEntrySection
+            <MultiplayerEntrySection
+              gameTitle="Adedonha Bíblica · Sala Multiplayer"
+              gameDescription="Informe seu apelido para criar uma nova sala como Moderador ou entrar em uma sala existente com código PIN."
+              playersTag="2 a 16 jogadores"
+              gameIcon="alphabetical-variant"
               isRealtimeEnabled={state.isRealtimeEnabled}
               loading={state.loading}
               error={state.error}
+              nicknamePlaceholder="Ex.: Heber ou Ana"
+              nicknameHelperText="Mínimo de 2 letras para aparecer no placar"
+              pinPlaceholder="Ex.: PG2026"
+              demoButtonLabel="Entrar na Sala Demo Offline (PG2026)"
               onExitArena={actions.handleExitArena}
               onCreateRoom={actions.handleCreateRoom}
               onJoinRoom={actions.handleJoinRoom}

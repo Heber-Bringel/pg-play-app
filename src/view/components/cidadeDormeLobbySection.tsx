@@ -11,6 +11,7 @@ import type {
 } from '@/model/entities/multiplayerSession';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
+import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { GameCard } from '@/view/components/gameCard';
 import { useTheme, type AppTokens } from '@/view/theme';
 
@@ -63,13 +64,13 @@ export const CidadeDormeLobbySection = ({
   return (
     <View style={styles.container}>
       <GameCard
-        title={`Sala ${room.code} · Lobby Cidade Dorme`}
+        title={`Sala ${room.code} · Lobby Multiplayer`}
         description={
           isCurrentPlayerHost
-            ? 'Escolha a voz do Narrador por Áudio, confira a roda de jogadores (mín. 5) e distribua os papéis secretos.'
-            : 'Conectado à roda! Aguarde o Moderador iniciar o sorteio secreto de papéis.'
+            ? 'Você é o Moderador. Confira os participantes na sala (mín. 5), escolha a voz do Narrador e distribua os papéis secretos.'
+            : 'Conectado à sala! Aguarde o Moderador configurar a roda e iniciar o sorteio secreto de papéis.'
         }
-        playersTag={`${room.players.length} jogador(es) na roda`}
+        playersTag={`${room.players.length} jogador(es)`}
         icon="weather-night"
       />
 
@@ -98,10 +99,61 @@ export const CidadeDormeLobbySection = ({
         <View style={styles.tabContent}>
           <View style={styles.cardBox}>
             <Text allowFontScaling style={styles.sectionTitle}>
+              Participantes na Sala
+            </Text>
+            <Text allowFontScaling style={styles.sectionSubtitle}>
+              {`${room.players.length}/16 conectados (mínimo de 5 jogadores para iniciar).`}
+            </Text>
+
+            {isCurrentPlayerHost ? (
+              <View style={styles.playerList}>
+                {room.players.map((player) => {
+                  const isMe = player.id === currentPlayerId;
+                  return (
+                    <View key={player.id} style={styles.playerRow}>
+                      <ExpressiveTag
+                        label={`${player.nickname}${isMe ? ' (Você)' : ''}`}
+                        icon={player.isHost ? 'crown' : 'account'}
+                        tone={player.isHost ? 'action' : 'neutral'}
+                      />
+                      {!player.isHost && (
+                        <ExpressiveButton
+                          variant="icon"
+                          tone="danger"
+                          icon="trash-can-outline"
+                          accessibilityLabel={`Remover participante ${player.nickname}`}
+                          onPress={() => {
+                            void onRemovePlayer(player.id);
+                          }}
+                        />
+                      )}
+                    </View>
+                  );
+                })}
+              </View>
+            ) : (
+              <View style={styles.chipsWrap}>
+                {room.players.map((player) => {
+                  const isMe = player.id === currentPlayerId;
+                  return (
+                    <ExpressiveTag
+                      key={player.id}
+                      label={`${player.nickname}${isMe ? ' (Você)' : ''}`}
+                      icon={player.isHost ? 'crown' : 'account'}
+                      tone={player.isHost ? 'action' : 'neutral'}
+                    />
+                  );
+                })}
+              </View>
+            )}
+          </View>
+
+          <View style={styles.cardBox}>
+            <Text allowFontScaling style={styles.sectionTitle}>
               Voz do Narrador do App (RF19)
             </Text>
             <Text allowFontScaling style={styles.sectionSubtitle}>
-              O áudio centralizado toca no aparelho do Anfitrião com legendas sincronizadas em todos os celulares.
+              O áudio centralizado toca no aparelho do Moderador com legendas sincronizadas em todos os celulares.
             </Text>
             <View style={styles.chipsWrap}>
               {VOICE_OPTIONS.map((option) => (
@@ -120,79 +172,10 @@ export const CidadeDormeLobbySection = ({
             </View>
           </View>
 
-          <View style={styles.cardBox}>
-            <Text allowFontScaling style={styles.sectionTitle}>
-              {`Participantes na Roda (${room.players.length}/16)`}
-            </Text>
-
-            {isCurrentPlayerHost && (
-              <View style={styles.waitingCard}>
-                <MaterialCommunityIcons
-                  name="cellphone-link"
-                  size={activeTokens.semantic.icon.md}
-                  color={activeTokens.component.banner.info.text}
-                />
-                <Text allowFontScaling style={styles.waitingText}>
-                  {`Compartilhe o PIN ${room.code} para que cada participante entre pelo próprio celular (mínimo de 5 jogadores).`}
-                </Text>
-              </View>
-            )}
-
-            <View style={styles.playerList}>
-              {room.players.map((player, index) => {
-                const isMe = player.id === currentPlayerId;
-                return (
-                  <View key={player.id} style={styles.playerRow}>
-                    <View style={styles.playerInfo}>
-                      <View
-                        style={[
-                          styles.playerAvatar,
-                          player.isHost && styles.playerAvatarHost,
-                        ]}
-                      >
-                        <Text allowFontScaling style={styles.playerAvatarText}>
-                          {index + 1}
-                        </Text>
-                      </View>
-                      <View style={styles.playerNameWrap}>
-                        <Text
-                          allowFontScaling
-                          maxFontSizeMultiplier={
-                            activeTokens.semantic.typography.maxScale
-                          }
-                          style={styles.playerName}
-                        >
-                          {`${player.nickname}${isMe ? ' (Você)' : ''}`}
-                        </Text>
-                        <Text allowFontScaling style={styles.playerRoleHint}>
-                          {player.isHost
-                            ? 'Moderador / Anfitrião de Áudio'
-                            : 'Jogador da Roda'}
-                        </Text>
-                      </View>
-                    </View>
-
-                    {isCurrentPlayerHost && !player.isHost && (
-                      <ExpressiveButton
-                        variant="icon"
-                        tone="danger"
-                        icon="trash-can-outline"
-                        accessibilityLabel={`Remover participante ${player.nickname}`}
-                        onPress={() => {
-                          void onRemovePlayer(player.id);
-                        }}
-                      />
-                    )}
-                  </View>
-                );
-              })}
-            </View>
-          </View>
-
           {isCurrentPlayerHost ? (
             <View style={styles.cardBox}>
               <Text allowFontScaling style={styles.sectionTitle}>
-                Começar Partida
+                Iniciar Partida
               </Text>
               <Text allowFontScaling style={styles.sectionSubtitle}>
                 {`Papéis na partida: ${room.config.assassinCount} Assassino(s), 1 Anjo, 1 Detetive e ${Math.max(0, room.players.length - room.config.assassinCount - 2)} Cidadão(s).`}
@@ -208,7 +191,7 @@ export const CidadeDormeLobbySection = ({
               />
             </View>
           ) : (
-            <View style={styles.waitingCard}>
+            <View style={styles.waitingCard} accessibilityLiveRegion="polite">
               <MaterialCommunityIcons
                 name="clock-outline"
                 size={activeTokens.semantic.icon.md}
@@ -222,36 +205,36 @@ export const CidadeDormeLobbySection = ({
         </View>
       ) : (
         <View style={styles.tabContent}>
+          {!isCurrentPlayerHost && (
+            <View
+              style={styles.guestNoticeBanner}
+              accessibilityRole="text"
+              accessibilityLabel="Somente o moderador altera os parâmetros da sala."
+            >
+              <MaterialCommunityIcons
+                name="information-outline"
+                size={activeTokens.semantic.icon.md}
+                color={activeTokens.component.banner.info.text}
+              />
+              <View style={styles.guestNoticeContent}>
+                <Text allowFontScaling style={styles.guestNoticeTitle}>
+                  Somente o moderador altera os parâmetros da sala.
+                </Text>
+                <Text allowFontScaling style={styles.guestNoticeSummary}>
+                  {`Configuração atual: ${room.config.assassinCount} Assassino(s) · Debate ${room.config.dayDebateSeconds}s · Noite ${room.config.nightTurnSeconds}s · ${
+                    room.config.revealRoleOnDeath
+                      ? 'Revela papel ao eliminar'
+                      : 'Papel oculto ao eliminar (Modo Difícil)'
+                  }`}
+                </Text>
+              </View>
+            </View>
+          )}
+
           <View style={styles.cardBox}>
             <Text allowFontScaling style={styles.sectionTitle}>
               Parâmetros da Partida
             </Text>
-
-            {!isCurrentPlayerHost && (
-              <View
-                style={styles.guestNoticeBanner}
-                accessibilityRole="text"
-                accessibilityLabel="Somente o moderador altera os parâmetros da sala."
-              >
-                <MaterialCommunityIcons
-                  name="information-outline"
-                  size={activeTokens.semantic.icon.md}
-                  color={activeTokens.component.banner.info.text}
-                />
-                <View style={styles.guestNoticeContent}>
-                  <Text allowFontScaling style={styles.guestNoticeTitle}>
-                    Somente o moderador altera os parâmetros da sala.
-                  </Text>
-                  <Text allowFontScaling style={styles.guestNoticeSummary}>
-                    {`Configuração atual: ${room.config.assassinCount} Assassino(s) · Debate ${room.config.dayDebateSeconds}s · Noite ${room.config.nightTurnSeconds}s · ${
-                      room.config.revealRoleOnDeath
-                        ? 'Revela papel ao eliminar'
-                        : 'Papel oculto ao eliminar (Modo Difícil)'
-                    }`}
-                  </Text>
-                </View>
-              </View>
-            )}
 
             <Text allowFontScaling style={styles.sectionSubtitle}>
               Quantidade de Assassinos infiltrados
@@ -338,7 +321,8 @@ export const CidadeDormeLobbySection = ({
 };
 
 const createStyles = (activeTokens: AppTokens) => {
-  const { color, font, radius, space, border, elevation } = activeTokens.semantic;
+  const { color, font, radius, space, border, elevation } =
+    activeTokens.semantic;
   const { card, banner } = activeTokens.component;
   return StyleSheet.create({
     container: {
@@ -386,53 +370,13 @@ const createStyles = (activeTokens: AppTokens) => {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
+      gap: space.sm,
       backgroundColor: color.surface,
       borderRadius: radius.md,
       borderWidth: border.thin,
       borderColor: card.border,
       padding: space.sm,
       minHeight: space.container,
-    },
-    playerInfo: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.sm,
-      flex: 1,
-    },
-    playerAvatar: {
-      width: space.xl,
-      height: space.xl,
-      borderRadius: radius.full,
-      backgroundColor: color.surfaceVariant,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    playerAvatarHost: {
-      backgroundColor: color.actionContainer,
-    },
-    playerAvatarText: {
-      fontFamily: font.label.family,
-      fontSize: font.label.size,
-      lineHeight: font.label.lineHeight,
-      fontWeight: font.label.weight,
-      color: color.onActionContainer,
-    },
-    playerNameWrap: {
-      flex: 1,
-    },
-    playerName: {
-      fontFamily: font.label.family,
-      fontSize: font.label.size,
-      lineHeight: font.label.lineHeight,
-      fontWeight: font.label.weight,
-      color: color.onSurface,
-    },
-    playerRoleHint: {
-      fontFamily: font.caption.family,
-      fontSize: font.caption.size,
-      lineHeight: font.caption.lineHeight,
-      fontWeight: font.caption.weight,
-      color: color.onSurfaceMuted,
     },
     waitingCard: {
       flexDirection: 'row',
