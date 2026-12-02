@@ -1,4 +1,5 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { tokens } from '@/view/theme';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import DesenhoRoute from '@/app/desenho';
@@ -120,6 +121,7 @@ const createMockState = (overrides: Partial<DesenhoState> = {}): DesenhoState =>
   canRedo: false,
   guessDraft: '',
   guessFeedback: null,
+  guessFeedbackTone: null,
   rankedPlayers: [],
   awards: { generalChampion: null, bestArtist: null, eagleEye: null },
   confirmingExit: false,
@@ -238,6 +240,7 @@ describe('DesenhoScreen — Testes de Tela com Mock (UC12 Multiplayer)', () => {
           playerNickname: 'Ana',
           text: 'barco',
           isCorrect: false,
+          isClose: false,
           pointsAwarded: 0,
           createdAt: new Date().toISOString(),
         },
@@ -360,6 +363,7 @@ describe('DesenhoScreen — Testes de Tela com Mock (UC12 Multiplayer)', () => {
       playerNickname: index % 2 === 0 ? 'Ana' : 'Lucas',
       text: `tentativa-${index + 1}`,
       isCorrect: false,
+      isClose: false,
       pointsAwarded: 0,
       createdAt: new Date().toISOString(),
     }));
@@ -411,5 +415,61 @@ describe('DesenhoScreen — Testes de Tela com Mock (UC12 Multiplayer)', () => {
       drawerScreen.getByText('Nenhum palpite ainda. Seja o primeiro!')
     ).toBeTruthy();
     expect(drawerScreen.queryByText('Enviar Palpite')).toBeNull();
+  });
+
+  it('deve exibir banner warning "É quase isso!" com tokens semânticos, manter envio liberado e mascarar feed sem spoiler (Issue #126)', async () => {
+    const actions = createMockActions();
+    const guesserRoom = createMockRoom({
+      phase: 'drawing',
+      currentSecretWord: null,
+      guesses: [
+        {
+          id: 'g-close-1',
+          playerId: 'p3',
+          playerNickname: 'Lucas',
+          text: 'Quase lá!',
+          isCorrect: false,
+          isClose: true,
+          pointsAwarded: 0,
+          createdAt: new Date().toISOString(),
+        },
+      ],
+    });
+
+    mockUseDesenhoViewModel.mockReturnValue([
+      createMockState({
+        room: guesserRoom,
+        currentPlayerId: 'p2',
+        currentPlayer: guesserRoom.players[1],
+        currentDrawer: guesserRoom.players[0],
+        isCurrentPlayerHost: false,
+        isCurrentPlayerDrawer: false,
+        guessFeedback: 'É quase isso! Você está muito perto.',
+        guessFeedbackTone: 'warning',
+      }),
+      actions,
+    ]);
+
+    const screen = await render(<DesenhoScreen />);
+
+    const banner = screen.getByTestId('desenho-guess-feedback-banner');
+    expect(banner.props.accessibilityLiveRegion).toBe('polite');
+    const flatBannerStyle = StyleSheet.flatten(banner.props.style);
+    expect(flatBannerStyle.backgroundColor).toBe(
+      tokens.component.banner.warning.bg
+    );
+    expect(flatBannerStyle.borderColor).toBe(
+      tokens.component.banner.warning.border
+    );
+    expect(
+      screen.getByText('É quase isso! Você está muito perto.')
+    ).toBeTruthy();
+
+    // Feed público mostra marcador de proximidade sem expor a palavra
+    expect(screen.getByText('🔥 Lucas está quase lá!')).toBeTruthy();
+    expect(screen.queryByText('Arca de Noé')).toBeNull();
+
+    // Formulário continua liberado para nova tentativa
+    expect(screen.getByText('Enviar Palpite')).toBeTruthy();
   });
 });

@@ -15,6 +15,7 @@ const createGuess = (
   playerNickname: 'Ana',
   text: 'barco',
   isCorrect: false,
+  isClose: false,
   pointsAwarded: 0,
   createdAt: '2026-12-02T10:00:00.000Z',
   ...overrides,
@@ -133,9 +134,9 @@ describe('DesenhoGuessFeed — Feed Dedicado de Palpites (UC12 / Issue #125)', (
       tokens.component.guessFeed.bubble.successBg
     );
 
-    // Variante quase: aviso sem revelar os palpites próximos
-    expect(screen.getByText('É quase isso! Continue tentando!')).toBeTruthy();
-    expect(screen.getByText('Lucas chegou muito perto!')).toBeTruthy();
+    // Variante quase: aviso padronizado sem revelar os palpites próximos (Issue #126)
+    expect(screen.getByText('🔥 Roger está quase lá!')).toBeTruthy();
+    expect(screen.getByText('🔥 Lucas está quase lá!')).toBeTruthy();
     expect(screen.queryByText('Arca de No')).toBeNull();
     expect(screen.queryByText('Arca Noe')).toBeNull();
     const closeBubble = screen.getByTestId('desenho-guess-bubble-g-close-own');
