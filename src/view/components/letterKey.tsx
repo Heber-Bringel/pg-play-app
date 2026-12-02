@@ -52,6 +52,7 @@ export const LetterKey = ({
 
   return (
     <Pressable
+      testID={`letter-key-${letter}`}
       onPress={() => onPress(letter)}
       disabled={isUsed}
       onPressIn={keyboardFocus.onPressIn}
