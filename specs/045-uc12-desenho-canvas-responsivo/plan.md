@@ -2,7 +2,7 @@
 
 - **Branch:** `feat/045-uc12-desenho-canvas-responsivo`
 - **Data:** 2026-12-02
-- **Status:** Rascunho — aguardando aprovação
+- **Status:** Implementado — aguardando revisão no PR
 - **Autor / Perfil:** Roger Pierre (`RogerPierre`)
 - **Especificação de Origem:** `specs/045-uc12-desenho-canvas-responsivo/spec.md`
 - **Issue vinculada:** `#124` (`v1.0.0 — Jogos em Sala Multiplayer (UC07–UC08)`)
@@ -24,12 +24,12 @@ Evolução estritamente apresentacional do componente `DrawingCanvas` (`src/view
 
 *GATE OBRIGATÓRIO: Todos os itens abaixo devem estar verificados antes de iniciar `/speckit.implement`.*
 
-- [ ] **Artigo I (SDD)**: `spec.md`, `plan.md` e `tasks.md` revisados e aprovados pelo usuário antes de editar `src/`.
-- [ ] **Artigo II (MVVM 7 Pastas)**: Alterações restritas à camada `view` (`src/view/theme.ts`, `src/view/components/drawingCanvas.tsx`, `src/view/desenho.tsx`); `model`, `infra`, `usecase`, `di`, `viewmodel` e `app` inalterados.
-- [ ] **Artigo II (Rotas Finas e View Burra)**: `src/app/desenho.tsx` permanece com 2 linhas; nenhuma lógica de negócio ou navegação adicionada à View.
-- [ ] **Artigo II (Vocabulário)**: Nenhum uso de `Repository` ou `Connector`.
-- [ ] **Artigo III (Design System — PENDÊNCIA ABERTA)**: Novos tokens `canvas.logicalWidth`, `canvas.logicalHeight` e `canvas.resizeHandle.*` precisam ser formalizados em `design-system/` com autorização do usuário antes de alterar `src/view/theme.ts` (Regra 10).
-- [ ] **Artigo IV (Testabilidade Offline)**: Cobertura via testes Jest/RNTL de `DrawingCanvas`, `tokens.test.ts` e `desenhoScreen.mock.test.tsx`.
+- [x] **Artigo I (SDD)**: `spec.md`, `plan.md` e `tasks.md` revisados e aprovados pelo usuário antes de editar `src/`.
+- [x] **Artigo II (MVVM 7 Pastas)**: Alterações restritas à camada `view` (`src/view/theme.ts`, `src/view/components/drawingCanvas.tsx`, `src/view/desenho.tsx`); `model`, `infra`, `usecase`, `di`, `viewmodel` e `app` inalterados.
+- [x] **Artigo II (Rotas Finas e View Burra)**: `src/app/desenho.tsx` permanece com 2 linhas; nenhuma lógica de negócio ou navegação adicionada à View.
+- [x] **Artigo II (Vocabulário)**: Nenhum uso de `Repository` ou `Connector`.
+- [x] **Artigo III (Design System)**: Novos tokens `canvas.logicalWidth`, `canvas.logicalHeight` e `canvas.resizeHandle.*` formalizados em `design-system/02-tokens.md`, `design-system/04-componentes/tela-de-desenho.md` e `src/view/theme.ts`.
+- [x] **Artigo IV (Testabilidade Offline)**: Cobertura via testes Jest/RNTL de `DrawingCanvas`, `tokens.test.ts` e `desenhoScreen.mock.test.tsx`.
 
 ---
 
