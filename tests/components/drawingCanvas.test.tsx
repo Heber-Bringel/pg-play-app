@@ -1,4 +1,5 @@
 import React from 'react';
+import * as ReactNative from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 import { fireEvent, render } from '@testing-library/react-native';
 import type { DrawingElement } from '@/model/entities/drawingChallenge';
@@ -55,6 +56,23 @@ const SAMPLE_ELEMENTS: DrawingElement[] = [
 ];
 
 describe('DrawingCanvas — Formas Geométricas, Preenchimento, Expansão e ReadOnly (UC12)', () => {
+  let windowDimensionsSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    windowDimensionsSpy = jest
+      .spyOn(ReactNative, 'useWindowDimensions')
+      .mockReturnValue({
+        width: 400,
+        height: 800,
+        scale: 2,
+        fontScale: 1,
+      });
+  });
+
+  afterEach(() => {
+    windowDimensionsSpy.mockRestore();
+  });
+
   it('deve renderizar folha vazia com marca-d’água e desabilitar Desfazer/Limpar e Preenchimento no modo pincel', async () => {
     const screen = await render(
       <DrawingCanvas
@@ -94,9 +112,11 @@ describe('DrawingCanvas — Formas Geométricas, Preenchimento, Expansão e Read
       ? Object.assign({}, ...paper.props.style.filter(Boolean))
       : paper.props.style;
     expect(paperStyle.minHeight).toBe(tokens.component.canvas.minHeight);
+    expect(paperStyle.height).toBe(400);
+    expect(paperStyle.width).toBe(300);
   });
 
-  it('deve renderizar Path, Line, Rect, Ellipse e Polygon respeitando cores/espessuras/preenchimento e altura expandida', () => {
+  it('deve renderizar Path, Line, Rect, Ellipse e Polygon no viewBox 900x1200 com altura responsiva expandida', () => {
     let tree!: renderer.ReactTestRenderer;
     act(() => {
       tree = renderer.create(
@@ -125,7 +145,13 @@ describe('DrawingCanvas — Formas Geométricas, Preenchimento, Expansão e Read
       ? Object.assign({}, ...paper.props.style.filter(Boolean))
       : paper.props.style;
     expect(paperStyle.backgroundColor).toBe(darkTokens.component.canvas.paperBg);
-    expect(paperStyle.minHeight).toBe(darkTokens.component.canvas.expandedMinHeight);
+    expect(paperStyle.height).toBe(480);
+    expect(paperStyle.width).toBe(360);
+
+    const svgs = tree.root.findAllByType('Svg' as any);
+    expect(svgs).toHaveLength(1);
+    expect(svgs[0].props.viewBox).toBe('0 0 900 1200');
+    expect(svgs[0].props.preserveAspectRatio).toBe('xMidYMid meet');
 
     expect(tree.root.findAllByType('Path' as any)).toHaveLength(1);
     expect(tree.root.findAllByType('Line' as any)).toHaveLength(1);
@@ -177,6 +203,7 @@ describe('DrawingCanvas — Formas Geométricas, Preenchimento, Expansão e Read
       />
     );
 
+    // Com viewport 400x800 e expanded=true, a folha tem 360x480 (escala 0.4 -> 1px = 2.5 unidades lógicas)
     const paper = screen.getByTestId('drawing-canvas-paper');
     await act(async () => {
       paper.props.onResponderGrant({ nativeEvent: { locationX: 20, locationY: 30 } });
@@ -188,8 +215,8 @@ describe('DrawingCanvas — Formas Geométricas, Preenchimento, Expansão e Read
     expect(onDrawingEnd).toHaveBeenCalledTimes(1);
     expect(onElementComplete).toHaveBeenCalledWith({
       tool: 'triangle',
-      start: { x: 20, y: 30 },
-      end: { x: 120, y: 140 },
+      start: { x: 50, y: 75 },
+      end: { x: 300, y: 350 },
       fillMode: 'fill',
       colorId: 'coral',
       widthId: 'thick',
@@ -244,16 +271,16 @@ describe('DrawingCanvas — Formas Geométricas, Preenchimento, Expansão e Read
       />
     );
 
+    // Com viewport 400x800 e expanded=false, a folha tem 300x400 (escala 1/3 -> 1px = 3 unidades lógicas)
     const paper = screen.getByTestId('drawing-canvas-paper');
     await act(async () => {
       paper.props.onResponderGrant({ nativeEvent: { locationX: 10, locationY: 10 } });
-      // Pontos a 1px e 2px de distância (devem ser ignorados)
+      // Pontos a 1px (3 unidades lógicas < 4) devem ser ignorados
       paper.props.onResponderMove({ nativeEvent: { locationX: 11, locationY: 10 } });
-      paper.props.onResponderMove({ nativeEvent: { locationX: 12, locationY: 11 } });
-      // Ponto a >= 3px de distância (deve ser aceito)
+      // Ponto a 4px (12 unidades lógicas >= 4) deve ser aceito
       paper.props.onResponderMove({ nativeEvent: { locationX: 14, locationY: 10 } });
-      // Ponto repetido (ignorado)
-      paper.props.onResponderMove({ nativeEvent: { locationX: 15, locationY: 11 } });
+      // Ponto a 1px do anterior (ignorado)
+      paper.props.onResponderMove({ nativeEvent: { locationX: 15, locationY: 10 } });
       // Novo ponto distante (aceito)
       paper.props.onResponderMove({ nativeEvent: { locationX: 25, locationY: 20 } });
       paper.props.onResponderRelease();
@@ -263,9 +290,9 @@ describe('DrawingCanvas — Formas Geométricas, Preenchimento, Expansão e Read
     expect(onElementComplete).toHaveBeenCalledWith({
       tool: 'freehand',
       points: [
-        { x: 10, y: 10 },
-        { x: 14, y: 10 },
-        { x: 25, y: 20 },
+        { x: 30, y: 30 },
+        { x: 42, y: 30 },
+        { x: 75, y: 60 },
       ],
       colorId: 'ink',
       widthId: 'thin',
@@ -375,7 +402,7 @@ describe('DrawingCanvas — Formas Geométricas, Preenchimento, Expansão e Read
       tree.unmount();
     });
 
-    // Desenho com borracha emite elemento tool: 'eraser' sem colorId
+    // Desenho com borracha emite elemento tool: 'eraser' sem colorId (em coordenadas lógicas 900x1200)
     const paper = screen.getByTestId('drawing-canvas-paper');
     await act(async () => {
       paper.props.onResponderGrant({ nativeEvent: { locationX: 5, locationY: 5 } });
@@ -385,10 +412,184 @@ describe('DrawingCanvas — Formas Geométricas, Preenchimento, Expansão e Read
     expect(onElementComplete).toHaveBeenCalledWith({
       tool: 'eraser',
       points: [
-        { x: 5, y: 5 },
-        { x: 25, y: 25 },
+        { x: 15, y: 15 },
+        { x: 75, y: 75 },
       ],
       widthId: 'xthick',
     });
+  });
+
+  it('deve adaptar dimensões proporcionalmente em telas pequenas e grandes sem overflow (Issue #124)', async () => {
+    // Tela muito estreita: availableWidth = 240 - 32 = 208 -> maxHeight = round(208 * 4/3) = 277 (< 320)
+    windowDimensionsSpy.mockReturnValue({
+      width: 240,
+      height: 600,
+      scale: 2,
+      fontScale: 1,
+    });
+    const smallScreen = await render(<DrawingCanvas elements={[]} />);
+    const smallPaper = smallScreen.getByTestId('drawing-canvas-paper');
+    const smallStyle = Object.assign(
+      {},
+      ...(Array.isArray(smallPaper.props.style)
+        ? smallPaper.props.style.filter(Boolean)
+        : [smallPaper.props.style])
+    );
+    expect(smallStyle.height).toBe(277);
+    expect(smallStyle.width).toBe(208);
+
+    // Tela grande: width = 500 -> availableWidth = 468 -> maxHeight = min(624, 0.7 * 900 = 630) = 624
+    // altura inicial (expanded=false): 0.5 * 900 = 450, largura = 450 * 3/4 = 338
+    windowDimensionsSpy.mockReturnValue({
+      width: 500,
+      height: 900,
+      scale: 3,
+      fontScale: 1,
+    });
+    const largeScreen = await render(<DrawingCanvas elements={[]} />);
+    const largePaper = largeScreen.getByTestId('drawing-canvas-paper');
+    const largeStyle = Object.assign(
+      {},
+      ...(Array.isArray(largePaper.props.style)
+        ? largePaper.props.style.filter(Boolean)
+        : [largePaper.props.style])
+    );
+    expect(largeStyle.height).toBe(450);
+    expect(largeStyle.width).toBe(338);
+  });
+
+  it('deve converter toques para as mesmas coordenadas lógicas 900x1200 em dispositivos de tamanhos distintos', async () => {
+    const onCompleteSmall = jest.fn();
+    const onCompleteLarge = jest.fn();
+
+    // Dispositivo A: 300x400 (centro físico: 150, 200)
+    windowDimensionsSpy.mockReturnValue({
+      width: 400,
+      height: 800,
+      scale: 2,
+      fontScale: 1,
+    });
+    const screenA = await render(
+      <DrawingCanvas
+        elements={[]}
+        selectedTool="line"
+        onElementComplete={onCompleteSmall}
+      />
+    );
+    const paperA = screenA.getByTestId('drawing-canvas-paper');
+    await act(async () => {
+      paperA.props.onResponderGrant({ nativeEvent: { locationX: 0, locationY: 0 } });
+      paperA.props.onResponderMove({ nativeEvent: { locationX: 150, locationY: 200 } });
+      paperA.props.onResponderRelease();
+    });
+
+    // Dispositivo B: 450x600 via onLayout (centro físico: 225, 300)
+    windowDimensionsSpy.mockReturnValue({
+      width: 600,
+      height: 1000,
+      scale: 3,
+      fontScale: 1,
+    });
+    const screenB = await render(
+      <DrawingCanvas
+        elements={[]}
+        selectedTool="line"
+        onElementComplete={onCompleteLarge}
+      />
+    );
+    const paperB = screenB.getByTestId('drawing-canvas-paper');
+    await act(async () => {
+      fireEvent(paperB, 'layout', {
+        nativeEvent: { layout: { width: 450, height: 600 } },
+      });
+    });
+    await act(async () => {
+      paperB.props.onResponderGrant({ nativeEvent: { locationX: 0, locationY: 0 } });
+      paperB.props.onResponderMove({ nativeEvent: { locationX: 225, locationY: 300 } });
+      paperB.props.onResponderRelease();
+    });
+
+    expect(onCompleteSmall).toHaveBeenCalledWith(
+      expect.objectContaining({
+        start: { x: 0, y: 0 },
+        end: { x: 450, y: 600 },
+      })
+    );
+    expect(onCompleteLarge).toHaveBeenCalledWith(
+      expect.objectContaining({
+        start: { x: 0, y: 0 },
+        end: { x: 450, y: 600 },
+      })
+    );
+  });
+
+  it('deve redimensionar via alça inferior (PanResponder e acessibilidade adjustable) inclusive em readOnly e emitir callbacks', async () => {
+    const onResizeStart = jest.fn();
+    const onResizeEnd = jest.fn();
+
+    // Viewport 400x800: availableWidth = 368 -> maxHeight = round(368 * 4/3) = 491, minHeight = 320, inicial = 400
+    const screen = await render(
+      <DrawingCanvas
+        elements={[]}
+        readOnly
+        onResizeStart={onResizeStart}
+        onResizeEnd={onResizeEnd}
+      />
+    );
+
+    const handle = screen.getByTestId('drawing-canvas-resize-handle');
+    const handleStyle = Object.assign(
+      {},
+      ...(Array.isArray(handle.props.style)
+        ? handle.props.style.filter(Boolean)
+        : [handle.props.style])
+    );
+    expect(handleStyle.minHeight).toBeGreaterThanOrEqual(48);
+    expect(handle.props.accessibilityRole).toBe('adjustable');
+    expect(handle.props.accessibilityValue).toEqual({
+      min: 320,
+      max: 491,
+      now: 400,
+    });
+
+    // Arraste via PanResponder (+60 dp -> 460 dp, largura 345 dp)
+    await act(async () => {
+      handle.props.onResponderGrant({ nativeEvent: { pageY: 500 } });
+      handle.props.onResponderMove({ nativeEvent: { pageY: 560 } });
+      handle.props.onResponderRelease();
+    });
+
+    expect(onResizeStart).toHaveBeenCalledTimes(1);
+    expect(onResizeEnd).toHaveBeenCalledTimes(1);
+
+    const paperAfterDrag = screen.getByTestId('drawing-canvas-paper');
+    const styleAfterDrag = Object.assign(
+      {},
+      ...(Array.isArray(paperAfterDrag.props.style)
+        ? paperAfterDrag.props.style.filter(Boolean)
+        : [paperAfterDrag.props.style])
+    );
+    expect(styleAfterDrag.height).toBe(460);
+    expect(styleAfterDrag.width).toBe(345);
+
+    // Incremento acessível (+48 dp, clamp em maxHeight = 491)
+    await act(async () => {
+      fireEvent(handle, 'accessibilityAction', {
+        nativeEvent: { actionName: 'increment' },
+      });
+    });
+    expect(
+      screen.getByTestId('drawing-canvas-resize-handle').props.accessibilityValue.now
+    ).toBe(491);
+
+    // Decremento acessível (-48 dp -> 443)
+    await act(async () => {
+      fireEvent(handle, 'accessibilityAction', {
+        nativeEvent: { actionName: 'decrement' },
+      });
+    });
+    expect(
+      screen.getByTestId('drawing-canvas-resize-handle').props.accessibilityValue.now
+    ).toBe(443);
   });
 });

@@ -149,7 +149,19 @@ describe('Sistema de Design PG Play Expressive v1.1.0 - Tokens (02-tokens.md)', 
     expect(key.hit.bg).toBe('#15803D');
     expect(canvas.paperBg).toBe('#FDF8FF');
     expect(canvas.minHeight).toBe(320);
-    expect(canvas.expandedMinHeight).toBe(384);
+    expect(canvas.logicalWidth).toBe(900);
+    expect(canvas.logicalHeight).toBe(1200);
+    expect(canvas.resizeHandle.minHeight).toBe(48);
+    expect(canvas.resizeHandle.barWidth).toBe(48);
+    expect(canvas.resizeHandle.barHeight).toBe(4);
+    expect(canvas.resizeHandle.barRadius).toBe(9999);
+    expect(canvas.resizeHandle.barColor).toBe(color.outline);
+    expect(canvas.resizeHandle.barActiveColor).toBe(color.action);
+    expect(canvas.resizeHandle.bg).toBe(color.surfaceVariant);
+    expect(canvas.resizeHandle.bgActive).toBe(color.actionContainer);
+    expect(canvas.resizeHandle.border).toBe(color.outline);
+    expect(canvas.resizeHandle.borderActive).toBe(color.action);
+    expect(canvas.resizeHandle.step).toBe(48);
     expect(canvas.radius).toBe(20);
     expect(canvas.pen.ink).toBe('#1D1B20');
     expect(canvas.pen.white).toBe('#FFFFFF');
@@ -221,7 +233,22 @@ describe('Sistema de Design PG Play Expressive v1.1.0 - Tokens (02-tokens.md)', 
       const canvasPalette = theme.component.canvas;
       expect(canvasPalette.paperBg).toBe('#FDF8FF');
       expect(canvasPalette.minHeight).toBe(320);
-      expect(canvasPalette.expandedMinHeight).toBe(384);
+      expect(canvasPalette.logicalWidth).toBe(900);
+      expect(canvasPalette.logicalHeight).toBe(1200);
+      expect(canvasPalette.resizeHandle.minHeight).toBe(48);
+      expect(canvasPalette.resizeHandle.step).toBe(48);
+      expect(
+        contrastRatio(
+          canvasPalette.resizeHandle.barColor,
+          canvasPalette.resizeHandle.bg
+        )
+      ).toBeGreaterThanOrEqual(3);
+      expect(
+        contrastRatio(
+          canvasPalette.resizeHandle.barActiveColor,
+          canvasPalette.resizeHandle.bgActive
+        )
+      ).toBeGreaterThanOrEqual(3);
       expect(contrastRatio(canvasPalette.border, canvasPalette.paperBg)).toBeGreaterThanOrEqual(3);
       for (const penColor of [
         canvasPalette.pen.ink,

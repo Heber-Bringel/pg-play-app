@@ -2,7 +2,7 @@
 
 - **Branch da Feature:** `feat/045-uc12-desenho-canvas-responsivo`
 - **Criado em:** 2026-12-02
-- **Status:** Rascunho — aguardando aprovação
+- **Status:** Implementada — aguardando revisão no PR
 - **Autor / Perfil:** Roger Pierre (`RogerPierre`)
 - **Caso(s) de Uso / Requisito(s):** `UC12` (`RF41`, `RF42`, `RNF01`, `RNF06`, `RNF07`, `RNF09`) — Ref.: `docs/requisitos/requisitos-e-casos-de-uso-pg-play.md` e `docs/jogos/desenho-relampago.md`
 - **Issue vinculada:** `#124`
@@ -92,7 +92,7 @@ Como **Jogador na Arena de Desenho (Desenhista ou Adivinhador)**, quero arrastar
 - **`CS-02` (Arquitetura MVVM)**: `npm run check` executa com **0 violações**.
 
 ### Critérios de Aceite da Issue `#124`
-1. [ ] Quadro se adapta proporcionalmente a telas pequenas e grandes sem cortar ferramentas essenciais.
-2. [ ] Alça inferior permite redimensionar o quadro suavemente dentro de limites seguros (mínimo/máximo) sem interferir nos traços nem disparar scroll acidental.
-3. [ ] Desenhos sincronizados permanecem alinhados/proporcionais entre dispositivos com resoluções diferentes.
-4. [ ] Zero cores literais fora de `src/view/theme.ts` e `npm run check` passando com 0 violações.
+1. [x] Quadro se adapta proporcionalmente a telas pequenas e grandes sem cortar ferramentas essenciais.
+2. [x] Alça inferior permite redimensionar o quadro suavemente dentro de limites seguros (mínimo/máximo) sem interferir nos traços nem disparar scroll acidental.
+3. [x] Desenhos sincronizados permanecem alinhados/proporcionais entre dispositivos com resoluções diferentes.
+4. [x] Zero cores literais fora de `src/view/theme.ts` e `npm run check` passando com 0 violações.

@@ -300,4 +300,55 @@ describe('DesenhoScreen — Testes de Tela com Mock (UC12 Multiplayer)', () => {
     expect(finishedScreen.getByText('Campeão: Ana')).toBeTruthy();
     expect(finishedScreen.getByText('Melhor Artista: Roger')).toBeTruthy();
   });
+
+  it('deve travar e liberar o ScrollView durante desenho e redimensionamento pela alça inferior (Issue #124)', async () => {
+    const actions = createMockActions();
+    const room = createMockRoom({ phase: 'drawing' });
+
+    mockUseDesenhoViewModel.mockReturnValue([
+      createMockState({
+        room,
+        currentPlayer: room.players[0],
+        currentDrawer: room.players[0],
+        isCurrentPlayerDrawer: true,
+        isCanvasExpanded: true,
+      }),
+      actions,
+    ]);
+
+    const screen = await render(<DesenhoScreen />);
+    expect(screen.getByTestId('desenho-scroll-view').props.scrollEnabled).toBe(
+      true
+    );
+
+    // Trava durante desenho na folha
+    const paper = screen.getByTestId('drawing-canvas-paper');
+    await act(async () => {
+      paper.props.onResponderGrant({ nativeEvent: { locationX: 10, locationY: 10 } });
+    });
+    expect(screen.getByTestId('desenho-scroll-view').props.scrollEnabled).toBe(
+      false
+    );
+    await act(async () => {
+      paper.props.onResponderRelease();
+    });
+    expect(screen.getByTestId('desenho-scroll-view').props.scrollEnabled).toBe(
+      true
+    );
+
+    // Trava durante redimensionamento pela alça inferior
+    const handle = screen.getByTestId('drawing-canvas-resize-handle');
+    await act(async () => {
+      handle.props.onResponderGrant({ nativeEvent: {} });
+    });
+    expect(screen.getByTestId('desenho-scroll-view').props.scrollEnabled).toBe(
+      false
+    );
+    await act(async () => {
+      handle.props.onResponderRelease();
+    });
+    expect(screen.getByTestId('desenho-scroll-view').props.scrollEnabled).toBe(
+      true
+    );
+  });
 });
