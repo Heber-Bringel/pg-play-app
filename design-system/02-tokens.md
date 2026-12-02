@@ -244,8 +244,20 @@ Todas as escalas utilizam a família **Plus Jakarta Sans** mapeada por peso expl
 | `canvas.paperBg` | `color.canvas-paper` | Novo (v1.2.0 — fundo fixo de papel claro na Tela de Desenho) |
 | `canvas.border` | `color.outline` | Novo (v1.2.0 — contorno da folha de desenho ≥ 4,35:1) |
 | `canvas.radius` | `radius.lg` (`20 dp`) | Novo (v1.2.0 — cantos arredondados da folha de desenho) |
-| `canvas.minHeight` | `space.3xl * 5` (`320 dp`) | Atualizado (v1.3.0 — altura mínima da folha no modo padrão / visualização de adivinhadores) |
-| `canvas.expandedMinHeight` | `space.3xl * 6` (`384 dp`) | Novo (v1.3.0 — altura expandida da folha quando o tema temporário de 5s desaparece e o canvas ocupa a área do tema) |
+| `canvas.minHeight` | `space.3xl * 5` (`320 dp`) | Atualizado (v1.5.0 — piso mínimo da folha no cálculo responsivo `3:4`, respeitando a largura disponível em telas estreitas) |
+| `canvas.logicalWidth` | `900` | Novo (v1.5.0 — largura lógica fixa do `viewBox` `3:4` sincronizado entre dispositivos) |
+| `canvas.logicalHeight` | `1200` | Novo (v1.5.0 — altura lógica fixa do `viewBox` `3:4` sincronizado entre dispositivos) |
+| `canvas.resizeHandle.minHeight` | `space.2xl` (`48 dp`) | Novo (v1.5.0 — alvo mínimo WCAG 2.1 AA da alça inferior de redimensionamento) |
+| `canvas.resizeHandle.barWidth` | `space.2xl` (`48 dp`) | Novo (v1.5.0 — largura da barra indicadora da alça inferior) |
+| `canvas.resizeHandle.barHeight` | `space.xs` (`4 dp`) | Novo (v1.5.0 — espessura da barra indicadora da alça inferior) |
+| `canvas.resizeHandle.barRadius` | `radius.full` | Novo (v1.5.0 — raio da barra indicadora da alça inferior) |
+| `canvas.resizeHandle.barColor` | `color.outline` | Novo (v1.5.0 — cor da barra indicadora em repouso) |
+| `canvas.resizeHandle.barActiveColor` | `color.action` | Novo (v1.5.0 — cor da barra indicadora durante o arraste) |
+| `canvas.resizeHandle.bg` | `color.surface-variant` | Novo (v1.5.0 — fundo da alça inferior em repouso) |
+| `canvas.resizeHandle.bgActive` | `color.action-container` | Novo (v1.5.0 — fundo da alça inferior durante o arraste) |
+| `canvas.resizeHandle.border` | `color.outline` | Novo (v1.5.0 — borda da alça inferior em repouso) |
+| `canvas.resizeHandle.borderActive` | `color.action` | Novo (v1.5.0 — borda da alça inferior durante o arraste) |
+| `canvas.resizeHandle.step` | `space.lg * 2` (`48 dp`) | Novo (v1.5.0 — incremento/decremento acessível da altura da folha) |
 | `canvas.pen.ink` | `color.canvas-ink` | Novo (v1.2.0 — caneta Grafite 16,42:1 sobre `canvas.paperBg`) |
 | `canvas.pen.white` | `color.canvas-white` | Novo (v1.4.0 — caneta Branca com borda `canvas.tool.border.default` no seletor) |
 | `canvas.pen.purple` | `color.canvas-purple` | Novo (v1.2.0 — caneta Roxo 8,84:1 sobre `canvas.paperBg`) |
