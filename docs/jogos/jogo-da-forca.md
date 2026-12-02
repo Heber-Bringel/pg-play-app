@@ -18,6 +18,7 @@ Referências: `UC05` e `RF09`, `RF11`, `RF12`, `RF15` em [`requisitos-e-casos-de
 
 | Parâmetro | Padrão | Opções |
 | :--- | :---: | :--- |
+| Nível de dificuldade (RF29, Spec 042) | `Misto` | `Fácil`, `Médio`, `Difícil`, `Misto` — só filtra as palavras; pontuação e tentativas não mudam |
 | Tentativas (erros permitidos) | `6` | `5`, `6`, `8` |
 | Pontos por palavra descoberta | `+30 pts` | fixo |
 | Bônus por tentativas restantes | `+2 pts` por tentativa não usada | fixo |

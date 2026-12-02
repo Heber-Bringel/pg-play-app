@@ -19,6 +19,7 @@ import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { useTheme, type AppTokens } from '@/view/theme';
 import {
   ALL_FORCA_CATEGORIES,
+  DIFFICULTY_CHIPS,
   normalizeChar,
   useForcaViewModel,
   type ForcaAttemptsOption,
@@ -338,6 +339,30 @@ export const ForcaScreen = () => {
               </View>
 
               <View style={styles.surfaceCard}>
+                <Text
+                  allowFontScaling
+                  maxFontSizeMultiplier={maxScale}
+                  style={styles.settingsLabel}
+                >
+                  Nível de dificuldade
+                </Text>
+                <View style={styles.chipRow}>
+                  {DIFFICULTY_CHIPS.map((chip) => {
+                    const isSelected = state.difficulty === chip.value;
+                    return (
+                      <ExpressiveChip
+                        key={chip.value}
+                        label={chip.label}
+                        icon={isSelected ? 'check' : undefined}
+                        accessibilityLabel={`Nível ${chip.label}`}
+                        selected={isSelected}
+                        onPress={() => {
+                          void actions.handleSelectDifficulty(chip.value);
+                        }}
+                      />
+                    );
+                  })}
+                </View>
                 <Text
                   allowFontScaling
                   maxFontSizeMultiplier={maxScale}

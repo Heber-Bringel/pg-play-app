@@ -158,60 +158,70 @@ const DEFAULT_FORCA_PUZZLES: ForcaPuzzle[] = [
     word: 'COMUNHÃO',
     hint: 'Propósito essencial de um Pequeno Grupo (PG)',
     category: 'Bíblico',
+    difficulty: 'medio',
   },
   {
     id: 'forca-2',
     word: 'ESTER',
     hint: 'Rainha corajosa que intercedeu pelo povo',
     category: 'Bíblico',
+    difficulty: 'medio',
   },
   {
     id: 'forca-3',
     word: 'SALMOS',
     hint: 'Livro poético repleto de orações e louvores',
     category: 'Bíblico',
+    difficulty: 'facil',
   },
   {
     id: 'forca-4',
     word: 'PENTECOSTES',
     hint: 'Festa onde houve a descida do Espírito Santo',
     category: 'Bíblico',
+    difficulty: 'dificil',
   },
   {
     id: 'forca-5',
     word: 'GIRAFA',
     hint: 'Mamífero terrestre mais alto do mundo',
     category: 'Animais',
+    difficulty: 'facil',
   },
   {
     id: 'forca-6',
     word: 'PORTUGAL',
     hint: 'País europeu de onde partiu Pedro Álvares Cabral',
     category: 'Países e Cidades',
+    difficulty: 'facil',
   },
   {
     id: 'forca-7',
     word: 'MELANCIA',
     hint: 'Fruta grande, doce e cheia de água',
     category: 'Frutas e Comidas',
+    difficulty: 'facil',
   },
   {
     id: 'forca-8',
     word: 'MATARIX',
     hint: 'Filme onde Neo escolhe entre a pílula azul e vermelha',
     category: 'Filmes',
+    difficulty: 'medio',
   },
   {
     id: 'forca-9',
     word: 'ENFERMEIRO',
     hint: 'Profissional dedicado ao cuidado dos enfermos',
     category: 'Profissões',
+    difficulty: 'facil',
   },
   {
     id: 'forca-10',
     word: 'BASQUETE',
     hint: 'Esporte disputado com cesta e bola laranja',
     category: 'Esportes',
+    difficulty: 'facil',
   },
 ];
 
@@ -220,6 +230,7 @@ const DEFAULT_QUIZ_QUESTIONS: QuizQuestion[] = [
     id: 'quiz-1',
     question: 'Quem construiu a arca sob instrução de Deus para salvar sua família?',
     category: 'Bíblico',
+    difficulty: 'facil',
     correctKey: 'B',
     explanation: 'Noé construiu a arca conforme narrado no livro de Gênesis (capítulo 6).',
     options: [
@@ -233,6 +244,7 @@ const DEFAULT_QUIZ_QUESTIONS: QuizQuestion[] = [
     id: 'quiz-2',
     question: 'Quantos discípulos mais próximos acompanhavam o ministério de Jesus?',
     category: 'Bíblico',
+    difficulty: 'facil',
     correctKey: 'C',
     explanation: 'Jesus chamou 12 apóstolos para segui-lo de perto (Mateus 10:1-4).',
     options: [
@@ -246,6 +258,7 @@ const DEFAULT_QUIZ_QUESTIONS: QuizQuestion[] = [
     id: 'quiz-3',
     question: 'Qual livro da Bíblia possui o maior número de capítulos (150 no total)?',
     category: 'Bíblico',
+    difficulty: 'medio',
     correctKey: 'C',
     explanation: 'O livro de Salmos é o maior da Bíblia, reunindo orações, cânticos e louvores.',
     options: [
@@ -259,6 +272,7 @@ const DEFAULT_QUIZ_QUESTIONS: QuizQuestion[] = [
     id: 'quiz-4',
     question: 'Qual é o maior planeta do nosso Sistema Solar?',
     category: 'Ciência',
+    difficulty: 'facil',
     correctKey: 'B',
     explanation: 'Júpiter é o maior planeta, com massa superior a todos os outros planetas juntos.',
     options: [
@@ -272,6 +286,7 @@ const DEFAULT_QUIZ_QUESTIONS: QuizQuestion[] = [
     id: 'quiz-5',
     question: 'Qual elemento químico é representado pela letra O na Tabela Periódica?',
     category: 'Ciência',
+    difficulty: 'medio',
     correctKey: 'B',
     explanation: 'O oxigênio tem número atômico 8 e símbolo químico O.',
     options: [
@@ -285,6 +300,7 @@ const DEFAULT_QUIZ_QUESTIONS: QuizQuestion[] = [
     id: 'quiz-6',
     question: 'Qual é o país com maior extensão territorial do planeta?',
     category: 'Geografia',
+    difficulty: 'medio',
     correctKey: 'C',
     explanation: 'A Rússia possui mais de 17 milhões de quilômetros quadrados de território.',
     options: [
@@ -298,6 +314,7 @@ const DEFAULT_QUIZ_QUESTIONS: QuizQuestion[] = [
     id: 'quiz-7',
     question: 'Em qual continente se localiza o Deserto do Saara?',
     category: 'Geografia',
+    difficulty: 'medio',
     correctKey: 'B',
     explanation: 'O Saara estende-se por grande parte do norte do continente africano.',
     options: [
@@ -311,6 +328,7 @@ const DEFAULT_QUIZ_QUESTIONS: QuizQuestion[] = [
     id: 'quiz-8',
     question: 'Em que ano a missão Apollo 11 pousou o homem na Lua pela primeira vez?',
     category: 'História',
+    difficulty: 'dificil',
     correctKey: 'B',
     explanation: 'Neil Armstrong e Buzz Aldrin pisaram na Lua em 20 de julho de 1969.',
     options: [
@@ -324,6 +342,7 @@ const DEFAULT_QUIZ_QUESTIONS: QuizQuestion[] = [
     id: 'quiz-9',
     question: 'Quem proclamou a Independência do Brasil às margens do Ipiranga em 1822?',
     category: 'História',
+    difficulty: 'medio',
     correctKey: 'A',
     explanation: 'Dom Pedro I declarou a separação de Portugal em 7 de setembro de 1822.',
     options: [
@@ -337,6 +356,7 @@ const DEFAULT_QUIZ_QUESTIONS: QuizQuestion[] = [
     id: 'quiz-10',
     question: 'Quantas cores compõem o arco-íris na física óptica tradicional?',
     category: 'Conhecimentos Gerais',
+    difficulty: 'facil',
     correctKey: 'C',
     explanation: 'As 7 cores são: vermelho, laranja, amarelo, verde, azul, anil e violeta.',
     options: [
@@ -350,6 +370,7 @@ const DEFAULT_QUIZ_QUESTIONS: QuizQuestion[] = [
     id: 'quiz-11',
     question: 'Quantos minutos dura o tempo regulamentar de uma partida de futebol?',
     category: 'Esportes',
+    difficulty: 'medio',
     correctKey: 'B',
     explanation: 'Uma partida oficial tem 90 minutos, divididos em dois tempos de 45 minutos.',
     options: [
@@ -363,6 +384,7 @@ const DEFAULT_QUIZ_QUESTIONS: QuizQuestion[] = [
     id: 'quiz-12',
     question: 'Quantas teclas tem um piano moderno de tamanho padrão?',
     category: 'Música e Cinema',
+    difficulty: 'dificil',
     correctKey: 'C',
     explanation: 'O piano tradicional possui 88 teclas no total (52 brancas e 36 pretas).',
     options: [

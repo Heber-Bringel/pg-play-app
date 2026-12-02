@@ -28,6 +28,18 @@ import {
   MIMICA_AMPLIACAO,
   QUIZ_AMPLIACAO,
 } from './curadoria/pacotes-wikidata-ampliacao.mjs';
+import { NIVEL_FORCA, NIVEL_QUIZ } from './curadoria/niveis.mjs';
+
+const NIVEIS = ['facil', 'medio', 'dificil'];
+const MIN_ITENS_POR_NIVEL = 15;
+
+/** Nível de um item (Spec 042): listas `facil`/`medio`/`dificil` da curadoria; senão o padrão. */
+function nivelDe(tabela, chaveItem, padrao = 'medio') {
+  for (const nivel of NIVEIS) {
+    if ((tabela[nivel] ?? []).includes(chaveItem)) return nivel;
+  }
+  return padrao;
+}
 
 const CONCEITOS = [...CONCEITOS_BASE, ...CONCEITOS_AMPLIACAO];
 const MIMICA = Object.fromEntries(
@@ -442,7 +454,13 @@ function gerarConceitos(cache, acesso) {
     if (c.forca) {
       const word = base.toLocaleUpperCase('pt-BR');
       if (!c.dica) falha(`"${base}" está na Forca sem dica.`);
-      forca.push({ id: `forca-wd-${q}`, word, hint: c.dica ?? '', category: c.forca });
+      forca.push({
+        id: `forca-wd-${q}`,
+        word,
+        hint: c.dica ?? '',
+        category: c.forca,
+        difficulty: nivelDe(NIVEL_FORCA, c.wiki),
+      });
     }
     if (c.desenho) {
       desenho.push({ id: `desenho-wd-${q}`, word: tituloPtBr(base), category: c.desenho, points: 20 });
@@ -475,7 +493,7 @@ function gerarMimica() {
   return cartas;
 }
 
-function montarPergunta({ id, question, correta, distratores, explanation, category }) {
+function montarPergunta({ id, question, correta, distratores, explanation, category, difficulty }) {
   const rng = rngDe(id);
   const errados = [...new Set(distratores.filter((d) => chave(d) !== chave(correta)))];
   if (errados.length < 3) {
@@ -493,6 +511,7 @@ function montarPergunta({ id, question, correta, distratores, explanation, categ
     correctKey: LETRAS[posicao],
     explanation,
     category,
+    difficulty,
   };
 }
 
@@ -522,6 +541,7 @@ function gerarQuiz(cache, acesso) {
         distratores: pool,
         explanation: `A capital ${DE_PAIS[c.pais]} é ${c.capital}.`,
         category: 'Geografia',
+        difficulty: nivelDe(NIVEL_QUIZ.capitais, c.pais),
       })
     );
   }
@@ -541,6 +561,7 @@ function gerarQuiz(cache, acesso) {
         distratores: REGIOES,
         explanation: `O estado ${de} fica na região ${estado.regiao}.`,
         category: 'Geografia',
+        difficulty: nivelDe(NIVEL_QUIZ.regioesUf, uf),
       })
     );
   }
@@ -571,6 +592,7 @@ function gerarQuiz(cache, acesso) {
         distratores: moedas.map((o) => o.valor),
         explanation: `${m.valor} é a moeda oficial ${DE_PAIS[m.pais]}.`,
         category: 'Conhecimentos Gerais',
+        difficulty: nivelDe(NIVEL_QUIZ.moedas, m.pais),
       })
     );
   }
@@ -585,16 +607,17 @@ function gerarQuiz(cache, acesso) {
         distratores: idiomas.map((o) => o.valor),
         explanation: `${m.valor} é o idioma oficial ${DE_PAIS[m.pais]}.`,
         category: 'Conhecimentos Gerais',
+        difficulty: nivelDe(NIVEL_QUIZ.idiomas, m.pais),
       })
     );
   }
 
-  const autoria = (lista, prop, verbo, categoria, prefixo) => {
+  const autoria = (lista, prop, verbo, categoria, prefixo, niveis) => {
     const itens = lista
       .map((titulo) => {
         const q = acesso.qid(titulo);
         const autor = q ? acesso.unico(q, prop, titulo) : null;
-        return { q, obra: acesso.rotulo(q), autor: acesso.rotulo(autor) };
+        return { titulo, q, obra: acesso.rotulo(q), autor: acesso.rotulo(autor) };
       })
       .filter((i) => i.q && i.obra && i.autor);
     for (const i of itens) {
@@ -606,17 +629,18 @@ function gerarQuiz(cache, acesso) {
           distratores: itens.map((o) => o.autor),
           explanation: `“${i.obra}” é obra de ${i.autor}.`,
           category: categoria,
+          difficulty: nivelDe(niveis, i.titulo),
         })
       );
     }
   };
-  autoria(QUIZ.livros, 'P50', 'escreveu', 'Conhecimentos Gerais', 'livro');
+  autoria(QUIZ.livros, 'P50', 'escreveu', 'Conhecimentos Gerais', 'livro', NIVEL_QUIZ.livros);
 
   // Ciência — símbolos químicos (P246) e ordem dos planetas
   const elementos = QUIZ.elementos
     .map((t) => {
       const q = acesso.qid(t);
-      return { q, nome: acesso.rotulo(q), simbolo: q ? acesso.unico(q, 'P246', t) : null };
+      return { t, q, nome: acesso.rotulo(q), simbolo: q ? acesso.unico(q, 'P246', t) : null };
     })
     .filter((e) => e.q && e.nome && e.simbolo);
   for (const e of elementos) {
@@ -628,12 +652,13 @@ function gerarQuiz(cache, acesso) {
         distratores: elementos.map((o) => o.simbolo),
         explanation: `O símbolo químico do elemento ${e.nome} é ${e.simbolo}.`,
         category: 'Ciência',
+        difficulty: nivelDe(NIVEL_QUIZ.elementos, e.t),
       })
     );
   }
   const planetas = QUIZ.planetas.map((t) => {
     const q = acesso.qid(t);
-    return { q, nome: maiusculaInicial(acesso.rotulo(q) ?? '') };
+    return { t, q, nome: maiusculaInicial(acesso.rotulo(q) ?? '') };
   });
   planetas.forEach((p, i) => {
     if (!p.q || !p.nome) return;
@@ -645,6 +670,7 @@ function gerarQuiz(cache, acesso) {
         distratores: planetas.map((o) => o.nome),
         explanation: `${p.nome} é o ${ORDINAIS[i]} planeta a partir do Sol.`,
         category: 'Ciência',
+        difficulty: nivelDe(NIVEL_QUIZ.planetas, p.t),
       })
     );
   });
@@ -672,10 +698,11 @@ function gerarQuiz(cache, acesso) {
         distratores: anos,
         explanation: `${maiusculaInicial(acesso.rotulo(q) ?? e.wiki)}: ${e.ano}.`,
         category: 'História',
+        difficulty: nivelDe(NIVEL_QUIZ.eventos, e.wiki),
       })
     );
   }
-  autoria(QUIZ.obras, 'P170', 'pintou', 'História', 'obra');
+  autoria(QUIZ.obras, 'P170', 'pintou', 'História', 'obra', NIVEL_QUIZ.obras);
 
   // Natureza e Animais — grupo biológico de cada animal (curadoria) com nome do Wikidata/curadoria
   for (const [titulo, grupo] of Object.entries(CLASSE_ANIMAL)) {
@@ -696,6 +723,7 @@ function gerarQuiz(cache, acesso) {
         distratores: GRUPOS_ANIMAIS,
         explanation: `${nome} é do grupo ${grupo.toLowerCase()}.`,
         category: 'Natureza e Animais',
+        difficulty: nivelDe(NIVEL_QUIZ.grupos, titulo, 'facil'),
       })
     );
   }
@@ -769,6 +797,43 @@ function validar({ forca, mimica, desenho, qse, quiz }) {
   contar(desenho, 'category', 'Desenho', ALVOS.desenho);
   contar(qse, 'pack', 'Quem Sou Eu?', ALVOS.qse);
   contar(quiz, 'category', 'Quiz', ALVOS.quiz);
+
+  // Spec 042: todo item de Forca/Quiz com nível válido e ≥ MIN_ITENS_POR_NIVEL por nível
+  for (const [jogo, lista] of [['Forca', forca], ['Quiz', quiz]]) {
+    for (const item of lista) {
+      if (!NIVEIS.includes(item.difficulty)) falha(`${jogo} ${item.id}: nível inválido "${item.difficulty}".`);
+    }
+    for (const nivel of NIVEIS) {
+      const n = lista.filter((i) => i.difficulty === nivel).length;
+      if (n < MIN_ITENS_POR_NIVEL) falha(`${jogo}/${nivel}: ${n} itens (mínimo ${MIN_ITENS_POR_NIVEL}).`);
+    }
+  }
+  const titulosForca = new Set(CONCEITOS.filter((c) => c.forca).map((c) => c.wiki));
+  for (const nivel of NIVEIS) {
+    for (const t of NIVEL_FORCA[nivel] ?? []) {
+      if (!titulosForca.has(t)) falha(`NIVEL_FORCA.${nivel}: "${t}" não é um conceito da Forca.`);
+    }
+  }
+  const chavesQuiz = {
+    capitais: QUIZ.capitais,
+    regioesUf: Object.keys(QUIZ.regioesUf),
+    moedas: QUIZ.moedas,
+    idiomas: QUIZ.idiomas,
+    livros: QUIZ.livros,
+    elementos: QUIZ.elementos,
+    planetas: QUIZ.planetas,
+    eventos: QUIZ.eventos.map((e) => e.wiki),
+    obras: QUIZ.obras,
+    grupos: Object.keys(CLASSE_ANIMAL),
+  };
+  for (const [grupo, tabela] of Object.entries(NIVEL_QUIZ)) {
+    const validas = new Set(chavesQuiz[grupo] ?? []);
+    for (const nivel of NIVEIS) {
+      for (const chaveItem of tabela[nivel] ?? []) {
+        if (!validas.has(chaveItem)) falha(`NIVEL_QUIZ.${grupo}.${nivel}: "${chaveItem}" não existe na curadoria.`);
+      }
+    }
+  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -795,6 +860,7 @@ function pergunta(q) {
     `    correctKey: ${str(q.correctKey)},`,
     `    explanation: ${str(q.explanation)},`,
     `    category: ${str(q.category)},`,
+    `    difficulty: ${str(q.difficulty)},`,
     '  },',
   ].join('\n');
 }

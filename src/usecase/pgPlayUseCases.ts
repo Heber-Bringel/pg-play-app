@@ -1,4 +1,10 @@
 import type { IGameCatalogDataSource } from '@/model/datasources/iGameCatalogDataSource';
+import {
+  DEFAULT_DIFFICULTY_FILTER,
+  DIFFICULTY_FILTER_OPTIONS,
+  type ContentDifficulty,
+  type DifficultyFilter,
+} from '@/model/entities/difficulty';
 import type { IMatchSettingsDataSource } from '@/model/datasources/iMatchSettingsDataSource';
 import type { ITeamDataSource } from '@/model/datasources/iTeamDataSource';
 import type {
@@ -105,6 +111,9 @@ function sanitizeMatchSettings(raw: MatchSettings): MatchSettings {
       questionCount: isQuizQuestionCount(raw.quiz?.questionCount)
         ? raw.quiz.questionCount
         : defaults.quiz.questionCount,
+      difficulty: isDifficultyFilter(raw.quiz?.difficulty)
+        ? raw.quiz.difficulty
+        : defaults.quiz.difficulty,
     },
     forca: {
       maxAttempts: isForcaAttempts(raw.forca?.maxAttempts)
@@ -113,6 +122,9 @@ function sanitizeMatchSettings(raw: MatchSettings): MatchSettings {
       totalRounds: isValidRounds(raw.forca?.totalRounds)
         ? raw.forca.totalRounds
         : defaults.forca.totalRounds,
+      difficulty: isDifficultyFilter(raw.forca?.difficulty)
+        ? raw.forca.difficulty
+        : defaults.forca.difficulty,
     },
     desenho: {
       durationSeconds: isDesenhoDuration(raw.desenho?.durationSeconds)
@@ -123,6 +135,23 @@ function sanitizeMatchSettings(raw: MatchSettings): MatchSettings {
         : defaults.desenho.totalRounds,
     },
   };
+}
+
+function isDifficultyFilter(value: unknown): value is DifficultyFilter {
+  return DIFFICULTY_FILTER_OPTIONS.some((option) => option === value);
+}
+
+function assertDifficulty(value: unknown): void {
+  if (!isDifficultyFilter(value)) {
+    throw new ValidationError('O nível de dificuldade deve ser Fácil, Médio, Difícil ou Misto.');
+  }
+}
+
+function filterByDifficulty<T extends { difficulty: ContentDifficulty }>(
+  items: T[],
+  difficulty: DifficultyFilter
+): T[] {
+  return difficulty === 'misto' ? items : items.filter((item) => item.difficulty === difficulty);
 }
 
 export class PgPlayUseCases implements IPgPlayUseCases {
@@ -269,11 +298,22 @@ export class PgPlayUseCases implements IPgPlayUseCases {
     return this.teamDataSource.listTeams();
   }
 
-  async listForcaPuzzles(categories?: ForcaCategory[]): Promise<ForcaPuzzle[]> {
+  async listForcaPuzzles(
+    categories?: ForcaCategory[],
+    difficulty: DifficultyFilter = DEFAULT_DIFFICULTY_FILTER
+  ): Promise<ForcaPuzzle[]> {
     if (categories !== undefined && categories.length === 0) {
       throw new ValidationError('Selecione pelo menos um pacote de categoria para o Jogo da Forca.');
     }
-    return this.gameCatalogDataSource.listForcaPuzzles(categories);
+    assertDifficulty(difficulty);
+    const puzzles = await this.gameCatalogDataSource.listForcaPuzzles(categories);
+    const filtered = filterByDifficulty(puzzles, difficulty);
+    if (puzzles.length > 0 && filtered.length === 0) {
+      throw new ValidationError(
+        'Nenhuma palavra neste nível de dificuldade para os pacotes escolhidos.'
+      );
+    }
+    return filtered;
   }
 
   async scoreForcaWord(
@@ -305,11 +345,22 @@ export class PgPlayUseCases implements IPgPlayUseCases {
     return this.teamDataSource.listTeams();
   }
 
-  async listQuizQuestions(categories?: QuizCategory[]): Promise<QuizQuestion[]> {
+  async listQuizQuestions(
+    categories?: QuizCategory[],
+    difficulty: DifficultyFilter = DEFAULT_DIFFICULTY_FILTER
+  ): Promise<QuizQuestion[]> {
     if (categories !== undefined && categories.length === 0) {
       throw new ValidationError('Selecione pelo menos um pacote de categoria para o Quiz.');
     }
-    return this.gameCatalogDataSource.listQuizQuestions(categories);
+    assertDifficulty(difficulty);
+    const questions = await this.gameCatalogDataSource.listQuizQuestions(categories);
+    const filtered = filterByDifficulty(questions, difficulty);
+    if (questions.length > 0 && filtered.length === 0) {
+      throw new ValidationError(
+        'Nenhuma pergunta neste nível de dificuldade para os pacotes escolhidos.'
+      );
+    }
+    return filtered;
   }
 
   async scoreQuizAnswer(
@@ -430,6 +481,7 @@ export class PgPlayUseCases implements IPgPlayUseCases {
       if (!isQuizQuestionCount(quiz.questionCount)) {
         throw new ValidationError('A quantidade de perguntas do Quiz deve ser 5, 10 ou 15.');
       }
+      assertDifficulty(quiz.difficulty);
       return { ...current, quiz };
     });
   }
@@ -443,6 +495,7 @@ export class PgPlayUseCases implements IPgPlayUseCases {
       if (!isValidRounds(forca.totalRounds)) {
         throw new ValidationError('A quantidade de palavras da Forca deve estar entre 1 e 5.');
       }
+      assertDifficulty(forca.difficulty);
       return { ...current, forca };
     });
   }

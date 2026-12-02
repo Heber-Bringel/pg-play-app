@@ -11,6 +11,7 @@ import type { ForcaActions, ForcaState } from '@/viewmodel/useForcaViewModel';
 
 const createMockActions = (): ForcaActions => ({
   handleSetReduceMotion: jest.fn(),
+  handleSelectDifficulty: jest.fn(async () => {}),
   handleStartMatch: jest.fn(),
   handleStartTurn: jest.fn(),
   handleGuessLetter: jest.fn(async () => {}),
@@ -31,6 +32,7 @@ const createMockActions = (): ForcaActions => ({
 
 const baseState: ForcaState = {
   reduceMotion: false,
+  difficulty: 'misto',
   preGameStep: null,
   phase: 'setup',
   teams: [
@@ -55,6 +57,7 @@ const baseState: ForcaState = {
     word: 'COMUNHÃO',
     hint: 'Propósito essencial de um Pequeno Grupo (PG)',
     category: 'Bíblico',
+    difficulty: 'medio',
   },
   remainingPuzzlesCount: 10,
   guessedLetters: ['A', 'C'],
@@ -345,7 +348,7 @@ describe('ForcaScreen — Testes de Tela com Mocks de ViewModel (UC05)', () => {
       {
         ...baseState,
         phase: 'playing',
-        currentPuzzle: { id: 'f1', word: 'TESTE', hint: 'Dica', category: 'Bíblico' },
+        currentPuzzle: { id: 'f1', word: 'TESTE', hint: 'Dica', category: 'Bíblico', difficulty: 'facil' },
         guessedLetters: [],
         maskedWord: [
           { original: 'T', normalized: 'T', revealed: false, isSpecial: false },
@@ -419,6 +422,7 @@ describe('ForcaScreen — Testes de Tela com Mocks de ViewModel (UC05)', () => {
           word: 'GUINÉ-BISSAU',
           hint: 'País do Oeste da África',
           category: 'Países e Cidades',
+          difficulty: 'medio',
         },
         guessedLetters: ['G'],
         maskedWord: [
@@ -474,5 +478,26 @@ describe('ForcaScreen — Testes de Tela com Mocks de ViewModel (UC05)', () => {
       accessibilityLabel: '4 tentativas restantes',
     } as any);
     expect(oldTagMatches).toHaveLength(0);
+  });
+
+  it('deve exibir a fileira Nível de dificuldade e acionar handleSelectDifficulty (RF29, Spec 042)', () => {
+    const actions = createMockActions();
+    jest
+      .spyOn(forcaVmModule, 'useForcaViewModel')
+      .mockReturnValue([{ ...baseState, phase: 'setup', difficulty: 'facil' }, actions]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<ForcaScreen />);
+    });
+
+    const facil = tree.root.findAllByProps({ accessibilityLabel: 'Nível Fácil' })[0];
+    const misto = tree.root.findAllByProps({ accessibilityLabel: 'Nível Misto' })[0];
+    expect(facil.props.selected).toBe(true);
+    expect(misto.props.selected).toBe(false);
+    act(() => {
+      tree.root.findAllByProps({ accessibilityLabel: 'Nível Difícil' })[0].props.onPress();
+    });
+    expect(actions.handleSelectDifficulty).toHaveBeenCalledWith('dificil');
   });
 });

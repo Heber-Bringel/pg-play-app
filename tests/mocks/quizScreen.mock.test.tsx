@@ -10,6 +10,7 @@ import type { QuizActions, QuizState } from '@/viewmodel/useQuizViewModel';
 
 const createMockActions = (): QuizActions => ({
   handleSetReduceMotion: jest.fn(),
+  handleSelectDifficulty: jest.fn(async () => {}),
   handleStartTurn: jest.fn(),
   handleSelectOption: jest.fn(async () => {}),
   handleTick: jest.fn(),
@@ -27,6 +28,7 @@ const createMockActions = (): QuizActions => ({
 
 const baseState: QuizState = {
   reduceMotion: false,
+  difficulty: 'misto',
   preGameStep: null,
   phase: 'pass-turn',
   teams: [
@@ -46,6 +48,7 @@ const baseState: QuizState = {
     id: 'q1',
     question: 'Quem construiu a arca sob instrução de Deus?',
     category: 'Bíblico',
+    difficulty: 'facil',
     correctKey: 'B',
     explanation: 'Noé construiu a arca conforme narrado em Gênesis 6.',
     options: [
@@ -459,5 +462,25 @@ describe('QuizScreen — Testes de Tela com Mocks de ViewModel (UC04)', () => {
 
     const texts = tree.root.findAllByType('Text' as any);
     expect(texts.some((t) => String(t.props.children).includes('2 por equipe'))).toBe(true);
+  });
+
+  it('deve exibir a fileira Nível de dificuldade nos parâmetros e acionar handleSelectDifficulty (RF29, Spec 042)', () => {
+    const actions = createMockActions();
+    jest.spyOn(quizVmModule, 'useQuizViewModel').mockReturnValue([
+      { ...baseState, difficulty: 'misto' },
+      actions,
+    ]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<QuizScreen />);
+    });
+
+    const misto = tree.root.findAllByProps({ accessibilityLabel: 'Nível Misto' })[0];
+    expect(misto.props.selected).toBe(true);
+    act(() => {
+      tree.root.findAllByProps({ accessibilityLabel: 'Nível Médio' })[0].props.onPress();
+    });
+    expect(actions.handleSelectDifficulty).toHaveBeenCalledWith('medio');
   });
 });
