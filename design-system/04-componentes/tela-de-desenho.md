@@ -1,6 +1,6 @@
 # Tela de Desenho (`DrawingCanvas`)
 
-Origem no sistema base: Adaptado dos subsistemas de *Shape Morphing*, barras de ferramentas contextuais e controles de toque amplos do Material 3 Expressive (2025), alinhado às **Issues `#83`, `#123` e `#124`** (`UC12` — **Desenho Relâmpago Multiplayer**) e aos tokens em [`02-tokens.md`](../02-tokens.md). Situação: **Atualizado** (`v1.5.0`).
+Origem no sistema base: Adaptado dos subsistemas de *Shape Morphing*, barras de ferramentas contextuais e controles de toque amplos do Material 3 Expressive (2025), alinhado às **Issues `#83`, `#123`, `#124` e `#125`** (`UC12` — **Desenho Relâmpago Multiplayer**) e aos tokens em [`02-tokens.md`](../02-tokens.md). Situação: **Atualizado** (`v1.6.0`).
 
 ---
 
@@ -118,3 +118,20 @@ O componente `DrawingCanvas` (`src/view/components/drawingCanvas.tsx`) é purame
 - **Independência de cor (`RNF06` / WCAG 1.4.1):** Seleções combinam **mudança de forma** (`9999 dp` → `16 dp`), **borda ativa** (`canvas.tool.border.selected`), **ícone** (`check` em `onPen` ou `onPenLight` nas cores; ícones distintos por ferramenta, forma e preenchimento; bolinhas de tamanho crescente nas espessuras) e **rótulo textual** (`"Pincel livre"`, `"Borracha"`, `"Forma Linha"`, `"Forma Retângulo"`, `"Forma Círculo"`, `"Forma Triângulo"`, `"Estilo Contorno"`, `"Estilo Preenchido"`, `"Cor Grafite"`, etc.).
 - **Contraste não textual (`RNF05` / WCAG 1.4.11):** Cores claras no seletor (`white`, `yellow`) usam borda obrigatória (`canvas.tool.border.default`) e ícone de confirmação `canvas.pen.onPenLight` (`#1D1B20`). Todas as demais cores usam `canvas.pen.onPen` (`#FDF8FF`).
 - **Redução de movimento (`RNF09`):** Quando `reduceMotion === true`, transições de forma e desaparecimento do overlay de tema ocorrem sem animação elástica.
+
+---
+
+## 7. Feed Dedicado de Palpites (`DesenhoGuessFeed` — Issue `#125`, `v1.6.0`)
+
+O componente apresentacional `DesenhoGuessFeed` (`src/view/components/desenhoGuessFeed.tsx`) substitui a listagem truncada na parte inferior da tela de desenho durante a fase `drawing`:
+
+- **Container com altura controlada:** usa `FlatList` com `maxHeight: guessFeed.maxHeight` (`192 dp`), `nestedScrollEnabled={true}`, fundo `guessFeed.bg`, contorno `guessFeed.border`, raio `guessFeed.radius` (`20 dp`) e `padding: guessFeed.padding` (`8 dp`).
+- **Auto-scroll acessível:** ao chegar um novo palpite, chama `scrollToEnd({ animated: !reduceMotion })`, respeitando `RNF09` (`reduceMotion === true` salta imediatamente sem animação).
+- **Estado vazio:** quando `guesses.length === 0`, exibe *"Nenhum palpite ainda. Seja o primeiro!"* sem ocupar espaço excessivo.
+- **Alinhamento por autoria:** palpites do jogador local (`guess.playerId === currentPlayerId`) alinham-se à direita com destaque `guessFeed.bubble.own*`; palpites dos colegas alinham-se à esquerda com o apelido do autor (`guessFeed.bubble.common*`).
+- **Variantes acessíveis (cor + ícone + texto, `RNF06` e `RNF11`):**
+  - **`comum`:** exibe o texto do palpite (quebrando linha dentro de `maxWidth: '85%'`).
+  - **`acerto` (`isCorrect === true`):** aplica `guessFeed.bubble.success*`, ícone `check-circle` e texto `"{apelido} acertou! (+{pts} pts)"`, nunca exibindo a palavra secreta (`RNF11`).
+  - **`quase` (`isClose === true`, preparado para Issue `#126`):** aplica `guessFeed.bubble.warning*`, ícone `fire` e texto indicativo de proximidade sem revelar o palpite próximo.
+- **Leitor de tela:** o último item visível recebe `accessibilityLiveRegion="polite"`, e todos os textos mantêm `allowFontScaling`.
+- **Integração com teclado:** na `DesenhoScreen`, para adivinhadores o feed fica logo acima do formulário de palpite dentro de `KeyboardAvoidingView` (com `keyboardShouldPersistTaps="handled"`); para o desenhista, aparece compacto abaixo do `DrawingCanvas` sem campo de envio.

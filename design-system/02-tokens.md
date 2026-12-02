@@ -280,6 +280,27 @@ Todas as escalas utilizam a família **Plus Jakarta Sans** mapeada por peso expl
 | `canvas.tool.border.default` | `color.outline` | Novo (v1.2.0 — borda da ferramenta em repouso) |
 | `canvas.tool.border.selected` | `color.action` | Novo (v1.2.0 — borda de destaque da ferramenta ativa) |
 | `canvas.tool.border.focus` | `color.focus` | Novo (v1.2.0 — anel externo de foco via teclado) |
+| `guessFeed.maxHeight` | `space.3xl * 3` (`192 dp`) | Novo (v1.6.0 — altura máxima controlada do feed dedicado de palpites `UC12`) |
+| `guessFeed.bg` | `color.surface-container` | Novo (v1.6.0 — fundo do container do feed de palpites) |
+| `guessFeed.border` | `color.outline` | Novo (v1.6.0 — borda do container do feed de palpites) |
+| `guessFeed.radius` | `radius.lg` (`20 dp`) | Novo (v1.6.0 — cantos arredondados do feed de palpites) |
+| `guessFeed.padding` | `space.sm` (`8 dp`) | Novo (v1.6.0 — espaçamento interno do feed de palpites) |
+| `guessFeed.gap` | `space.sm` (`8 dp`) | Novo (v1.6.0 — espaçamento vertical entre bolhas de palpites) |
+| `guessFeed.bubble.commonBg` | `color.surface-variant` | Novo (v1.6.0 — fundo de bolha de palpite comum de colegas) |
+| `guessFeed.bubble.commonBorder` | `color.outline` | Novo (v1.6.0 — borda de bolha de palpite comum) |
+| `guessFeed.bubble.commonText` | `color.on-surface` | Novo (v1.6.0 — texto principal de palpite comum) |
+| `guessFeed.bubble.commonAuthor` | `color.on-surface-muted` | Novo (v1.6.0 — apelido do autor em palpite comum) |
+| `guessFeed.bubble.ownBg` | `color.action-container` | Novo (v1.6.0 — fundo de bolha de palpite do jogador local) |
+| `guessFeed.bubble.ownBorder` | `color.action` | Novo (v1.6.0 — borda de bolha de palpite do jogador local) |
+| `guessFeed.bubble.ownText` | `color.on-action-container` | Novo (v1.6.0 — texto de bolha de palpite do jogador local) |
+| `guessFeed.bubble.ownAuthor` | `color.on-action-container` | Novo (v1.6.0 — apelido em bolha do jogador local) |
+| `guessFeed.bubble.successBg` | `color.success-container` | Novo (v1.6.0 — fundo de bolha na variante `acerto`) |
+| `guessFeed.bubble.successBorder` | `color.success` | Novo (v1.6.0 — borda de bolha na variante `acerto`) |
+| `guessFeed.bubble.successText` | `color.on-success-container` | Novo (v1.6.0 — texto/ícone de bolha na variante `acerto`) |
+| `guessFeed.bubble.warningBg` | `color.secondary-container` | Novo (v1.6.0 — fundo de bolha na variante `quase`) |
+| `guessFeed.bubble.warningBorder` | `color.secondary` | Novo (v1.6.0 — borda de bolha na variante `quase`) |
+| `guessFeed.bubble.warningText` | `color.on-secondary-container` | Novo (v1.6.0 — texto/ícone de bolha na variante `quase`) |
+| `guessFeed.bubble.radius` | `radius.md` (`16 dp`) | Novo (v1.6.0 — raio padrão das bolhas do feed) |
 | `navBar.bg` | `color.surface-container` | Herdado M3 Expressive (`ShortNavigationBar` *edge-to-edge*) |
 | `navBar.indicatorBg` | `color.action-container` | Herdado M3 Expressive (Pílula ativa `56 × 32 dp`) |
 | `podium.firstBg` | `color.highlight-container` | Novo (Destaque do 1º colocado no Pódio sem borda) |

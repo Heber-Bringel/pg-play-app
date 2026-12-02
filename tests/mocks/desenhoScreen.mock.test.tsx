@@ -351,4 +351,65 @@ describe('DesenhoScreen — Testes de Tela com Mock (UC12 Multiplayer)', () => {
       true
     );
   });
+
+  it('deve renderizar DesenhoGuessFeed sem truncamento para Adivinhador (com KeyboardAvoidingView) e para Desenhista sem campo de envio (Issue #125)', async () => {
+    const actions = createMockActions();
+    const manyGuesses = Array.from({ length: 8 }, (_, index) => ({
+      id: `g-${index + 1}`,
+      playerId: index % 2 === 0 ? 'p2' : 'p3',
+      playerNickname: index % 2 === 0 ? 'Ana' : 'Lucas',
+      text: `tentativa-${index + 1}`,
+      isCorrect: false,
+      pointsAwarded: 0,
+      createdAt: new Date().toISOString(),
+    }));
+
+    // Visão do Adivinhador: feed completo dentro de KeyboardAvoidingView + campo de envio
+    const guesserRoom = createMockRoom({
+      phase: 'drawing',
+      currentSecretWord: null,
+      guesses: manyGuesses,
+    });
+    mockUseDesenhoViewModel.mockReturnValue([
+      createMockState({
+        room: guesserRoom,
+        currentPlayerId: 'p2',
+        currentPlayer: guesserRoom.players[1],
+        currentDrawer: guesserRoom.players[0],
+        isCurrentPlayerHost: false,
+        isCurrentPlayerDrawer: false,
+      }),
+      actions,
+    ]);
+
+    const guesserScreen = await render(<DesenhoScreen />);
+    expect(guesserScreen.getByTestId('desenho-keyboard-avoiding')).toBeTruthy();
+    expect(guesserScreen.getByTestId('desenho-guess-feed')).toBeTruthy();
+    expect(guesserScreen.getByText('tentativa-1')).toBeTruthy();
+    expect(guesserScreen.getByText('tentativa-8')).toBeTruthy();
+    expect(guesserScreen.getByText('Enviar Palpite')).toBeTruthy();
+
+    // Visão do Desenhista: feed presente (estado vazio) e sem formulário de envio
+    const drawerRoom = createMockRoom({
+      phase: 'drawing',
+      guesses: [],
+    });
+    mockUseDesenhoViewModel.mockReturnValue([
+      createMockState({
+        room: drawerRoom,
+        currentPlayerId: 'p1',
+        currentPlayer: drawerRoom.players[0],
+        currentDrawer: drawerRoom.players[0],
+        isCurrentPlayerDrawer: true,
+      }),
+      actions,
+    ]);
+
+    const drawerScreen = await render(<DesenhoScreen />);
+    expect(drawerScreen.getByTestId('desenho-guess-feed')).toBeTruthy();
+    expect(
+      drawerScreen.getByText('Nenhum palpite ainda. Seja o primeiro!')
+    ).toBeTruthy();
+    expect(drawerScreen.queryByText('Enviar Palpite')).toBeNull();
+  });
 });
