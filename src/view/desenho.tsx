@@ -30,17 +30,18 @@ export const DesenhoScreen = () => {
   const [nickname, setNickname] = useState<string>('');
   const [roomCode, setRoomCode] = useState<string>('');
   const [isDrawing, setIsDrawing] = useState<boolean>(false);
+  const [isResizingCanvas, setIsResizingCanvas] = useState<boolean>(false);
 
   const canvasDisabled =
     !state.room ||
     state.room.phase !== 'drawing' ||
-    !state.isCurrentPlayerDrawer ||
     state.confirmingExit ||
     state.secondsRemaining === 0;
 
   useEffect(() => {
     if (canvasDisabled) {
       setIsDrawing(false);
+      setIsResizingCanvas(false);
     }
   }, [canvasDisabled]);
 
@@ -181,10 +182,11 @@ export const DesenhoScreen = () => {
   return (
     <FadeThroughView>
       <ScrollView
+        testID="desenho-scroll-view"
         style={styles.scroll}
         contentContainerStyle={styles.screen}
         keyboardShouldPersistTaps="handled"
-        scrollEnabled={!isDrawing}
+        scrollEnabled={!isDrawing && !isResizingCanvas}
       >
         <View style={styles.topBar}>
           <ExpressiveButton
@@ -442,6 +444,8 @@ export const DesenhoScreen = () => {
               }}
               onDrawingStart={() => setIsDrawing(true)}
               onDrawingEnd={() => setIsDrawing(false)}
+              onResizeStart={() => setIsResizingCanvas(true)}
+              onResizeEnd={() => setIsResizingCanvas(false)}
             />
 
             {!state.isCurrentPlayerDrawer && (
@@ -533,7 +537,12 @@ export const DesenhoScreen = () => {
               icon="check-decagram"
             />
 
-            <DrawingCanvas elements={room.elements} readOnly expanded={false} />
+            <DrawingCanvas
+              elements={room.elements}
+              readOnly
+              disabled
+              expanded={false}
+            />
 
             <View style={styles.sectionCard}>
               <Text allowFontScaling style={styles.sectionTitle}>
