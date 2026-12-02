@@ -3,13 +3,21 @@ appId: br.edu.ifpi.pgplay
 - runFlow: 00-entrar-no-hub.yaml
 - assertVisible: "Mímica Expressiva"
 - assertVisible: "Quiz Relâmpago"
-- assertVisible: "Jogo da Forca"
 - tapOn: "1 Celular"
 - assertVisible: "Quiz Relâmpago"
 - tapOn: "Multi-Celular"
 - assertVisible: "Adedonha Bíblica"
 - tapOn: "Todos"
 - assertVisible: "Mímica Expressiva"
+- runFlow:
+    when:
+      notVisible: "Jogo da Forca"
+    commands:
+      - swipe:
+          start: "50%, 70%"
+          end: "50%, 30%"
+          duration: 400
+- assertVisible: "Jogo da Forca"
 - tapOn: "Equipes"
 - extendedWaitUntil:
     visible: "Equipes do Encontro"
@@ -24,8 +32,24 @@ appId: br.edu.ifpi.pgplay
 - eraseText: 5
 - inputText: "Atletas de Cristo"
 - tapOn: "Adicionar Equipe"
+- runFlow:
+    when:
+      notVisible: "Atletas de Cristo"
+    commands:
+      - swipe:
+          start: "50%, 70%"
+          end: "50%, 20%"
+          duration: 400
 - assertVisible: "Equipes Cadastradas"
 - assertVisible: "Atletas de Cristo"
+- runFlow:
+    when:
+      notVisible: "Escolher Jogo"
+    commands:
+      - swipe:
+          start: "50%, 70%"
+          end: "50%, 20%"
+          duration: 400
 - tapOn: "Escolher Jogo"
 - extendedWaitUntil:
     visible: "Jogos do Encontro"

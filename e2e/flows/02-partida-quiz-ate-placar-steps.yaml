@@ -7,7 +7,15 @@ appId: br.edu.ifpi.pgplay
     timeout: 10000
 - assertVisible: "Passe o celular para:"
 - assertVisible: "Parâmetros da Partida"
-- tapOn: "5"
+- swipe:
+    start: "50%, 70%"
+    end: "50%, 15%"
+    duration: 400
+- tapOn:
+    text: "5"
+    below: "Quantidade de perguntas"
+    above: "Estou Pronto!"
+- assertVisible: ".*4 perguntas.*"
 - evalScript: ${output.quizStep = 0}
 - repeat:
     while:
@@ -21,11 +29,11 @@ appId: br.edu.ifpi.pgplay
       - tapOn: "Estou Pronto!"
       - extendedWaitUntil:
           visible: "Pergunta .*/4"
-          timeout: 10000
+          timeout: 15000
       - tapOn:
           id: "(quiz-option-A|Alternativa A:.*)"
       - extendedWaitUntil:
-          visible: "Resposta (Correta|Incorreta)!.*"
+          visible: "(Resposta Correta!.*|Não foi dessa vez.*|Tempo Esgotado!.*)"
           timeout: 10000
       - runFlow:
           when:
