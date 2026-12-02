@@ -30,6 +30,7 @@ export type StartDesenhoTurnInput = {
 export type SubmitDesenhoGuessResult = {
   room: DesenhoRoom;
   isCorrect: boolean;
+  isClose: boolean;
   pointsAwarded: number;
 };
 
