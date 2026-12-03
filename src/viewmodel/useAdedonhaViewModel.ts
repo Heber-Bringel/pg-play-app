@@ -33,6 +33,7 @@ export type AdedonhaPendingAction =
   | null;
 
 export type AdedonhaState = {
+  reduceMotion: boolean;
   room: AdedonhaRoom | null;
   currentPlayerId: string | null;
   isCurrentPlayerHost: boolean;
@@ -56,6 +57,7 @@ export type AdedonhaState = {
 };
 
 export type AdedonhaActions = {
+  setReduceMotion: (enabled: boolean) => void;
   handleCreateRoom: (hostNickname: string) => Promise<boolean>;
   handleJoinRoom: (code: string, nickname: string) => Promise<boolean>;
   handleJoinDemoRoom: () => Promise<boolean>;
@@ -106,6 +108,7 @@ export function useAdedonhaViewModel(
 ): [AdedonhaState, AdedonhaActions] {
   const router = useRouter();
 
+  const [reduceMotion, setReduceMotionState] = useState<boolean>(false);
   const [room, setRoom] = useState<AdedonhaRoom | null>(null);
   const [currentPlayerId, setCurrentPlayerId] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
@@ -441,6 +444,10 @@ export function useAdedonhaViewModel(
     return () => clearInterval(timerId);
   }, [activePlayerId, currentPlayerId, room?.id, room?.phase, room?.phaseEndsAt, room?.hostId, useCase]);
 
+  const setReduceMotion = useCallback((enabled: boolean) => {
+    setReduceMotionState(enabled);
+  }, []);
+
   const handleOpenLobbySettings = useCallback(() => {
     setIsLobbySettingsOpen(true);
   }, []);
@@ -706,17 +713,37 @@ export function useAdedonhaViewModel(
     async (submissionId: string): Promise<void> => {
       const currentRoom = roomRef.current;
       if (!currentRoom || pendingActionRef.current) return;
+      const voterId = currentPlayerId ?? currentRoom.hostId;
+      const target = currentRoom.submissions.find((s) => s.id === submissionId);
+      if (target && target.playerId === voterId) {
+        setError('Você não pode levantar dúvida sobre a própria resposta.');
+        return;
+      }
+      if (target && (target.doubtPlayerIds ?? []).includes(voterId)) {
+        return;
+      }
+
       const prevRoom = currentRoom;
       setPending('doubt');
       setError(null);
       setRoom({
         ...currentRoom,
         submissions: currentRoom.submissions.map((s) =>
-          s.id === submissionId ? { ...s, doubtCount: s.doubtCount + 1 } : s
+          s.id === submissionId
+            ? {
+                ...s,
+                doubtCount: s.doubtCount + 1,
+                doubtPlayerIds: [...(s.doubtPlayerIds ?? []), voterId],
+              }
+            : s
         ),
       });
       try {
-        const updated = await useCase.raiseDoubt(currentRoom.id, submissionId);
+        const updated = await useCase.raiseDoubt(
+          currentRoom.id,
+          submissionId,
+          voterId
+        );
         lastVersionRef.current = Math.max(
           lastVersionRef.current,
           updated.version
@@ -733,7 +760,7 @@ export function useAdedonhaViewModel(
         setPending(null);
       }
     },
-    [setPending, useCase]
+    [currentPlayerId, setPending, useCase]
   );
 
   const handleJudgeSubmission = useCallback(
@@ -970,6 +997,7 @@ export function useAdedonhaViewModel(
       };
 
   const state: AdedonhaState = {
+    reduceMotion,
     room,
     currentPlayerId,
     isCurrentPlayerHost,
@@ -993,6 +1021,7 @@ export function useAdedonhaViewModel(
   };
 
   const actions: AdedonhaActions = {
+    setReduceMotion,
     handleCreateRoom,
     handleJoinRoom,
     handleJoinDemoRoom,
