@@ -9,6 +9,7 @@ import type {
   AdedonhaSubmission,
   AdedonhaTallyVerdict,
   CidadeDormeConfig,
+  CidadeDormePhase,
   CidadeDormeRole,
   CidadeDormeRoom,
   DesenhoConfig,
@@ -129,6 +130,14 @@ export interface IMultiplayerRoomService {
     roomId: string,
     options?: {
       debateEndsAt?: string | null;
+    }
+  ): Promise<CidadeDormeRoom>;
+  advanceCidadeDormeNightTurn(
+    roomId: string,
+    options?: {
+      expectedPhase?: CidadeDormePhase;
+      expectedRound?: number;
+      nowMs?: number;
     }
   ): Promise<CidadeDormeRoom>;
   tallyCidadeDormeVotes(roomId: string): Promise<CidadeDormeRoom>;
