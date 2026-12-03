@@ -379,14 +379,24 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
 
   async raiseDoubt(
     roomId: string,
-    submissionId: string
+    submissionId: string,
+    playerId: string
   ): Promise<AdedonhaRoom> {
     if (!submissionId.trim()) {
       throw new ValidationError(
         'Identificador da resposta é obrigatório para levantar dúvida.'
       );
     }
-    return this.roomService.raiseDoubt(roomId, submissionId.trim());
+    if (!playerId.trim()) {
+      throw new ValidationError(
+        'Identificador do jogador é obrigatório para levantar dúvida.'
+      );
+    }
+    return this.roomService.raiseDoubt(
+      roomId,
+      submissionId.trim(),
+      playerId.trim()
+    );
   }
 
   async judgeSubmission(

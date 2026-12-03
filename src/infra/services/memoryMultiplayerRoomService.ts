@@ -145,7 +145,10 @@ function cloneRoom(room: AdedonhaRoom): AdedonhaRoom {
     },
     usedLetters: [...room.usedLetters],
     players: room.players.map((p) => ({ ...p })),
-    submissions: room.submissions.map((s) => ({ ...s })),
+    submissions: room.submissions.map((s) => ({
+      ...s,
+      doubtPlayerIds: s.doubtPlayerIds ? [...s.doubtPlayerIds] : [],
+    })),
   };
 }
 
@@ -791,6 +794,7 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
         answerText: (answers[columnName] ?? '').trim(),
         status: 'pending',
         doubtCount: 0,
+        doubtPlayerIds: [],
         points: 0,
       })
     );
@@ -827,6 +831,7 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
                 answerText: chosenWord,
                 status: 'pending',
                 doubtCount: 0,
+                doubtPlayerIds: [],
                 points: 0,
               };
             }
@@ -898,15 +903,36 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
     return this.saveAndNotify(updated);
   }
 
-  async raiseDoubt(roomId: string, submissionId: string): Promise<AdedonhaRoom> {
+  async raiseDoubt(
+    roomId: string,
+    submissionId: string,
+    playerId: string
+  ): Promise<AdedonhaRoom> {
     const room = this.resolveRoom(roomId);
     const target = room.submissions.find((s) => s.id === submissionId);
     if (!target) {
       throw new DataSourceError('Submissão não encontrada para levantar dúvida.');
     }
+    if (target.playerId === playerId) {
+      throw new ValidationError(
+        'Você não pode levantar dúvida sobre a própria resposta.'
+      );
+    }
+    const existingDoubters = target.doubtPlayerIds ?? [];
+    if (existingDoubters.includes(playerId)) {
+      throw new ValidationError(
+        'Você já levantou dúvida sobre esta resposta.'
+      );
+    }
 
     const updatedSubmissions = room.submissions.map((s) =>
-      s.id === submissionId ? { ...s, doubtCount: s.doubtCount + 1 } : s
+      s.id === submissionId
+        ? {
+            ...s,
+            doubtCount: s.doubtCount + 1,
+            doubtPlayerIds: [...(s.doubtPlayerIds ?? []), playerId],
+          }
+        : s
     );
 
     const updated: AdedonhaRoom = {

@@ -103,6 +103,7 @@ type DbSubmissionRow = {
   answer_text: string;
   status: string;
   doubt_count: number;
+  doubt_user_ids?: unknown;
   points: number;
 };
 
@@ -304,6 +305,9 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       answerText: sub.answer_text,
       status: sub.status as AdedonhaSubmissionStatus,
       doubtCount: sub.doubt_count,
+      doubtPlayerIds: Array.isArray(sub.doubt_user_ids)
+        ? sub.doubt_user_ids.filter((id): id is string => typeof id === 'string')
+        : [],
       points: sub.points,
     }));
 
@@ -375,7 +379,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       client
         .from('adedonha_submissions')
         .select(
-          'id, room_id, round_number, user_id, column_name, answer_text, status, doubt_count, points'
+          'id, room_id, round_number, user_id, column_name, answer_text, status, doubt_count, doubt_user_ids, points'
         )
         .eq('room_id', roomId),
     ]);
@@ -388,14 +392,30 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       throw new DataSourceError('Erro ao carregar jogadores da sala.');
     }
 
+    let resolvedSubmissions: DbSubmissionRow[] = (submissionsData ??
+      []) as DbSubmissionRow[];
     if (submissionsError) {
-      throw new DataSourceError('Erro ao carregar respostas da rodada.');
+      const msg = submissionsError.message ?? '';
+      if (submissionsError.code === '42703' || msg.includes('doubt_user_ids')) {
+        const fallback = await client
+          .from('adedonha_submissions')
+          .select(
+            'id, room_id, round_number, user_id, column_name, answer_text, status, doubt_count, points'
+          )
+          .eq('room_id', roomId);
+        if (fallback.error) {
+          throw new DataSourceError('Erro ao carregar respostas da rodada.');
+        }
+        resolvedSubmissions = (fallback.data ?? []) as DbSubmissionRow[];
+      } else {
+        throw new DataSourceError('Erro ao carregar respostas da rodada.');
+      }
     }
 
     return {
       roomRow: roomData as DbRoomRow,
       playerRows: (playersData ?? []) as DbRoomPlayerRow[],
-      submissionRows: (submissionsData ?? []) as DbSubmissionRow[],
+      submissionRows: resolvedSubmissions,
     };
   }
 
@@ -1379,10 +1399,14 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
     }
   }
 
-  async raiseDoubt(roomId: string, submissionId: string): Promise<AdedonhaRoom> {
+  async raiseDoubt(
+    roomId: string,
+    submissionId: string,
+    playerId: string
+  ): Promise<AdedonhaRoom> {
     this.ensureCredentials();
     if (this.delegateService) {
-      return this.delegateService.raiseDoubt(roomId, submissionId);
+      return this.delegateService.raiseDoubt(roomId, submissionId, playerId);
     }
 
     try {
@@ -1399,6 +1423,11 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
         }
         if (!this.isMissingRpcError(rpcError)) {
           if (rpcError.code === 'P0001') {
+            if (rpcError.message.startsWith('VALIDATION_')) {
+              throw new ValidationError(
+                rpcError.message.replace(/^VALIDATION_[A-Z_]+:\s*/, '')
+              );
+            }
             throw new ConflictError(rpcError.message);
           }
           throw new DataSourceError(
@@ -1414,14 +1443,41 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
           'Submissão não encontrada para levantar dúvida.'
         );
       }
+      if (target.user_id === playerId) {
+        throw new ValidationError(
+          'Você não pode levantar dúvida sobre a própria resposta.'
+        );
+      }
+      const existingDoubters = Array.isArray(target.doubt_user_ids)
+        ? target.doubt_user_ids.filter((id): id is string => typeof id === 'string')
+        : [];
+      if (existingDoubters.includes(playerId)) {
+        throw new ValidationError(
+          'Você já levantou dúvida sobre esta resposta.'
+        );
+      }
 
       const { error } = await client
         .from('adedonha_submissions')
-        .update({ doubt_count: target.doubt_count + 1 })
+        .update({
+          doubt_count: target.doubt_count + 1,
+          doubt_user_ids: [...existingDoubters, playerId],
+        })
         .eq('id', submissionId);
 
       if (error) {
-        throw new DataSourceError('Falha ao registrar dúvida na resposta.');
+        const msg = error.message ?? '';
+        if (error.code === '42703' || msg.includes('doubt_user_ids')) {
+          const { error: fallbackError } = await client
+            .from('adedonha_submissions')
+            .update({ doubt_count: target.doubt_count + 1 })
+            .eq('id', submissionId);
+          if (fallbackError) {
+            throw new DataSourceError('Falha ao registrar dúvida na resposta.');
+          }
+        } else {
+          throw new DataSourceError('Falha ao registrar dúvida na resposta.');
+        }
       }
       const snapshot = await this.loadRoomSnapshot(roomId);
       this.broadcastAdedonhaUpdate(roomId, snapshot.version, snapshot.phase);

@@ -189,23 +189,56 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
       'Personagem Bíblico'
     );
 
-    const firstSub = harness.getState().currentColumnSubmissions[0];
+    const ownSub = harness
+      .getState()
+      .currentColumnSubmissions.find((s) => s.playerId === 'player-host')!;
+    const otherSub = harness
+      .getState()
+      .currentColumnSubmissions.find((s) => s.playerId !== 'player-host')!;
+
     await act(async () => {
-      await harness.getActions().handleRaiseDoubt(firstSub.id);
+      await harness.getActions().handleRaiseDoubt(ownSub.id);
+    });
+    expect(harness.getState().error).toBe(
+      'Você não pode levantar dúvida sobre a própria resposta.'
+    );
+    expect(
+      harness
+        .getState()
+        .currentColumnSubmissions.find((s) => s.id === ownSub.id)?.doubtCount
+    ).toBe(0);
+
+    await act(async () => {
+      await harness.getActions().handleRaiseDoubt(otherSub.id);
     });
     expect(
       harness
         .getState()
-        .currentColumnSubmissions.find((s) => s.id === firstSub.id)?.doubtCount
+        .currentColumnSubmissions.find((s) => s.id === otherSub.id)?.doubtCount
+    ).toBe(1);
+    expect(
+      harness
+        .getState()
+        .currentColumnSubmissions.find((s) => s.id === otherSub.id)
+        ?.doubtPlayerIds
+    ).toContain('player-host');
+
+    await act(async () => {
+      await harness.getActions().handleRaiseDoubt(otherSub.id);
+    });
+    expect(
+      harness
+        .getState()
+        .currentColumnSubmissions.find((s) => s.id === otherSub.id)?.doubtCount
     ).toBe(1);
 
     await act(async () => {
-      await harness.getActions().handleJudgeSubmission(firstSub.id, 'unique');
+      await harness.getActions().handleJudgeSubmission(otherSub.id, 'unique');
     });
     expect(
       harness
         .getState()
-        .currentColumnSubmissions.find((s) => s.id === firstSub.id)?.points
+        .currentColumnSubmissions.find((s) => s.id === otherSub.id)?.points
     ).toBe(10);
 
     await act(async () => {

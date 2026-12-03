@@ -72,7 +72,11 @@ export interface IMultiplayerRoomService {
     classifiedSubmissions: AdedonhaSubmission[],
     expectedPhase?: AdedonhaPhase
   ): Promise<AdedonhaRoom>;
-  raiseDoubt(roomId: string, submissionId: string): Promise<AdedonhaRoom>;
+  raiseDoubt(
+    roomId: string,
+    submissionId: string,
+    playerId: string
+  ): Promise<AdedonhaRoom>;
   judgeSubmission(
     roomId: string,
     submissionId: string,
