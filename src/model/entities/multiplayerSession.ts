@@ -50,6 +50,7 @@ export type AdedonhaSubmission = {
   answerText: string;
   status: AdedonhaSubmissionStatus;
   doubtCount: number;
+  doubtPlayerIds?: string[];
   points: number;
 };
 
