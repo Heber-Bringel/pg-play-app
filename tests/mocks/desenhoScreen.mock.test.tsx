@@ -125,6 +125,7 @@ const createMockState = (overrides: Partial<DesenhoState> = {}): DesenhoState =>
   rankedPlayers: [],
   awards: { generalChampion: null, bestArtist: null, eagleEye: null },
   confirmingExit: false,
+  pendingAction: null,
   loading: false,
   error: null,
   categoryWarning: null,
@@ -309,7 +310,7 @@ describe('DesenhoScreen — Testes de Tela com Mock (UC12 Multiplayer)', () => {
     const finishedScreen = await render(<DesenhoScreen />);
     expect(finishedScreen.getByText('Pódio Final — Desenho Relâmpago')).toBeTruthy();
     expect(finishedScreen.getByText('Campeão: Ana')).toBeTruthy();
-    expect(finishedScreen.getByText('Melhor Artista: Roger')).toBeTruthy();
+    expect(finishedScreen.getByText('Melhor Artista: Roger (Você)')).toBeTruthy();
   });
 
   it('deve travar e liberar o ScrollView durante desenho e redimensionamento pela alça inferior (Issue #124)', async () => {
@@ -477,7 +478,69 @@ describe('DesenhoScreen — Testes de Tela com Mock (UC12 Multiplayer)', () => {
     expect(screen.getByText('🔥 Lucas está quase lá!')).toBeTruthy();
     expect(screen.queryByText('Arca de Noé')).toBeNull();
 
-    // Formulário continua liberado para nova tentativa
+    // Formulário continua liberado para nova tentativa no dock acima do teclado
+    expect(screen.getByTestId('desenho-guess-dock')).toBeTruthy();
     expect(screen.getByText('Enviar Palpite')).toBeTruthy();
+  });
+
+  it('deve enviar palpite via onSubmitEditing no dock e exibir feedback imediato de pendingAction (Issue #154)', async () => {
+    const actions = createMockActions();
+    const guesserRoom = createMockRoom({
+      phase: 'drawing',
+      currentSecretWord: null,
+    });
+
+    mockUseDesenhoViewModel.mockReturnValue([
+      createMockState({
+        room: guesserRoom,
+        currentPlayerId: 'p2',
+        currentPlayer: guesserRoom.players[1],
+        currentDrawer: guesserRoom.players[0],
+        isCurrentPlayerHost: false,
+        isCurrentPlayerDrawer: false,
+        guessDraft: 'Arca de Noé',
+      }),
+      actions,
+    ]);
+
+    const screen = await render(<DesenhoScreen />);
+    const input = screen.getByLabelText('Qual é o desenho?');
+    await fireEvent(input, 'submitEditing');
+    expect(actions.handleSubmitGuess).toHaveBeenCalledTimes(1);
+
+    mockUseDesenhoViewModel.mockReturnValue([
+      createMockState({
+        room: guesserRoom,
+        currentPlayerId: 'p2',
+        currentPlayer: guesserRoom.players[1],
+        currentDrawer: guesserRoom.players[0],
+        isCurrentPlayerHost: false,
+        isCurrentPlayerDrawer: false,
+        pendingAction: 'submitting_guess',
+      }),
+      actions,
+    ]);
+    const submittingScreen = await render(<DesenhoScreen />);
+    expect(submittingScreen.getByText('Enviando...')).toBeTruthy();
+
+    mockUseDesenhoViewModel.mockReturnValue([
+      createMockState({
+        room: createMockRoom({ phase: 'lobby' }),
+        pendingAction: 'starting_match',
+      }),
+      actions,
+    ]);
+    const startingScreen = await render(<DesenhoScreen />);
+    expect(startingScreen.getByText('Iniciando...')).toBeTruthy();
+
+    mockUseDesenhoViewModel.mockReturnValue([
+      createMockState({
+        room: createMockRoom({ phase: 'turn_summary' }),
+        pendingAction: 'advancing_turn',
+      }),
+      actions,
+    ]);
+    const advancingScreen = await render(<DesenhoScreen />);
+    expect(advancingScreen.getByText('Carregando...')).toBeTruthy();
   });
 });

@@ -448,4 +448,53 @@ describe('SupabaseMultiplayerRoomService — Desenho Relâmpago (RPC atômica e 
       }),
     ]);
   });
+
+  it('deve enviar p_expected_phase em startDesenhoTurn, mapear CONFLICT_PHASE e chamar RPC desenho_leave_room (Issue #154)', async () => {
+    const fake = createDesenhoFakeSupabase('drawer-1');
+    const service = new SupabaseMultiplayerRoomService(
+      {
+        supabaseUrl: 'https://proj.supabase.co',
+        supabaseAnonKey: 'anon-key',
+      },
+      undefined,
+      fake.client
+    );
+
+    fake.rpcMock.mockResolvedValueOnce({
+      data: null,
+      error: { message: 'CONFLICT_PHASE: A sala já avançou para outra fase.' },
+    });
+
+    await expect(
+      service.startDesenhoTurn('room-desenho-1', {
+        drawerId: 'drawer-1',
+        drawerOrder: ['drawer-1', 'guesser-2'],
+        currentDrawerIndex: 0,
+        currentRound: 1,
+        cardId: 'c-1',
+        secretWord: 'Arca de Noé',
+        category: 'Bíblico',
+        usedCardIds: ['c-1'],
+        phaseEndsAt: new Date(Date.now() + 90_000).toISOString(),
+        expectedPhase: 'lobby',
+      })
+    ).rejects.toThrow(ConflictError);
+
+    expect(fake.rpcMock).toHaveBeenCalledWith(
+      'desenho_start_turn',
+      expect.objectContaining({
+        p_room_id: 'room-desenho-1',
+        p_expected_phase: 'lobby',
+      })
+    );
+
+    fake.rpcMock.mockResolvedValueOnce({
+      data: { roomDeleted: false },
+      error: null,
+    });
+    await service.leaveDesenhoRoom('room-desenho-1', 'drawer-1');
+    expect(fake.rpcMock).toHaveBeenCalledWith('desenho_leave_room', {
+      p_room_id: 'room-desenho-1',
+    });
+  });
 });

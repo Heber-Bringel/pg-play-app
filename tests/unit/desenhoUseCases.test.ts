@@ -1,6 +1,6 @@
 import { MemoryGameCatalogDataSource } from '@/infra/datasources/memoryGameCatalogDataSource';
 import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayerRoomService';
-import { ValidationError } from '@/model/errors';
+import { ConflictError, ValidationError } from '@/model/errors';
 import {
   DesenhoUseCases,
   normalizeDesenhoGuessText,
@@ -329,5 +329,27 @@ describe('DesenhoUseCases — Sala Multiplayer, Formas Geométricas e Palpites (
     const restarted = await useCases.restartLobby(room.id);
     expect(restarted.phase).toBe('lobby');
     expect(restarted.players.every((p) => p.score === 0)).toBe(true);
+  });
+
+  it('deve impedir cliques múltiplos com ConflictError e encerrar turno se último adivinhador restante já acertou ao sair (Issue #154)', async () => {
+    const { useCases } = buildSut();
+    const room = await useCases.createRoom('Roger');
+    const afterAna = await useCases.joinRoom(room.code, 'Ana');
+    const afterLucas = await useCases.joinRoom(room.code, 'Lucas');
+    const [, ana, lucas] = afterLucas.players;
+
+    await useCases.startMatch(room.id);
+    await expect(useCases.startMatch(room.id)).rejects.toThrow(ConflictError);
+
+    const drawerView = await useCases.getRoom(room.id, afterAna.hostId);
+    await useCases.submitGuess(room.id, ana.id, drawerView.currentSecretWord!);
+
+    // Lucas ainda não acertou; se Lucas sair, só resta Ana que já acertou -> turno encerra
+    await useCases.leaveRoom(room.id, lucas.id);
+    const afterLeave = await useCases.getRoom(room.id, afterAna.hostId);
+    expect(afterLeave.phase).toBe('turn_summary');
+
+    await useCases.advanceTurn(room.id);
+    await expect(useCases.advanceTurn(room.id)).rejects.toThrow(ConflictError);
   });
 });
