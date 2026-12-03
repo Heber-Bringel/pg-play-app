@@ -232,7 +232,7 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
     } as any);
     expect(demoBtns).toHaveLength(0);
 
-    // Spinner de carregamento durante conexão inicial
+    // Botão primário desabilitado com rótulo Conectando... mantendo formulário montado
     jest
       .spyOn(cidadeDormeVmModule, 'useCidadeDormeViewModel')
       .mockReturnValue([{ ...baseState, room: null, loading: true }, actions]);
@@ -240,9 +240,10 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
     act(() => {
       entryLoadingTree = renderer.create(<CidadeDormeScreen />);
     });
-    expect(
-      entryLoadingTree.root.findAllByType('ActivityIndicator' as any).length
-    ).toBeGreaterThan(0);
+    const connectingBtn = entryLoadingTree.root.findByProps({
+      accessibilityLabel: 'Conectando...',
+    } as any);
+    expect(connectingBtn.props.accessibilityState?.disabled).toBe(true);
   });
 
   it('deve renderizar o Lobby, selecionar a voz do Narrador e iniciar a partida (RF18, RF19)', async () => {
@@ -1101,7 +1102,7 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
     const entryTexts = entryTree.root
       .findAllByType('Text' as any)
       .map((t) => String(t.props.children));
-    expect(entryTexts).toContain('Sala Multiplayer');
+    expect(entryTexts).toContain('Identificação na Sala');
 
     // 2. Todas as fases fora da Noite forçam modo claro (tokens) na sala e no ThemeProvider raiz
     const nonNightPhases: CidadeDormeRoom['phase'][] = [

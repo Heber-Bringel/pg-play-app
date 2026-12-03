@@ -234,13 +234,33 @@ describe('DesenhoUseCases — Sala Multiplayer, Formas Geométricas e Palpites (
     // Palpite errado fica visível no feed
     const wrong = await useCases.submitGuess(room.id, ana.id, 'abacaxi');
     expect(wrong.isCorrect).toBe(false);
+    expect(wrong.isClose).toBe(false);
     expect(wrong.pointsAwarded).toBe(0);
     expect(wrong.room.guesses[0].text).toBe('abacaxi');
+    expect(wrong.room.guesses[0].isClose).toBe(false);
 
     // Desenhista não pode enviar palpite
     await expect(
       useCases.submitGuess(room.id, drawer.id, secret)
     ).rejects.toThrow(ValidationError);
+
+    // Palpite próximo ("É quase isso!"): retorna isClose=true, mascara texto para "Quase lá!", não bloqueia novas tentativas nem vaza segredo (RF43, RNF11)
+    const closeCandidate = `${normalizeDesenhoGuessText(secret)}s`;
+    const closeAttempt = await useCases.submitGuess(
+      room.id,
+      ana.id,
+      closeCandidate
+    );
+    expect(closeAttempt.isCorrect).toBe(false);
+    expect(closeAttempt.isClose).toBe(true);
+    expect(closeAttempt.pointsAwarded).toBe(0);
+    expect(closeAttempt.room.currentSecretWord).toBeNull();
+    expect(closeAttempt.room.guesses[1].text).toBe('Quase lá!');
+    expect(closeAttempt.room.guesses[1].isClose).toBe(true);
+    expect(
+      closeAttempt.room.players.find((p) => p.id === ana.id)
+        ?.hasGuessedCurrentTurn
+    ).toBe(false);
 
     // 1º acerto (Ana) ignorando acentos e maiúsculas: +20 pts, desenhista +10 pts, sem vazar palavra
     const normalizedVariant = normalizeDesenhoGuessText(secret).toUpperCase();
@@ -250,8 +270,10 @@ describe('DesenhoUseCases — Sala Multiplayer, Formas Geométricas e Palpites (
       `  ${normalizedVariant}  `
     );
     expect(firstHit.isCorrect).toBe(true);
+    expect(firstHit.isClose).toBe(false);
     expect(firstHit.pointsAwarded).toBe(20);
-    expect(firstHit.room.guesses[1].text).toBe('Acertou a palavra!');
+    expect(firstHit.room.guesses[2].text).toBe('Acertou a palavra!');
+    expect(firstHit.room.guesses[2].isClose).toBe(false);
     expect(firstHit.room.phase).toBe('drawing');
 
     // Ana não pode acertar duas vezes no mesmo turno

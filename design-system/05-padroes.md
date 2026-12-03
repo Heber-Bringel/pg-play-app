@@ -72,7 +72,36 @@ Este documento descreve os fluxos completos de interação do **PG PLAY**, conec
 
 ---
 
-## Padrão 4: Barra Superior de Arena e Telas Secundárias (`TopBar` Centralizada)
+## Padrão 4: Inscrição e Lobby em Sala Multiplayer (Adedonha Bíblica, Cidade Dorme e Desenho Relâmpago)
+
+- **Objetivo do usuário:** criar uma nova sala multiplayer como Moderador ou ingressar rapidamente via código PIN curto informando apenas o apelido (`RNF03`), visualizar quem já entrou na roda e configurar/consultar as regras antes de iniciar a partida.
+- **Componentes usados:** [Botão](04-componentes/botao.md) (`Delineado`, `Primário Jumbo` e `Ícone`), [Tag](04-componentes/tag.md), [Card de Minigame](04-componentes/card-de-jogo.md), [Campo de Texto](04-componentes/campo-de-texto.md), [Chip](04-componentes/chip.md) (`role="tab"`, `flexGrow`), [Modal de Confirmação](04-componentes/modal-confirmacao.md).
+- **Passos:**
+  1. **Etapa de Inscrição Pré-Sala (`!room` — `MultiplayerEntrySection`):**
+     - O topo exibe o botão `Delineado` *"Voltar"* (`arrow-left`) à esquerda e uma `ExpressiveTag` (`tone="action"`) à direita indicando *"Realtime Ativo"* (`cloud-check-outline`) ou *"Modo Offline"* (`lan`).
+     - Abaixo do [Card de Minigame](04-componentes/card-de-jogo.md) de apresentação, um único card *"Identificação na Sala"* (`card.padding`, `elevation.card`) concentra o campo *"Seu Apelido"* (`account-outline`, `maxLength={20}`) e duas abas com `ExpressiveChip` (`role="tab"`, `flexGrow`): *"Criar Sala"* (`plus-box-outline`) e *"Entrar com PIN"* (`login`).
+     - Na aba *"Criar Sala"*, exibe apenas um botão `Primário Jumbo` (*"Criar Sala (Moderador)"*, `crown-outline`); na aba *"Entrar com PIN"*, exibe o campo *"Código PIN da Sala"* (`pound`, `maxLength={6}`) seguido de um único botão `Primário Jumbo` (*"Entrar na Sala"*, `account-arrow-right`).
+     - Quando o modo offline está ativo (`!isRealtimeEnabled`) e o minigame oferece sala de demonstração, exibe rodapé discreto com botão `Delineado` (*"Entrar na Sala Demo Offline (...)"*, `play-circle-outline`).
+  2. **Etapa de Lobby da Sala (`room.phase === 'lobby'`):**
+     - O topo exibe o botão `Delineado` *"Sair"* (acionando `ConfirmModal`) e uma única `ExpressiveTag` (`tone="action"`) com o código `PIN` da sala e a fase/rodada.
+     - Abaixo do [Card de Minigame](04-componentes/card-de-jogo.md) do Lobby (`"Sala [PIN] · Lobby Multiplayer"`), duas abas com `ExpressiveChip` (`role="tab"`, `flexGrow`) organizam o conteúdo sem rolagem excessiva:
+       - **Aba 1 (Sala / Jogo):** abre obrigatoriamente com o card *"Participantes na Sala"*, identificando o Moderador com ícone `crown` (`tone="action"`), demais jogadores com `account` (`tone="neutral"`) e o aparelho local com sufixo `" (Você)"`, seguido do card de ação `Primário Jumbo` do Moderador ou do `waitingCard` informativo (`banner.info.bg` + `clock-outline`) para convidados.
+       - **Aba 2 (Parâmetros / Conteúdo — `tune-variant`):** apresenta os parâmetros e pacotes/colunas da partida editáveis pelo Moderador e em modo somente leitura (`disabled`) para convidados, precedidos por banner informativo (`information-outline`).
+- **Estados que precisam de tela:**
+
+| Situação | O que o usuário vê | Componentes e tokens |
+| --- | --- | --- |
+| Carregando (Inscrição) | Formulário permanece montado preservando apelido e PIN; o botão `Primário Jumbo` fica `disabled` exibindo *"Conectando..."* ou *"Entrando..."* | [Botão](04-componentes/botao.md) `Primário Jumbo` (`button.bg.disabled`) |
+| Erro (Validação / Rede) | Banner semântico combinando fundo `banner.error.bg`, borda `banner.error.border`, ícone `alert-circle` e mensagem textual com `accessibilityLiveRegion="assertive"` | `component.banner.error.*`, `radius.md`, `border.thin` |
+| Espera (Convidado no Lobby) | Card informativo em `banner.info.bg` com ícone `clock-outline` na Aba 1 e parâmetros desabilitados com aviso `information-outline` na Aba 2 | `component.banner.info.*`, [Chip](04-componentes/chip.md) `disabled` |
+| Sucesso (Pronto para Iniciar) | Lista de participantes atualizada em tempo real e botão `Primário Jumbo` habilitado ao atingir o mínimo de jogadores da modalidade | [Tag](04-componentes/tag.md), [Botão](04-componentes/botao.md) `Primário Jumbo` |
+
+- **Faça:** mantenha no máximo um botão `Primário Jumbo` visível por aba na inscrição e no lobby, alternando entre *"Criar Sala"* e *"Entrar com PIN"* via chips com `role="tab"`.
+- **Evite:** dividir apelido e PIN em cards separados simultâneos, desmontar o formulário de inscrição durante `loading` ou empilhar dezenas de chips de configuração acima do botão de iniciar partida sem abas.
+
+---
+
+## Padrão 5: Barra Superior de Arena e Telas Secundárias (`TopBar` Centralizada)
 
 - **Objetivo do usuário:** identificar imediatamente a tela ou fase atual (ex.: *"Cidade Dorme"*, *"Lobby"*, *"Parâmetros"*, *"Noite 1 · Assassino"*) com o título alinhado no eixo central da tela, sem ser empurrado pela largura de botões textuais à esquerda (`← Voltar` / `← Sair`) ou de ícones/tags à direita.
 - **Componentes usados:** [Botão](04-componentes/botao.md) (`Delineado` à esquerda e variante `Ícone` opcional à direita), [Chip](04-componentes/chip.md) ou [Tag](04-componentes/tag.md).

@@ -40,6 +40,8 @@ export const ALL_DESENHO_CATEGORIES: DesenhoCategory[] = [
   'Instrumentos Musicais',
 ];
 
+export type DesenhoGuessFeedbackTone = 'success' | 'warning' | 'info';
+
 export type DesenhoState = {
   room: DesenhoRoom | null;
   currentPlayerId: string | null;
@@ -61,6 +63,7 @@ export type DesenhoState = {
   canRedo: boolean;
   guessDraft: string;
   guessFeedback: string | null;
+  guessFeedbackTone: DesenhoGuessFeedbackTone | null;
   rankedPlayers: DesenhoPlayer[];
   awards: DesenhoAwards;
   confirmingExit: boolean;
@@ -198,6 +201,8 @@ export function useDesenhoViewModel(
 
   const [guessDraft, setGuessDraft] = useState<string>('');
   const [guessFeedback, setGuessFeedback] = useState<string | null>(null);
+  const [guessFeedbackTone, setGuessFeedbackTone] =
+    useState<DesenhoGuessFeedbackTone | null>(null);
   const [confirmingExit, setConfirmingExit] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -295,6 +300,7 @@ export function useDesenhoViewModel(
       setRedoStack([]);
       setGuessDraft('');
       setGuessFeedback(null);
+      setGuessFeedbackTone(null);
       setSecondsRemaining(
         computeSecondsFromEndsAt(roomPhaseEndsAt, roomTurnDuration)
       );
@@ -738,12 +744,14 @@ export function useDesenhoViewModel(
   const handleChangeGuessDraft = useCallback((text: string) => {
     setGuessDraft(text);
     setGuessFeedback(null);
+    setGuessFeedbackTone(null);
   }, []);
 
   const handleSubmitGuess = useCallback(async () => {
     if (!room || !currentPlayerId || room.phase !== 'drawing') return;
     setError(null);
     setGuessFeedback(null);
+    setGuessFeedbackTone(null);
     try {
       const result = await useCase.submitGuess(
         room.id,
@@ -753,17 +761,23 @@ export function useDesenhoViewModel(
       lastVersionRef.current = result.room.version;
       setRoom(result.room);
       setGuessDraft('');
-      setGuessFeedback(
-        result.isCorrect
-          ? `Acertou! +${result.pointsAwarded} pts`
-          : 'Palpite enviado! Continue tentando.'
-      );
+      if (result.isCorrect) {
+        setGuessFeedback(`Acertou! +${result.pointsAwarded} pts`);
+        setGuessFeedbackTone('success');
+      } else if (result.isClose) {
+        setGuessFeedback('É quase isso! Você está muito perto.');
+        setGuessFeedbackTone('warning');
+      } else {
+        setGuessFeedback('Palpite enviado! Continue tentando.');
+        setGuessFeedbackTone('info');
+      }
     } catch (err: unknown) {
       if (err instanceof DomainError) {
         setGuessFeedback(err.message);
       } else {
         setGuessFeedback('Não foi possível enviar seu palpite.');
       }
+      setGuessFeedbackTone('info');
     }
   }, [room, currentPlayerId, guessDraft, useCase]);
 
@@ -924,6 +938,7 @@ export function useDesenhoViewModel(
     canRedo,
     guessDraft,
     guessFeedback,
+    guessFeedbackTone,
     rankedPlayers,
     awards,
     confirmingExit,

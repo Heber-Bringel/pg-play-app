@@ -7,6 +7,34 @@ export const Modal = (props: any) =>
   props.visible ? React.createElement('Modal', props, props.children) : null;
 export const KeyboardAvoidingView = (props: any) => React.createElement('KeyboardAvoidingView', props, props.children);
 export const ScrollView = (props: any) => React.createElement('ScrollView', props, props.children);
+export class FlatList<ItemT = any> extends React.Component<any> {
+  scrollToEnd(_params?: { animated?: boolean }) {}
+
+  render() {
+    const {
+      data = [],
+      renderItem,
+      keyExtractor,
+      ListEmptyComponent,
+      ...rest
+    } = this.props;
+    const content =
+      data.length === 0
+        ? typeof ListEmptyComponent === 'function'
+          ? React.createElement(ListEmptyComponent)
+          : ListEmptyComponent ?? null
+        : data.map((item: ItemT, index: number) => {
+            const key = keyExtractor ? keyExtractor(item, index) : String(index);
+            return React.createElement(
+              React.Fragment,
+              { key },
+              renderItem({ item, index, separators: {} })
+            );
+          });
+
+    return React.createElement('FlatList', rest, content);
+  }
+}
 export const Text = (props: any) => React.createElement('Text', props, props.children);
 export const TextInput = (props: any) => React.createElement('TextInput', props, props.children);
 export const Pressable = (props: any) => React.createElement('Pressable', props, props.children);

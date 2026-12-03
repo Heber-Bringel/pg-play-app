@@ -351,7 +351,8 @@ export const CidadeDormeLobbySection = ({
 };
 
 const createStyles = (activeTokens: AppTokens) => {
-  const { color, font, radius, space, border, elevation } = activeTokens.semantic;
+  const { color, font, radius, space, border, elevation } =
+    activeTokens.semantic;
   const { card, banner } = activeTokens.component;
   return StyleSheet.create({
     container: {
@@ -419,6 +420,7 @@ const createStyles = (activeTokens: AppTokens) => {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
+      gap: space.sm,
       backgroundColor: color.surface,
       borderRadius: radius.md,
       borderWidth: border.thin,
@@ -426,7 +428,6 @@ const createStyles = (activeTokens: AppTokens) => {
       paddingHorizontal: space.sm,
       paddingVertical: space.xs,
       minHeight: space['2xl'],
-      gap: space.sm,
     },
     playerInfo: {
       flexDirection: 'row',

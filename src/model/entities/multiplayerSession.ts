@@ -210,6 +210,7 @@ export type DesenhoGuess = {
   playerNickname: string;
   text: string;
   isCorrect: boolean;
+  isClose: boolean;
   pointsAwarded: number;
   createdAt: string;
 };

@@ -278,6 +278,78 @@ function normalizeDesenhoText(text: string): string {
     .toLowerCase();
 }
 
+function computeDesenhoOsaDistance(a: string, b: string): number {
+  const m = a.length;
+  const n = b.length;
+  if (m === 0) return n;
+  if (n === 0) return m;
+
+  const dp: number[][] = Array.from({ length: m + 1 }, () =>
+    new Array<number>(n + 1).fill(0)
+  );
+
+  for (let i = 0; i <= m; i += 1) {
+    dp[i][0] = i;
+  }
+  for (let j = 0; j <= n; j += 1) {
+    dp[0][j] = j;
+  }
+
+  for (let i = 1; i <= m; i += 1) {
+    for (let j = 1; j <= n; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let best = Math.min(
+        dp[i - 1][j] + 1,
+        dp[i][j - 1] + 1,
+        dp[i - 1][j - 1] + cost
+      );
+      if (
+        i > 1 &&
+        j > 1 &&
+        a[i - 1] === b[j - 2] &&
+        a[i - 2] === b[j - 1]
+      ) {
+        best = Math.min(best, dp[i - 2][j - 2] + 1);
+      }
+      dp[i][j] = best;
+    }
+  }
+
+  return dp[m][n];
+}
+
+function isDesenhoGuessClose(guess: string, secret: string): boolean {
+  const normGuess = normalizeDesenhoText(guess);
+  const normSecret = normalizeDesenhoText(secret);
+  if (!normGuess || !normSecret || normGuess === normSecret) {
+    return false;
+  }
+
+  const compactGuess = normGuess.replace(/\s+/g, '');
+  const compactSecret = normSecret.replace(/\s+/g, '');
+  if (compactGuess.length < 3 || compactSecret.length <= 3) {
+    return false;
+  }
+  if (compactGuess === compactSecret) {
+    return true;
+  }
+  if (
+    compactGuess === `${compactSecret}s` ||
+    compactGuess === `${compactSecret}es` ||
+    compactSecret === `${compactGuess}s` ||
+    compactSecret === `${compactGuess}es`
+  ) {
+    return true;
+  }
+
+  const maxDist = compactSecret.length <= 6 ? 1 : 2;
+  if (Math.abs(compactGuess.length - compactSecret.length) > maxDist) {
+    return false;
+  }
+
+  return computeDesenhoOsaDistance(compactGuess, compactSecret) <= maxDist;
+}
+
 function cloneDrawingElement(element: DrawingElement): DrawingElement {
   if (element.tool === 'freehand' || element.tool === 'eraser') {
     return {
@@ -2050,6 +2122,7 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
       this.desenhoSecretsByRoom.get(room.id) ?? room.currentSecretWord ?? '';
     const isCorrect =
       normalizeDesenhoText(cleanText) === normalizeDesenhoText(secretWord);
+    const isClose = !isCorrect && isDesenhoGuessClose(cleanText, secretWord);
 
     this.desenhoGuessCounter += 1;
     let pointsAwarded = 0;
@@ -2075,8 +2148,13 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
       id: `guess-${this.desenhoGuessCounter}`,
       playerId: player.id,
       playerNickname: player.nickname,
-      text: isCorrect ? 'Acertou a palavra!' : cleanText,
+      text: isCorrect
+        ? 'Acertou a palavra!'
+        : isClose
+          ? 'Quase lá!'
+          : cleanText,
       isCorrect,
+      isClose,
       pointsAwarded,
       createdAt: new Date().toISOString(),
     };
@@ -2116,6 +2194,7 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
     return {
       room: saved,
       isCorrect,
+      isClose,
       pointsAwarded,
     };
   }
