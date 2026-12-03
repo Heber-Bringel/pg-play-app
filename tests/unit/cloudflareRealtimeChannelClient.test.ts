@@ -90,6 +90,17 @@ describe('CloudflareRealtimeChannelClient', () => {
             roomId: 'room-1',
             sessionId: 'sess-local',
             sdpAnswer: 'v=0-mock-answer',
+            peers: [],
+          }),
+        } as Response;
+      }
+
+      if (url.endsWith('/datachannels')) {
+        return {
+          ok: true,
+          json: async () => ({
+            roomId: 'room-1',
+            sessionId: 'sess-local',
             localChannelId: 10,
             remoteChannels: [
               {
