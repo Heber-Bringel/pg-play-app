@@ -14,6 +14,10 @@ const createMockActions = (): AdedonhaActions => ({
   handleCreateRoom: jest.fn(async () => true),
   handleJoinRoom: jest.fn(async () => true),
   handleJoinDemoRoom: jest.fn(async () => true),
+  handleOpenLobbySettings: jest.fn(),
+  handleCloseLobbySettings: jest.fn(),
+  handleCopyPin: jest.fn(),
+  handleRemovePlayer: jest.fn(async () => {}),
   handleAddColumn: jest.fn(async () => true),
   handleRemoveColumn: jest.fn(async () => {}),
   handleUpdateConfig: jest.fn(async () => {}),
@@ -26,6 +30,7 @@ const createMockActions = (): AdedonhaActions => ({
   handleJudgeSubmission: jest.fn(async () => {}),
   handleAdvanceTallyColumn: jest.fn(async () => {}),
   handleAdvanceToNextRound: jest.fn(async () => {}),
+  handleRestartMatch: jest.fn(async () => {}),
   handleGoToScoreboard: jest.fn(),
   handleRequestExit: jest.fn(),
   handleCancelExit: jest.fn(),
@@ -92,6 +97,9 @@ const baseState: AdedonhaState = {
   isCurrentPlayerHost: true,
   isRealtimeEnabled: false,
   loading: false,
+  pendingAction: null,
+  isLobbySettingsOpen: false,
+  pinCopied: false,
   error: null,
   suggestedColumns: ['Personagem Bíblico', 'Livro da Bíblia', 'Milagre ou Parábola'],
   availableLetters: ['B', 'C', 'D'],
@@ -228,29 +236,60 @@ describe('AdedonhaScreen — Testes de Tela com Mocks de ViewModel (UC08)', () =
     });
     expect(actions.handleSpinRoulette).toHaveBeenCalledTimes(1);
 
-    const configTab = tree.root.findByProps({
-      accessibilityLabel: 'Aba Configurar Colunas e Regras',
+    const copyBtn = tree.root.findByProps({
+      accessibilityLabel: 'Copiar código da sala PG2026',
     } as any);
+    const settingsBtn = tree.root.findByProps({
+      accessibilityLabel: 'Configurar parâmetros da partida',
+    } as any);
+    const removePlayerBtn = tree.root.findByProps({
+      accessibilityLabel: 'Remover participante Ana',
+    } as any);
+
     act(() => {
-      configTab.props.onPress();
+      copyBtn.props.onPress();
+      settingsBtn.props.onPress();
+    });
+    await act(async () => {
+      removePlayerBtn.props.onPress();
+    });
+    expect(actions.handleCopyPin).toHaveBeenCalledTimes(1);
+    expect(actions.handleOpenLobbySettings).toHaveBeenCalledTimes(1);
+    expect(actions.handleRemovePlayer).toHaveBeenCalledWith('player-2');
+
+    jest.spyOn(adedonhaVmModule, 'useAdedonhaViewModel').mockReturnValue([
+      { ...baseState, isLobbySettingsOpen: true },
+      actions,
+    ]);
+
+    let settingsTree!: renderer.ReactTestRenderer;
+    act(() => {
+      settingsTree = renderer.create(<AdedonhaScreen />);
     });
 
-    const addBtn = tree.root.findByProps({
+    const addBtn = settingsTree.root.findByProps({
       accessibilityLabel: 'Adicionar Coluna',
     } as any);
-    const removeBtn = tree.root.findByProps({
+    const removeBtn = settingsTree.root.findByProps({
       accessibilityLabel: 'Remover coluna Personagem Bíblico',
+    } as any);
+    const backLobbyBtn = settingsTree.root.findByProps({
+      accessibilityLabel: 'Voltar ao Lobby',
     } as any);
 
     await act(async () => {
       addBtn.props.onPress();
       removeBtn.props.onPress();
     });
+    act(() => {
+      backLobbyBtn.props.onPress();
+    });
 
     expect(actions.handleAddColumn).toHaveBeenCalledTimes(1);
     expect(actions.handleRemoveColumn).toHaveBeenCalledWith(
       'Personagem Bíblico'
     );
+    expect(actions.handleCloseLobbySettings).toHaveBeenCalledTimes(1);
   });
 
   it('deve renderizar a fase de preenchimento e acionar o botão Jumbo ADEDONHA! (RF22)', () => {
@@ -277,7 +316,7 @@ describe('AdedonhaScreen — Testes de Tela com Mocks de ViewModel (UC08)', () =
     expect(actions.handleTriggerAdedonha).toHaveBeenCalledTimes(1);
   });
 
-  it('deve renderizar a Apuração Assistida refatorada (Levantar Dúvida e Veredito do Moderador) e o Pódio Final (RF23)', () => {
+  it('deve renderizar a Apuração Assistida refatorada (Levantar Dúvida e Veredito do Moderador) e o Pódio Final (RF23)', async () => {
     const actions = createMockActions();
     jest.spyOn(adedonhaVmModule, 'useAdedonhaViewModel').mockReturnValue([
       {
@@ -342,5 +381,40 @@ describe('AdedonhaScreen — Testes de Tela com Mocks de ViewModel (UC08)', () =
 
     expect(actions.handleAdvanceToNextRound).toHaveBeenCalledTimes(1);
     expect(actions.handleGoToScoreboard).toHaveBeenCalledTimes(1);
+
+    jest.spyOn(adedonhaVmModule, 'useAdedonhaViewModel').mockReturnValue([
+      {
+        ...baseState,
+        room: { ...baseRoom, phase: 'finished' },
+      },
+      actions,
+    ]);
+
+    let finishedTree!: renderer.ReactTestRenderer;
+    act(() => {
+      finishedTree = renderer.create(<AdedonhaScreen />);
+    });
+
+    const finishedTexts = finishedTree.root
+      .findAllByType('Text' as any)
+      .map((t) => String(t.props.children));
+    expect(finishedTexts).toContain('Vitória de Líder do PG!');
+    expect(finishedTexts).toContain('Classificação Final');
+
+    const rematchBtn = finishedTree.root.findByProps({
+      accessibilityLabel: 'Jogar Novamente (Revanche)',
+    } as any);
+    const hubBtn = finishedTree.root.findByProps({
+      accessibilityLabel: 'Voltar ao Hub de Jogos',
+    } as any);
+
+    await act(async () => {
+      rematchBtn.props.onPress();
+    });
+    act(() => {
+      hubBtn.props.onPress();
+    });
+    expect(actions.handleRestartMatch).toHaveBeenCalledTimes(1);
+    expect(actions.handleExitArena).toHaveBeenCalledTimes(1);
   });
 });
