@@ -1,24 +1,15 @@
 import React, { useMemo } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ConfirmModal } from '@/view/components/confirmModal';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
-import {
-  getFocusRingStyle,
-  useKeyboardFocus,
-} from '@/view/components/useKeyboardFocus';
 import { TurnCountdownOverlay } from '@/view/components/turnCountdownOverlay';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
+import { VersiculoOptionTile } from '@/view/components/versiculoOptionTile';
 import { useTheme, type AppTokens } from '@/view/theme';
 import {
   ALL_VERSE_PACKS,
@@ -28,82 +19,6 @@ import {
 } from '@/viewmodel/useVersiculoViewModel';
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
-
-type VersiculoOptionTileProps = {
-  letter: string;
-  option: string;
-  isSelected: boolean;
-  isEliminated: boolean;
-  activeTokens: AppTokens;
-  styles: ReturnType<typeof createStyles>;
-  onPress: () => void;
-};
-
-const VersiculoOptionTile = ({
-  letter,
-  option,
-  isSelected,
-  isEliminated,
-  activeTokens,
-  styles,
-  onPress,
-}: VersiculoOptionTileProps) => {
-  const keyboardFocus = useKeyboardFocus();
-  const focusRingStyle = getFocusRingStyle(
-    activeTokens,
-    keyboardFocus.focusVisible
-  );
-
-  return (
-    <Pressable
-      style={[
-        styles.optionTile,
-        isSelected ? styles.optionTileSelected : null,
-        isEliminated ? styles.optionTileEliminated : null,
-        focusRingStyle,
-      ]}
-      disabled={isEliminated}
-      onPressIn={keyboardFocus.onPressIn}
-      onPressOut={keyboardFocus.onPressOut}
-      onFocus={keyboardFocus.onFocus}
-      onBlur={keyboardFocus.onBlur}
-      accessibilityRole="button"
-      accessibilityState={{
-        selected: isSelected,
-        disabled: isEliminated,
-      }}
-      accessibilityLabel={`Opção ${letter}: ${option}`}
-      onPress={onPress}
-    >
-      <View
-        style={[
-          styles.optionBadge,
-          isSelected ? styles.optionBadgeSelected : null,
-        ]}
-      >
-        <Text
-          allowFontScaling
-          style={[
-            styles.optionLetter,
-            isSelected ? styles.optionLetterSelected : null,
-          ]}
-        >
-          {letter}
-        </Text>
-      </View>
-      <Text
-        allowFontScaling
-        numberOfLines={2}
-        style={[
-          styles.optionText,
-          isEliminated ? styles.optionTextEliminated : null,
-        ]}
-      >
-        {option}
-      </Text>
-    </Pressable>
-  );
-};
 
 const VersiculoScreen = () => {
   const [state, actions] = useVersiculoViewModel();
@@ -184,8 +99,9 @@ const VersiculoScreen = () => {
                   Preparar Partida
                 </Text>
                 <Text allowFontScaling style={styles.bodyText}>
-                  Cada equipe lê a passagem com lacunas e digita as palavras-chave
-                  antes do tempo zerar. (+10 pts por lacuna, +5 pts com dica)
+                  Cada equipe lê a passagem com lacunas e escolhe a palavra
+                  correta entre as opções (A–D) antes do tempo zerar. (+10 pts
+                  por lacuna, +5 pts com dica)
                 </Text>
 
                 {!hasEnoughTeams ? (
@@ -372,8 +288,6 @@ const VersiculoScreen = () => {
                           option={option}
                           isSelected={isSelected}
                           isEliminated={isEliminated}
-                          activeTokens={activeTokens}
-                          styles={styles}
                           onPress={() =>
                             actions.setAnswer(activeBlank.index, option)
                           }
@@ -382,24 +296,20 @@ const VersiculoScreen = () => {
                     })}
                   </View>
 
-                  <View style={styles.compactActionsRow}>
-                    <View style={styles.compactActionItem}>
-                      <ExpressiveButton
-                        label={state.usedHint ? 'Dica (+5)' : 'Dica 50/50'}
-                        icon="lightbulb-outline"
-                        variant="secondary"
-                        disabled={state.usedHint}
-                        onPress={actions.revealHint}
-                      />
-                    </View>
-                    <View style={styles.compactActionItem}>
-                      <ExpressiveButton
-                        label="Conferir"
-                        icon="check-circle"
-                        variant="primary"
-                        onPress={actions.submitAnswers}
-                      />
-                    </View>
+                  <View style={styles.actionStack}>
+                    <ExpressiveButton
+                      label={state.usedHint ? 'Dica (+5)' : 'Dica 50/50'}
+                      icon="lightbulb-outline"
+                      variant="secondary"
+                      disabled={state.usedHint}
+                      onPress={actions.revealHint}
+                    />
+                    <ExpressiveButton
+                      label="Conferir"
+                      icon="check-circle"
+                      variant="primary"
+                      onPress={actions.submitAnswers}
+                    />
                   </View>
                 </View>
               ) : null}
@@ -541,12 +451,12 @@ const VersiculoScreen = () => {
 
 const createStyles = (activeTokens: AppTokens) => {
   const { color, font, radius, space, border, elevation } = activeTokens.semantic;
-  const { card, option, banner } = activeTokens.component;
+  const { card, banner } = activeTokens.component;
   return StyleSheet.create({
     root: {
       flex: 1,
       backgroundColor: color.surface,
-      paddingHorizontal: space.lg,
+      paddingHorizontal: space.md,
       paddingTop: space.md,
     },
     topBar: {
@@ -619,10 +529,10 @@ const createStyles = (activeTokens: AppTokens) => {
       color: color.onSurface,
     },
     heroTitle: {
-      fontFamily: font.display.family,
-      fontSize: font.display.size,
-      lineHeight: font.display.lineHeight,
-      fontWeight: font.display.weight,
+      fontFamily: font.title.family,
+      fontSize: font.title.size,
+      lineHeight: font.title.lineHeight,
+      fontWeight: font.title.weight,
       color: color.onSurface,
     },
     eyebrow: {
@@ -633,11 +543,11 @@ const createStyles = (activeTokens: AppTokens) => {
       color: color.action,
     },
     sectionLabel: {
-      fontFamily: font.subtitle.family,
-      fontSize: font.subtitle.size,
-      lineHeight: font.subtitle.lineHeight,
-      fontWeight: font.subtitle.weight,
-      color: color.onSurface,
+      fontFamily: font.label.family,
+      fontSize: font.label.size,
+      lineHeight: font.label.lineHeight,
+      fontWeight: font.label.weight,
+      color: color.onSurfaceMuted,
     },
     bodyText: {
       fontFamily: font.body.family,
@@ -666,10 +576,10 @@ const createStyles = (activeTokens: AppTokens) => {
       flexWrap: 'wrap',
     },
     passageText: {
-      fontFamily: font.title.family,
-      fontSize: font.title.size,
-      lineHeight: font.title.lineHeight,
-      fontWeight: font.title.weight,
+      fontFamily: font.subtitle.family,
+      fontSize: font.subtitle.size,
+      lineHeight: font.subtitle.lineHeight,
+      fontWeight: font.subtitle.weight,
       color: color.onSurface,
     },
     optionsGrid: {
@@ -677,69 +587,8 @@ const createStyles = (activeTokens: AppTokens) => {
       flexWrap: 'wrap',
       gap: space.sm,
     },
-    optionTile: {
-      width: '48%',
-      flexGrow: 1,
-      minHeight: space['2xl'],
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.sm,
-      backgroundColor: option.bg.default,
-      borderWidth: border.thin,
-      borderColor: option.border.default,
-      borderRadius: radius.md,
-      paddingHorizontal: space.sm,
-      paddingVertical: space.sm,
-    },
-    optionTileSelected: {
-      backgroundColor: option.bg.selected,
-      borderColor: option.border.selected,
-    },
-    optionTileEliminated: {
-      backgroundColor: option.bg.disabled,
-      borderColor: option.border.disabled,
-    },
-    optionBadge: {
-      width: space.lg,
-      height: space.lg,
-      borderRadius: radius.full,
-      backgroundColor: color.surfaceVariant,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    optionBadgeSelected: {
-      backgroundColor: color.action,
-    },
-    optionLetter: {
-      fontFamily: font.label.family,
-      fontSize: font.label.size,
-      lineHeight: font.label.lineHeight,
-      fontWeight: font.label.weight,
-      color: color.onSurface,
-    },
-    optionLetterSelected: {
-      color: color.onAction,
-    },
-    optionText: {
-      flex: 1,
-      fontFamily: font.label.family,
-      fontSize: font.label.size,
-      lineHeight: font.label.lineHeight,
-      fontWeight: font.label.weight,
-      color: color.onSurface,
-    },
-    optionTextEliminated: {
-      color: color.disabledText,
-    },
-    compactActionsRow: {
-      flexDirection: 'row',
-      gap: space.sm,
-    },
-    compactActionItem: {
-      flex: 1,
-    },
     actionStack: {
-      gap: space.md,
+      gap: space.sm,
     },
     resultCard: {
       backgroundColor: card.bg,
