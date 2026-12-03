@@ -20,7 +20,7 @@ import type {
   DesenhoRoom,
   DesenhoTurnDuration,
 } from '@/model/entities/multiplayerSession';
-import { DomainError } from '@/model/errors';
+import { DomainError, ValidationError } from '@/model/errors';
 import type { IDesenhoUseCases } from '@/usecase/iDesenhoUseCases';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
 
@@ -41,6 +41,13 @@ export const ALL_DESENHO_CATEGORIES: DesenhoCategory[] = [
 ];
 
 export type DesenhoGuessFeedbackTone = 'success' | 'warning' | 'info';
+
+export type DesenhoPendingAction =
+  | 'starting_match'
+  | 'submitting_guess'
+  | 'advancing_turn'
+  | 'restarting_lobby'
+  | null;
 
 export type DesenhoState = {
   room: DesenhoRoom | null;
@@ -67,6 +74,7 @@ export type DesenhoState = {
   rankedPlayers: DesenhoPlayer[];
   awards: DesenhoAwards;
   confirmingExit: boolean;
+  pendingAction: DesenhoPendingAction;
   loading: boolean;
   error: string | null;
   categoryWarning: string | null;
@@ -204,6 +212,8 @@ export function useDesenhoViewModel(
   const [guessFeedbackTone, setGuessFeedbackTone] =
     useState<DesenhoGuessFeedbackTone | null>(null);
   const [confirmingExit, setConfirmingExit] = useState<boolean>(false);
+  const [pendingAction, setPendingAction] =
+    useState<DesenhoPendingAction>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [categoryWarning, setCategoryWarning] = useState<string | null>(null);
@@ -214,8 +224,29 @@ export function useDesenhoViewModel(
   const lastVersionRef = useRef<number>(-1);
   const roomRef = useRef<DesenhoRoom | null>(room);
   roomRef.current = room;
+  const currentPlayerIdRef = useRef<string | null>(currentPlayerId);
+  currentPlayerIdRef.current = currentPlayerId;
+  const pendingActionRef = useRef<DesenhoPendingAction>(null);
+  const hasLeftRoomRef = useRef<boolean>(false);
   const pendingElementsRef = useRef<DrawingElement[]>([]);
   const optimisticCounterRef = useRef<number>(0);
+
+  const startPendingAction = useCallback(
+    (action: Exclude<DesenhoPendingAction, null>): boolean => {
+      if (pendingActionRef.current !== null) {
+        return false;
+      }
+      pendingActionRef.current = action;
+      setPendingAction(action);
+      return true;
+    },
+    []
+  );
+
+  const clearPendingAction = useCallback(() => {
+    pendingActionRef.current = null;
+    setPendingAction(null);
+  }, []);
 
   const roomId = room?.id ?? null;
   const roomPhase = room?.phase ?? null;
@@ -356,6 +387,7 @@ export function useDesenhoViewModel(
   const applyRoomState = useCallback(
     async (loadedRoom: DesenhoRoom) => {
       const localId = await useCase.getLocalPlayerId(loadedRoom.id);
+      hasLeftRoomRef.current = false;
       lastVersionRef.current = loadedRoom.version;
       setCurrentPlayerId(localId ?? loadedRoom.hostId);
       setRoom(loadedRoom);
@@ -368,6 +400,19 @@ export function useDesenhoViewModel(
     },
     [useCase]
   );
+
+  useEffect(() => {
+    return () => {
+      const activeRoom = roomRef.current;
+      const activePlayerId = currentPlayerIdRef.current;
+      if (activeRoom && activePlayerId && !hasLeftRoomRef.current) {
+        hasLeftRoomRef.current = true;
+        void useCase.leaveRoom(activeRoom.id, activePlayerId).catch(() => {
+          // Ignora falha ao desmontar a tela.
+        });
+      }
+    };
+  }, [useCase]);
 
   const handleSetReduceMotion = useCallback((enabled: boolean) => {
     setReduceMotionState(enabled);
@@ -439,15 +484,27 @@ export function useDesenhoViewModel(
   const handleSelectDuration = useCallback(
     async (seconds: DesenhoTurnDuration) => {
       if (!room) return;
+      const previousRoom = room;
       setError(null);
+      setRoom((prev) =>
+        prev && prev.id === previousRoom.id
+          ? {
+              ...prev,
+              config: { ...prev.config, turnDurationSeconds: seconds },
+            }
+          : prev
+      );
+      setSecondsRemaining(seconds);
       try {
-        const updated = await useCase.updateConfig(room.id, {
+        const updated = await useCase.updateConfig(previousRoom.id, {
           turnDurationSeconds: seconds,
         });
         lastVersionRef.current = updated.version;
         setRoom(updated);
         setSecondsRemaining(updated.config.turnDurationSeconds);
       } catch (err: unknown) {
+        setRoom(previousRoom);
+        setSecondsRemaining(previousRoom.config.turnDurationSeconds);
         if (err instanceof DomainError) {
           setError(err.message);
         } else {
@@ -461,14 +518,24 @@ export function useDesenhoViewModel(
   const handleSelectRounds = useCallback(
     async (rounds: number) => {
       if (!room) return;
+      const previousRoom = room;
       setError(null);
+      setRoom((prev) =>
+        prev && prev.id === previousRoom.id
+          ? {
+              ...prev,
+              config: { ...prev.config, totalRounds: rounds },
+            }
+          : prev
+      );
       try {
-        const updated = await useCase.updateConfig(room.id, {
+        const updated = await useCase.updateConfig(previousRoom.id, {
           totalRounds: rounds,
         });
         lastVersionRef.current = updated.version;
         setRoom(updated);
       } catch (err: unknown) {
+        setRoom(previousRoom);
         if (err instanceof DomainError) {
           setError(err.message);
         } else {
@@ -482,19 +549,31 @@ export function useDesenhoViewModel(
   const handleToggleCategory = useCallback(
     async (category: DesenhoCategory) => {
       if (!room) return;
+      const previousRoom = room;
       setCategoryWarning(null);
       setError(null);
-      const exists = room.config.categories.includes(category);
+      const exists = previousRoom.config.categories.includes(category);
       const nextCategories = exists
-        ? room.config.categories.filter((c) => c !== category)
-        : [...room.config.categories, category];
+        ? previousRoom.config.categories.filter((c) => c !== category)
+        : [...previousRoom.config.categories, category];
+      if (nextCategories.length > 0) {
+        setRoom((prev) =>
+          prev && prev.id === previousRoom.id
+            ? {
+                ...prev,
+                config: { ...prev.config, categories: nextCategories },
+              }
+            : prev
+        );
+      }
       try {
-        const updated = await useCase.updateConfig(room.id, {
+        const updated = await useCase.updateConfig(previousRoom.id, {
           categories: nextCategories,
         });
         lastVersionRef.current = updated.version;
         setRoom(updated);
       } catch (err: unknown) {
+        setRoom(previousRoom);
         if (err instanceof DomainError) {
           setCategoryWarning(err.message);
         } else {
@@ -508,7 +587,8 @@ export function useDesenhoViewModel(
   );
 
   const handleStartMatch = useCallback(async () => {
-    if (!room) return;
+    if (!room || room.phase !== 'lobby') return;
+    if (!startPendingAction('starting_match')) return;
     setError(null);
     setCategoryWarning(null);
     try {
@@ -521,8 +601,10 @@ export function useDesenhoViewModel(
       } else {
         setError('Não foi possível iniciar a partida de Desenho Relâmpago.');
       }
+    } finally {
+      clearPendingAction();
     }
-  }, [room, useCase]);
+  }, [room, useCase, startPendingAction, clearPendingAction]);
 
   const handleSelectTool = useCallback((tool: DrawingToolId) => {
     setSelectedTool(tool);
@@ -749,14 +831,19 @@ export function useDesenhoViewModel(
 
   const handleSubmitGuess = useCallback(async () => {
     if (!room || !currentPlayerId || room.phase !== 'drawing') return;
+    if (!startPendingAction('submitting_guess')) return;
+    const draftToSend = guessDraft;
     setError(null);
     setGuessFeedback(null);
     setGuessFeedbackTone(null);
+    if (draftToSend.trim().length > 0) {
+      setGuessDraft('');
+    }
     try {
       const result = await useCase.submitGuess(
         room.id,
         currentPlayerId,
-        guessDraft
+        draftToSend
       );
       lastVersionRef.current = result.room.version;
       setRoom(result.room);
@@ -772,14 +859,26 @@ export function useDesenhoViewModel(
         setGuessFeedbackTone('info');
       }
     } catch (err: unknown) {
+      if (!(err instanceof ValidationError) && draftToSend.trim().length > 0) {
+        setGuessDraft((prev) => (prev === '' ? draftToSend : prev));
+      }
       if (err instanceof DomainError) {
         setGuessFeedback(err.message);
       } else {
         setGuessFeedback('Não foi possível enviar seu palpite.');
       }
       setGuessFeedbackTone('info');
+    } finally {
+      clearPendingAction();
     }
-  }, [room, currentPlayerId, guessDraft, useCase]);
+  }, [
+    room,
+    currentPlayerId,
+    guessDraft,
+    useCase,
+    startPendingAction,
+    clearPendingAction,
+  ]);
 
   const handleFinishTurn = useCallback(async () => {
     if (!roomId || roomPhase !== 'drawing') return;
@@ -818,7 +917,8 @@ export function useDesenhoViewModel(
   }, [roomPhase, confirmingExit, handleTick]);
 
   const handleAdvanceTurn = useCallback(async () => {
-    if (!room) return;
+    if (!room || room.phase !== 'turn_summary') return;
+    if (!startPendingAction('advancing_turn')) return;
     setError(null);
     try {
       const updated = await useCase.advanceTurn(room.id);
@@ -830,11 +930,14 @@ export function useDesenhoViewModel(
       } else {
         setError('Não foi possível avançar para o próximo desenhista.');
       }
+    } finally {
+      clearPendingAction();
     }
-  }, [room, useCase]);
+  }, [room, useCase, startPendingAction, clearPendingAction]);
 
   const handleRestartLobby = useCallback(async () => {
-    if (!room) return;
+    if (!room || room.phase !== 'finished') return;
+    if (!startPendingAction('restarting_lobby')) return;
     setError(null);
     try {
       const restarted = await useCase.restartLobby(room.id);
@@ -846,8 +949,10 @@ export function useDesenhoViewModel(
       } else {
         setError('Não foi possível reiniciar a sala.');
       }
+    } finally {
+      clearPendingAction();
     }
-  }, [room, useCase]);
+  }, [room, useCase, startPendingAction, clearPendingAction]);
 
   const handleRequestExit = useCallback(() => {
     setConfirmingExit(true);
@@ -859,12 +964,11 @@ export function useDesenhoViewModel(
 
   const handleConfirmExit = useCallback(async () => {
     setConfirmingExit(false);
-    if (room && currentPlayerId) {
-      try {
-        await useCase.leaveRoom(room.id, currentPlayerId);
-      } catch {
+    if (room && currentPlayerId && !hasLeftRoomRef.current) {
+      hasLeftRoomRef.current = true;
+      void useCase.leaveRoom(room.id, currentPlayerId).catch(() => {
         // Ignora erro de saída ao navegar de volta ao Hub.
-      }
+      });
     }
     router.replace('/');
   }, [room, currentPlayerId, useCase, router]);
@@ -942,6 +1046,7 @@ export function useDesenhoViewModel(
     rankedPlayers,
     awards,
     confirmingExit,
+    pendingAction,
     loading,
     error,
     categoryWarning,
