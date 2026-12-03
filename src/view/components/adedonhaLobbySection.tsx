@@ -14,17 +14,8 @@ import { ExpressiveTextField } from '@/view/components/expressiveTextField';
 import { LetterKey } from '@/view/components/letterKey';
 import { useTheme, type AppTokens } from '@/view/theme';
 
-const ROULETTE_PREVIEW_LETTERS: string[] = [
-  'A',
-  'B',
-  'C',
-  'D',
-  'E',
-  'J',
-  'M',
-  'P',
-  'S',
-];
+const FULL_ALPHABET_LETTERS: string[] = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+const HARD_LETTERS_SET = new Set(['K', 'W', 'Y']);
 
 const DURATION_OPTIONS: AdedonhaRoundDuration[] = [60, 90, 120];
 const ROUNDS_OPTIONS: AdedonhaTotalRounds[] = [5, 7, 10];
@@ -37,6 +28,7 @@ export type AdedonhaLobbySectionProps = {
   pinCopied?: boolean;
   pendingAction?: string | null;
   suggestedColumns: string[];
+  availableLetters?: string[];
   onSpinRoulette: (preferredLetter?: string) => Promise<void>;
   onAddColumn: (columnName: string) => Promise<boolean>;
   onRemoveColumn: (columnName: string) => Promise<void>;
@@ -56,6 +48,7 @@ export const AdedonhaLobbySection = ({
   pinCopied = false,
   pendingAction = null,
   suggestedColumns,
+  availableLetters,
   onSpinRoulette,
   onAddColumn,
   onRemoveColumn,
@@ -72,6 +65,16 @@ export const AdedonhaLobbySection = ({
   const unusedSuggestions = suggestedColumns.filter(
     (s) => !room.config.columns.includes(s)
   );
+  const manualLetters = useMemo(() => {
+    const base = FULL_ALPHABET_LETTERS.filter(
+      (letter) => !(room.config.excludeHardLetters && HARD_LETTERS_SET.has(letter))
+    );
+    if (!availableLetters || availableLetters.length === 0) {
+      return base;
+    }
+    const merged = new Set([...base, ...availableLetters]);
+    return FULL_ALPHABET_LETTERS.filter((letter) => merged.has(letter));
+  }, [availableLetters, room.config.excludeHardLetters]);
   const isSpinning = pendingAction === 'spin';
   const isMutatingColumns = pendingAction === 'columns';
 
@@ -359,7 +362,7 @@ export const AdedonhaLobbySection = ({
                 Toque na letra inicial da rodada
               </Text>
               <View style={styles.letterGrid}>
-                {ROULETTE_PREVIEW_LETTERS.map((letter) => {
+                {manualLetters.map((letter) => {
                   const isUsed = room.usedLetters.includes(letter);
                   return (
                     <LetterKey

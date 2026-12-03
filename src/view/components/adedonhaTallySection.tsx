@@ -72,6 +72,7 @@ function getStatusTagMeta(status: AdedonhaSubmissionStatus, points: number): {
 
 export type AdedonhaTallySectionProps = {
   room: AdedonhaRoom;
+  currentPlayerId?: string | null;
   currentTallyColumnName: string | null;
   submissions: AdedonhaSubmission[];
   isCurrentPlayerHost: boolean;
@@ -86,6 +87,7 @@ export type AdedonhaTallySectionProps = {
 
 export const AdedonhaTallySection = ({
   room,
+  currentPlayerId = null,
   currentTallyColumnName,
   submissions,
   isCurrentPlayerHost,
@@ -101,6 +103,15 @@ export const AdedonhaTallySection = ({
   const currentStep = Math.min(totalColumns, room.currentTallyColumnIndex + 1);
   const progressPercent = Math.round((currentStep / totalColumns) * 100);
   const isAdvancing = pendingAction === 'advance_tally';
+  const isLastColumn = currentStep >= totalColumns;
+  const isLastRound = room.currentRound >= room.config.totalRounds;
+  const advanceButtonLabel = isAdvancing
+    ? 'Confirmando...'
+    : !isLastColumn
+      ? 'Confirmar e Próxima Coluna'
+      : isLastRound
+        ? 'Confirmar e Ir para o Placar Final'
+        : 'Concluir Apuração da Rodada';
 
   return (
     <View style={styles.container}>
@@ -128,6 +139,12 @@ export const AdedonhaTallySection = ({
       <View style={styles.submissionList}>
         {submissions.map((sub) => {
           const badge = getStatusTagMeta(sub.status, sub.points);
+          const isOwnSubmission = Boolean(
+            currentPlayerId && sub.playerId === currentPlayerId
+          );
+          const hasAlreadyDoubted = Boolean(
+            currentPlayerId && (sub.doubtPlayerIds ?? []).includes(currentPlayerId)
+          );
 
           return (
             <View key={sub.id} style={styles.submissionCard}>
@@ -138,7 +155,9 @@ export const AdedonhaTallySection = ({
                     numberOfLines={1}
                     style={styles.submissionPlayerName}
                   >
-                    {sub.playerNickname}
+                    {isOwnSubmission
+                      ? `${sub.playerNickname} (Você)`
+                      : sub.playerNickname}
                   </Text>
                   <Text allowFontScaling style={styles.answerText}>
                     {sub.answerText.trim() ? sub.answerText : '(Em branco)'}
@@ -163,20 +182,35 @@ export const AdedonhaTallySection = ({
                 </View>
               </View>
 
-              <ExpressiveChip
-                label={
-                  sub.doubtCount > 0
-                    ? `Levantar Dúvida (${sub.doubtCount})`
-                    : 'Levantar Dúvida'
-                }
-                icon="hand-pointing-up"
-                tone={sub.doubtCount > 0 ? 'error' : 'action'}
-                fullWidth
-                accessibilityLabel={`Levantar Dúvida · ${sub.playerNickname}`}
-                onPress={() => {
-                  void onRaiseDoubt(sub.id);
-                }}
-              />
+              {!isOwnSubmission && (
+                <ExpressiveChip
+                  label={
+                    hasAlreadyDoubted
+                      ? `Dúvida registrada (${sub.doubtCount})`
+                      : sub.doubtCount > 0
+                        ? `Levantar Dúvida (${sub.doubtCount})`
+                        : 'Levantar Dúvida'
+                  }
+                  icon={hasAlreadyDoubted ? 'check' : 'hand-pointing-up'}
+                  tone={
+                    hasAlreadyDoubted
+                      ? 'neutral'
+                      : sub.doubtCount > 0
+                        ? 'error'
+                        : 'action'
+                  }
+                  disabled={hasAlreadyDoubted || pendingAction === 'doubt'}
+                  fullWidth
+                  accessibilityLabel={
+                    hasAlreadyDoubted
+                      ? `Dúvida registrada · ${sub.playerNickname}`
+                      : `Levantar Dúvida · ${sub.playerNickname}`
+                  }
+                  onPress={() => {
+                    void onRaiseDoubt(sub.id);
+                  }}
+                />
+              )}
 
               {isCurrentPlayerHost && (
                 <View style={styles.verdictSection}>
@@ -206,11 +240,9 @@ export const AdedonhaTallySection = ({
       {isCurrentPlayerHost ? (
         <View style={styles.tallyFooter}>
           <ExpressiveButton
-            label={
-              isAdvancing ? 'Confirmando...' : 'Confirmar e Próxima Coluna'
-            }
+            label={advanceButtonLabel}
             variant="primaryJumbo"
-            icon="check-all"
+            icon={isLastColumn ? 'trophy-outline' : 'check-all'}
             disabled={isAdvancing}
             onPress={() => {
               void onAdvanceTallyColumn();

@@ -266,7 +266,7 @@ export const AdedonhaSummarySection = ({
       </View>
 
       <View style={styles.actionsStack}>
-        {isCurrentPlayerHost && (
+        {isCurrentPlayerHost ? (
           <ExpressiveButton
             label={
               isAdvancingRound ? 'Abrindo rodada...' : 'Girar Próxima Letra'
@@ -278,13 +278,18 @@ export const AdedonhaSummarySection = ({
               void onAdvanceToNextRound();
             }}
           />
+        ) : (
+          <View style={styles.waitingBanner}>
+            <MaterialCommunityIcons
+              name="clock-outline"
+              size={activeTokens.semantic.icon.md}
+              color={activeTokens.component.banner.info.text}
+            />
+            <Text allowFontScaling style={styles.waitingBannerText}>
+              Aguardando o Moderador iniciar a próxima rodada.
+            </Text>
+          </View>
         )}
-        <ExpressiveButton
-          label="Ir para o Placar Final"
-          variant="outlined"
-          icon="podium-gold"
-          onPress={onGoToScoreboard}
-        />
       </View>
     </View>
   );
@@ -438,6 +443,23 @@ const createStyles = (activeTokens: AppTokens) => {
     },
     actionsStack: {
       gap: space.sm,
+    },
+    waitingBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.sm,
+      padding: space.md,
+      borderRadius: banner.radius,
+      borderWidth: border.thin,
+      borderColor: banner.info.border,
+      backgroundColor: banner.info.bg,
+    },
+    waitingBannerText: {
+      flex: 1,
+      fontFamily: font.body.family,
+      fontSize: font.body.size,
+      lineHeight: font.body.lineHeight,
+      color: banner.info.text,
     },
   });
 };

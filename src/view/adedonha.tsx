@@ -17,6 +17,7 @@ import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { MultiplayerEntrySection } from '@/view/components/multiplayerEntrySection';
+import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { useTheme, type AppTokens } from '@/view/theme';
 import { useAdedonhaViewModel } from '@/viewmodel/useAdedonhaViewModel';
 
@@ -32,6 +33,7 @@ const PHASE_DOT_INDEX = new Map<string, number>([
 
 export const AdedonhaScreen = () => {
   const [state, actions] = useAdedonhaViewModel();
+  useReduceMotion(actions.setReduceMotion);
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
 
@@ -266,6 +268,7 @@ export const AdedonhaScreen = () => {
               pinCopied={state.pinCopied}
               pendingAction={state.pendingAction}
               suggestedColumns={state.suggestedColumns}
+              availableLetters={state.availableLetters}
               onSpinRoulette={actions.handleSpinRoulette}
               onAddColumn={actions.handleAddColumn}
               onRemoveColumn={actions.handleRemoveColumn}
@@ -281,11 +284,13 @@ export const AdedonhaScreen = () => {
             room.phase === 'stop_countdown') && (
             <AdedonhaFillingSection
               room={room}
+              currentPlayerId={state.currentPlayerId}
               answers={state.answers}
               fieldErrors={state.fieldErrors}
               canTriggerAdedonha={state.canTriggerAdedonha}
               secondsRemaining={state.secondsRemaining}
               isCurrentPlayerHost={state.isCurrentPlayerHost}
+              reduceMotion={state.reduceMotion}
               pendingAction={state.pendingAction}
               onChangeAnswer={actions.handleChangeAnswer}
               onTriggerAdedonha={actions.handleTriggerAdedonha}
@@ -297,6 +302,7 @@ export const AdedonhaScreen = () => {
           {room.phase === 'tally' && (
             <AdedonhaTallySection
               room={room}
+              currentPlayerId={state.currentPlayerId}
               currentTallyColumnName={state.currentTallyColumnName}
               submissions={state.currentColumnSubmissions}
               isCurrentPlayerHost={state.isCurrentPlayerHost}
