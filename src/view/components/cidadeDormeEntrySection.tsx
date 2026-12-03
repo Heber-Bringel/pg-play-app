@@ -33,20 +33,24 @@ export const CidadeDormeEntrySection = ({
   return (
     <View style={styles.container}>
       <View style={styles.topBar}>
-        <ExpressiveButton
-          label="Voltar"
-          variant="outlined"
-          icon="arrow-left"
-          onPress={onExitArena}
-        />
-        <Text
-          allowFontScaling
-          maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
-          style={styles.topTitle}
-        >
-          Cidade Dorme
-        </Text>
-        <View style={styles.topSpacer} />
+        <View style={styles.topLeft}>
+          <ExpressiveButton
+            label="Voltar"
+            variant="outlined"
+            icon="arrow-left"
+            onPress={onExitArena}
+          />
+        </View>
+        <View style={styles.topCenter}>
+          <Text
+            allowFontScaling
+            maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
+            style={styles.topTitle}
+          >
+            Cidade Dorme
+          </Text>
+        </View>
+        <View style={styles.topRight} />
       </View>
 
       <View style={styles.compactHero}>
@@ -194,9 +198,20 @@ const createStyles = (activeTokens: AppTokens) => {
     },
     topBar: {
       flexDirection: 'row',
-      justifyContent: 'space-between',
       alignItems: 'center',
       gap: space.sm,
+    },
+    topLeft: {
+      flex: 1,
+      alignItems: 'flex-start',
+    },
+    topCenter: {
+      alignItems: 'center',
+      flexShrink: 1,
+    },
+    topRight: {
+      flex: 1,
+      alignItems: 'flex-end',
     },
     topTitle: {
       fontFamily: font.subtitle.family,
@@ -205,10 +220,6 @@ const createStyles = (activeTokens: AppTokens) => {
       fontWeight: font.subtitle.weight,
       color: color.onSurface,
       textAlign: 'center',
-    },
-    topSpacer: {
-      width: space['2xl'],
-      height: space['2xl'],
     },
     compactHero: {
       flexDirection: 'row',

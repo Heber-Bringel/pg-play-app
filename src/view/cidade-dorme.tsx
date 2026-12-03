@@ -169,12 +169,14 @@ const CidadeDormeRoomContent = ({
           automaticallyAdjustKeyboardInsets
         >
           <View style={styles.topBar}>
-            <ExpressiveButton
-              label={leftLabel}
-              variant="outlined"
-              icon="arrow-left"
-              onPress={handleLeftAction}
-            />
+            <View style={styles.topLeft}>
+              <ExpressiveButton
+                label={leftLabel}
+                variant="outlined"
+                icon="arrow-left"
+                onPress={handleLeftAction}
+              />
+            </View>
 
             <View style={styles.topCenter}>
               <Text
@@ -207,45 +209,45 @@ const CidadeDormeRoomContent = ({
               )}
             </View>
 
-            {room.phase === 'lobby' ? (
-              state.isLobbySettingsOpen ? (
-                <View style={styles.topRightSpacer} />
-              ) : (
-                <ExpressiveButton
-                  variant="icon"
-                  icon="cog-outline"
-                  accessibilityLabel="Configurar parâmetros da partida"
-                  onPress={actions.handleOpenLobbySettings}
+            <View style={styles.topRight}>
+              {room.phase === 'lobby' ? (
+                state.isLobbySettingsOpen ? null : (
+                  <ExpressiveButton
+                    variant="icon"
+                    icon="cog-outline"
+                    accessibilityLabel="Configurar parâmetros da partida"
+                    onPress={actions.handleOpenLobbySettings}
+                  />
+                )
+              ) : room.phase === 'role_reveal' ? (
+                <ExpressiveTag
+                  label={`Prontos ${readyCount}/${room.players.length}`}
+                  tone="action"
                 />
-              )
-            ) : room.phase === 'role_reveal' ? (
-              <ExpressiveTag
-                label={`Prontos ${readyCount}/${room.players.length}`}
-                tone="action"
-              />
-            ) : room.phase === 'finished' ? (
-              <ExpressiveTag
-                label={`${room.currentRound} Ciclo(s)`}
-                icon="account-group-outline"
-                tone="neutral"
-              />
-            ) : (
-              <ExpressiveChip
-                label={
-                  room.phase === 'day_voting'
-                    ? `Votos ${totalVotesCast}/${state.aliveCount}`
-                    : `${state.aliveCount} vivos`
-                }
-                icon={
-                  room.phase === 'day_voting'
-                    ? 'vote-outline'
-                    : 'account-group-outline'
-                }
-                selected={false}
-                accessibilityLabel={`Ver jogadores na roda (${state.aliveCount} vivos)`}
-                onPress={actions.handleOpenPlayersModal}
-              />
-            )}
+              ) : room.phase === 'finished' ? (
+                <ExpressiveTag
+                  label={`${room.currentRound} Ciclo(s)`}
+                  icon="account-group-outline"
+                  tone="neutral"
+                />
+              ) : (
+                <ExpressiveChip
+                  label={
+                    room.phase === 'day_voting'
+                      ? `Votos ${totalVotesCast}/${state.aliveCount}`
+                      : `${state.aliveCount} vivos`
+                  }
+                  icon={
+                    room.phase === 'day_voting'
+                      ? 'vote-outline'
+                      : 'account-group-outline'
+                  }
+                  selected={false}
+                  accessibilityLabel={`Ver jogadores na roda (${state.aliveCount} vivos)`}
+                  onPress={actions.handleOpenPlayersModal}
+                />
+              )}
+            </View>
           </View>
 
           {room.phase === 'day_voting' && (
@@ -501,14 +503,21 @@ const createStyles = (activeTokens: AppTokens) => {
     },
     topBar: {
       flexDirection: 'row',
-      justifyContent: 'space-between',
       alignItems: 'center',
       gap: space.sm,
     },
-    topCenter: {
+    topLeft: {
       flex: 1,
+      alignItems: 'flex-start',
+    },
+    topCenter: {
       alignItems: 'center',
+      flexShrink: 1,
       gap: space.xs,
+    },
+    topRight: {
+      flex: 1,
+      alignItems: 'flex-end',
     },
     topTitle: {
       fontFamily: font.label.family,
@@ -517,10 +526,6 @@ const createStyles = (activeTokens: AppTokens) => {
       fontWeight: font.label.weight,
       color: color.onSurface,
       textAlign: 'center',
-    },
-    topRightSpacer: {
-      width: space['2xl'],
-      height: space['2xl'],
     },
     dotsRow: {
       flexDirection: 'row',
