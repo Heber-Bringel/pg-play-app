@@ -9,7 +9,6 @@ import type {
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
-import { GameCard } from '@/view/components/gameCard';
 import { SelectableOptionItem } from '@/view/components/selectableOptionItem';
 import { useTheme, type AppTokens } from '@/view/theme';
 
@@ -37,6 +36,7 @@ export type CidadeDormeDaySectionProps = {
   selectedVoteTargetId: string | null;
   secondsRemaining: number;
   reduceMotion?: boolean;
+  pendingAction?: string | null;
   onStartVotingPhase: () => Promise<void>;
   onSelectVoteTarget: (targetIdOrSkip: string) => void;
   onCastVote: () => Promise<void>;
@@ -53,6 +53,7 @@ export const CidadeDormeDaySection = ({
   selectedVoteTargetId,
   secondsRemaining,
   reduceMotion = false,
+  pendingAction = null,
   onStartVotingPhase,
   onSelectVoteTarget,
   onCastVote,
@@ -64,29 +65,10 @@ export const CidadeDormeDaySection = ({
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
 
-  const narratorFadeAnim = useRef(new Animated.Value(1)).current;
   const dawnSlideAnim = useRef(new Animated.Value(0)).current;
   const dawnOpacityAnim = useRef(new Animated.Value(1)).current;
   const voteBarAnim = useRef(new Animated.Value(1)).current;
   const winnerScaleAnim = useRef(new Animated.Value(1)).current;
-
-  useEffect(() => {
-    if (reduceMotion) {
-      narratorFadeAnim.setValue(1);
-      return;
-    }
-    narratorFadeAnim.setValue(0.6);
-    Animated.timing(narratorFadeAnim, {
-      toValue: 1,
-      duration: activeTokens.semantic.motion.duration.short,
-      useNativeDriver: true,
-    }).start();
-  }, [
-    activeTokens.semantic.motion.duration.short,
-    narratorFadeAnim,
-    reduceMotion,
-    room.narratorCaption,
-  ]);
 
   useEffect(() => {
     if (room.phase !== 'day_debate' || reduceMotion) {
@@ -169,45 +151,36 @@ export const CidadeDormeDaySection = ({
     Object.keys(room.votesByPlayerId).length
   );
 
-  const dawnTitle = room.dawnReport?.savedByAngel
-    ? 'Boletim do Amanhecer · O Anjo Salvou a Vítima!'
-    : room.dawnReport?.eliminatedNickname
-      ? `Boletim do Amanhecer · ${room.dawnReport.eliminatedNickname} foi Eliminado`
-      : 'Boletim do Amanhecer · A Cidade Acorda';
+  const selectedVoteCandidate = votingCandidates.find(
+    (p) => p.id === selectedVoteTargetId
+  );
 
-  const dawnDescription = room.dawnReport?.savedByAngel
+  const voteConfirmLabel =
+    pendingAction === 'cast_vote'
+      ? 'Registrando voto...'
+      : hasVoted
+        ? 'Atualizar Meu Voto Secreto'
+        : selectedVoteTargetId === 'skip'
+          ? 'Confirmar Pular Voto'
+          : selectedVoteCandidate
+            ? `Confirmar Voto em ${selectedVoteCandidate.nickname}`
+            : 'Confirmar Meu Voto';
+
+  const dawnTitle = room.dawnReport?.savedByAngel
+    ? 'O Anjo Salvou a Vítima!'
+    : room.dawnReport?.eliminatedNickname
+      ? `${room.dawnReport.eliminatedNickname} foi eliminado`
+      : 'A Cidade Acorda';
+
+  const dawnBody = room.dawnReport?.savedByAngel
     ? 'A madrugada foi tensa, mas o Anjo protegeu a vítima a tempo! Ninguém foi eliminado.'
     : room.dawnReport?.eliminatedNickname
-      ? `Triste notícia na cidade: ${room.dawnReport.eliminatedNickname} foi eliminado durante a noite${
-          room.dawnReport.eliminatedRole
-            ? ` (${ROLE_LABELS[room.dawnReport.eliminatedRole]})`
-            : ''
-        }.`
-      : 'Todos podem abrir os olhos para iniciar o debate do dia.';
+      ? room.narratorCaption ||
+        `Triste notícia na cidade: ${room.dawnReport.eliminatedNickname} foi eliminado durante a noite.`
+      : room.narratorCaption || 'Todos podem abrir os olhos para iniciar o debate do dia.';
 
   return (
     <View style={styles.container}>
-      <Animated.View
-        style={[styles.narratorBanner, { opacity: narratorFadeAnim }]}
-        accessibilityRole="text"
-        accessibilityLabel={`Legenda do Narrador: ${room.narratorCaption}`}
-      >
-        <MaterialCommunityIcons
-          name="weather-sunny"
-          size={activeTokens.semantic.icon.md}
-          color={activeTokens.component.banner.info.text}
-        />
-        <View style={styles.narratorTextWrap}>
-          <ExpressiveTag
-            label={`NARRADOR (${room.config.narratorVoice.toUpperCase()}) · DIA ${room.currentRound}`}
-            tone="action"
-          />
-          <Text allowFontScaling style={styles.narratorText}>
-            {room.narratorCaption}
-          </Text>
-        </View>
-      </Animated.View>
-
       {!isAlive && room.phase !== 'finished' && (
         <View
           style={styles.spectatorBanner}
@@ -220,7 +193,7 @@ export const CidadeDormeDaySection = ({
             color={activeTokens.component.banner.error.text}
           />
           <Text allowFontScaling style={styles.spectatorText}>
-            Você foi eliminado — Acompanhe em silêncio (Modo Espectador).
+            Você foi eliminado — Acompanhe em silêncio.
           </Text>
         </View>
       )}
@@ -235,82 +208,109 @@ export const CidadeDormeDaySection = ({
           </View>
 
           <Animated.View
-            style={{
-              opacity: dawnOpacityAnim,
-              transform: [{ translateY: dawnSlideAnim }],
-            }}
+            style={[
+              styles.dawnCard,
+              room.dawnReport?.savedByAngel
+                ? styles.dawnCardSaved
+                : room.dawnReport?.eliminatedNickname
+                  ? styles.dawnCardEliminated
+                  : styles.dawnCardNeutral,
+              {
+                opacity: dawnOpacityAnim,
+                transform: [{ translateY: dawnSlideAnim }],
+              },
+            ]}
           >
-            <GameCard
-              title={dawnTitle}
-              description={dawnDescription}
-              playersTag={`${alivePlayers.length} vivos · Debate Presencial`}
-              icon="weather-sunny"
-            />
-          </Animated.View>
-
-          {room.dawnReport?.savedByAngel && (
-            <View
-              style={styles.angelShieldBanner}
-              accessibilityRole="text"
-              accessibilityLabel="Proteção do Anjo: ninguém foi eliminado"
-            >
-              <MaterialCommunityIcons
-                name="shield-check"
-                size={activeTokens.semantic.icon.md}
-                color={activeTokens.component.banner.success.text}
+            <View style={styles.dawnTagsRow}>
+              <ExpressiveTag
+                label={
+                  room.dawnReport?.savedByAngel
+                    ? 'Salvo pelo Anjo'
+                    : room.dawnReport?.eliminatedNickname
+                      ? 'Eliminado na Noite'
+                      : 'Boletim do Amanhecer'
+                }
+                icon={
+                  room.dawnReport?.savedByAngel
+                    ? 'shield-check'
+                    : 'weather-sunny'
+                }
+                tone={
+                  room.dawnReport?.savedByAngel
+                    ? 'success'
+                    : room.dawnReport?.eliminatedNickname
+                      ? 'error'
+                      : 'action'
+                }
               />
-              <Text allowFontScaling style={styles.angelShieldText}>
-                Escudo do Anjo ativado: ninguém foi eliminado nesta noite!
+              {room.dawnReport?.eliminatedRole && (
+                <ExpressiveTag
+                  label={ROLE_LABELS[room.dawnReport.eliminatedRole]}
+                  tone="neutral"
+                />
+              )}
+            </View>
+
+            <Text allowFontScaling style={styles.dawnTitle}>
+              {dawnTitle}
+            </Text>
+
+            <View style={styles.dawnCaptionRow}>
+              <MaterialCommunityIcons
+                name="volume-high"
+                size={activeTokens.semantic.icon.md}
+                color={activeTokens.semantic.color.action}
+              />
+              <Text allowFontScaling style={styles.dawnDescription}>
+                {dawnBody}
               </Text>
             </View>
-          )}
+          </Animated.View>
 
-          <View style={styles.cardBox}>
+          <View style={styles.debateBox}>
             <Text allowFontScaling style={styles.sectionTitle}>
               Debate Presencial na Roda
             </Text>
             <Text allowFontScaling style={styles.sectionSubtitle}>
-              Conversem, apresentem argumentos e descubram quem está blefando antes de abrir a votação secreta.
+              Conversem, apresentem argumentos e descubram quem está blefando antes de votar.
             </Text>
-
-            {isCurrentPlayerHost ? (
-              <ExpressiveButton
-                label="Iniciar Votação Secreta"
-                variant="primaryJumbo"
-                icon="vote-outline"
-                onPress={() => {
-                  void onStartVotingPhase();
-                }}
-              />
-            ) : (
-              <View style={styles.waitingCard}>
-                <MaterialCommunityIcons
-                  name="clock-outline"
-                  size={activeTokens.semantic.icon.md}
-                  color={activeTokens.component.banner.info.text}
-                />
-                <Text allowFontScaling style={styles.waitingText}>
-                  Aguardando o Moderador encerrar o debate e abrir a votação secreta.
-                </Text>
-              </View>
-            )}
           </View>
+
+          {isCurrentPlayerHost ? (
+            <ExpressiveButton
+              label={
+                pendingAction === 'start_voting'
+                  ? 'Abrindo votação...'
+                  : 'Iniciar Votação Secreta'
+              }
+              variant="primaryJumbo"
+              icon="vote-outline"
+              disabled={pendingAction === 'start_voting'}
+              onPress={() => {
+                void onStartVotingPhase();
+              }}
+            />
+          ) : (
+            <View style={styles.waitingCard}>
+              <MaterialCommunityIcons
+                name="clock-outline"
+                size={activeTokens.semantic.icon.md}
+                color={activeTokens.component.banner.info.text}
+              />
+              <Text allowFontScaling style={styles.waitingText}>
+                Aguardando o Moderador encerrar o debate e abrir a votação secreta.
+              </Text>
+            </View>
+          )}
         </View>
       )}
 
       {room.phase === 'day_voting' && (
         <View style={styles.sectionBlock}>
-          <GameCard
-            title="Fase 3 · Votação Secreta da Cidade"
-            description="Vote em quem você acredita ser o Assassino ou escolha Abster-se / Pular Voto."
-            playersTag={`Votos registrados: ${totalVotesCast}/${alivePlayers.length}`}
-            icon="vote-outline"
-          />
-
           {isAlive ? (
-            <View style={styles.cardBox}>
+            <View style={styles.sectionBlock}>
               <Text allowFontScaling style={styles.sectionTitle}>
-                Selecione seu Voto Secreto
+                Vote em quem você acredita ser o Assassino:
               </Text>
 
               <View style={styles.optionsList}>
@@ -336,12 +336,10 @@ export const CidadeDormeDaySection = ({
               </View>
 
               <ExpressiveButton
-                label={
-                  hasVoted ? 'Atualizar Meu Voto Secreto' : 'Confirmar Meu Voto'
-                }
+                label={voteConfirmLabel}
                 variant="primaryJumbo"
                 icon="check-decagram-outline"
-                disabled={!selectedVoteTargetId}
+                disabled={!selectedVoteTargetId || pendingAction === 'cast_vote'}
                 onPress={() => {
                   void onCastVote();
                 }}
@@ -350,44 +348,73 @@ export const CidadeDormeDaySection = ({
           ) : null}
 
           {isCurrentPlayerHost && (
-            <View style={styles.cardBox}>
-              <Text allowFontScaling style={styles.sectionTitle}>
-                Apuração da Cidade (Moderador)
-              </Text>
-              <ExpressiveButton
-                label="Encerrar e Apurar Votos da Cidade"
-                variant="tonal"
-                icon="gavel"
-                disabled={totalVotesCast === 0 && !selectedVoteTargetId}
-                onPress={() => {
-                  void onTallyVotes();
-                }}
-              />
-            </View>
+            <ExpressiveButton
+              label={
+                pendingAction === 'tally_votes'
+                  ? 'Apurando votos...'
+                  : `Apurar Votos (${totalVotesCast}/${alivePlayers.length})`
+              }
+              variant="tonal"
+              icon="gavel"
+              disabled={
+                (totalVotesCast === 0 && !selectedVoteTargetId) ||
+                pendingAction === 'tally_votes'
+              }
+              onPress={() => {
+                void onTallyVotes();
+              }}
+            />
           )}
         </View>
       )}
 
       {room.phase === 'vote_result' && (
         <View style={styles.sectionBlock}>
-          <GameCard
-            title={
+          <View
+            style={[
+              styles.dawnCard,
               room.voteReport?.eliminatedNickname
-                ? `Resultado da Votação · ${room.voteReport.eliminatedNickname} Eliminado`
-                : 'Resultado da Votação · Sem Consenso na Cidade'
-            }
-            description={
-              room.voteReport?.eliminatedNickname
-                ? `A maioria simples votou pela eliminação de ${room.voteReport.eliminatedNickname}${
-                    room.voteReport.eliminatedRole
-                      ? ` (${ROLE_LABELS[room.voteReport.eliminatedRole]})`
-                      : ''
-                  }.`
-                : 'Houve empate ou maioria em Pular Voto. Ninguém foi eliminado hoje!'
-            }
-            playersTag={`${alivePlayers.length} permanecem vivos`}
-            icon="vote-outline"
-          />
+                ? styles.dawnCardEliminated
+                : styles.dawnCardNeutral,
+            ]}
+          >
+            <View style={styles.dawnTagsRow}>
+              <ExpressiveTag
+                label={
+                  room.voteReport?.eliminatedNickname
+                    ? 'Eliminado no Voto'
+                    : 'Sem Consenso'
+                }
+                icon="gavel"
+                tone={
+                  room.voteReport?.eliminatedNickname ? 'error' : 'neutral'
+                }
+              />
+              {room.voteReport?.eliminatedRole && (
+                <ExpressiveTag
+                  label={ROLE_LABELS[room.voteReport.eliminatedRole]}
+                  icon={ROLE_ICONS[room.voteReport.eliminatedRole]}
+                  tone={
+                    room.voteReport.eliminatedRole === 'assassino'
+                      ? 'error'
+                      : 'neutral'
+                  }
+                />
+              )}
+            </View>
+
+            <Text allowFontScaling style={styles.dawnTitle}>
+              {room.voteReport?.eliminatedNickname
+                ? `${room.voteReport.eliminatedNickname} foi eliminado!`
+                : 'Ninguém foi eliminado hoje'}
+            </Text>
+
+            <Text allowFontScaling style={styles.sectionSubtitle}>
+              {room.voteReport?.eliminatedNickname
+                ? `A maioria simples votou pela eliminação de ${room.voteReport.eliminatedNickname}.`
+                : 'Houve empate ou maioria em Pular Voto na cidade.'}
+            </Text>
+          </View>
 
           {room.voteReport && (
             <View style={styles.cardBox}>
@@ -474,29 +501,32 @@ export const CidadeDormeDaySection = ({
             </View>
           )}
 
-          <View style={styles.cardBox}>
-            {isCurrentPlayerHost ? (
-              <ExpressiveButton
-                label="Iniciar Próxima Noite"
-                variant="primaryJumbo"
-                icon="weather-night"
-                onPress={() => {
-                  void onStartNextNight();
-                }}
+          {isCurrentPlayerHost ? (
+            <ExpressiveButton
+              label={
+                pendingAction === 'next_night'
+                  ? 'Iniciando noite...'
+                  : `Iniciar Noite ${room.currentRound + 1}`
+              }
+              variant="primaryJumbo"
+              icon="weather-night"
+              disabled={pendingAction === 'next_night'}
+              onPress={() => {
+                void onStartNextNight();
+              }}
+            />
+          ) : (
+            <View style={styles.waitingCard}>
+              <MaterialCommunityIcons
+                name="clock-outline"
+                size={activeTokens.semantic.icon.md}
+                color={activeTokens.component.banner.info.text}
               />
-            ) : (
-              <View style={styles.waitingCard}>
-                <MaterialCommunityIcons
-                  name="clock-outline"
-                  size={activeTokens.semantic.icon.md}
-                  color={activeTokens.component.banner.info.text}
-                />
-                <Text allowFontScaling style={styles.waitingText}>
-                  Aguardando o Moderador iniciar a próxima noite.
-                </Text>
-              </View>
-            )}
-          </View>
+              <Text allowFontScaling style={styles.waitingText}>
+                Aguardando o Moderador iniciar a próxima noite.
+              </Text>
+            </View>
+          )}
         </View>
       )}
 
@@ -553,7 +583,7 @@ export const CidadeDormeDaySection = ({
 
           <View style={styles.cardBox}>
             <Text allowFontScaling style={styles.sectionTitle}>
-              Revelação Completa dos Papéis Secretos
+              Papéis Revelados
             </Text>
 
             <View style={styles.rolesSummaryList}>
@@ -578,7 +608,7 @@ export const CidadeDormeDaySection = ({
                             : activeTokens.semantic.color.success
                         }
                       />
-                      <View>
+                      <View style={styles.roleSummaryTextWrap}>
                         <Text allowFontScaling style={styles.playerName}>
                           {player.nickname}
                         </Text>
@@ -595,12 +625,19 @@ export const CidadeDormeDaySection = ({
                 );
               })}
             </View>
+          </View>
 
+          <View style={styles.actionsBlock}>
             {isCurrentPlayerHost ? (
               <ExpressiveButton
-                label="Jogar Novamente (Revanche)"
+                label={
+                  pendingAction === 'restart'
+                    ? 'Preparando revanche...'
+                    : 'Jogar Novamente (Revanche)'
+                }
                 variant="primaryJumbo"
                 icon="refresh"
+                disabled={pendingAction === 'restart'}
                 onPress={() => {
                   void onRestartMatch();
                 }}
@@ -613,13 +650,13 @@ export const CidadeDormeDaySection = ({
                   color={activeTokens.component.banner.info.text}
                 />
                 <Text allowFontScaling style={styles.waitingText}>
-                  Aguardando o Moderador iniciar uma revanche ou toque em Trocar de Jogo abaixo.
+                  Aguardando o Moderador iniciar uma revanche ou toque em Voltar ao Hub abaixo.
                 </Text>
               </View>
             )}
 
             <ExpressiveButton
-              label="Trocar de Jogo"
+              label="Voltar ao Hub de Jogos"
               variant="outlined"
               icon="view-grid-outline"
               onPress={onExitArena}
@@ -636,59 +673,87 @@ const createStyles = (activeTokens: AppTokens) => {
   const { card, banner } = activeTokens.component;
   return StyleSheet.create({
     container: {
-      gap: space.lg,
+      gap: space.md,
     },
     sectionBlock: {
-      gap: space.lg,
-    },
-    narratorBanner: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.sm,
-      padding: space.md,
-      borderRadius: banner.radius,
-      backgroundColor: banner.info.bg,
-      borderWidth: border.thin,
-      borderColor: banner.info.border,
-    },
-    narratorTextWrap: {
-      flex: 1,
-      gap: space.xs,
-    },
-    narratorText: {
-      fontFamily: font.body.family,
-      fontSize: font.body.size,
-      lineHeight: font.body.lineHeight,
-      fontWeight: font.label.weight,
-      color: banner.info.text,
+      gap: space.md,
     },
     spectatorBanner: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: space.sm,
       padding: space.md,
-      borderRadius: radius.sm,
+      borderRadius: banner.radius,
       backgroundColor: banner.error.bg,
       borderWidth: border.thin,
       borderColor: banner.error.border,
     },
     spectatorText: {
       flex: 1,
-      fontFamily: font.label.family,
-      fontSize: font.label.size,
-      lineHeight: font.label.lineHeight,
-      fontWeight: font.label.weight,
+      fontFamily: font.tag.family,
+      fontSize: font.tag.size,
+      lineHeight: font.tag.lineHeight,
+      fontWeight: font.tag.weight,
       color: banner.error.text,
     },
     timerRow: {
       alignItems: 'center',
+    },
+    dawnCard: {
+      backgroundColor: card.bg,
+      borderWidth: border.thin,
+      borderRadius: card.radius,
+      padding: card.padding,
+      gap: space.md,
+      elevation: elevation.card,
+    },
+    dawnCardEliminated: {
+      borderColor: banner.error.border,
+    },
+    dawnCardSaved: {
+      borderColor: banner.success.border,
+    },
+    dawnCardNeutral: {
+      borderColor: card.border,
+    },
+    dawnTagsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      flexWrap: 'wrap',
+      gap: space.sm,
+    },
+    dawnTitle: {
+      fontFamily: font.title.family,
+      fontSize: font.title.size,
+      lineHeight: font.title.lineHeight,
+      fontWeight: font.title.weight,
+      color: color.onSurface,
+    },
+    dawnCaptionRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: space.sm,
+    },
+    dawnDescription: {
+      flex: 1,
+      fontFamily: font.body.family,
+      fontSize: font.body.size,
+      lineHeight: font.body.lineHeight,
+      color: color.onSurfaceMuted,
+    },
+    debateBox: {
+      backgroundColor: color.surfaceVariant,
+      borderRadius: radius.lg,
+      padding: space.md,
+      gap: space.xs,
     },
     cardBox: {
       backgroundColor: card.bg,
       borderColor: card.border,
       borderWidth: border.thin,
       borderRadius: card.radius,
-      padding: card.padding,
+      padding: space.md,
       gap: space.md,
       elevation: elevation.card,
     },
@@ -708,11 +773,54 @@ const createStyles = (activeTokens: AppTokens) => {
     optionsList: {
       gap: space.sm,
     },
+    tallyBarsList: {
+      gap: space.md,
+    },
+    tallyBarItem: {
+      gap: space.xs,
+    },
+    tallyBarHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      gap: space.sm,
+    },
+    tallyBarName: {
+      flex: 1,
+      fontFamily: font.tag.family,
+      fontSize: font.tag.size,
+      lineHeight: font.tag.lineHeight,
+      fontWeight: font.tag.weight,
+      color: color.onSurface,
+    },
+    tallyBarCount: {
+      fontFamily: font.tag.family,
+      fontSize: font.tag.size,
+      lineHeight: font.tag.lineHeight,
+      fontWeight: font.tag.weight,
+      color: color.onSurfaceMuted,
+    },
+    tallyTrack: {
+      height: space.sm,
+      borderRadius: radius.full,
+      backgroundColor: color.surfaceVariant,
+      overflow: 'hidden',
+    },
+    tallyFill: {
+      height: space.sm,
+      borderRadius: radius.full,
+      backgroundColor: color.action,
+    },
+    tallyFillSkip: {
+      height: space.sm,
+      borderRadius: radius.full,
+      backgroundColor: color.outline,
+    },
     winnerBanner: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: space.md,
-      padding: card.padding,
+      padding: space.md,
       borderWidth: border.focus,
       elevation: elevation.card,
     },
@@ -743,9 +851,10 @@ const createStyles = (activeTokens: AppTokens) => {
       color: banner.error.text,
     },
     winnerSubtitle: {
-      fontFamily: font.body.family,
-      fontSize: font.body.size,
-      lineHeight: font.body.lineHeight,
+      fontFamily: font.tag.family,
+      fontSize: font.tag.size,
+      lineHeight: font.tag.lineHeight,
+      fontWeight: font.tag.weight,
     },
     rolesSummaryList: {
       gap: space.sm,
@@ -754,14 +863,18 @@ const createStyles = (activeTokens: AppTokens) => {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      padding: space.md,
+      paddingHorizontal: space.md,
+      paddingVertical: space.sm,
+      minHeight: space['2xl'],
       borderRadius: radius.md,
       borderWidth: border.thin,
       borderColor: card.border,
       backgroundColor: color.surface,
+      gap: space.sm,
     },
     roleSummaryRowAssassin: {
       borderColor: banner.error.border,
+      backgroundColor: banner.error.bg,
       borderRadius: radius.sm,
     },
     roleSummaryLeft: {
@@ -770,11 +883,14 @@ const createStyles = (activeTokens: AppTokens) => {
       gap: space.sm,
       flex: 1,
     },
+    roleSummaryTextWrap: {
+      flex: 1,
+    },
     playerName: {
-      fontFamily: font.label.family,
-      fontSize: font.label.size,
-      lineHeight: font.label.lineHeight,
-      fontWeight: font.label.weight,
+      fontFamily: font.tag.family,
+      fontSize: font.tag.size,
+      lineHeight: font.tag.lineHeight,
+      fontWeight: font.tag.weight,
       color: color.onSurface,
     },
     playerStatusText: {
@@ -783,12 +899,17 @@ const createStyles = (activeTokens: AppTokens) => {
       lineHeight: font.caption.lineHeight,
       color: color.onSurfaceMuted,
     },
+    actionsBlock: {
+      gap: space.sm,
+    },
     waitingCard: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: space.sm,
       padding: space.md,
       borderRadius: banner.radius,
+      borderWidth: border.thin,
+      borderColor: banner.info.border,
       backgroundColor: banner.info.bg,
     },
     waitingText: {
@@ -797,65 +918,6 @@ const createStyles = (activeTokens: AppTokens) => {
       fontSize: font.body.size,
       lineHeight: font.body.lineHeight,
       color: banner.info.text,
-    },
-    angelShieldBanner: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.sm,
-      padding: space.md,
-      borderRadius: banner.radius,
-      backgroundColor: banner.success.bg,
-      borderWidth: border.thin,
-      borderColor: banner.success.border,
-    },
-    angelShieldText: {
-      flex: 1,
-      fontFamily: font.label.family,
-      fontSize: font.label.size,
-      lineHeight: font.label.lineHeight,
-      fontWeight: font.label.weight,
-      color: banner.success.text,
-    },
-    tallyBarsList: {
-      gap: space.sm,
-    },
-    tallyBarItem: {
-      gap: space.xs,
-    },
-    tallyBarHeader: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-    },
-    tallyBarName: {
-      fontFamily: font.label.family,
-      fontSize: font.label.size,
-      lineHeight: font.label.lineHeight,
-      fontWeight: font.label.weight,
-      color: color.onSurface,
-    },
-    tallyBarCount: {
-      fontFamily: font.caption.family,
-      fontSize: font.caption.size,
-      lineHeight: font.caption.lineHeight,
-      fontWeight: font.caption.weight,
-      color: color.onSurfaceMuted,
-    },
-    tallyTrack: {
-      height: space.sm,
-      borderRadius: radius.full,
-      backgroundColor: color.surfaceVariant,
-      overflow: 'hidden',
-    },
-    tallyFill: {
-      height: space.sm,
-      borderRadius: radius.full,
-      backgroundColor: color.action,
-    },
-    tallyFillSkip: {
-      height: space.sm,
-      borderRadius: radius.full,
-      backgroundColor: color.onSurfaceMuted,
     },
   });
 };

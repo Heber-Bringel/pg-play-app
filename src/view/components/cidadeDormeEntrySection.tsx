@@ -3,15 +3,13 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
-import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTextField } from '@/view/components/expressiveTextField';
-import { GameCard } from '@/view/components/gameCard';
 import { useTheme, type AppTokens } from '@/view/theme';
 
 type EntryMode = 'create' | 'join';
 
 export type CidadeDormeEntrySectionProps = {
-  isRealtimeEnabled: boolean;
+  isRealtimeEnabled?: boolean;
   loading?: boolean;
   error: string | null;
   onExitArena: () => void;
@@ -20,7 +18,6 @@ export type CidadeDormeEntrySectionProps = {
 };
 
 export const CidadeDormeEntrySection = ({
-  isRealtimeEnabled,
   loading = false,
   error,
   onExitArena,
@@ -42,24 +39,33 @@ export const CidadeDormeEntrySection = ({
           icon="arrow-left"
           onPress={onExitArena}
         />
-        <ExpressiveTag
-          label={isRealtimeEnabled ? 'Realtime Ativo' : 'Sem Conexão Realtime'}
-          icon={isRealtimeEnabled ? 'cloud-check-outline' : 'cloud-off-outline'}
-          tone="action"
-          accessibilityLabel={
-            isRealtimeEnabled
-              ? 'Modo Multiplayer Supabase Realtime'
-              : 'Servidor Multiplayer não configurado'
-          }
-        />
+        <Text
+          allowFontScaling
+          maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
+          style={styles.topTitle}
+        >
+          Cidade Dorme
+        </Text>
+        <View style={styles.topSpacer} />
       </View>
 
-      <GameCard
-        title="Cidade Dorme · Narrador por Áudio"
-        description="Dedução social em Sala Multiplayer! O Narrador por áudio conduz A Noite e O Dia para que 100% da roda jogue."
-        playersTag="5 a 16 jogadores"
-        icon="weather-night"
-      />
+      <View style={styles.compactHero}>
+        <View style={styles.heroBadge}>
+          <MaterialCommunityIcons
+            name="weather-night"
+            size={activeTokens.semantic.icon.lg}
+            color={activeTokens.semantic.color.onActionContainer}
+          />
+        </View>
+        <View style={styles.heroTextWrap}>
+          <Text allowFontScaling style={styles.heroTitle}>
+            Sala Multiplayer
+          </Text>
+          <Text allowFontScaling style={styles.heroSubtitle}>
+            5 a 16 jogadores · Sem login
+          </Text>
+        </View>
+      </View>
 
       {error && (
         <View style={styles.errorBanner} accessibilityLiveRegion="assertive">
@@ -75,20 +81,6 @@ export const CidadeDormeEntrySection = ({
       )}
 
       <View style={styles.entryCard}>
-        <Text allowFontScaling style={styles.sectionTitle}>
-          Identificação na Sala
-        </Text>
-
-        <ExpressiveTextField
-          label="Seu Apelido"
-          value={nicknameInput}
-          placeholder="Ex.: Héber ou Ana"
-          helperText="Mínimo de 2 letras para entrar na roda"
-          icon="account-outline"
-          maxLength={20}
-          onChangeText={setNicknameInput}
-        />
-
         <View style={styles.segmentedRow}>
           <ExpressiveChip
             label="Criar Sala"
@@ -110,6 +102,39 @@ export const CidadeDormeEntrySection = ({
           />
         </View>
 
+        <ExpressiveTextField
+          label="Seu Apelido"
+          value={nicknameInput}
+          placeholder="Ex.: Héber ou Ana"
+          helperText="Mínimo de 2 letras para entrar na roda"
+          icon="account-outline"
+          maxLength={20}
+          onChangeText={setNicknameInput}
+        />
+
+        {entryMode === 'join' && (
+          <ExpressiveTextField
+            label="Código PIN da Sala"
+            value={roomCodeInput}
+            placeholder="Ex.: CD2026"
+            helperText="Peça o código exibido na tela do Moderador"
+            icon="pound"
+            maxLength={6}
+            onChangeText={setRoomCodeInput}
+          />
+        )}
+
+        <View style={styles.infoBanner}>
+          <MaterialCommunityIcons
+            name="volume-high"
+            size={activeTokens.semantic.icon.md}
+            color={activeTokens.component.banner.info.text}
+          />
+          <Text allowFontScaling style={styles.infoBannerText}>
+            O Narrador por áudio toca apenas no aparelho do Moderador.
+          </Text>
+        </View>
+
         {loading && (
           <View
             style={styles.loadingBanner}
@@ -126,12 +151,14 @@ export const CidadeDormeEntrySection = ({
             />
             <Text allowFontScaling style={styles.loadingBannerText}>
               {entryMode === 'create'
-                ? 'Criando sala no servidor... Aguarde alguns segundos.'
-                : 'Conectando à sala... Aguarde alguns segundos.'}
+                ? 'Criando sala... Aguarde um instante.'
+                : 'Conectando à sala... Aguarde um instante.'}
             </Text>
           </View>
         )}
+      </View>
 
+      <View style={styles.footerAction}>
         {entryMode === 'create' ? (
           <ExpressiveButton
             label={loading ? 'Conectando...' : 'Criar Sala (Moderador)'}
@@ -143,26 +170,15 @@ export const CidadeDormeEntrySection = ({
             }}
           />
         ) : (
-          <View style={styles.joinFields}>
-            <ExpressiveTextField
-              label="Código PIN da Sala"
-              value={roomCodeInput}
-              placeholder="Ex.: CD2026"
-              helperText="Peça o código exibido na tela do Moderador"
-              icon="pound"
-              maxLength={6}
-              onChangeText={setRoomCodeInput}
-            />
-            <ExpressiveButton
-              label={loading ? 'Entrando...' : 'Entrar na Sala'}
-              variant="primaryJumbo"
-              icon="account-arrow-right"
-              disabled={loading}
-              onPress={() => {
-                void onJoinRoom(roomCodeInput, nicknameInput);
-              }}
-            />
-          </View>
+          <ExpressiveButton
+            label={loading ? 'Entrando...' : 'Entrar na Sala'}
+            variant="primaryJumbo"
+            icon="account-arrow-right"
+            disabled={loading}
+            onPress={() => {
+              void onJoinRoom(roomCodeInput, nicknameInput);
+            }}
+          />
         )}
       </View>
     </View>
@@ -174,14 +190,56 @@ const createStyles = (activeTokens: AppTokens) => {
   const { card, banner } = activeTokens.component;
   return StyleSheet.create({
     container: {
-      gap: space.lg,
+      gap: space.md,
     },
     topBar: {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
       gap: space.sm,
-      flexWrap: 'wrap',
+    },
+    topTitle: {
+      fontFamily: font.subtitle.family,
+      fontSize: font.subtitle.size,
+      lineHeight: font.subtitle.lineHeight,
+      fontWeight: font.subtitle.weight,
+      color: color.onSurface,
+      textAlign: 'center',
+    },
+    topSpacer: {
+      width: space['2xl'],
+      height: space['2xl'],
+    },
+    compactHero: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.md,
+    },
+    heroBadge: {
+      width: card.badgeSize,
+      height: card.badgeSize,
+      borderRadius: radius.lg,
+      backgroundColor: color.actionContainer,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    heroTextWrap: {
+      flex: 1,
+      gap: space.xs,
+    },
+    heroTitle: {
+      fontFamily: font.subtitle.family,
+      fontSize: font.subtitle.size,
+      lineHeight: font.subtitle.lineHeight,
+      fontWeight: font.subtitle.weight,
+      color: color.onSurface,
+    },
+    heroSubtitle: {
+      fontFamily: font.tag.family,
+      fontSize: font.tag.size,
+      lineHeight: font.tag.lineHeight,
+      fontWeight: font.tag.weight,
+      color: color.onSurfaceMuted,
     },
     errorBanner: {
       flexDirection: 'row',
@@ -210,16 +268,27 @@ const createStyles = (activeTokens: AppTokens) => {
       gap: space.md,
       elevation: elevation.card,
     },
-    sectionTitle: {
-      fontFamily: font.subtitle.family,
-      fontSize: font.subtitle.size,
-      lineHeight: font.subtitle.lineHeight,
-      fontWeight: font.subtitle.weight,
-      color: color.onSurface,
-    },
     segmentedRow: {
       flexDirection: 'row',
       gap: space.sm,
+    },
+    infoBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.sm,
+      padding: space.md,
+      borderRadius: banner.radius,
+      borderWidth: border.thin,
+      borderColor: banner.info.border,
+      backgroundColor: banner.info.bg,
+    },
+    infoBannerText: {
+      flex: 1,
+      fontFamily: font.tag.family,
+      fontSize: font.tag.size,
+      lineHeight: font.tag.lineHeight,
+      fontWeight: font.tag.weight,
+      color: banner.info.text,
     },
     loadingBanner: {
       flexDirection: 'row',
@@ -236,8 +305,8 @@ const createStyles = (activeTokens: AppTokens) => {
       lineHeight: font.body.lineHeight,
       color: banner.info.text,
     },
-    joinFields: {
-      gap: space.md,
+    footerAction: {
+      paddingTop: space.xs,
     },
   });
 };
