@@ -11,7 +11,7 @@ import type {
   DesenhoPlayer,
   DesenhoRoom,
 } from '@/model/entities/multiplayerSession';
-import { ValidationError } from '@/model/errors';
+import { ConflictError, ValidationError } from '@/model/errors';
 import type {
   IMultiplayerRoomService,
   SubmitDesenhoGuessResult,
@@ -237,6 +237,9 @@ export class DesenhoUseCases implements IDesenhoUseCases {
 
   async startMatch(roomId: string): Promise<DesenhoRoom> {
     const room = await this.roomService.getDesenhoRoom(roomId);
+    if (room.phase !== 'lobby') {
+      throw new ConflictError('A partida já foi iniciada.');
+    }
     if (room.players.length < DESENHO_MIN_PLAYERS) {
       throw new ValidationError(
         'O Desenho Relâmpago precisa de pelo menos 2 jogadores na sala.'
@@ -274,6 +277,7 @@ export class DesenhoUseCases implements IDesenhoUseCases {
       category: firstCard.category,
       usedCardIds: [firstCard.id],
       phaseEndsAt,
+      expectedPhase: 'lobby',
     });
   }
 
@@ -362,6 +366,9 @@ export class DesenhoUseCases implements IDesenhoUseCases {
 
   async advanceTurn(roomId: string): Promise<DesenhoRoom> {
     const room = await this.roomService.getDesenhoRoom(roomId);
+    if (room.phase !== 'turn_summary') {
+      throw new ConflictError('O turno já foi avançado.');
+    }
     if (room.players.length < DESENHO_MIN_PLAYERS) {
       return this.roomService.finishDesenhoMatch(room.id);
     }
@@ -410,6 +417,7 @@ export class DesenhoUseCases implements IDesenhoUseCases {
       category: nextCard.category,
       usedCardIds: [...room.usedCardIds, nextCard.id],
       phaseEndsAt,
+      expectedPhase: 'turn_summary',
     });
   }
 
