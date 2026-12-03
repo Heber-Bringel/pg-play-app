@@ -97,6 +97,13 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
     await this.roomService.leaveAdedonhaRoom(roomId, playerId);
   }
 
+  async removePlayer(roomId: string, playerId: string): Promise<AdedonhaRoom> {
+    if (!playerId.trim()) {
+      throw new ValidationError('Selecione um participante válido para remover.');
+    }
+    return this.roomService.removeAdedonhaPlayer(roomId, playerId.trim());
+  }
+
   async addColumn(roomId: string, columnName: string): Promise<AdedonhaRoom> {
     const cleanColumn = columnName.trim();
     if (cleanColumn.length < 2) {
@@ -211,7 +218,13 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
       chosenLetter = available[deterministicIndex];
     }
 
-    await this.roomService.spinAlphabetRoulette(room.id, chosenLetter);
+    const spun = await this.roomService.spinAlphabetRoulette(
+      room.id,
+      chosenLetter
+    );
+    if (spun.phase === 'filling') {
+      return spun;
+    }
     try {
       return await this.roomService.openRoundFilling(room.id, 'roulette');
     } catch (err: unknown) {
@@ -415,6 +428,10 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
       }
       throw err;
     }
+  }
+
+  async restartMatch(roomId: string): Promise<AdedonhaRoom> {
+    return this.roomService.restartAdedonhaMatch(roomId);
   }
 
   getAwards(room: AdedonhaRoom): AdedonhaAwards {

@@ -15,6 +15,7 @@ export interface IAdedonhaUseCases {
   ): Promise<AdedonhaRoom>;
   joinRoom(code: string, nickname: string): Promise<AdedonhaRoom>;
   leaveRoom(roomId: string, playerId: string): Promise<void>;
+  removePlayer(roomId: string, playerId: string): Promise<AdedonhaRoom>;
   subscribeToRoom(
     roomId: string,
     onRoomUpdated: (room: AdedonhaRoom) => void
@@ -68,5 +69,6 @@ export interface IAdedonhaUseCases {
   ): Promise<AdedonhaRoom>;
   advanceTallyColumn(roomId: string): Promise<AdedonhaRoom>;
   advanceToNextRound(roomId: string): Promise<AdedonhaRoom>;
+  restartMatch(roomId: string): Promise<AdedonhaRoom>;
   getAwards(room: AdedonhaRoom): AdedonhaAwards;
 }

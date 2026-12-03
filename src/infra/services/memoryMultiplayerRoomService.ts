@@ -671,6 +671,26 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
     }
   }
 
+  async removeAdedonhaPlayer(
+    roomId: string,
+    playerId: string
+  ): Promise<AdedonhaRoom> {
+    const room = this.resolveRoom(roomId);
+    if (playerId === room.hostId) {
+      throw new ValidationError(
+        'O Moderador anfitrião não pode ser removido da sala.'
+      );
+    }
+    if (!room.players.some((p) => p.id === playerId)) {
+      throw new DataSourceError('Participante não encontrado na sala.');
+    }
+    const updated: AdedonhaRoom = {
+      ...room,
+      players: room.players.filter((p) => p.id !== playerId),
+    };
+    return this.saveAndNotify(updated);
+  }
+
   async updateAdedonhaColumns(
     roomId: string,
     columns: string[]
@@ -966,8 +986,31 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
       phase: 'lobby',
       currentRound: room.currentRound + 1,
       currentLetter: null,
+      phaseEndsAt: null,
       currentTallyColumnIndex: 0,
       stopTriggeredBy: null,
+    };
+    return this.saveAndNotify(updated);
+  }
+
+  async restartAdedonhaMatch(roomId: string): Promise<AdedonhaRoom> {
+    const room = this.resolveRoom(roomId);
+    const updated: AdedonhaRoom = {
+      ...room,
+      phase: 'lobby',
+      currentRound: 1,
+      currentLetter: null,
+      phaseEndsAt: null,
+      usedLetters: [],
+      currentTallyColumnIndex: 0,
+      stopTriggeredBy: null,
+      submissions: [],
+      players: room.players.map((player) => ({
+        ...player,
+        score: 0,
+        stopCount: 0,
+        uniqueAnswersCount: 0,
+      })),
     };
     return this.saveAndNotify(updated);
   }

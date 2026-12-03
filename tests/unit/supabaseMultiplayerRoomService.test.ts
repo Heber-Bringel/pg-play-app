@@ -384,6 +384,16 @@ function createFakeSupabaseClient(
           return { data: { roomId }, error: null };
         }
 
+        if (fnName.startsWith('adedonha_')) {
+          return {
+            data: null,
+            error: {
+              code: '42883',
+              message: `function public.${fnName} does not exist`,
+            },
+          };
+        }
+
         return { data: null, error: null };
       }
     ),
@@ -619,7 +629,7 @@ describe('SupabaseMultiplayerRoomService — Integração Postgres, Auth Anônim
     expect(fake.rawClient.channel).toHaveBeenCalledWith(
       'adedonha-room-room-uuid-1'
     );
-    expect(fake.mockChannel.on).toHaveBeenCalledTimes(3);
+    expect(fake.mockChannel.on).toHaveBeenCalledTimes(4);
     expect(fake.mockChannel.subscribe).toHaveBeenCalledTimes(1);
 
     unsubscribe();
@@ -1268,6 +1278,166 @@ describe('SupabaseMultiplayerRoomService — Integração Postgres, Auth Anônim
         }),
       ])
     );
+  });
+
+  it('deve usar RPCs da Migration 010 para snapshot único, batch tally, broadcast e version-gating na Adedonha', async () => {
+    const fake = createFakeSupabaseClient({
+      authUserId: 'host-10',
+      rooms: [
+        {
+          id: 'room-10',
+          code: 'AD1010',
+          game_type: 'adedonha',
+          host_id: 'host-10',
+          status: 'playing',
+          phase: 'stop_countdown',
+          version: 3,
+          phase_ends_at: null,
+          current_round: 1,
+          current_letter: 'M',
+          config: {
+            columns: ['Personagem Bíblico'],
+            roundDurationSeconds: 90,
+            totalRounds: 5,
+            excludeHardLetters: true,
+            usedLetters: ['M'],
+            currentTallyColumnIndex: 0,
+            stopTriggeredBy: 'Heber',
+            stopCountsByUserId: { 'host-10': 1 },
+          },
+        },
+      ],
+      room_players: [
+        {
+          id: 'rp-10',
+          room_id: 'room-10',
+          user_id: 'host-10',
+          nickname: 'Heber',
+          is_host: true,
+          score: 0,
+        },
+      ],
+      adedonha_submissions: [
+        {
+          id: 'sub-10',
+          room_id: 'room-10',
+          round_number: 1,
+          user_id: 'host-10',
+          column_name: 'Personagem Bíblico',
+          answer_text: 'Moisés',
+          status: 'pending',
+          doubt_count: 0,
+          points: 0,
+        },
+      ],
+    });
+
+    const buildSnapshot = () => ({
+      room: fake.db.rooms[0],
+      players: fake.db.room_players,
+      submissions: fake.db.adedonha_submissions,
+    });
+
+    fake.rawClient.rpc = jest.fn(async (fnName: string, params: Record<string, unknown>) => {
+      const room = fake.db.rooms[0];
+      if (fnName === 'adedonha_get_snapshot') {
+        return { data: buildSnapshot(), error: null };
+      }
+      if (fnName === 'adedonha_start_tally') {
+        const list = (params.p_classified ?? []) as Array<{
+          id: string;
+          status: string;
+          points: number;
+        }>;
+        for (const item of list) {
+          const target = fake.db.adedonha_submissions.find(
+            (s) => s.id === item.id
+          );
+          if (target) {
+            target.status = item.status;
+            target.points = item.points;
+          }
+        }
+        fake.db.room_players[0].score = 10;
+        room.phase = 'tally';
+        room.version = Number(room.version ?? 0) + 1;
+        return { data: buildSnapshot(), error: null };
+      }
+      if (fnName === 'adedonha_restart_match') {
+        fake.db.adedonha_submissions.splice(0, fake.db.adedonha_submissions.length);
+        fake.db.room_players[0].score = 0;
+        room.phase = 'lobby';
+        room.current_round = 1;
+        room.current_letter = null;
+        room.version = Number(room.version ?? 0) + 1;
+        return { data: buildSnapshot(), error: null };
+      }
+      return {
+        data: null,
+        error: { code: '42883', message: 'function does not exist' },
+      };
+    });
+
+    const service = new SupabaseMultiplayerRoomService(
+      {
+        supabaseUrl: 'https://proj.supabase.co',
+        supabaseAnonKey: 'anon-key',
+      },
+      undefined,
+      fake.client
+    );
+
+    const onUpdated = jest.fn();
+    const unsubscribe = service.subscribeToRoom('room-10', onUpdated);
+
+    const fetched = await service.getAdedonhaRoom('room-10');
+    expect(fetched.version).toBe(3);
+    expect(fake.rawClient.rpc).toHaveBeenCalledWith('adedonha_get_snapshot', {
+      p_room_id: 'room-10',
+    });
+
+    const tallyRoom = await service.startTallyPhase('room-10', [
+      {
+        id: 'sub-10',
+        roomId: 'room-10',
+        roundNumber: 1,
+        playerId: 'host-10',
+        playerNickname: 'Heber',
+        columnName: 'Personagem Bíblico',
+        answerText: 'Moisés',
+        status: 'unique',
+        doubtCount: 0,
+        points: 10,
+      },
+    ]);
+    expect(tallyRoom.phase).toBe('tally');
+    expect(tallyRoom.version).toBe(4);
+    expect(tallyRoom.players[0].score).toBe(10);
+    expect(fake.mockChannel.send).toHaveBeenCalledWith({
+      type: 'broadcast',
+      event: 'room_updated',
+      payload: { roomId: 'room-10', version: 4, phase: 'tally' },
+    });
+
+    // Version-gating: broadcast obsoleto (version <= 4) não dispara novo fetch
+    const callsBeforeStale = (fake.rawClient.rpc as jest.Mock).mock.calls.length;
+    const broadcastCall = fake.mockChannel.on.mock.calls.find(
+      (c) => c[0] === 'broadcast'
+    );
+    const broadcastCb = broadcastCall?.[2] as
+      | ((msg?: { payload?: { version?: number } }) => void)
+      | undefined;
+    broadcastCb?.({ payload: { version: 4 } });
+    expect((fake.rawClient.rpc as jest.Mock).mock.calls.length).toBe(
+      callsBeforeStale
+    );
+
+    const restarted = await service.restartAdedonhaMatch('room-10');
+    expect(restarted.phase).toBe('lobby');
+    expect(restarted.players[0].score).toBe(0);
+    expect(restarted.submissions).toEqual([]);
+
+    unsubscribe();
   });
 
   it('deve usar RPC cidade_dorme_get_snapshot em 1 roundtrip e coalescer eventos Realtime com debounce/version-gating (Issue #134)', async () => {

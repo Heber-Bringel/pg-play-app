@@ -20,6 +20,16 @@ import { MultiplayerEntrySection } from '@/view/components/multiplayerEntrySecti
 import { useTheme, type AppTokens } from '@/view/theme';
 import { useAdedonhaViewModel } from '@/viewmodel/useAdedonhaViewModel';
 
+const PHASE_DOT_INDEX = new Map<string, number>([
+  ['lobby', 0],
+  ['roulette', 0],
+  ['filling', 1],
+  ['stop_countdown', 1],
+  ['tally', 2],
+  ['round_summary', 3],
+  ['finished', 3],
+]);
+
 export const AdedonhaScreen = () => {
   const [state, actions] = useAdedonhaViewModel();
   const activeTokens = useTheme();
@@ -85,6 +95,28 @@ export const AdedonhaScreen = () => {
   }
 
   const { room } = state;
+  const isSettingsOpen = room.phase === 'lobby' && state.isLobbySettingsOpen;
+  const isFinished = room.phase === 'finished';
+  const showPhaseDots =
+    room.phase === 'filling' ||
+    room.phase === 'stop_countdown' ||
+    room.phase === 'tally' ||
+    room.phase === 'round_summary';
+  const activeDotIndex = PHASE_DOT_INDEX.get(room.phase) ?? 0;
+
+  const answeredCount = room.config.columns.filter(
+    (col) => (state.answers[col] ?? '').trim().length >= 2 && !state.fieldErrors[col]
+  ).length;
+
+  const resolveCenterTitle = (): string => {
+    if (isSettingsOpen) return 'Parâmetros';
+    if (room.phase === 'lobby') return 'Lobby';
+    if (room.phase === 'stop_countdown') return 'ADEDONHA!';
+    if (room.phase === 'tally') return 'Apuração';
+    if (room.phase === 'round_summary') return 'Resumo';
+    if (isFinished) return 'Fim de Jogo';
+    return `Rodada ${room.currentRound}/${room.config.totalRounds}`;
+  };
 
   return (
     <FadeThroughView>
@@ -99,18 +131,109 @@ export const AdedonhaScreen = () => {
           automaticallyAdjustKeyboardInsets
         >
           <View style={styles.topBar}>
-            <ExpressiveButton
-              label="Sair"
-              variant="outlined"
-              icon="arrow-left"
-              onPress={actions.handleRequestExit}
-            />
-            <ExpressiveTag
-              label={`PIN ${room.code} · Rodada ${room.currentRound}/${room.config.totalRounds}`}
-              icon="access-point"
-              tone="action"
-              accessibilityLabel={`Sala ${room.code}, Rodada ${room.currentRound} de ${room.config.totalRounds}`}
-            />
+            <View style={styles.topLeft}>
+              <ExpressiveButton
+                label={isSettingsOpen ? 'Voltar' : isFinished ? 'Hub' : 'Sair'}
+                variant="outlined"
+                icon="arrow-left"
+                onPress={
+                  isSettingsOpen
+                    ? actions.handleCloseLobbySettings
+                    : isFinished
+                      ? actions.handleExitArena
+                      : actions.handleRequestExit
+                }
+              />
+            </View>
+
+            <View style={styles.topCenter}>
+              <Text
+                allowFontScaling
+                maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
+                numberOfLines={1}
+                style={styles.topTitle}
+              >
+                {resolveCenterTitle()}
+              </Text>
+
+              {room.phase === 'lobby' && !isSettingsOpen && (
+                <Text
+                  allowFontScaling
+                  maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
+                  numberOfLines={1}
+                  style={styles.topSubtitle}
+                >
+                  {`Rodada ${room.currentRound}/${room.config.totalRounds}`}
+                </Text>
+              )}
+
+              {showPhaseDots && (
+                <View
+                  style={styles.dotsRow}
+                  accessible
+                  accessibilityLabel={`Etapa ${activeDotIndex + 1} de 4`}
+                >
+                  {[0, 1, 2, 3].map((idx) => (
+                    <View
+                      key={idx}
+                      style={[
+                        styles.dot,
+                        idx === activeDotIndex && styles.dotActive,
+                      ]}
+                    />
+                  ))}
+                </View>
+              )}
+            </View>
+
+            <View style={styles.topRight}>
+              {room.phase === 'lobby' && !isSettingsOpen && (
+                <ExpressiveButton
+                  variant="icon"
+                  icon="cog-outline"
+                  accessibilityLabel="Configurar parâmetros da partida"
+                  onPress={actions.handleOpenLobbySettings}
+                />
+              )}
+
+              {(room.phase === 'filling' ||
+                room.phase === 'roulette' ||
+                room.phase === 'stop_countdown') && (
+                <ExpressiveTag
+                  label={`${answeredCount}/${room.config.columns.length}`}
+                  icon="check"
+                  tone={
+                    answeredCount === room.config.columns.length
+                      ? 'success'
+                      : 'action'
+                  }
+                  accessibilityLabel={`${answeredCount} de ${room.config.columns.length} colunas preenchidas`}
+                />
+              )}
+
+              {room.phase === 'tally' && (
+                <ExpressiveTag
+                  label={`Letra ${room.currentLetter ?? ''}`}
+                  tone="action"
+                  accessibilityLabel={`Sala ${room.code}, Letra ${room.currentLetter ?? ''}`}
+                />
+              )}
+
+              {room.phase === 'round_summary' && (
+                <ExpressiveTag
+                  label={`Rodada ${room.currentRound}/${room.config.totalRounds}`}
+                  tone="action"
+                />
+              )}
+
+              {isFinished && (
+                <ExpressiveTag
+                  label={`${room.config.totalRounds} Rodadas`}
+                  icon="account-group-outline"
+                  tone="neutral"
+                />
+              )}
+            </View>
           </View>
 
           <ConfirmModal
@@ -139,11 +262,17 @@ export const AdedonhaScreen = () => {
               room={room}
               currentPlayerId={state.currentPlayerId}
               isCurrentPlayerHost={state.isCurrentPlayerHost}
+              isSettingsOpen={state.isLobbySettingsOpen}
+              pinCopied={state.pinCopied}
+              pendingAction={state.pendingAction}
               suggestedColumns={state.suggestedColumns}
               onSpinRoulette={actions.handleSpinRoulette}
               onAddColumn={actions.handleAddColumn}
               onRemoveColumn={actions.handleRemoveColumn}
+              onRemovePlayer={actions.handleRemovePlayer}
               onUpdateConfig={actions.handleUpdateConfig}
+              onCopyPin={actions.handleCopyPin}
+              onCloseSettings={actions.handleCloseLobbySettings}
             />
           )}
 
@@ -157,6 +286,7 @@ export const AdedonhaScreen = () => {
               canTriggerAdedonha={state.canTriggerAdedonha}
               secondsRemaining={state.secondsRemaining}
               isCurrentPlayerHost={state.isCurrentPlayerHost}
+              pendingAction={state.pendingAction}
               onChangeAnswer={actions.handleChangeAnswer}
               onTriggerAdedonha={actions.handleTriggerAdedonha}
               onFinalizeStopNow={actions.handleFinalizeStopNow}
@@ -170,6 +300,7 @@ export const AdedonhaScreen = () => {
               currentTallyColumnName={state.currentTallyColumnName}
               submissions={state.currentColumnSubmissions}
               isCurrentPlayerHost={state.isCurrentPlayerHost}
+              pendingAction={state.pendingAction}
               onRaiseDoubt={actions.handleRaiseDoubt}
               onJudgeSubmission={actions.handleJudgeSubmission}
               onAdvanceTallyColumn={actions.handleAdvanceTallyColumn}
@@ -179,11 +310,15 @@ export const AdedonhaScreen = () => {
           {(room.phase === 'round_summary' || room.phase === 'finished') && (
             <AdedonhaSummarySection
               room={room}
+              currentPlayerId={state.currentPlayerId}
               awards={state.awards}
               rankedPlayers={state.rankedPlayers}
               isCurrentPlayerHost={state.isCurrentPlayerHost}
+              pendingAction={state.pendingAction}
               onAdvanceToNextRound={actions.handleAdvanceToNextRound}
+              onRestartMatch={actions.handleRestartMatch}
               onGoToScoreboard={actions.handleGoToScoreboard}
+              onExitArena={actions.handleExitArena}
             />
           )}
         </ScrollView>
@@ -203,7 +338,7 @@ const createStyles = (activeTokens: AppTokens) => {
     screenContent: {
       padding: space.md,
       paddingBottom: space['3xl'],
-      gap: space.lg,
+      gap: space.md,
     },
     centerScreen: {
       flex: 1,
@@ -214,10 +349,53 @@ const createStyles = (activeTokens: AppTokens) => {
     },
     topBar: {
       flexDirection: 'row',
-      justifyContent: 'space-between',
       alignItems: 'center',
       gap: space.sm,
-      flexWrap: 'wrap',
+    },
+    topLeft: {
+      flex: 1,
+      alignItems: 'flex-start',
+      flexShrink: 0,
+    },
+    topCenter: {
+      alignItems: 'center',
+      flexShrink: 1,
+      gap: space.xs,
+    },
+    topRight: {
+      flex: 1,
+      alignItems: 'flex-end',
+    },
+    topTitle: {
+      fontFamily: font.subtitle.family,
+      fontSize: font.subtitle.size,
+      lineHeight: font.subtitle.lineHeight,
+      fontWeight: font.subtitle.weight,
+      color: color.onSurface,
+      textAlign: 'center',
+    },
+    topSubtitle: {
+      fontFamily: font.caption.family,
+      fontSize: font.caption.size,
+      lineHeight: font.caption.lineHeight,
+      fontWeight: font.caption.weight,
+      color: color.onSurfaceMuted,
+      textAlign: 'center',
+    },
+    dotsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.xs,
+    },
+    dot: {
+      width: space.xs,
+      height: space.xs,
+      borderRadius: radius.full,
+      backgroundColor: color.outline,
+    },
+    dotActive: {
+      width: space.md,
+      backgroundColor: color.action,
     },
     errorBanner: {
       flexDirection: 'row',

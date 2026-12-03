@@ -43,6 +43,7 @@ export interface IMultiplayerRoomService {
   ): Promise<AdedonhaRoom>;
   joinAdedonhaRoom(code: string, nickname: string): Promise<AdedonhaRoom>;
   leaveAdedonhaRoom(roomId: string, playerId: string): Promise<void>;
+  removeAdedonhaPlayer(roomId: string, playerId: string): Promise<AdedonhaRoom>;
   updateAdedonhaColumns(roomId: string, columns: string[]): Promise<AdedonhaRoom>;
   updateAdedonhaConfig(
     roomId: string,
@@ -82,6 +83,7 @@ export interface IMultiplayerRoomService {
     roomId: string,
     expectedPhase?: AdedonhaPhase
   ): Promise<AdedonhaRoom>;
+  restartAdedonhaMatch(roomId: string): Promise<AdedonhaRoom>;
   subscribeToRoom(
     roomId: string,
     onRoomUpdated: (room: AdedonhaRoom) => void

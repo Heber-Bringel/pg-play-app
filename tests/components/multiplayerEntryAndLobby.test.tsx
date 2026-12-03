@@ -302,14 +302,35 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
     ).toBeTruthy();
   });
 
-  it('AdedonhaLobbySection e CidadeDormeLobbySection exibem Participantes na Sala padronizado e leitura de parâmetros para convidados', async () => {
+  it('AdedonhaLobbySection e CidadeDormeLobbySection exibem participantes e leitura de parâmetros para convidados', async () => {
     const onRemovePlayer = jest.fn().mockResolvedValue(undefined);
 
-    const adedonhaGuest = await render(
+    const adedonhaHost = await render(
+      <AdedonhaLobbySection
+        room={sampleAdedonhaRoom}
+        currentPlayerId="p1"
+        isCurrentPlayerHost
+        suggestedColumns={['Milagre ou Parábola']}
+        onSpinRoulette={jest.fn()}
+        onAddColumn={jest.fn()}
+        onRemoveColumn={jest.fn()}
+        onRemovePlayer={onRemovePlayer}
+        onUpdateConfig={jest.fn()}
+      />
+    );
+    expect(adedonhaHost.getByText('CÓDIGO DA SALA')).toBeTruthy();
+    expect(adedonhaHost.getByText('Jogadores na Roda')).toBeTruthy();
+    await fireEvent.press(
+      adedonhaHost.getByLabelText('Remover participante Ana')
+    );
+    expect(onRemovePlayer).toHaveBeenCalledWith('p2');
+
+    const adedonhaGuestSettings = await render(
       <AdedonhaLobbySection
         room={sampleAdedonhaRoom}
         currentPlayerId="p2"
         isCurrentPlayerHost={false}
+        isSettingsOpen
         suggestedColumns={['Milagre ou Parábola']}
         onSpinRoulette={jest.fn()}
         onAddColumn={jest.fn()}
@@ -318,16 +339,13 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
       />
     );
 
-    await fireEvent.press(
-      adedonhaGuest.getByLabelText('Aba Configurar Colunas e Regras')
-    );
     expect(
-      adedonhaGuest.getByText(
+      adedonhaGuestSettings.getByText(
         'Somente o moderador altera os parâmetros da sala.'
       )
     ).toBeTruthy();
     expect(
-      adedonhaGuest.getByLabelText('Tempo de 120 segundos').props
+      adedonhaGuestSettings.getByLabelText('Tempo de 120 segundos').props
         .accessibilityState?.disabled
     ).toBe(true);
 

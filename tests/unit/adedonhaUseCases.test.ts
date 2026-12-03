@@ -257,4 +257,42 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha Bíblica (UC08)', 
       )
     ).toBe(true);
   });
+
+  it('deve remover participante convidado, reiniciar partida (revanche) e pular openRoundFilling quando spin já retorna filling', async () => {
+    const roomService = new MemoryMultiplayerRoomService();
+    const useCases = new AdedonhaUseCases(roomService);
+    const created = await useCases.createRoom('Heber');
+
+    await expect(useCases.removePlayer(created.id, '   ')).rejects.toThrow(
+      ValidationError
+    );
+    await expect(
+      useCases.removePlayer(created.id, 'player-host')
+    ).rejects.toThrow(ValidationError);
+
+    const afterRemove = await useCases.removePlayer(created.id, 'player-2');
+    expect(afterRemove.players.some((p) => p.id === 'player-2')).toBe(false);
+
+    await useCases.spinRoulette(created.id, 'D');
+    await useCases.triggerAdedonha(created.id, 'player-host', {
+      'Personagem Bíblico': 'Davi',
+      'Livro da Bíblia': 'Daniel',
+      'Cidade, Monte ou Rio Bíblico': 'Damasco',
+    });
+
+    const restarted = await useCases.restartMatch(created.id);
+    expect(restarted.phase).toBe('lobby');
+    expect(restarted.currentRound).toBe(1);
+    expect(restarted.usedLetters).toEqual([]);
+    expect(restarted.submissions).toEqual([]);
+    expect(restarted.players.every((p) => p.score === 0)).toBe(true);
+
+    const openSpy = jest.spyOn(roomService, 'openRoundFilling');
+    jest
+      .spyOn(roomService, 'spinAlphabetRoulette')
+      .mockResolvedValueOnce({ ...restarted, phase: 'filling', currentLetter: 'E' });
+    const fastSpin = await useCases.spinRoulette(created.id, 'E');
+    expect(fastSpin.phase).toBe('filling');
+    expect(openSpy).not.toHaveBeenCalled();
+  });
 });
