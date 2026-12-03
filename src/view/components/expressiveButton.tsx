@@ -20,11 +20,14 @@ export type ButtonVariant =
 
 export type ButtonTone = 'default' | 'danger';
 
+export type ButtonSize = 'default' | 'compact';
+
 export type ExpressiveButtonProps = {
   label?: string;
   icon?: keyof typeof MaterialCommunityIcons.glyphMap;
   variant?: ButtonVariant;
   tone?: ButtonTone;
+  size?: ButtonSize;
   disabled?: boolean;
   accessibilityExpanded?: boolean;
   themeMode?: ThemeMode;
@@ -37,6 +40,7 @@ export const ExpressiveButton = ({
   icon,
   variant = 'primary',
   tone = 'default',
+  size = 'default',
   disabled = false,
   accessibilityExpanded,
   themeMode,
@@ -55,6 +59,7 @@ export const ExpressiveButton = ({
   const isIconOnly =
     variant === 'icon' || (variant === 'outlined' && label.length === 0 && Boolean(icon));
   const isTextOnly = variant === 'text';
+  const isCompact = size === 'compact' && !isJumbo && !isIconOnly;
 
   const getBackgroundColor = () => {
     if (disabled) {
@@ -118,6 +123,7 @@ export const ExpressiveButton = ({
     <Pressable
       onPress={onPress}
       disabled={disabled}
+      hitSlop={isCompact ? activeTokens.component.button.compact.hitSlop : undefined}
       onPressIn={() => {
         setPressed(true);
         keyboardFocus.onPressIn();
@@ -140,7 +146,9 @@ export const ExpressiveButton = ({
         {
           minHeight: isJumbo
             ? activeTokens.component.button.jumbo.height
-            : activeTokens.component.button.minHeight,
+            : isCompact
+              ? activeTokens.component.button.compact.minHeight
+              : activeTokens.component.button.minHeight,
           minWidth: isIconOnly
             ? activeTokens.component.button.iconSize
             : undefined,
@@ -154,9 +162,11 @@ export const ExpressiveButton = ({
             ? 0
             : isJumbo
               ? activeTokens.semantic.space.xl
-              : isTextOnly
-                ? activeTokens.semantic.space.md
-                : activeTokens.semantic.space.lg,
+              : isCompact
+                ? activeTokens.component.button.compact.paddingHorizontal
+                : isTextOnly
+                  ? activeTokens.semantic.space.md
+                  : activeTokens.semantic.space.lg,
           backgroundColor: getBackgroundColor(),
           borderRadius: pressed
             ? activeTokens.component.button.radiusPressed
@@ -174,19 +184,24 @@ export const ExpressiveButton = ({
         focusRingStyle,
       ]}
     >
-      <View style={styles.content}>
+      <View style={[styles.content, isCompact && styles.contentCompact]}>
         {icon && (
           <MaterialCommunityIcons
             name={icon}
-            size={activeTokens.semantic.icon.md}
+            size={isCompact ? activeTokens.semantic.icon.sm : activeTokens.semantic.icon.md}
             color={contentColor}
           />
         )}
         {!isIconOnly && label.length > 0 && (
           <Text
             allowFontScaling
+            numberOfLines={isCompact ? 1 : undefined}
             maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
-            style={[styles.label, { color: contentColor }]}
+            style={[
+              styles.label,
+              isCompact && styles.labelCompact,
+              { color: contentColor },
+            ]}
           >
             {label}
           </Text>
@@ -208,10 +223,19 @@ const createStyles = (activeTokens: AppTokens) =>
       justifyContent: 'center',
       gap: activeTokens.semantic.space.sm,
     },
+    contentCompact: {
+      gap: activeTokens.semantic.space.xs,
+    },
     label: {
       fontFamily: activeTokens.semantic.font.label.family,
       fontSize: activeTokens.semantic.font.label.size,
       fontWeight: activeTokens.semantic.font.label.weight,
       lineHeight: activeTokens.semantic.font.label.lineHeight,
+    },
+    labelCompact: {
+      fontFamily: activeTokens.semantic.font.tag.family,
+      fontSize: activeTokens.semantic.font.tag.size,
+      fontWeight: activeTokens.semantic.font.tag.weight,
+      lineHeight: activeTokens.semantic.font.tag.lineHeight,
     },
   });
