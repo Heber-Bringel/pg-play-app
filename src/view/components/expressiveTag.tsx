@@ -65,6 +65,8 @@ const createStyles = (activeTokens: AppTokens) =>
     container: {
       flexDirection: 'row',
       alignItems: 'center',
+      alignSelf: 'flex-start',
+      maxWidth: '100%',
       gap: activeTokens.semantic.space.xs,
       paddingHorizontal: activeTokens.semantic.space.sm,
       paddingVertical: activeTokens.semantic.space.xs,
@@ -72,6 +74,7 @@ const createStyles = (activeTokens: AppTokens) =>
       borderWidth: activeTokens.semantic.border.thin,
     },
     label: {
+      flexShrink: 1,
       fontFamily: activeTokens.semantic.font.tag.family,
       fontSize: activeTokens.semantic.font.tag.size,
       fontWeight: activeTokens.semantic.font.tag.weight,

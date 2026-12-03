@@ -164,6 +164,7 @@ export const ExpressiveChip = ({
 const createStyles = (activeTokens: AppTokens) =>
   StyleSheet.create({
     base: {
+      maxWidth: '100%',
       minHeight: activeTokens.component.chip.minHeight,
       minWidth: activeTokens.component.chip.minWidth,
       paddingHorizontal: activeTokens.semantic.space.md,
@@ -189,6 +190,7 @@ const createStyles = (activeTokens: AppTokens) =>
       paddingHorizontal: activeTokens.semantic.space.sm,
     },
     label: {
+      flexShrink: 1,
       fontFamily: activeTokens.semantic.font.tag.family,
       fontSize: activeTokens.semantic.font.tag.size,
       lineHeight: activeTokens.semantic.font.tag.lineHeight,
