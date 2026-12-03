@@ -133,9 +133,22 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha Bíblica (UC08)', 
     expect(danielBookSub?.status).toBe('repeated');
     expect(danielBookSub?.points).toBe(5);
 
-    const afterDoubt = await useCases.raiseDoubt(room.id, deboraSub!.id);
+    await expect(
+      useCases.raiseDoubt(room.id, deboraSub!.id, 'player-host')
+    ).rejects.toThrow(ValidationError);
+
+    const afterDoubt = await useCases.raiseDoubt(
+      room.id,
+      deboraSub!.id,
+      'player-2'
+    );
     const doubted = afterDoubt.submissions.find((s) => s.id === deboraSub!.id);
     expect(doubted?.doubtCount).toBe(1);
+    expect(doubted?.doubtPlayerIds).toContain('player-2');
+
+    await expect(
+      useCases.raiseDoubt(room.id, deboraSub!.id, 'player-2')
+    ).rejects.toThrow(ValidationError);
 
     const afterJudge = await useCases.judgeSubmission(
       room.id,

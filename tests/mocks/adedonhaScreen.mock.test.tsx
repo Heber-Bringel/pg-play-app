@@ -11,6 +11,7 @@ import type {
 } from '@/viewmodel/useAdedonhaViewModel';
 
 const createMockActions = (): AdedonhaActions => ({
+  setReduceMotion: jest.fn(),
   handleCreateRoom: jest.fn(async () => true),
   handleJoinRoom: jest.fn(async () => true),
   handleJoinDemoRoom: jest.fn(async () => true),
@@ -86,12 +87,27 @@ const baseRoom: AdedonhaRoom = {
       answerText: 'Débora',
       status: 'unique',
       doubtCount: 1,
+      doubtPlayerIds: ['player-2'],
+      points: 10,
+    },
+    {
+      id: 'sub-2',
+      roomId: 'room-1',
+      roundNumber: 1,
+      playerId: 'player-2',
+      playerNickname: 'Ana',
+      columnName: 'Personagem Bíblico',
+      answerText: 'Davi',
+      status: 'unique',
+      doubtCount: 0,
+      doubtPlayerIds: [],
       points: 10,
     },
   ],
 };
 
 const baseState: AdedonhaState = {
+  reduceMotion: false,
   room: baseRoom,
   currentPlayerId: 'player-host',
   isCurrentPlayerHost: true,
@@ -230,6 +246,16 @@ describe('AdedonhaScreen — Testes de Tela com Mocks de ViewModel (UC08)', () =
     const spinBtn = tree.root.findByProps({
       accessibilityLabel: 'Girar Roleta Expressiva',
     } as any);
+    const manualBtn = tree.root.findByProps({
+      accessibilityLabel: 'Escolher Letra Manualmente',
+    } as any);
+    act(() => {
+      manualBtn.props.onPress();
+    });
+    expect(
+      tree.root.findAllByProps({ accessibilityLabel: 'Letra Z, disponível' } as any)
+        .length
+    ).toBeGreaterThan(0);
 
     await act(async () => {
       spinBtn.props.onPress();
@@ -292,7 +318,8 @@ describe('AdedonhaScreen — Testes de Tela com Mocks de ViewModel (UC08)', () =
     expect(actions.handleCloseLobbySettings).toHaveBeenCalledTimes(1);
   });
 
-  it('deve renderizar a fase de preenchimento e acionar o botão Jumbo ADEDONHA! (RF22)', () => {
+  it('deve renderizar a fase de preenchimento com animação da roleta, acionar ADEDONHA! e animar parada (RF22)', () => {
+    jest.useFakeTimers();
     const actions = createMockActions();
     jest.spyOn(adedonhaVmModule, 'useAdedonhaViewModel').mockReturnValue([
       {
@@ -307,6 +334,11 @@ describe('AdedonhaScreen — Testes de Tela com Mocks de ViewModel (UC08)', () =
       tree = renderer.create(<AdedonhaScreen />);
     });
 
+    expect(
+      tree.root.findAllByProps({ testID: 'adedonha-roulette-animation' } as any)
+        .length
+    ).toBeGreaterThan(0);
+
     const stopBtn = tree.root.findByProps({
       accessibilityLabel: 'ADEDONHA! (Parar Rodada)',
     } as any);
@@ -314,9 +346,26 @@ describe('AdedonhaScreen — Testes de Tela com Mocks de ViewModel (UC08)', () =
       stopBtn.props.onPress();
     });
     expect(actions.handleTriggerAdedonha).toHaveBeenCalledTimes(1);
+
+    jest.spyOn(adedonhaVmModule, 'useAdedonhaViewModel').mockReturnValue([
+      {
+        ...baseState,
+        room: { ...baseRoom, phase: 'stop_countdown' },
+      },
+      actions,
+    ]);
+    let stopTree!: renderer.ReactTestRenderer;
+    act(() => {
+      stopTree = renderer.create(<AdedonhaScreen />);
+    });
+    expect(
+      stopTree.root.findAllByProps({ testID: 'adedonha-stop-animation' } as any)
+        .length
+    ).toBeGreaterThan(0);
+    jest.useRealTimers();
   });
 
-  it('deve renderizar a Apuração Assistida refatorada (Levantar Dúvida e Veredito do Moderador) e o Pódio Final (RF23)', async () => {
+  it('deve renderizar a Apuração Assistida (1 clique em Levantar Dúvida, CTA contextual da última coluna) e o Resumo/Pódio Final (RF23)', async () => {
     const actions = createMockActions();
     jest.spyOn(adedonhaVmModule, 'useAdedonhaViewModel').mockReturnValue([
       {
@@ -331,8 +380,14 @@ describe('AdedonhaScreen — Testes de Tela com Mocks de ViewModel (UC08)', () =
       tallyTree = renderer.create(<AdedonhaScreen />);
     });
 
+    expect(
+      tallyTree.root.findAllByProps({
+        accessibilityLabel: 'Levantar Dúvida · Líder do PG',
+      } as any)
+    ).toHaveLength(0);
+
     const doubtBtn = tallyTree.root.findByProps({
-      accessibilityLabel: 'Levantar Dúvida · Líder do PG',
+      accessibilityLabel: 'Levantar Dúvida · Ana',
     } as any);
     const uniqueBtn = tallyTree.root.findByProps({
       accessibilityLabel: 'Validar Única (+10) · Líder do PG',
@@ -347,12 +402,70 @@ describe('AdedonhaScreen — Testes de Tela com Mocks de ViewModel (UC08)', () =
       nextColBtn.props.onPress();
     });
 
-    expect(actions.handleRaiseDoubt).toHaveBeenCalledWith('sub-1');
+    expect(actions.handleRaiseDoubt).toHaveBeenCalledWith('sub-2');
     expect(actions.handleJudgeSubmission).toHaveBeenCalledWith(
       'sub-1',
       'unique'
     );
     expect(actions.handleAdvanceTallyColumn).toHaveBeenCalledTimes(1);
+
+    // Quando o jogador já levantou dúvida e está na última coluna (rodada intermediária)
+    const doubtedSubmissions = baseRoom.submissions.map((s) =>
+      s.id === 'sub-2'
+        ? { ...s, doubtCount: 1, doubtPlayerIds: ['player-host'] }
+        : s
+    );
+    jest.spyOn(adedonhaVmModule, 'useAdedonhaViewModel').mockReturnValue([
+      {
+        ...baseState,
+        room: {
+          ...baseRoom,
+          phase: 'tally',
+          currentTallyColumnIndex: 1,
+          submissions: doubtedSubmissions,
+        },
+        currentColumnSubmissions: doubtedSubmissions,
+      },
+      actions,
+    ]);
+    let lastColMidTree!: renderer.ReactTestRenderer;
+    act(() => {
+      lastColMidTree = renderer.create(<AdedonhaScreen />);
+    });
+    const registeredBtn = lastColMidTree.root.findByProps({
+      accessibilityLabel: 'Dúvida registrada · Ana',
+    } as any);
+    expect(registeredBtn.props.disabled).toBe(true);
+    expect(
+      lastColMidTree.root.findAllByProps({
+        accessibilityLabel: 'Concluir Apuração da Rodada',
+      } as any).length
+    ).toBeGreaterThan(0);
+
+    // Na última coluna da última rodada, exibe CTA direto para o Placar Final
+    jest.spyOn(adedonhaVmModule, 'useAdedonhaViewModel').mockReturnValue([
+      {
+        ...baseState,
+        room: {
+          ...baseRoom,
+          phase: 'tally',
+          currentRound: 5,
+          currentTallyColumnIndex: 1,
+          submissions: doubtedSubmissions,
+        },
+        currentColumnSubmissions: doubtedSubmissions,
+      },
+      actions,
+    ]);
+    let lastColFinalTree!: renderer.ReactTestRenderer;
+    act(() => {
+      lastColFinalTree = renderer.create(<AdedonhaScreen />);
+    });
+    expect(
+      lastColFinalTree.root.findAllByProps({
+        accessibilityLabel: 'Confirmar e Ir para o Placar Final',
+      } as any).length
+    ).toBeGreaterThan(0);
 
     jest.spyOn(adedonhaVmModule, 'useAdedonhaViewModel').mockReturnValue([
       {
@@ -370,17 +483,17 @@ describe('AdedonhaScreen — Testes de Tela com Mocks de ViewModel (UC08)', () =
     const nextRoundBtn = summaryTree.root.findByProps({
       accessibilityLabel: 'Girar Próxima Letra',
     } as any);
-    const scoreboardBtn = summaryTree.root.findByProps({
-      accessibilityLabel: 'Ir para o Placar Final',
-    } as any);
+    expect(
+      summaryTree.root.findAllByProps({
+        accessibilityLabel: 'Ir para o Placar Final',
+      } as any)
+    ).toHaveLength(0);
 
     act(() => {
       nextRoundBtn.props.onPress();
-      scoreboardBtn.props.onPress();
     });
 
     expect(actions.handleAdvanceToNextRound).toHaveBeenCalledTimes(1);
-    expect(actions.handleGoToScoreboard).toHaveBeenCalledTimes(1);
 
     jest.spyOn(adedonhaVmModule, 'useAdedonhaViewModel').mockReturnValue([
       {
