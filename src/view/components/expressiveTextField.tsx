@@ -172,9 +172,10 @@ const createStyles = (activeTokens: AppTokens) =>
       gap: activeTokens.semantic.space.xs,
     },
     helperText: {
-      fontFamily: activeTokens.semantic.font.caption.family,
-      fontSize: activeTokens.semantic.font.caption.size,
-      fontWeight: activeTokens.semantic.font.caption.weight,
-      lineHeight: activeTokens.semantic.font.caption.lineHeight,
+      flex: 1,
+      fontFamily: activeTokens.semantic.font.body.family,
+      fontSize: activeTokens.semantic.font.body.size,
+      fontWeight: activeTokens.semantic.font.body.weight,
+      lineHeight: activeTokens.semantic.font.body.lineHeight,
     },
   });

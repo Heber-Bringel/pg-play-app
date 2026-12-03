@@ -349,10 +349,10 @@ const createStyles = (activeTokens: AppTokens) => {
       color: color.action,
     },
     quickActionMuted: {
-      fontFamily: font.caption.family,
-      fontSize: font.caption.size,
-      fontWeight: font.caption.weight,
-      lineHeight: font.caption.lineHeight,
+      fontFamily: font.tag.family,
+      fontSize: font.tag.size,
+      fontWeight: font.tag.weight,
+      lineHeight: font.tag.lineHeight,
       color: color.onSurfaceMuted,
     },
     quickActionDisabled: {
