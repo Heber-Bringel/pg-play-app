@@ -1337,4 +1337,49 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
       .map((t) => String(t.props.children));
     expect(settingsTexts).toContain('Parâmetros');
   });
+
+  it('deve renderizar TopBar compacta sem quebra de linha em Sair, título da fase e 5 vivos (#145)', () => {
+    const actions = createMockActions();
+    jest
+      .spyOn(cidadeDormeVmModule, 'useCidadeDormeViewModel')
+      .mockReturnValue([
+        {
+          ...baseState,
+          isNightPhase: true,
+          room: { ...baseRoom, phase: 'night_detective' },
+        },
+        actions,
+      ]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<CidadeDormeScreen />);
+    });
+
+    const exitButton = tree.root
+      .findAllByProps({
+        accessibilityLabel: 'Sair',
+      } as any)
+      .find((node) => node.props.hitSlop !== undefined);
+    expect(exitButton?.props.hitSlop).toBe(tokens.component.button.compact.hitSlop);
+
+    const playersChip = tree.root
+      .findAllByProps({
+        accessibilityLabel: 'Ver jogadores na roda (5 vivos)',
+      } as any)
+      .find((node) => node.props.hitSlop !== undefined);
+    expect(playersChip?.props.hitSlop).toBe(tokens.component.chip.compact.hitSlop);
+
+    const exitText = tree.root.findByProps({ children: 'Sair' } as any);
+    expect(exitText.props.numberOfLines).toBe(1);
+
+    const aliveText = tree.root.findByProps({ children: '5 vivos' } as any);
+    expect(aliveText.props.numberOfLines).toBe(1);
+
+    const phaseTitle = tree.root.findByProps({
+      children: 'Noite 1 · Detetive',
+    } as any);
+    expect(phaseTitle.props.numberOfLines).toBe(1);
+    expect(phaseTitle.props.ellipsizeMode).toBe('tail');
+  });
 });
