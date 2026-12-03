@@ -96,6 +96,25 @@ describe('Sistema de Design PG Play Expressive v1.1.0 - Tokens (02-tokens.md)', 
     expect(font.caption.family).toBe('PlusJakartaSans_700Bold');
   });
 
+  it('deve evitar faux-bold na Web mantendo weight 400 e preservar pesos explícitos no nativo (#136)', () => {
+    const webLight = createTokens('light', 'web');
+    const webDark = createTokens('dark', 'web');
+    const nativeLight = createTokens('light', 'android');
+
+    for (const scale of ['display', 'title', 'subtitle', 'body', 'label', 'tag', 'caption'] as const) {
+      expect(webLight.semantic.font[scale].weight).toBe('400');
+      expect(webDark.semantic.font[scale].weight).toBe('400');
+    }
+
+    expect(nativeLight.semantic.font.display.weight).toBe('800');
+    expect(nativeLight.semantic.font.title.weight).toBe('800');
+    expect(nativeLight.semantic.font.subtitle.weight).toBe('700');
+    expect(nativeLight.semantic.font.body.weight).toBe('400');
+    expect(nativeLight.semantic.font.label.weight).toBe('700');
+    expect(nativeLight.semantic.font.tag.weight).toBe('700');
+    expect(nativeLight.semantic.font.caption.weight).toBe('700');
+  });
+
   it('não deve manter aliases duplicados em space ou tokens de componente', () => {
     expect('xxl' in space).toBe(false);
     expect('xxxl' in space).toBe(false);
@@ -134,6 +153,10 @@ describe('Sistema de Design PG Play Expressive v1.1.0 - Tokens (02-tokens.md)', 
     expect(input.minHeight).toBe(56);
     expect(card.radius).toBe(28);
     expect(card.borderLeader).toBe('#A16207');
+    expect(card.bgSuccess).toBe(color.successContainer);
+    expect(card.borderSuccess).toBe(color.success);
+    expect(card.bgHighlight).toBe(color.highlightContainer);
+    expect(card.borderHighlight).toBe(color.highlightBorder);
     expect(chip.border.default).toBe(color.outline);
     expect(chip.border.selected).toBe(color.action);
     expect(option.border.default).toBe(color.outline);
