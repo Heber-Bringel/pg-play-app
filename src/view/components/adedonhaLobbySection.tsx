@@ -11,7 +11,6 @@ import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTextField } from '@/view/components/expressiveTextField';
-import { GameCard } from '@/view/components/gameCard';
 import { LetterKey } from '@/view/components/letterKey';
 import { useTheme, type AppTokens } from '@/view/theme';
 
@@ -30,40 +29,51 @@ const ROULETTE_PREVIEW_LETTERS: string[] = [
 const DURATION_OPTIONS: AdedonhaRoundDuration[] = [60, 90, 120];
 const ROUNDS_OPTIONS: AdedonhaTotalRounds[] = [5, 7, 10];
 
-type LobbyTab = 'play' | 'config';
-
 export type AdedonhaLobbySectionProps = {
   room: AdedonhaRoom;
   currentPlayerId: string | null;
   isCurrentPlayerHost: boolean;
+  isSettingsOpen?: boolean;
+  pinCopied?: boolean;
+  pendingAction?: string | null;
   suggestedColumns: string[];
   onSpinRoulette: (preferredLetter?: string) => Promise<void>;
   onAddColumn: (columnName: string) => Promise<boolean>;
   onRemoveColumn: (columnName: string) => Promise<void>;
+  onRemovePlayer?: (playerId: string) => Promise<void>;
   onUpdateConfig: (
     partialConfig: Partial<Omit<AdedonhaConfig, 'columns'>>
   ) => Promise<void>;
+  onCopyPin?: () => void;
+  onCloseSettings?: () => void;
 };
 
 export const AdedonhaLobbySection = ({
   room,
   currentPlayerId,
   isCurrentPlayerHost,
+  isSettingsOpen = false,
+  pinCopied = false,
+  pendingAction = null,
   suggestedColumns,
   onSpinRoulette,
   onAddColumn,
   onRemoveColumn,
+  onRemovePlayer,
   onUpdateConfig,
+  onCopyPin,
+  onCloseSettings,
 }: AdedonhaLobbySectionProps) => {
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
-  const [activeTab, setActiveTab] = useState<LobbyTab>('play');
   const [showManualLetters, setShowManualLetters] = useState<boolean>(false);
   const [newColumnInput, setNewColumnInput] = useState<string>('');
 
   const unusedSuggestions = suggestedColumns.filter(
     (s) => !room.config.columns.includes(s)
   );
+  const isSpinning = pendingAction === 'spin';
+  const isMutatingColumns = pendingAction === 'columns';
 
   const onAddCustomColumn = async () => {
     const added = await onAddColumn(newColumnInput);
@@ -72,151 +82,38 @@ export const AdedonhaLobbySection = ({
     }
   };
 
-  return (
-    <View style={styles.container}>
-      <GameCard
-        title={`Sala ${room.code} · Lobby Multiplayer`}
-        description={
-          isCurrentPlayerHost
-            ? 'Você é o Moderador. Compartilhe o PIN acima e gire a Roleta Expressiva ou ajuste as colunas.'
-            : 'Conectado à sala! Aguarde o Moderador configurar as colunas e girar a Roleta Expressiva.'
-        }
-        playersTag={`${room.players.length} jogador(es)`}
-        icon="alphabetical-variant"
-      />
-
-      <View style={styles.tabsRow}>
-        <ExpressiveChip
-          label="Jogar & Roleta"
-          icon="play-circle-outline"
-          role="tab"
-          accessibilityLabel="Aba Jogar e Roleta"
-          selected={activeTab === 'play'}
-          flexGrow
-          onPress={() => setActiveTab('play')}
-        />
-        <ExpressiveChip
-          label={`Colunas (${room.config.columns.length})`}
-          icon="tune-variant"
-          role="tab"
-          accessibilityLabel="Aba Configurar Colunas e Regras"
-          selected={activeTab === 'config'}
-          flexGrow
-          onPress={() => setActiveTab('config')}
-        />
-      </View>
-
-      {activeTab === 'play' ? (
-        <View style={styles.tabContent}>
-          <View style={styles.cardBox}>
-            <Text allowFontScaling style={styles.sectionTitle}>
-              Participantes na Sala
-            </Text>
-            <View style={styles.chipsWrap}>
-              {room.players.map((player) => {
-                const isMe = player.id === currentPlayerId;
-                return (
-                  <ExpressiveTag
-                    key={player.id}
-                    label={`${player.nickname}${isMe ? ' (Você)' : ''}`}
-                    icon={player.isHost ? 'crown' : 'account'}
-                    tone={player.isHost ? 'action' : 'neutral'}
-                  />
-                );
-              })}
+  if (isSettingsOpen) {
+    return (
+      <View style={styles.container}>
+        {!isCurrentPlayerHost && (
+          <View
+            style={styles.guestNoticeBanner}
+            accessibilityRole="text"
+            accessibilityLabel="Somente o moderador altera os parâmetros da sala."
+          >
+            <MaterialCommunityIcons
+              name="information-outline"
+              size={activeTokens.semantic.icon.md}
+              color={activeTokens.component.banner.info.text}
+            />
+            <View style={styles.guestNoticeContent}>
+              <Text allowFontScaling style={styles.guestNoticeTitle}>
+                Somente o moderador altera os parâmetros da sala.
+              </Text>
+              <Text allowFontScaling style={styles.guestNoticeSummary}>
+                {`Atual: ${room.config.columns.length} coluna(s) · ${room.config.roundDurationSeconds}s · ${room.config.totalRounds} rodadas`}
+              </Text>
             </View>
           </View>
+        )}
 
-          {isCurrentPlayerHost ? (
-            <View style={styles.cardBox}>
-              <Text allowFontScaling style={styles.sectionTitle}>
-                Roleta Expressiva do Alfabeto
-              </Text>
-              <Text allowFontScaling style={styles.sectionSubtitle}>
-                {`Partida com ${room.config.columns.length} coluna(s) · ${room.config.roundDurationSeconds}s por rodada.`}
-              </Text>
+        <View style={styles.cardBox}>
+          <Text allowFontScaling style={styles.sectionTitle}>
+            Regras da Partida
+          </Text>
 
-              <ExpressiveButton
-                label="Girar Roleta Expressiva"
-                variant="primaryJumbo"
-                icon="rotate-3d-variant"
-                onPress={() => {
-                  void onSpinRoulette();
-                }}
-              />
-
-              <ExpressiveChip
-                label={
-                  showManualLetters
-                    ? 'Ocultar Escolha Manual'
-                    : 'Escolher Letra Manualmente'
-                }
-                icon="alphabetical"
-                selected={showManualLetters}
-                onPress={() => setShowManualLetters((prev) => !prev)}
-              />
-
-              {showManualLetters && (
-                <View style={styles.letterGrid}>
-                  {ROULETTE_PREVIEW_LETTERS.map((letter) => {
-                    const isUsed = room.usedLetters.includes(letter);
-                    return (
-                      <LetterKey
-                        key={letter}
-                        letter={letter}
-                        status={isUsed ? 'miss' : 'available'}
-                        onPress={(chosen) => {
-                          void onSpinRoulette(chosen);
-                        }}
-                      />
-                    );
-                  })}
-                </View>
-              )}
-            </View>
-          ) : (
-            <View style={styles.waitingCard}>
-              <MaterialCommunityIcons
-                name="clock-outline"
-                size={activeTokens.semantic.icon.md}
-                color={activeTokens.component.banner.info.text}
-              />
-              <Text allowFontScaling style={styles.waitingText}>
-                Aguardando o Moderador girar a Roleta Expressiva para iniciar a rodada.
-              </Text>
-            </View>
-          )}
-        </View>
-      ) : (
-        <View style={styles.tabContent}>
-          {!isCurrentPlayerHost && (
-            <View
-              style={styles.guestNoticeBanner}
-              accessibilityRole="text"
-              accessibilityLabel="Somente o moderador altera os parâmetros da sala."
-            >
-              <MaterialCommunityIcons
-                name="information-outline"
-                size={activeTokens.semantic.icon.md}
-                color={activeTokens.component.banner.info.text}
-              />
-              <View style={styles.guestNoticeContent}>
-                <Text allowFontScaling style={styles.guestNoticeTitle}>
-                  Somente o moderador altera os parâmetros da sala.
-                </Text>
-                <Text allowFontScaling style={styles.guestNoticeSummary}>
-                  {`Configuração atual: ${room.config.columns.length} coluna(s) · ${room.config.roundDurationSeconds}s por rodada · ${room.config.totalRounds} rodadas`}
-                </Text>
-              </View>
-            </View>
-          )}
-
-          <View style={styles.cardBox}>
-            <Text allowFontScaling style={styles.sectionTitle}>
-              Parâmetros da Partida
-            </Text>
-
-            <Text allowFontScaling style={styles.sectionSubtitle}>
+          <View style={styles.paramGroup}>
+            <Text allowFontScaling style={styles.paramLabel}>
               Tempo por rodada
             </Text>
             <View style={styles.chipsWrap}>
@@ -233,8 +130,10 @@ export const AdedonhaLobbySection = ({
                 />
               ))}
             </View>
+          </View>
 
-            <Text allowFontScaling style={styles.sectionSubtitle}>
+          <View style={styles.paramGroup}>
+            <Text allowFontScaling style={styles.paramLabel}>
               Quantidade de rodadas
             </Text>
             <View style={styles.chipsWrap}>
@@ -252,79 +151,251 @@ export const AdedonhaLobbySection = ({
               ))}
             </View>
           </View>
+        </View>
 
-          <View style={styles.cardBox}>
+        <View style={styles.cardBox}>
+          <View style={styles.cardHeaderRow}>
             <Text allowFontScaling style={styles.sectionTitle}>
-              {`Colunas Bíblicas da Rodada (${room.config.columns.length})`}
+              Colunas Bíblicas
             </Text>
+            <ExpressiveTag
+              label={`${room.config.columns.length} / 8`}
+              tone="action"
+            />
+          </View>
 
-            {isCurrentPlayerHost && (
-              <>
-                <ExpressiveTextField
-                  label="Nova Coluna Bíblica"
-                  value={newColumnInput}
-                  placeholder="Ex.: Milagre ou Parábola"
-                  helperText="Mínimo de 2 caracteres"
-                  icon="view-column-outline"
-                  maxLength={40}
-                  onChangeText={setNewColumnInput}
-                />
-                <ExpressiveButton
-                  label="Adicionar Coluna"
-                  variant="tonal"
-                  icon="plus-circle-outline"
-                  onPress={() => {
-                    void onAddCustomColumn();
-                  }}
-                />
+          {isCurrentPlayerHost && (
+            <>
+              <ExpressiveTextField
+                label="Nova Coluna Bíblica"
+                value={newColumnInput}
+                placeholder="Ex.: Milagre ou Parábola"
+                helperText="Mínimo de 2 caracteres"
+                icon="view-column-outline"
+                maxLength={40}
+                onChangeText={setNewColumnInput}
+              />
+              <ExpressiveButton
+                label="Adicionar Coluna"
+                variant="tonal"
+                icon="plus-circle-outline"
+                disabled={isMutatingColumns}
+                onPress={() => {
+                  void onAddCustomColumn();
+                }}
+              />
 
-                {unusedSuggestions.length > 0 && (
-                  <View style={styles.chipsWrap}>
-                    {unusedSuggestions.map((suggestion) => (
-                      <ExpressiveChip
-                        key={suggestion}
-                        label={suggestion}
-                        icon="plus"
-                        tone="action"
-                        accessibilityLabel={`Sugestão: ${suggestion}`}
-                        onPress={() => {
-                          void onAddColumn(suggestion);
-                        }}
-                      />
-                    ))}
-                  </View>
-                )}
-              </>
-            )}
-
-            <View style={styles.columnList}>
-              {room.config.columns.map((col, idx) => (
-                <View key={col} style={styles.columnItem}>
-                  <View style={styles.columnInfo}>
-                    <View style={styles.columnAvatar}>
-                      <Text allowFontScaling style={styles.columnAvatarText}>
-                        {idx + 1}
-                      </Text>
-                    </View>
-                    <Text allowFontScaling style={styles.columnName}>
-                      {col}
-                    </Text>
-                  </View>
-                  {isCurrentPlayerHost && room.config.columns.length > 1 && (
-                    <ExpressiveButton
-                      variant="icon"
-                      tone="danger"
-                      icon="trash-can-outline"
-                      accessibilityLabel={`Remover coluna ${col}`}
+              {unusedSuggestions.length > 0 && (
+                <View style={styles.chipsWrap}>
+                  {unusedSuggestions.map((suggestion) => (
+                    <ExpressiveChip
+                      key={suggestion}
+                      label={suggestion}
+                      icon="plus"
+                      tone="action"
+                      disabled={isMutatingColumns}
+                      accessibilityLabel={`Sugestão: ${suggestion}`}
                       onPress={() => {
-                        void onRemoveColumn(col);
+                        void onAddColumn(suggestion);
                       }}
                     />
-                  )}
+                  ))}
                 </View>
-              ))}
-            </View>
+              )}
+            </>
+          )}
+
+          <View style={styles.columnList}>
+            {room.config.columns.map((col, idx) => (
+              <View key={col} style={styles.columnItem}>
+                <View style={styles.columnInfo}>
+                  <View style={styles.columnAvatar}>
+                    <Text allowFontScaling style={styles.columnAvatarText}>
+                      {idx + 1}
+                    </Text>
+                  </View>
+                  <Text
+                    allowFontScaling
+                    numberOfLines={1}
+                    style={styles.columnName}
+                  >
+                    {col}
+                  </Text>
+                </View>
+                {isCurrentPlayerHost && room.config.columns.length > 1 && (
+                  <ExpressiveButton
+                    variant="icon"
+                    tone="danger"
+                    icon="trash-can-outline"
+                    disabled={isMutatingColumns}
+                    accessibilityLabel={`Remover coluna ${col}`}
+                    onPress={() => {
+                      void onRemoveColumn(col);
+                    }}
+                  />
+                )}
+              </View>
+            ))}
           </View>
+        </View>
+
+        {onCloseSettings && (
+          <ExpressiveButton
+            label="Voltar ao Lobby"
+            variant="primaryJumbo"
+            icon="check"
+            onPress={onCloseSettings}
+          />
+        )}
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.container}>
+      <View style={styles.pinHeroCard}>
+        <View style={styles.pinLeft}>
+          <Text allowFontScaling style={styles.pinCaption}>
+            CÓDIGO DA SALA
+          </Text>
+          <Text
+            allowFontScaling
+            maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
+            style={styles.pinCode}
+          >
+            {room.code}
+          </Text>
+        </View>
+        <ExpressiveButton
+          label={pinCopied ? 'Copiado!' : 'Copiar'}
+          variant="outlined"
+          icon={pinCopied ? 'check' : 'content-copy'}
+          accessibilityLabel={`Copiar código da sala ${room.code}`}
+          onPress={() => {
+            onCopyPin?.();
+          }}
+        />
+      </View>
+
+      <View style={styles.cardBox}>
+        <View style={styles.cardHeaderRow}>
+          <Text allowFontScaling style={styles.sectionTitle}>
+            Jogadores na Roda
+          </Text>
+          <ExpressiveTag
+            label={`${room.players.length} / 16`}
+            tone={room.players.length >= 2 ? 'success' : 'neutral'}
+          />
+        </View>
+
+        <View style={styles.playerList}>
+          {room.players.map((player, index) => {
+            const isMe = player.id === currentPlayerId;
+            return (
+              <View key={player.id} style={styles.playerRow}>
+                <View style={styles.playerInfo}>
+                  <View
+                    style={[
+                      styles.playerAvatar,
+                      player.isHost && styles.playerAvatarHost,
+                    ]}
+                  >
+                    <Text allowFontScaling style={styles.playerAvatarText}>
+                      {index + 1}
+                    </Text>
+                  </View>
+                  <Text
+                    allowFontScaling
+                    maxFontSizeMultiplier={
+                      activeTokens.semantic.typography.maxScale
+                    }
+                    numberOfLines={1}
+                    style={styles.playerName}
+                  >
+                    {`${player.nickname}${isMe ? ' (Você)' : ''}`}
+                  </Text>
+                </View>
+
+                {player.isHost ? (
+                  <ExpressiveTag label="Anfitrião" tone="action" />
+                ) : isCurrentPlayerHost && onRemovePlayer ? (
+                  <ExpressiveButton
+                    variant="icon"
+                    tone="danger"
+                    icon="trash-can-outline"
+                    disabled={pendingAction === 'remove_player'}
+                    accessibilityLabel={`Remover participante ${player.nickname}`}
+                    onPress={() => {
+                      void onRemovePlayer(player.id);
+                    }}
+                  />
+                ) : null}
+              </View>
+            );
+          })}
+        </View>
+      </View>
+
+      {isCurrentPlayerHost ? (
+        <View style={styles.footerBlock}>
+          <Text allowFontScaling style={styles.configSummaryHint}>
+            {`${room.config.columns.length} coluna(s) bíblica(s) · ${room.config.roundDurationSeconds}s por rodada · ${room.config.totalRounds} rodadas`}
+          </Text>
+
+          <ExpressiveButton
+            label={
+              showManualLetters
+                ? 'Ocultar Escolha Manual'
+                : 'Escolher Letra Manualmente'
+            }
+            variant="outlined"
+            icon="alphabetical"
+            onPress={() => setShowManualLetters((prev) => !prev)}
+          />
+
+          {showManualLetters && (
+            <View style={styles.cardBox}>
+              <Text allowFontScaling style={styles.paramLabel}>
+                Toque na letra inicial da rodada
+              </Text>
+              <View style={styles.letterGrid}>
+                {ROULETTE_PREVIEW_LETTERS.map((letter) => {
+                  const isUsed = room.usedLetters.includes(letter);
+                  return (
+                    <LetterKey
+                      key={letter}
+                      letter={letter}
+                      status={isUsed ? 'miss' : 'available'}
+                      onPress={(chosen) => {
+                        void onSpinRoulette(chosen);
+                      }}
+                    />
+                  );
+                })}
+              </View>
+            </View>
+          )}
+
+          <ExpressiveButton
+            label={isSpinning ? 'Girando roleta...' : 'Girar Roleta Expressiva'}
+            variant="primaryJumbo"
+            icon="rotate-3d-variant"
+            disabled={isSpinning}
+            onPress={() => {
+              void onSpinRoulette();
+            }}
+          />
+        </View>
+      ) : (
+        <View style={styles.waitingCard}>
+          <MaterialCommunityIcons
+            name="clock-outline"
+            size={activeTokens.semantic.icon.md}
+            color={activeTokens.component.banner.info.text}
+          />
+          <Text allowFontScaling style={styles.waitingText}>
+            Aguardando o Moderador girar a Roleta Expressiva para iniciar a rodada.
+          </Text>
         </View>
       )}
     </View>
@@ -332,27 +403,56 @@ export const AdedonhaLobbySection = ({
 };
 
 const createStyles = (activeTokens: AppTokens) => {
-  const { color, font, radius, space, border, elevation } = activeTokens.semantic;
+  const { color, font, radius, space, border, elevation } =
+    activeTokens.semantic;
   const { card, banner } = activeTokens.component;
   return StyleSheet.create({
     container: {
-      gap: space.lg,
+      gap: space.md,
     },
-    tabsRow: {
+    pinHeroCard: {
       flexDirection: 'row',
-      gap: space.sm,
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: space.md,
+      backgroundColor: banner.info.bg,
+      borderColor: banner.info.border,
+      borderWidth: border.thin,
+      borderRadius: card.radius,
+      padding: space.md,
     },
-    tabContent: {
-      gap: space.lg,
+    pinLeft: {
+      flex: 1,
+      gap: space.xs,
+    },
+    pinCaption: {
+      fontFamily: font.caption.family,
+      fontSize: font.caption.size,
+      lineHeight: font.caption.lineHeight,
+      fontWeight: font.caption.weight,
+      color: banner.info.text,
+    },
+    pinCode: {
+      fontFamily: font.display.family,
+      fontSize: font.display.size,
+      lineHeight: font.display.lineHeight,
+      fontWeight: font.display.weight,
+      color: banner.info.text,
     },
     cardBox: {
       backgroundColor: card.bg,
       borderColor: card.border,
       borderWidth: border.thin,
       borderRadius: card.radius,
-      padding: card.padding,
-      gap: space.md,
+      padding: space.md,
+      gap: space.sm,
       elevation: elevation.card,
+    },
+    cardHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: space.sm,
     },
     sectionTitle: {
       fontFamily: font.subtitle.family,
@@ -361,12 +461,15 @@ const createStyles = (activeTokens: AppTokens) => {
       fontWeight: font.subtitle.weight,
       color: color.onSurface,
     },
-    sectionSubtitle: {
-      fontFamily: font.body.family,
-      fontSize: font.body.size,
-      lineHeight: font.body.lineHeight,
-      fontWeight: font.body.weight,
-      color: color.onSurfaceMuted,
+    paramGroup: {
+      gap: space.sm,
+    },
+    paramLabel: {
+      fontFamily: font.label.family,
+      fontSize: font.label.size,
+      lineHeight: font.label.lineHeight,
+      fontWeight: font.label.weight,
+      color: color.onSurface,
     },
     chipsWrap: {
       flexDirection: 'row',
@@ -378,12 +481,74 @@ const createStyles = (activeTokens: AppTokens) => {
       flexWrap: 'wrap',
       gap: space.sm,
     },
+    playerList: {
+      gap: space.sm,
+    },
+    playerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: space.sm,
+      backgroundColor: color.surface,
+      borderRadius: radius.md,
+      borderWidth: border.thin,
+      borderColor: card.border,
+      paddingHorizontal: space.sm,
+      paddingVertical: space.xs,
+      minHeight: space['2xl'],
+    },
+    playerInfo: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.sm,
+      flex: 1,
+    },
+    playerAvatar: {
+      width: space.xl,
+      height: space.xl,
+      borderRadius: radius.full,
+      backgroundColor: color.surfaceVariant,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    playerAvatarHost: {
+      backgroundColor: color.actionContainer,
+    },
+    playerAvatarText: {
+      fontFamily: font.tag.family,
+      fontSize: font.tag.size,
+      lineHeight: font.tag.lineHeight,
+      fontWeight: font.tag.weight,
+      color: color.onActionContainer,
+    },
+    playerName: {
+      flex: 1,
+      fontFamily: font.label.family,
+      fontSize: font.label.size,
+      lineHeight: font.label.lineHeight,
+      fontWeight: font.label.weight,
+      color: color.onSurface,
+    },
+    footerBlock: {
+      gap: space.sm,
+      paddingTop: space.xs,
+    },
+    configSummaryHint: {
+      fontFamily: font.caption.family,
+      fontSize: font.caption.size,
+      lineHeight: font.caption.lineHeight,
+      fontWeight: font.caption.weight,
+      color: color.onSurfaceMuted,
+      textAlign: 'center',
+    },
     waitingCard: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: space.sm,
       padding: space.md,
       borderRadius: banner.radius,
+      borderWidth: border.thin,
+      borderColor: banner.info.border,
       backgroundColor: banner.info.bg,
     },
     waitingText: {
@@ -426,11 +591,13 @@ const createStyles = (activeTokens: AppTokens) => {
       alignItems: 'center',
       justifyContent: 'space-between',
       backgroundColor: color.surface,
-      borderRadius: radius.md,
-      borderWidth: border.thin,
       borderColor: card.border,
-      padding: space.sm,
-      minHeight: space.container,
+      borderWidth: border.thin,
+      borderRadius: radius.md,
+      paddingHorizontal: space.sm,
+      paddingVertical: space.xs,
+      minHeight: space['2xl'],
+      gap: space.sm,
     },
     columnInfo: {
       flexDirection: 'row',
@@ -447,10 +614,10 @@ const createStyles = (activeTokens: AppTokens) => {
       justifyContent: 'center',
     },
     columnAvatarText: {
-      fontFamily: font.label.family,
-      fontSize: font.label.size,
-      lineHeight: font.label.lineHeight,
-      fontWeight: font.label.weight,
+      fontFamily: font.tag.family,
+      fontSize: font.tag.size,
+      lineHeight: font.tag.lineHeight,
+      fontWeight: font.tag.weight,
       color: color.onActionContainer,
     },
     columnName: {

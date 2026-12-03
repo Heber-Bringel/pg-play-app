@@ -123,6 +123,7 @@ export const ExpressiveChip = ({
         styles.base,
         fullWidth && styles.fullWidth,
         flexGrow && styles.flexGrow,
+        flexGrow && styles.flexGrowPadding,
         {
           backgroundColor: palette.bg,
           borderColor: palette.border,
@@ -169,6 +170,9 @@ const createStyles = (activeTokens: AppTokens) =>
     },
     flexGrow: {
       flex: 1,
+    },
+    flexGrowPadding: {
+      paddingHorizontal: activeTokens.semantic.space.sm,
     },
     label: {
       fontFamily: activeTokens.semantic.font.tag.family,

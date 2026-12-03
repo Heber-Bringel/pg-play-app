@@ -54,12 +54,14 @@ export const MultiplayerEntrySection = ({
   return (
     <View style={styles.container}>
       <View style={styles.topBar}>
-        <ExpressiveButton
-          label="Voltar"
-          variant="outlined"
-          icon="arrow-left"
-          onPress={onExitArena}
-        />
+        <View style={styles.topActionWrap}>
+          <ExpressiveButton
+            label="Voltar"
+            variant="outlined"
+            icon="arrow-left"
+            onPress={onExitArena}
+          />
+        </View>
         <ExpressiveTag
           label={isRealtimeEnabled ? 'Realtime Ativo' : 'Modo Offline'}
           icon={isRealtimeEnabled ? 'cloud-check-outline' : 'lan'}
@@ -195,6 +197,9 @@ const createStyles = (activeTokens: AppTokens) => {
       alignItems: 'center',
       gap: space.sm,
       flexWrap: 'wrap',
+    },
+    topActionWrap: {
+      flexShrink: 0,
     },
     errorBanner: {
       flexDirection: 'row',
