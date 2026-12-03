@@ -13,6 +13,7 @@ import type {
   CidadeDormeRole,
   CidadeDormeRoom,
   DesenhoConfig,
+  DesenhoPhase,
   DesenhoRoom,
 } from '@/model/entities/multiplayerSession';
 
@@ -26,6 +27,7 @@ export type StartDesenhoTurnInput = {
   category: DesenhoCategory;
   usedCardIds: string[];
   phaseEndsAt: string;
+  expectedPhase?: DesenhoPhase;
 };
 
 export type SubmitDesenhoGuessResult = {
