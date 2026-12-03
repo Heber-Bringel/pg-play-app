@@ -179,6 +179,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
   private cachedUserId: string | null = null;
   private activeChannels: Map<string, ReturnType<SupabaseClient['channel']>> =
     new Map();
+  private cidadeDormeRoomCache: Map<string, CidadeDormeRoom> = new Map();
   private desenhoRoomCache: Map<string, DesenhoRoom> = new Map();
 
   constructor(
@@ -349,33 +350,37 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
   }> {
     const client = this.getClient();
 
-    const { data: roomData, error: roomError } = await client
-      .from('rooms')
-      .select(
-        'id, code, game_type, host_id, status, phase, config, current_round, current_letter'
-      )
-      .eq('id', roomId)
-      .single();
+    const [
+      { data: roomData, error: roomError },
+      { data: playersData, error: playersError },
+      { data: submissionsData, error: submissionsError },
+    ] = await Promise.all([
+      client
+        .from('rooms')
+        .select(
+          'id, code, game_type, host_id, status, phase, version, phase_ends_at, config, current_round, current_letter'
+        )
+        .eq('id', roomId)
+        .single(),
+      client
+        .from('room_players')
+        .select('id, room_id, user_id, nickname, is_host, score')
+        .eq('room_id', roomId),
+      client
+        .from('adedonha_submissions')
+        .select(
+          'id, room_id, round_number, user_id, column_name, answer_text, status, doubt_count, points'
+        )
+        .eq('room_id', roomId),
+    ]);
 
     if (roomError || !roomData) {
       throw new DataSourceError('Sala multiplayer não encontrada no Supabase.');
     }
 
-    const { data: playersData, error: playersError } = await client
-      .from('room_players')
-      .select('id, room_id, user_id, nickname, is_host, score')
-      .eq('room_id', roomId);
-
     if (playersError) {
       throw new DataSourceError('Erro ao carregar jogadores da sala.');
     }
-
-    const { data: submissionsData, error: submissionsError } = await client
-      .from('adedonha_submissions')
-      .select(
-        'id, room_id, round_number, user_id, column_name, answer_text, status, doubt_count, points'
-      )
-      .eq('room_id', roomId);
 
     if (submissionsError) {
       throw new DataSourceError('Erro ao carregar respostas da rodada.');
@@ -398,20 +403,22 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
     const client = this.getClient();
     const { playerRows, submissionRows } = await this.fetchRawRoomState(roomId);
 
-    for (const player of playerRows) {
-      const totalScore = submissionRows
-        .filter((s) => s.user_id === player.user_id)
-        .reduce((acc, s) => acc + s.points, 0);
+    const results = await Promise.all(
+      playerRows.map((player) => {
+        const totalScore = submissionRows
+          .filter((s) => s.user_id === player.user_id)
+          .reduce((acc, s) => acc + s.points, 0);
 
-      const { error } = await client
-        .from('room_players')
-        .update({ score: totalScore })
-        .eq('room_id', roomId)
-        .eq('user_id', player.user_id);
+        return client
+          .from('room_players')
+          .update({ score: totalScore })
+          .eq('room_id', roomId)
+          .eq('user_id', player.user_id);
+      })
+    );
 
-      if (error) {
-        throw new DataSourceError('Falha ao atualizar pontuação dos jogadores.');
-      }
+    if (results.some((res) => Boolean(res.error))) {
+      throw new DataSourceError('Falha ao atualizar pontuação dos jogadores.');
     }
   }
 
@@ -445,7 +452,12 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
     }
 
     let latestSeq = 0;
-    const refresh = () => {
+    let lastRefreshAt = 0;
+    let trailingTimer: ReturnType<typeof setTimeout> | null = null;
+    const COALESCE_WINDOW_MS = 150;
+
+    const executeRefresh = () => {
+      lastRefreshAt = Date.now();
       const seq = ++latestSeq;
       void this.loadRoomSnapshot(roomId)
         .then((snapshot) => {
@@ -456,6 +468,24 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
         .catch(() => {
           // Atualizações em segundo plano ignoram falhas transitórias de rede.
         });
+    };
+
+    const refresh = () => {
+      const elapsed = Date.now() - lastRefreshAt;
+      if (elapsed >= COALESCE_WINDOW_MS) {
+        if (trailingTimer !== null) {
+          clearTimeout(trailingTimer);
+          trailingTimer = null;
+        }
+        executeRefresh();
+        return;
+      }
+      if (trailingTimer === null) {
+        trailingTimer = setTimeout(() => {
+          trailingTimer = null;
+          executeRefresh();
+        }, COALESCE_WINDOW_MS - elapsed);
+      }
     };
 
     const channel = client
@@ -495,6 +525,10 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
     this.activeChannels.set(channelName, channel);
 
     return () => {
+      if (trailingTimer !== null) {
+        clearTimeout(trailingTimer);
+        trailingTimer = null;
+      }
       if (this.activeChannels.get(channelName) === channel) {
         this.activeChannels.delete(channelName);
       }
@@ -1376,7 +1410,10 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
     };
   }
 
-  private notifyCidadeDormeRoomBroadcast(roomId: string): void {
+  private notifyCidadeDormeRoomBroadcast(
+    roomId: string,
+    snapshot?: CidadeDormeRoom
+  ): void {
     try {
       const channel = this.activeChannels.get(`cidade-dorme-room-${roomId}`) as
         | {
@@ -1391,7 +1428,12 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
         void channel.send({
           type: 'broadcast',
           event: 'room_updated',
-          payload: { roomId },
+          payload: {
+            roomId,
+            version: snapshot?.version,
+            phase: snapshot?.phase,
+            senderId: this.cachedUserId,
+          },
         });
       }
     } catch {
@@ -1450,13 +1492,75 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       const authenticatedUserId = await this.ensureAuthenticatedUserId();
       const effectiveViewerId = viewerPlayerId ?? authenticatedUserId;
 
-      const { data, error } = await client
-        .from('rooms')
-        .select(
-          'id, code, host_id, phase, version, current_round, phase_ends_at, narrator_caption, config'
-        )
-        .eq('id', targetId)
-        .single();
+      if (
+        effectiveViewerId === authenticatedUserId &&
+        typeof client.rpc === 'function'
+      ) {
+        const { data: snapData, error: snapError } = await client.rpc(
+          'cidade_dorme_get_snapshot',
+          { p_room_id: targetId }
+        );
+        const snap = snapData as {
+          room?: {
+            id: string;
+            code: string;
+            host_id: string;
+            phase: string;
+            version?: number;
+            current_round: number;
+            phase_ends_at?: string | null;
+            narrator_caption?: string | null;
+            config: Record<string, unknown> | null;
+          };
+          players?: DbRoomPlayerRow[];
+          secrets?: DbCidadeDormeSecretRow[];
+          actions?: DbCidadeDormeActionRow[];
+          allyAssassins?: string[];
+        } | null;
+
+        if (!snapError && snap && snap.room && Array.isArray(snap.players)) {
+          this.activeRoomId = targetId;
+          const mapped = this.mapRowToCidadeDormeRoom(
+            snap.room,
+            snap.players,
+            Array.isArray(snap.secrets) ? snap.secrets : [],
+            Array.isArray(snap.actions) ? snap.actions : [],
+            effectiveViewerId,
+            Array.isArray(snap.allyAssassins) ? snap.allyAssassins : []
+          );
+          this.cidadeDormeRoomCache.set(targetId, mapped);
+          return mapped;
+        }
+      }
+
+      const [
+        { data, error },
+        { data: playersData, error: playersError },
+        { data: secretsData },
+        { data: actionsData },
+      ] = await Promise.all([
+        client
+          .from('rooms')
+          .select(
+            'id, code, host_id, phase, version, current_round, phase_ends_at, narrator_caption, config'
+          )
+          .eq('id', targetId)
+          .single(),
+        client
+          .from('room_players')
+          .select(
+            'id, room_id, user_id, nickname, is_host, is_alive, is_ready, has_voted, score'
+          )
+          .eq('room_id', targetId),
+        client
+          .from('cidade_dorme_secrets')
+          .select('room_id, user_id, secret_role, detective_verdict')
+          .eq('room_id', targetId),
+        client
+          .from('cidade_dorme_actions')
+          .select('id, room_id, round_number, user_id, kind, target_id, created_at')
+          .eq('room_id', targetId),
+      ]);
 
       if (error || !data) {
         throw new DataSourceError(
@@ -1464,28 +1568,11 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
         );
       }
 
-      const { data: playersData, error: playersError } = await client
-        .from('room_players')
-        .select(
-          'id, room_id, user_id, nickname, is_host, is_alive, is_ready, has_voted, score'
-        )
-        .eq('room_id', targetId);
-
       if (playersError) {
         throw new DataSourceError(
           'Erro ao carregar jogadores da sala de Cidade Dorme.'
         );
       }
-
-      const { data: secretsData } = await client
-        .from('cidade_dorme_secrets')
-        .select('room_id, user_id, secret_role, detective_verdict')
-        .eq('room_id', targetId);
-
-      const { data: actionsData } = await client
-        .from('cidade_dorme_actions')
-        .select('id, room_id, round_number, user_id, kind, target_id, created_at')
-        .eq('room_id', targetId);
 
       const secretRows = (secretsData ?? []) as DbCidadeDormeSecretRow[];
       const viewerSecret = secretRows.find((s) => s.user_id === effectiveViewerId);
@@ -1507,7 +1594,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       }
 
       this.activeRoomId = targetId;
-      return this.mapRowToCidadeDormeRoom(
+      const mapped = this.mapRowToCidadeDormeRoom(
         data as {
           id: string;
           code: string;
@@ -1525,6 +1612,8 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
         effectiveViewerId,
         allyAssassinsFromRpc
       );
+      this.cidadeDormeRoomCache.set(targetId, mapped);
+      return mapped;
     } catch (err: unknown) {
       return this.wrapError(
         err,
@@ -1854,14 +1943,64 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       return this.delegateService.updateCidadeDormeConfig(roomId, partialConfig);
     }
 
-    const current = await this.getCidadeDormeRoom(roomId);
-    return this.saveCidadeDormeRoom({
-      ...current,
-      config: {
+    try {
+      const client = this.getClient();
+      await this.ensureAuthenticatedUserId();
+
+      if (typeof client.rpc === 'function') {
+        const { data: rpcData, error: rpcError } = await client.rpc(
+          'cidade_dorme_update_config',
+          {
+            p_room_id: roomId,
+            p_partial_config: partialConfig,
+          }
+        );
+        if (!rpcError && rpcData) {
+          const snapshot = await this.getCidadeDormeRoom(roomId);
+          this.notifyCidadeDormeRoomBroadcast(roomId, snapshot);
+          return snapshot;
+        }
+      }
+
+      const current = await this.getCidadeDormeRoom(roomId);
+      const nextConfig: CidadeDormeConfig = {
         ...current.config,
         ...partialConfig,
-      },
-    });
+      };
+      const { data: existingRoomRow } = await client
+        .from('rooms')
+        .select('config')
+        .eq('id', roomId)
+        .single();
+      const existingRaw =
+        ((existingRoomRow as { config?: Record<string, unknown> | null } | null)
+          ?.config ?? {}) as Record<string, unknown>;
+
+      const { error } = await client
+        .from('rooms')
+        .update({
+          config: {
+            ...existingRaw,
+            config: nextConfig,
+          },
+        })
+        .eq('id', roomId);
+
+      if (error) {
+        throw new DataSourceError(
+          'Não foi possível atualizar as configurações da sala.'
+        );
+      }
+
+      const snapshot = await this.getCidadeDormeRoom(roomId);
+      this.notifyCidadeDormeRoomBroadcast(roomId, snapshot);
+      return snapshot;
+    } catch (err: unknown) {
+      return this.wrapError(
+        err,
+        'Não foi possível atualizar as configurações da sala.'
+      );
+    }
   }
 
   async saveCidadeDormeRoom(room: CidadeDormeRoom): Promise<CidadeDormeRoom> {
@@ -1923,6 +2062,8 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
         storedPayload.removedPlayerIds = Array.from(removedSet);
       }
 
+      const cachedBefore = this.cidadeDormeRoomCache.get(room.id);
+
       const { error } = await client
         .from('rooms')
         .update({
@@ -1941,29 +2082,60 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
         );
       }
 
-      for (const removedUserId of playerRowsToDelete) {
-        await client
-          .from('room_players')
-          .delete()
-          .eq('room_id', room.id)
-          .eq('user_id', removedUserId);
+      if (playerRowsToDelete.length > 0) {
+        await Promise.all(
+          playerRowsToDelete.map((removedUserId) =>
+            client
+              .from('room_players')
+              .delete()
+              .eq('room_id', room.id)
+              .eq('user_id', removedUserId)
+          )
+        );
       }
 
-      for (const player of room.players) {
+      const allVotesCleared =
+        room.players.length > 0 && room.players.every((p) => !p.hasVoted);
+      const hadVotesBefore = cachedBefore?.players.some((p) => p.hasVoted);
+
+      if (cachedBefore && allVotesCleared && hadVotesBefore) {
         await client
           .from('room_players')
-          .update({
-            is_alive: player.isAlive,
-            is_ready: player.isReady,
-            has_voted: player.hasVoted,
+          .update({ has_voted: false })
+          .eq('room_id', room.id);
+      }
+
+      const changedPlayers = cachedBefore
+        ? room.players.filter((player) => {
+            const prev = cachedBefore.players.find((p) => p.id === player.id);
+            if (!prev) return true;
+            return (
+              prev.isAlive !== player.isAlive ||
+              prev.isReady !== player.isReady ||
+              prev.hasVoted !== player.hasVoted
+            );
           })
-          .eq('room_id', room.id)
-          .eq('user_id', player.id);
+        : [];
+
+      if (changedPlayers.length > 0) {
+        await Promise.all(
+          changedPlayers.map((player) =>
+            client
+              .from('room_players')
+              .update({
+                is_alive: player.isAlive,
+                is_ready: player.isReady,
+                has_voted: player.hasVoted,
+              })
+              .eq('room_id', room.id)
+              .eq('user_id', player.id)
+          )
+        );
       }
 
       this.activeRoomId = room.id;
       const snapshot = await this.getCidadeDormeRoom(room.id);
-      this.notifyCidadeDormeRoomBroadcast(room.id);
+      this.notifyCidadeDormeRoomBroadcast(room.id, snapshot);
       return snapshot;
     } catch (err: unknown) {
       return this.wrapError(
@@ -2312,15 +2484,26 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
     }
 
     let latestSeq = 0;
+    let lastRefreshAt = 0;
+    let trailingTimer: ReturnType<typeof setTimeout> | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    const COALESCE_WINDOW_MS = 150;
+
     const clearReconnectTimer = () => {
       if (reconnectTimer !== null) {
         clearTimeout(reconnectTimer);
         reconnectTimer = null;
       }
     };
+    const clearTrailingTimer = () => {
+      if (trailingTimer !== null) {
+        clearTimeout(trailingTimer);
+        trailingTimer = null;
+      }
+    };
 
-    const refresh = () => {
+    const executeRefresh = () => {
+      lastRefreshAt = Date.now();
       const seq = ++latestSeq;
       void this.getCidadeDormeRoom(roomId)
         .then((snapshot) => {
@@ -2333,6 +2516,58 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
         });
     };
 
+    const refresh = () => {
+      const elapsed = Date.now() - lastRefreshAt;
+      if (elapsed >= COALESCE_WINDOW_MS) {
+        clearTrailingTimer();
+        executeRefresh();
+        return;
+      }
+      if (trailingTimer === null) {
+        trailingTimer = setTimeout(() => {
+          trailingTimer = null;
+          executeRefresh();
+        }, COALESCE_WINDOW_MS - elapsed);
+      }
+    };
+
+    const handleRoomChange = (payload?: { new?: Record<string, unknown> }) => {
+      const cached = this.cidadeDormeRoomCache.get(roomId);
+      const nextRow = payload?.new;
+      const incomingVersion =
+        typeof nextRow?.version === 'number' ? nextRow.version : undefined;
+      const incomingPhase =
+        typeof nextRow?.phase === 'string' ? nextRow.phase : undefined;
+      if (
+        cached &&
+        typeof incomingVersion === 'number' &&
+        incomingVersion <= cached.version &&
+        (!incomingPhase || incomingPhase === cached.phase)
+      ) {
+        return;
+      }
+      refresh();
+    };
+
+    const handleBroadcastUpdate = (message?: { payload?: unknown }) => {
+      const msg = message?.payload as
+        | { version?: number; phase?: string; senderId?: string | null }
+        | undefined;
+      if (msg?.senderId && this.cachedUserId && msg.senderId === this.cachedUserId) {
+        return;
+      }
+      const cached = this.cidadeDormeRoomCache.get(roomId);
+      if (
+        cached &&
+        typeof msg?.version === 'number' &&
+        msg.version <= cached.version &&
+        (!msg.phase || msg.phase === cached.phase)
+      ) {
+        return;
+      }
+      refresh();
+    };
+
     const channel = client
       .channel(channelName)
       .on(
@@ -2343,7 +2578,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
           table: 'rooms',
           filter: `id=eq.${roomId}`,
         },
-        refresh
+        handleRoomChange
       )
       .on(
         'postgres_changes',
@@ -2355,7 +2590,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
         },
         refresh
       )
-      .on('broadcast', { event: 'room_updated' }, refresh)
+      .on('broadcast', { event: 'room_updated' }, handleBroadcastUpdate)
       .subscribe((status?: string) => {
         if (status === 'SUBSCRIBED') {
           clearReconnectTimer();
@@ -2380,6 +2615,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
 
     return () => {
       clearReconnectTimer();
+      clearTrailingTimer();
       if (this.activeChannels.get(channelName) === channel) {
         this.activeChannels.delete(channelName);
       }

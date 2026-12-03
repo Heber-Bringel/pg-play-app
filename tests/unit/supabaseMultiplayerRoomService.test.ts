@@ -1269,4 +1269,112 @@ describe('SupabaseMultiplayerRoomService — Integração Postgres, Auth Anônim
       ])
     );
   });
+
+  it('deve usar RPC cidade_dorme_get_snapshot em 1 roundtrip e coalescer eventos Realtime com debounce/version-gating (Issue #134)', async () => {
+    const fake = createFakeSupabaseClient({
+      authUserId: 'host-perf-1',
+      rooms: [
+        {
+          id: 'room-perf-1',
+          code: 'PERF01',
+          game_type: 'cidade-dorme',
+          host_id: 'host-perf-1',
+          status: 'playing',
+          phase: 'night_assassin',
+          version: 3,
+          current_round: 1,
+          phase_ends_at: null,
+          narrator_caption: 'Noite 1',
+          config: {
+            config: {
+              narratorVoice: 'masculina',
+              assassinCount: 1,
+              dayDebateSeconds: 120,
+              nightTurnSeconds: 15,
+              revealRoleOnDeath: true,
+            },
+          },
+        },
+      ],
+      room_players: [
+        {
+          id: 'rp-1',
+          room_id: 'room-perf-1',
+          user_id: 'host-perf-1',
+          nickname: 'Héber',
+          is_host: true,
+          is_alive: true,
+          is_ready: true,
+          has_voted: false,
+          score: 0,
+        },
+      ],
+      cidade_dorme_secrets: [
+        {
+          room_id: 'room-perf-1',
+          user_id: 'host-perf-1',
+          secret_role: 'assassino',
+          detective_verdict: null,
+        },
+      ],
+      cidade_dorme_actions: [],
+    });
+
+    const baseRpc = fake.rawClient.rpc;
+    fake.rawClient.rpc = jest.fn(async (fnName: string, params: Record<string, unknown>) => {
+      if (fnName === 'cidade_dorme_get_snapshot') {
+        return {
+          data: {
+            room: fake.db.rooms[0],
+            players: fake.db.room_players,
+            secrets: fake.db.cidade_dorme_secrets,
+            actions: fake.db.cidade_dorme_actions,
+            allyAssassins: [],
+          },
+          error: null,
+        };
+      }
+      return baseRpc(fnName, params);
+    });
+
+    const service = new SupabaseMultiplayerRoomService(
+      {
+        supabaseUrl: 'https://proj.supabase.co',
+        supabaseAnonKey: 'anon-key',
+      },
+      undefined,
+      fake.client
+    );
+
+    const snapshot = await service.getCidadeDormeRoom('room-perf-1');
+    expect(snapshot.version).toBe(3);
+    expect(fake.rawClient.rpc).toHaveBeenCalledWith('cidade_dorme_get_snapshot', {
+      p_room_id: 'room-perf-1',
+    });
+
+    // Coalescing + version-gating na assinatura Realtime
+    jest.useFakeTimers();
+    const onUpdated = jest.fn();
+    const unsubscribe = service.subscribeToCidadeDormeRoom('room-perf-1', onUpdated);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const callsBeforeBurst = (fake.rawClient.rpc as jest.Mock).mock.calls.length;
+    // Dispara 4 eventos seguidos dentro de < 150 ms (version antigo ignorado + rajada coalescida)
+    for (const cb of fake.channelOnHandlers) {
+      cb();
+    }
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const callsDuringBurst = (fake.rawClient.rpc as jest.Mock).mock.calls.length;
+    expect(callsDuringBurst - callsBeforeBurst).toBeLessThanOrEqual(2);
+
+    jest.advanceTimersByTime(200);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    unsubscribe();
+    jest.useRealTimers();
+  });
 });

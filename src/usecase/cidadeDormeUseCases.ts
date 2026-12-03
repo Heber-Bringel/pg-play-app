@@ -538,25 +538,27 @@ export class CidadeDormeUseCases implements ICidadeDormeUseCases {
     if (room.phase === 'night_assassin') {
       const caption =
         'Assassino, volte a dormir e feche os olhos. Anjo, acorde e escolha quem você deseja proteger esta noite.';
-      await this.speakIfHost(room, caption);
-      return this.roomService.saveCidadeDormeRoom({
+      const saved = await this.roomService.saveCidadeDormeRoom({
         ...room,
         phase: 'night_angel',
         phaseEndsAt: this.computePhaseEndsAt(room.config.nightTurnSeconds),
         narratorCaption: caption,
       });
+      await this.speakIfHost(saved, caption);
+      return saved;
     }
 
     if (room.phase === 'night_angel') {
       const caption =
         'Anjo, volte a dormir e feche os olhos. Detetive, acorde e aponte um suspeito para investigar.';
-      await this.speakIfHost(room, caption);
-      return this.roomService.saveCidadeDormeRoom({
+      const saved = await this.roomService.saveCidadeDormeRoom({
         ...room,
         phase: 'night_detective',
         phaseEndsAt: this.computePhaseEndsAt(room.config.nightTurnSeconds),
         narratorCaption: caption,
       });
+      await this.speakIfHost(saved, caption);
+      return saved;
     }
 
     if (room.phase === 'night_detective') {
@@ -582,9 +584,7 @@ export class CidadeDormeUseCases implements ICidadeDormeUseCases {
 
     const caption =
       'O tempo de discussão acabou! Agora, votem pelo celular em quem vocês acreditam ser o Assassino.';
-    await this.speakIfHost(room, caption);
-
-    return this.roomService.saveCidadeDormeRoom({
+    const saved = await this.roomService.saveCidadeDormeRoom({
       ...room,
       phase: 'day_voting',
       phaseEndsAt: null,
@@ -592,6 +592,8 @@ export class CidadeDormeUseCases implements ICidadeDormeUseCases {
       votesByPlayerId: {},
       players: room.players.map((p) => ({ ...p, hasVoted: false })),
     });
+    await this.speakIfHost(saved, caption);
+    return saved;
   }
 
   async castVote(
@@ -667,9 +669,7 @@ export class CidadeDormeUseCases implements ICidadeDormeUseCases {
 
     const caption =
       'A noite cai novamente sobre a cidade... Todos fecham os olhos. Assassino, acorde e escolha sua vítima.';
-    await this.speakIfHost(room, caption);
-
-    return this.roomService.saveCidadeDormeRoom({
+    const saved = await this.roomService.saveCidadeDormeRoom({
       ...room,
       phase: 'night_assassin',
       currentRound: room.currentRound + 1,
@@ -683,6 +683,8 @@ export class CidadeDormeUseCases implements ICidadeDormeUseCases {
       voteReport: null,
       players: room.players.map((p) => ({ ...p, hasVoted: false })),
     });
+    await this.speakIfHost(saved, caption);
+    return saved;
   }
 
   async restartMatch(

@@ -8,7 +8,6 @@ import type {
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
-import { GameCard } from '@/view/components/gameCard';
 import { SelectableOptionItem } from '@/view/components/selectableOptionItem';
 import { useTheme, type AppTokens } from '@/view/theme';
 
@@ -20,6 +19,7 @@ export type CidadeDormeNightSectionProps = {
   isNightCardRevealed?: boolean;
   secondsRemaining: number;
   reduceMotion?: boolean;
+  pendingAction?: string | null;
   onToggleNightCardVisibility?: () => void;
   onHideNightCard?: () => void;
   onSelectNightTarget: (targetPlayerId: string) => void;
@@ -36,6 +36,7 @@ export const CidadeDormeNightSection = ({
   isNightCardRevealed = false,
   secondsRemaining,
   reduceMotion = false,
+  pendingAction = null,
   onToggleNightCardVisibility,
   onHideNightCard,
   onSelectNightTarget,
@@ -68,6 +69,7 @@ export const CidadeDormeNightSection = ({
   const alivePlayers = room.players.filter((p) => p.isAlive);
   const isAlive = Boolean(currentPlayer?.isAlive);
   const myRole = currentPlayer?.role ?? null;
+  const isSubmitting = pendingAction === 'night_action';
 
   const isMyActiveTurn =
     isAlive &&
@@ -95,30 +97,33 @@ export const CidadeDormeNightSection = ({
       if (currentPlayer && player.id === currentPlayer.id) return false;
       return true;
     }
-    // Anjo pode proteger qualquer jogador vivo, inclusive a si mesmo
     return true;
   });
 
-  const turnTitle =
-    room.phase === 'night_assassin'
-      ? 'A Noite · Turno do Assassino'
-      : room.phase === 'night_angel'
-        ? 'A Noite · Turno do Anjo'
-        : 'A Noite · Turno do Detetive';
+  const selectedTarget = eligibleTargets.find(
+    (p) => p.id === selectedNightTargetId
+  );
 
-  const turnDescription =
-    room.phase === 'night_assassin'
-      ? 'Assassino, acorde em silêncio e escolha uma vítima viva na roda.'
+  const confirmActionLabel = isSubmitting
+    ? 'Registrando...'
+    : room.phase === 'night_assassin'
+      ? selectedTarget
+        ? `Confirmar Alvo: ${selectedTarget.nickname}`
+        : 'Confirmar Alvo'
       : room.phase === 'night_angel'
-        ? 'Anjo, acorde em silêncio e escolha um jogador vivo para proteger esta noite.'
-        : 'Detetive, acorde em silêncio e aponte um suspeito para receber o veredito secreto na tela.';
+        ? selectedTarget
+          ? `Proteger ${selectedTarget.nickname}`
+          : 'Proteger Jogador'
+        : selectedTarget
+          ? `Investigar ${selectedTarget.nickname}`
+          : 'Investigar Suspeito';
 
-  const confirmActionLabel =
+  const confirmActionIcon =
     room.phase === 'night_assassin'
-      ? 'Confirmar Alvo'
+      ? 'target'
       : room.phase === 'night_angel'
-        ? 'Proteger Jogador'
-        : 'Investigar Suspeito';
+        ? 'shield-check'
+        : 'magnify';
 
   const handleConfirmNightAction = async () => {
     if (room.phase === 'night_assassin') {
@@ -132,29 +137,31 @@ export const CidadeDormeNightSection = ({
     await onConfirmDetectiveInvestigation();
   };
 
+  const showTopNarrator = !(
+    isAlive &&
+    isNightCardRevealed &&
+    hasVerdictThisRound &&
+    room.detectiveVerdict
+  );
+
   return (
     <View style={styles.container}>
-      <Animated.View
-        style={[styles.narratorBanner, { opacity: narratorFadeAnim }]}
-        accessibilityRole="text"
-        accessibilityLabel={`Legenda do Narrador: ${room.narratorCaption}`}
-      >
-        <MaterialCommunityIcons
-          name="weather-night"
-          size={activeTokens.semantic.icon.md}
-          color={activeTokens.component.banner.info.text}
-        />
-        <View style={styles.narratorTextWrap}>
-          <ExpressiveTag
-            label={`NARRADOR (${room.config.narratorVoice.toUpperCase()}) · NOITE ${room.currentRound}`}
-            tone="action"
-            themeMode="dark"
+      {showTopNarrator && (
+        <Animated.View
+          style={[styles.narratorBanner, { opacity: narratorFadeAnim }]}
+          accessibilityRole="text"
+          accessibilityLabel={`Legenda do Narrador: ${room.narratorCaption}`}
+        >
+          <MaterialCommunityIcons
+            name="volume-high"
+            size={activeTokens.semantic.icon.md}
+            color={activeTokens.component.banner.info.text}
           />
           <Text allowFontScaling style={styles.narratorText}>
             {room.narratorCaption}
           </Text>
-        </View>
-      </Animated.View>
+        </Animated.View>
+      )}
 
       {!isAlive && (
         <View
@@ -168,44 +175,38 @@ export const CidadeDormeNightSection = ({
             color={activeTokens.component.banner.error.text}
           />
           <Text allowFontScaling style={styles.spectatorText}>
-            Você foi eliminado — Acompanhe em silêncio (Modo Espectador).
+            Você foi eliminado — Acompanhe em silêncio.
           </Text>
         </View>
       )}
 
-      <View style={styles.timerRow}>
-        <ExpressiveTimer
-          secondsRemaining={secondsRemaining}
-          reduceMotion={reduceMotion}
-          themeMode="dark"
-        />
-      </View>
-
-      <GameCard
-        title={turnTitle}
-        description={turnDescription}
-        playersTag={`${alivePlayers.length} vivos na cidade`}
-        icon="weather-night"
-        themeMode="dark"
-      />
-
       {!isAlive || !isNightCardRevealed ? (
-        <View style={styles.sleepingCard}>
-          <MaterialCommunityIcons
-            name="sleep"
-            size={activeTokens.semantic.icon.lg}
-            color={activeTokens.semantic.color.onSurface}
-          />
-          <Text allowFontScaling style={styles.sleepingTitle}>
-            A Cidade Dorme... Mantenha os olhos fechados
-          </Text>
-          <Text allowFontScaling style={styles.sleepingSubtitle}>
-            Aguarde o Narrador conduzir os turnos noturnos até o amanhecer.
-          </Text>
+        <View style={styles.stageContainer}>
+          <View style={styles.sleepingCard}>
+            <ExpressiveTimer
+              secondsRemaining={secondsRemaining}
+              reduceMotion={reduceMotion}
+              themeMode="dark"
+            />
+            <View style={styles.sleepBadge}>
+              <MaterialCommunityIcons
+                name="weather-night"
+                size={activeTokens.semantic.icon.lg}
+                color={activeTokens.semantic.color.action}
+              />
+            </View>
+            <Text allowFontScaling style={styles.sleepingTitle}>
+              A cidade dorme...
+            </Text>
+            <Text allowFontScaling style={styles.sleepingSubtitle}>
+              Mantenha os olhos fechados e aguarde o Narrador conduzir os turnos noturnos.
+            </Text>
+          </View>
+
           {isAlive && (
             <ExpressiveButton
-              label="Tocar para Consultar Turno"
-              variant="tonal"
+              label="Consultar Meu Turno"
+              variant="tonalJumbo"
               icon="eye-outline"
               themeMode="dark"
               onPress={() => {
@@ -215,33 +216,40 @@ export const CidadeDormeNightSection = ({
           )}
         </View>
       ) : hasVerdictThisRound && room.detectiveVerdict ? (
-        <View
-          style={[
-            styles.verdictCard,
-            room.detectiveVerdict.isAssassin
-              ? styles.verdictCardAssassin
-              : styles.verdictCardInnocent,
-          ]}
-          accessibilityRole="alert"
-          accessibilityLabel={
-            room.detectiveVerdict.isAssassin
-              ? `Suspeito Confirmado: ${room.detectiveVerdict.targetNickname} é Assassino`
-              : `Cidadão Inocente: ${room.detectiveVerdict.targetNickname} não é Assassino`
-          }
-        >
-          <View style={styles.verdictHeader}>
-            <MaterialCommunityIcons
-              name={
+        <View style={styles.stageContainer}>
+          <ExpressiveTimer
+            secondsRemaining={secondsRemaining}
+            reduceMotion={reduceMotion}
+            themeMode="dark"
+          />
+
+          <View
+            style={[
+              styles.verdictCard,
+              room.detectiveVerdict.isAssassin
+                ? styles.verdictCardAssassin
+                : styles.verdictCardInnocent,
+            ]}
+            accessibilityRole="alert"
+            accessibilityLabel={
+              room.detectiveVerdict.isAssassin
+                ? `Suspeito Confirmado: ${room.detectiveVerdict.targetNickname} é Assassino`
+                : `Cidadão Inocente: ${room.detectiveVerdict.targetNickname} não é Assassino`
+            }
+          >
+            <ExpressiveTag
+              label={
+                room.detectiveVerdict.isAssassin
+                  ? 'Suspeito Confirmado'
+                  : 'Cidadão Inocente'
+              }
+              icon={
                 room.detectiveVerdict.isAssassin
                   ? 'alert-circle'
                   : 'check-circle'
               }
-              size={activeTokens.semantic.icon.lg}
-              color={
-                room.detectiveVerdict.isAssassin
-                  ? activeTokens.component.banner.error.text
-                  : activeTokens.component.banner.success.text
-              }
+              tone={room.detectiveVerdict.isAssassin ? 'error' : 'success'}
+              themeMode="dark"
             />
             <Text
               allowFontScaling
@@ -253,47 +261,48 @@ export const CidadeDormeNightSection = ({
               ]}
             >
               {room.detectiveVerdict.isAssassin
-                ? 'Suspeito Confirmado (Assassino)'
-                : 'Cidadão Inocente'}
+                ? `${room.detectiveVerdict.targetNickname} é Assassino!`
+                : `${room.detectiveVerdict.targetNickname} é Inocente`}
             </Text>
-          </View>
-          <Text
-            allowFontScaling
-            style={[
-              styles.verdictBody,
-              room.detectiveVerdict.isAssassin
-                ? styles.verdictTitleAssassin
-                : styles.verdictTitleInnocent,
-            ]}
-          >
-            {room.detectiveVerdict.isAssassin
-              ? `Alerta máximo! ${room.detectiveVerdict.targetNickname} faz parte dos Assassinos infiltrados.`
-              : `${room.detectiveVerdict.targetNickname} pertence à Cidade (Inocente). Guarde este segredo até o debate!`}
-          </Text>
-          <View style={styles.verdictWaitRow}>
-            <MaterialCommunityIcons
-              name="clock-outline"
-              size={activeTokens.semantic.icon.sm}
-              color={
-                room.detectiveVerdict.isAssassin
-                  ? activeTokens.component.banner.error.text
-                  : activeTokens.component.banner.success.text
-              }
-            />
             <Text
               allowFontScaling
               style={[
-                styles.verdictWaitText,
+                styles.verdictBody,
                 room.detectiveVerdict.isAssassin
                   ? styles.verdictTitleAssassin
                   : styles.verdictTitleInnocent,
               ]}
             >
-              Investigação concluída — aguarde o término do cronômetro para o amanhecer.
+              {room.detectiveVerdict.isAssassin
+                ? 'Guarde este segredo até o debate do dia para convencer a cidade.'
+                : 'Este jogador pertence à Cidade. Guarde seu segredo até o debate.'}
             </Text>
+            <View style={styles.verdictWaitRow}>
+              <MaterialCommunityIcons
+                name="clock-outline"
+                size={activeTokens.semantic.icon.sm}
+                color={
+                  room.detectiveVerdict.isAssassin
+                    ? activeTokens.component.banner.error.text
+                    : activeTokens.component.banner.success.text
+                }
+              />
+              <Text
+                allowFontScaling
+                style={[
+                  styles.verdictWaitText,
+                  room.detectiveVerdict.isAssassin
+                    ? styles.verdictTitleAssassin
+                    : styles.verdictTitleInnocent,
+                ]}
+              >
+                Ocultando automaticamente — aguarde o amanhecer.
+              </Text>
+            </View>
           </View>
+
           <ExpressiveButton
-            label="Ocultar Tela Noturna"
+            label="Ocultar Agora"
             variant="outlined"
             icon="eye-off-outline"
             themeMode="dark"
@@ -303,47 +312,58 @@ export const CidadeDormeNightSection = ({
           />
         </View>
       ) : isMyActiveTurn ? (
-        <View style={styles.nightCard}>
-          <Text allowFontScaling style={styles.sectionTitle}>
-            Escolha um Jogador Vivo
-          </Text>
+        <View style={styles.stageContainer}>
+          <View style={styles.nightCard}>
+            <ExpressiveTimer
+              secondsRemaining={secondsRemaining}
+              reduceMotion={reduceMotion}
+              themeMode="dark"
+            />
+            <Text allowFontScaling style={styles.sectionTitle}>
+              {room.phase === 'night_assassin'
+                ? 'Escolha 1 vítima:'
+                : room.phase === 'night_angel'
+                  ? 'Escolha quem proteger:'
+                  : 'Escolha 1 suspeito:'}
+            </Text>
 
-          {hasSubmittedNightAction && (
-            <View
-              style={styles.submittedBanner}
-              accessibilityRole="text"
-              accessibilityLabel="Escolha registrada — aguarde o fim do turno."
-            >
-              <MaterialCommunityIcons
-                name="check-circle"
-                size={activeTokens.semantic.icon.md}
-                color={activeTokens.component.banner.info.text}
-              />
-              <Text allowFontScaling style={styles.submittedBannerText}>
-                Escolha registrada — aguarde o fim do turno.
-              </Text>
+            {hasSubmittedNightAction && (
+              <View
+                style={styles.submittedBanner}
+                accessibilityRole="text"
+                accessibilityLabel="Escolha registrada — aguarde o fim do turno."
+              >
+                <MaterialCommunityIcons
+                  name="check-circle"
+                  size={activeTokens.semantic.icon.md}
+                  color={activeTokens.component.banner.info.text}
+                />
+                <Text allowFontScaling style={styles.submittedBannerText}>
+                  Escolha registrada — aguarde o fim do turno.
+                </Text>
+              </View>
+            )}
+
+            <View style={styles.optionsList}>
+              {eligibleTargets.map((player, index) => (
+                <SelectableOptionItem
+                  key={player.id}
+                  index={index + 1}
+                  label={player.nickname}
+                  themeMode="dark"
+                  reduceMotion={reduceMotion}
+                  selected={selectedNightTargetId === player.id}
+                  onPress={() => onSelectNightTarget(player.id)}
+                />
+              ))}
             </View>
-          )}
-
-          <View style={styles.optionsList}>
-            {eligibleTargets.map((player, index) => (
-              <SelectableOptionItem
-                key={player.id}
-                index={index + 1}
-                label={player.nickname}
-                themeMode="dark"
-                reduceMotion={reduceMotion}
-                selected={selectedNightTargetId === player.id}
-                onPress={() => onSelectNightTarget(player.id)}
-              />
-            ))}
           </View>
 
           <ExpressiveButton
             label={confirmActionLabel}
             variant="primaryJumbo"
-            icon="check-circle-outline"
-            disabled={!selectedNightTargetId}
+            icon={confirmActionIcon}
+            disabled={!selectedNightTargetId || isSubmitting}
             themeMode="dark"
             onPress={() => {
               void handleConfirmNightAction();
@@ -351,8 +371,8 @@ export const CidadeDormeNightSection = ({
           />
 
           <ExpressiveButton
-            label="Ocultar Tela Noturna"
-            variant="outlined"
+            label="Ocultar tela"
+            variant="text"
             icon="eye-off-outline"
             themeMode="dark"
             onPress={() => {
@@ -361,18 +381,28 @@ export const CidadeDormeNightSection = ({
           />
         </View>
       ) : (
-        <View style={styles.sleepingCard}>
-          <MaterialCommunityIcons
-            name="eye-off-outline"
-            size={activeTokens.semantic.icon.lg}
-            color={activeTokens.semantic.color.onSurface}
-          />
-          <Text allowFontScaling style={styles.sleepingTitle}>
-            Não é seu turno de ação — mantenha os olhos fechados
-          </Text>
-          <Text allowFontScaling style={styles.sleepingSubtitle}>
-            Oculte a tela para manter o sigilo da rodada na mesa.
-          </Text>
+        <View style={styles.stageContainer}>
+          <View style={styles.sleepingCard}>
+            <ExpressiveTimer
+              secondsRemaining={secondsRemaining}
+              reduceMotion={reduceMotion}
+              themeMode="dark"
+            />
+            <View style={styles.sleepBadge}>
+              <MaterialCommunityIcons
+                name="eye-off-outline"
+                size={activeTokens.semantic.icon.lg}
+                color={activeTokens.semantic.color.onSurface}
+              />
+            </View>
+            <Text allowFontScaling style={styles.sleepingTitle}>
+              Não é seu turno de ação
+            </Text>
+            <Text allowFontScaling style={styles.sleepingSubtitle}>
+              Mantenha os olhos fechados e oculte a tela para preservar o sigilo na mesa.
+            </Text>
+          </View>
+
           <ExpressiveButton
             label="Ocultar Tela Noturna"
             variant="outlined"
@@ -393,7 +423,10 @@ const createStyles = (activeTokens: AppTokens) => {
   const { card, banner } = activeTokens.component;
   return StyleSheet.create({
     container: {
-      gap: space.lg,
+      gap: space.md,
+    },
+    stageContainer: {
+      gap: space.md,
     },
     narratorBanner: {
       flexDirection: 'row',
@@ -405,15 +438,12 @@ const createStyles = (activeTokens: AppTokens) => {
       borderWidth: border.thin,
       borderColor: banner.info.border,
     },
-    narratorTextWrap: {
-      flex: 1,
-      gap: space.xs,
-    },
     narratorText: {
-      fontFamily: font.body.family,
-      fontSize: font.body.size,
-      lineHeight: font.body.lineHeight,
-      fontWeight: font.label.weight,
+      flex: 1,
+      fontFamily: font.tag.family,
+      fontSize: font.tag.size,
+      lineHeight: font.tag.lineHeight,
+      fontWeight: font.tag.weight,
       color: banner.info.text,
     },
     spectatorBanner: {
@@ -421,45 +451,42 @@ const createStyles = (activeTokens: AppTokens) => {
       alignItems: 'center',
       gap: space.sm,
       padding: space.md,
-      borderRadius: radius.sm,
+      borderRadius: banner.radius,
       backgroundColor: banner.error.bg,
       borderWidth: border.thin,
       borderColor: banner.error.border,
     },
     spectatorText: {
       flex: 1,
-      fontFamily: font.label.family,
-      fontSize: font.label.size,
-      lineHeight: font.label.lineHeight,
-      fontWeight: font.label.weight,
+      fontFamily: font.tag.family,
+      fontSize: font.tag.size,
+      lineHeight: font.tag.lineHeight,
+      fontWeight: font.tag.weight,
       color: banner.error.text,
     },
-    timerRow: {
-      alignItems: 'center',
-    },
     nightCard: {
-      minHeight: space['3xl'] * 4,
-      justifyContent: 'center',
       backgroundColor: card.bg,
       borderColor: card.border,
       borderWidth: border.thin,
       borderRadius: card.radius,
-      padding: card.padding,
-      gap: space.md,
+      padding: space.md,
+      gap: space.sm,
       elevation: elevation.card,
     },
     sectionTitle: {
-      fontFamily: font.subtitle.family,
-      fontSize: font.subtitle.size,
-      lineHeight: font.subtitle.lineHeight,
-      fontWeight: font.subtitle.weight,
+      fontFamily: font.label.family,
+      fontSize: font.label.size,
+      lineHeight: font.label.lineHeight,
+      fontWeight: font.label.weight,
       color: color.onSurface,
+      textAlign: 'center',
     },
     optionsList: {
       gap: space.sm,
     },
     verdictCard: {
       minHeight: space['3xl'] * 4,
+      alignItems: 'center',
       justifyContent: 'center',
       padding: card.padding,
       borderWidth: border.focus,
@@ -476,17 +503,12 @@ const createStyles = (activeTokens: AppTokens) => {
       borderColor: banner.success.border,
       borderRadius: radius.md,
     },
-    verdictHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.sm,
-    },
     verdictTitle: {
-      flex: 1,
-      fontFamily: font.subtitle.family,
-      fontSize: font.subtitle.size,
-      lineHeight: font.subtitle.lineHeight,
-      fontWeight: font.subtitle.weight,
+      fontFamily: font.title.family,
+      fontSize: font.title.size,
+      lineHeight: font.title.lineHeight,
+      fontWeight: font.title.weight,
+      textAlign: 'center',
     },
     verdictTitleAssassin: {
       color: banner.error.text,
@@ -498,6 +520,7 @@ const createStyles = (activeTokens: AppTokens) => {
       fontFamily: font.body.family,
       fontSize: font.body.size,
       lineHeight: font.body.lineHeight,
+      textAlign: 'center',
     },
     verdictWaitRow: {
       flexDirection: 'row',
@@ -505,11 +528,12 @@ const createStyles = (activeTokens: AppTokens) => {
       gap: space.xs,
     },
     verdictWaitText: {
-      flex: 1,
-      fontFamily: font.caption.family,
-      fontSize: font.caption.size,
-      lineHeight: font.caption.lineHeight,
-      fontWeight: font.caption.weight,
+      flexShrink: 1,
+      fontFamily: font.tag.family,
+      fontSize: font.tag.size,
+      lineHeight: font.tag.lineHeight,
+      fontWeight: font.tag.weight,
+      textAlign: 'center',
     },
     submittedBanner: {
       flexDirection: 'row',
@@ -536,13 +560,21 @@ const createStyles = (activeTokens: AppTokens) => {
       borderRadius: card.radius,
       padding: card.padding,
       alignItems: 'center',
-      gap: space.sm,
+      gap: space.md,
+    },
+    sleepBadge: {
+      width: card.badgeSize,
+      height: card.badgeSize,
+      borderRadius: radius.lg,
+      backgroundColor: color.surfaceVariant,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     sleepingTitle: {
-      fontFamily: font.subtitle.family,
-      fontSize: font.subtitle.size,
-      lineHeight: font.subtitle.lineHeight,
-      fontWeight: font.subtitle.weight,
+      fontFamily: font.title.family,
+      fontSize: font.title.size,
+      lineHeight: font.title.lineHeight,
+      fontWeight: font.title.weight,
       color: color.onSurface,
       textAlign: 'center',
     },

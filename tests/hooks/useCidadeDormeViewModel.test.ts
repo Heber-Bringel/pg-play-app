@@ -937,4 +937,158 @@ describe('useCidadeDormeViewModel — Hook do Cidade Dorme em Sala Multiplayer (
     assassinHarness.unmount();
     harness.unmount();
   });
+
+  it('aplica UI otimista com rollback em DomainError, bloqueia duplo clique via pendingAction e gerencia modais/PIN (Spec 048)', async () => {
+    const roomService = new MemoryMultiplayerRoomService();
+    const useCases = new CidadeDormeUseCases(
+      roomService,
+      new MemoryNarratorAudioService()
+    );
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+
+    await act(async () => {
+      await harness.getActions().handleCreateRoom('Host');
+    });
+
+    // 1. Modais e pinCopied
+    expect(harness.getState().isPlayersModalVisible).toBe(false);
+    expect(harness.getState().isLobbySettingsOpen).toBe(false);
+    expect(harness.getState().pinCopied).toBe(false);
+
+    act(() => {
+      harness.getActions().handleOpenPlayersModal();
+      harness.getActions().handleOpenLobbySettings();
+      harness.getActions().handleCopyPin();
+    });
+    expect(harness.getState().isPlayersModalVisible).toBe(true);
+    expect(harness.getState().isLobbySettingsOpen).toBe(true);
+    expect(harness.getState().pinCopied).toBe(true);
+
+    act(() => {
+      jest.advanceTimersByTime(2_100);
+    });
+    expect(harness.getState().pinCopied).toBe(false);
+
+    act(() => {
+      harness.getActions().handleClosePlayersModal();
+      harness.getActions().handleCloseLobbySettings();
+    });
+    expect(harness.getState().isPlayersModalVisible).toBe(false);
+    expect(harness.getState().isLobbySettingsOpen).toBe(false);
+
+    // 2. handleUpdateConfig otimista + rollback em DomainError
+    let rejectConfig!: (reason?: unknown) => void;
+    const updateSpy = jest
+      .spyOn(useCases, 'updateConfig')
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            rejectConfig = reject;
+          })
+      );
+
+    let updatePromise!: Promise<void>;
+    act(() => {
+      updatePromise = harness
+        .getActions()
+        .handleUpdateConfig({ assassinCount: 2 });
+    });
+    // Otimisticamente atualizado antes da resposta
+    expect(harness.getState().room?.config.assassinCount).toBe(2);
+    expect(harness.getState().pendingAction).toBe('config');
+
+    // Anti-duplo-clique bloqueia segunda chamada enquanto pendingAction está ativo
+    await act(async () => {
+      await harness.getActions().handleUpdateConfig({ assassinCount: 3 });
+    });
+    expect(updateSpy).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      rejectConfig(new ValidationError('Falha simulada ao salvar config'));
+      await updatePromise;
+    });
+    // Rollback para 1 assassino e exibição do erro
+    expect(harness.getState().room?.config.assassinCount).toBe(1);
+    expect(harness.getState().error).toBe('Falha simulada ao salvar config');
+    expect(harness.getState().pendingAction).toBeNull();
+    updateSpy.mockRestore();
+
+    // 3. handleConfirmRoleReady otimista + rollback em erro (MemoryMultiplayerRoomService já inicia com 6 jogadores)
+    await act(async () => {
+      await harness
+        .getActions()
+        .handleStartMatch([
+          'assassino',
+          'anjo',
+          'detetive',
+          'cidadao',
+          'cidadao',
+          'cidadao',
+        ]);
+    });
+    let rejectReady!: (reason?: unknown) => void;
+    const readySpy = jest
+      .spyOn(useCases, 'confirmPlayerReady')
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            rejectReady = reject;
+          })
+      );
+    let readyPromise!: Promise<void>;
+    act(() => {
+      readyPromise = harness.getActions().handleConfirmRoleReady(true);
+    });
+    expect(harness.getState().currentPlayer?.isReady).toBe(true);
+    expect(harness.getState().pendingAction).toBe('role_ready');
+
+    await act(async () => {
+      rejectReady(new ValidationError('Erro simulado de prontidão'));
+      await readyPromise;
+    });
+    expect(harness.getState().currentPlayer?.isReady).toBe(false);
+    expect(harness.getState().error).toBe('Erro simulado de prontidão');
+    expect(harness.getState().pendingAction).toBeNull();
+    readySpy.mockRestore();
+
+    // 4. handleCastVote otimista + rollback em erro (avança noite até day_debate)
+    await act(async () => {
+      await harness.getActions().handleConfirmRoleReady(true);
+      const roomId = harness.getState().room!.id;
+      await useCases.autoAdvanceNightTurn(roomId);
+      await useCases.autoAdvanceNightTurn(roomId);
+      await useCases.autoAdvanceNightTurn(roomId);
+      await harness.getActions().handleStartVotingPhase();
+    });
+    act(() => {
+      harness.getActions().handleSelectVoteTarget('skip');
+    });
+    let rejectVote!: (reason?: unknown) => void;
+    const voteSpy = jest
+      .spyOn(useCases, 'castVote')
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            rejectVote = reject;
+          })
+      );
+    let votePromise!: Promise<void>;
+    act(() => {
+      votePromise = harness.getActions().handleCastVote();
+    });
+    expect(harness.getState().currentPlayer?.hasVoted).toBe(true);
+    expect(harness.getState().pendingAction).toBe('cast_vote');
+
+    await act(async () => {
+      rejectVote(new ValidationError('Erro simulado ao votar'));
+      await votePromise;
+    });
+    expect(harness.getState().currentPlayer?.hasVoted).toBe(false);
+    expect(harness.getState().error).toBe('Erro simulado ao votar');
+    expect(harness.getState().pendingAction).toBeNull();
+    voteSpy.mockRestore();
+
+    harness.unmount();
+  });
 });
