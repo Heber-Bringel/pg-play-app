@@ -150,21 +150,32 @@ export class ExpoSpeechNarratorAudioService implements INarratorAudioService {
   private history: NarratorSpeechRecord[] = [];
   private activeSpeech: NarratorSpeechRecord | null = null;
   private cachedVoices: Speech.Voice[] | null = null;
+  private voicesPromise: Promise<Speech.Voice[]> | null = null;
 
   private async getVoices(): Promise<Speech.Voice[]> {
     if (this.cachedVoices !== null && this.cachedVoices.length > 0) {
       return this.cachedVoices;
     }
 
-    try {
-      const available = await Speech.getAvailableVoicesAsync();
-      if (available.length > 0) {
-        this.cachedVoices = available;
-      }
-      return available;
-    } catch (_err: unknown) {
-      return [];
+    if (this.voicesPromise) {
+      return this.voicesPromise;
     }
+
+    this.voicesPromise = (async () => {
+      try {
+        const available = await Speech.getAvailableVoicesAsync();
+        if (available.length > 0) {
+          this.cachedVoices = available;
+        }
+        return available;
+      } catch (_err: unknown) {
+        return [];
+      } finally {
+        this.voicesPromise = null;
+      }
+    })();
+
+    return this.voicesPromise;
   }
 
   private async resolveVoiceSelection(
