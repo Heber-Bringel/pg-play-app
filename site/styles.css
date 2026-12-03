@@ -1135,6 +1135,49 @@ li + li {
   color: var(--color-on-surface);
 }
 
+/* Seja testador: 3 etapas do teste fechado */
+.tester-steps .card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.tester-steps .tag {
+  margin-top: var(--space-md);
+}
+
+.tester-steps .card h3 {
+  margin-top: var(--space-sm);
+}
+
+.tester-action {
+  margin-top: auto;
+  width: 100%;
+}
+
+.tester-steps .card p {
+  margin-bottom: var(--space-lg);
+}
+
+.tester-rules {
+  height: auto;
+  margin-top: var(--space-md);
+}
+
+.tester-rules h3 {
+  margin-top: 0;
+}
+
+.tester-rules ul {
+  margin: 0 0 var(--space-md);
+  padding-left: var(--space-lg);
+  color: var(--color-on-surface-muted);
+}
+
+.tester-rules li + li {
+  margin-top: var(--space-xs);
+}
+
 /* Chamada final */
 .cta {
   position: relative;
