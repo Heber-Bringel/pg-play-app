@@ -72,7 +72,6 @@ export const VersiculoOptionTile = ({
       <Text
         allowFontScaling
         maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
-        numberOfLines={2}
         style={[
           styles.optionText,
           isEliminated ? styles.optionTextEliminated : null,
@@ -90,8 +89,7 @@ const createStyles = (activeTokens: AppTokens) => {
 
   return StyleSheet.create({
     optionTile: {
-      width: '48%',
-      flexGrow: 1,
+      width: '100%',
       minHeight: option.minHeight,
       flexDirection: 'row',
       alignItems: 'center',
@@ -100,7 +98,7 @@ const createStyles = (activeTokens: AppTokens) => {
       borderWidth: border.thin,
       borderColor: option.border.default,
       borderRadius: option.radius,
-      paddingHorizontal: space.sm,
+      paddingHorizontal: space.md,
       paddingVertical: space.sm,
     },
     optionTileSelected: {
@@ -135,6 +133,7 @@ const createStyles = (activeTokens: AppTokens) => {
     },
     optionText: {
       flex: 1,
+      flexShrink: 1,
       fontFamily: font.label.family,
       fontSize: font.label.size,
       lineHeight: font.label.lineHeight,

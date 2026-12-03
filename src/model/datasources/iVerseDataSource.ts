@@ -1,5 +1,12 @@
-import type { VersePack, VersePassage } from '@/model/entities/versePassage';
+import type {
+  VersePack,
+  VersePassage,
+  VerseTranslationId,
+} from '@/model/entities/versePassage';
 
 export interface IVerseDataSource {
-  listPassages(packs?: VersePack[]): Promise<VersePassage[]>;
+  listPassages(
+    packs?: VersePack[],
+    translationId?: VerseTranslationId
+  ): Promise<VersePassage[]>;
 }

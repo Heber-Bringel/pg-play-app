@@ -7,6 +7,7 @@ import type {
   VerseHint,
   VerseMatchConfig,
   VersePassage,
+  VerseTranslationId,
 } from '@/model/entities/versePassage';
 import { ValidationError } from '@/model/errors';
 import type {
@@ -15,6 +16,7 @@ import type {
 } from '@/usecase/iVersiculoUseCases';
 
 const VALID_DURATIONS: VerseDurationOption[] = [30, 45, 60];
+const VALID_TRANSLATIONS: VerseTranslationId[] = ['por_onbv', 'por_blj'];
 
 function normalizeAnswer(value: string): string {
   return value
@@ -77,8 +79,16 @@ export class VersiculoUseCases implements IVersiculoUseCases {
       );
     }
 
+    const translationId: VerseTranslationId = config.translationId ?? 'por_onbv';
+    if (!VALID_TRANSLATIONS.includes(translationId)) {
+      throw new ValidationError(
+        'Escolha uma versão bíblica válida (Nova Bíblia Viva ou Bíblia Livre).'
+      );
+    }
+
     const availablePassages = await this.verseDataSource.listPassages(
-      config.packs
+      config.packs,
+      translationId
     );
     if (availablePassages.length === 0) {
       throw new ValidationError(
@@ -113,6 +123,7 @@ export class VersiculoUseCases implements IVersiculoUseCases {
       passages: selectedPassages,
       config: {
         ...config,
+        translationId,
         packs: [...config.packs],
       },
     };

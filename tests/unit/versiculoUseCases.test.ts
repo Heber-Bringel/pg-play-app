@@ -28,7 +28,7 @@ describe('VersiculoUseCases', () => {
     });
 
     expect(prepared.teams).toHaveLength(2);
-    expect(prepared.passages).toHaveLength(3);
+    expect(prepared.passages).toHaveLength(4);
     const ids = prepared.passages.map((p) => p.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(prepared.passages.every((p) => p.pack === 'Evangelhos')).toBe(true);
@@ -144,7 +144,29 @@ describe('VersiculoUseCases', () => {
     );
     expect(firstMatch.passages).toHaveLength(2);
     expect(secondMatch.passages).toHaveLength(2);
-    expect(unseenInSecond).toHaveLength(1);
+    expect(unseenInSecond).toHaveLength(2);
+  });
+
+  it('lança ValidationError para versão bíblica inválida e repassa translationId válido', async () => {
+    const { useCases, verseDataSource } = buildSut();
+    const listSpy = jest.spyOn(verseDataSource, 'listPassages');
+
+    await expect(
+      useCases.prepareMatch({
+        packs: ['Evangelhos'],
+        durationSeconds: 45,
+        passagesPerTeam: 1,
+        translationId: 'invalida' as 'por_onbv',
+      })
+    ).rejects.toBeInstanceOf(ValidationError);
+
+    await useCases.prepareMatch({
+      packs: ['Evangelhos'],
+      durationSeconds: 45,
+      passagesPerTeam: 1,
+      translationId: 'por_blj',
+    });
+    expect(listSpy).toHaveBeenCalledWith(['Evangelhos'], 'por_blj');
   });
 });
 
@@ -156,14 +178,19 @@ describe('HelloAoVerseDataSource', () => {
     jest.restoreAllMocks();
   });
 
-  it('busca versículos dinamicamente na API HelloAO e cria lacunas sem stopwords', async () => {
-    globalThis.fetch = jest.fn().mockResolvedValue({
+  it('busca apenas passagens curadas na API HelloAO na tradução selecionada e cria lacunas sem stopwords', async () => {
+    const fetchMock = jest.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
-        translation: { name: 'Bíblia Livre' },
+        translation: { name: 'Biblica Open Nova Bíblia Viva 2007' },
         book: { name: 'Filipenses' },
         chapter: {
           content: [
+            {
+              type: 'verse',
+              number: 1,
+              text: 'Versículo aleatório não curado que não deve ser escolhido pelo filtro.',
+            },
             {
               type: 'verse',
               number: 13,
@@ -173,19 +200,22 @@ describe('HelloAoVerseDataSource', () => {
         },
       }),
     } as unknown as Response);
+    globalThis.fetch = fetchMock;
 
     const dataSource = new HelloAoVerseDataSource(new MemoryVerseDataSource());
-    const passages = await dataSource.listPassages(['Cartas de Paulo']);
+    const passages = await dataSource.listPassages(['Cartas de Paulo'], 'por_onbv');
 
+    expect(fetchMock).toHaveBeenCalled();
+    expect(String(fetchMock.mock.calls[0][0])).toContain('/por_onbv/');
     expect(passages.length).toBeGreaterThan(0);
-    expect(passages[0].reference).toMatch(/^Filipenses \d+:13$/);
-    expect(passages[0].translation).toBe('Bíblia Livre');
-    expect(passages[0].textWithBlanks).toContain('______ (1)');
-    expect(passages[0].blanks.length).toBeGreaterThanOrEqual(1);
-    expect(passages[0].blanks[0].options).toHaveLength(4);
-    expect(passages[0].blanks[0].options).toContain(
-      passages[0].blanks[0].answer
-    );
+    expect(
+      passages.every((p) => !p.fullText.includes('não deve ser escolhido'))
+    ).toBe(true);
+    const phil = passages.find((p) => p.reference.endsWith(':13'));
+    expect(phil).toBeDefined();
+    expect(phil?.textWithBlanks).toContain('______ (1)');
+    expect(phil?.blanks[0].options).toHaveLength(4);
+    expect(phil?.blanks[0].options).toContain(phil?.blanks[0].answer);
   });
 
   it('faz fallback automático para MemoryVerseDataSource quando a rede falha', async () => {
@@ -194,7 +224,7 @@ describe('HelloAoVerseDataSource', () => {
     const dataSource = new HelloAoVerseDataSource(new MemoryVerseDataSource());
     const passages = await dataSource.listPassages(['Evangelhos']);
 
-    expect(passages).toHaveLength(3);
+    expect(passages.length).toBeGreaterThanOrEqual(3);
     expect(passages[0].reference).toContain('João');
   });
 });

@@ -6,9 +6,9 @@ import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
+import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { TurnCountdownOverlay } from '@/view/components/turnCountdownOverlay';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
-import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { VersiculoOptionTile } from '@/view/components/versiculoOptionTile';
 import { useTheme, type AppTokens } from '@/view/theme';
 import {
@@ -16,9 +16,12 @@ import {
   useVersiculoViewModel,
   VERSE_DURATION_OPTIONS,
   VERSE_ROUNDS_OPTIONS,
+  VERSE_TRANSLATION_OPTIONS,
 } from '@/viewmodel/useVersiculoViewModel';
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
+const BLANK_TOKEN_REGEX = /(______ \(\d+\))/g;
+const BLANK_INDEX_REGEX = /^______ \((\d+)\)$/;
 
 const VersiculoScreen = () => {
   const [state, actions] = useVersiculoViewModel();
@@ -36,21 +39,103 @@ const VersiculoScreen = () => {
   const activeHint =
     state.hints.find((h) => h.index === activeBlank?.index) ?? null;
 
+  const selectedTranslationLabel =
+    VERSE_TRANSLATION_OPTIONS.find((item) => item.id === state.translationId)
+      ?.label ?? 'Nova Bíblia Viva (NBV)';
+
+  const hasAnyFilledBlank = Object.values(state.answersByIndex).some(
+    (value) => value.trim().length > 0
+  );
+
+  const rankedTeams = useMemo(
+    () =>
+      [...state.teams].sort(
+        (a, b) =>
+          (state.sessionScoresByTeamId[b.id] ?? 0) -
+          (state.sessionScoresByTeamId[a.id] ?? 0)
+      ),
+    [state.sessionScoresByTeamId, state.teams]
+  );
+
+  const renderPassageBody = (textWithBlanks: string) => {
+    if (!hasAnyFilledBlank) {
+      return textWithBlanks;
+    }
+
+    const parts = textWithBlanks.split(BLANK_TOKEN_REGEX);
+    return parts.map((part, idx) => {
+      const match = part.match(BLANK_INDEX_REGEX);
+      if (!match) {
+        return <Text key={`txt-${idx}`}>{part}</Text>;
+      }
+      const blankIndex = Number(match[1]);
+      const chosen = (state.answersByIndex[blankIndex] ?? '').trim();
+      if (chosen) {
+        return (
+          <Text key={`blank-${idx}`} style={styles.passageBlankFilled}>
+            {`${chosen} (${blankIndex})`}
+          </Text>
+        );
+      }
+      return (
+        <Text key={`blank-${idx}`} style={styles.passageBlankEmpty}>
+          {part}
+        </Text>
+      );
+    });
+  };
+
+  const resolveSubtitle = (): string | null => {
+    if (state.phase === 'setup') return 'Preparar Partida';
+    if (
+      (state.phase === 'handoff' ||
+        state.phase === 'playing' ||
+        state.phase === 'review') &&
+      state.passages.length > 0
+    ) {
+      return `Passagem ${state.currentPassageIndex + 1} de ${state.passages.length}`;
+    }
+    if (state.phase === 'finished') return 'Partida Concluída';
+    return null;
+  };
+
+  const subtitle = resolveSubtitle();
+
   return (
     <FadeThroughView>
       <View style={styles.root}>
         <View style={styles.topBar}>
-          <ExpressiveButton
-            label="Sair"
-            icon="arrow-left"
-            variant="outlined"
-            onPress={actions.requestExit}
-          />
-          <ExpressiveTag
-            label="Complete o Versículo"
-            icon="book-open-variant"
-            tone="action"
-          />
+          <View style={styles.topLeft}>
+            <ExpressiveButton
+              label="Sair"
+              icon="arrow-left"
+              variant="outlined"
+              onPress={actions.requestExit}
+            />
+          </View>
+          <View style={styles.topCenter}>
+            <Text
+              allowFontScaling
+              maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
+              numberOfLines={1}
+              style={styles.topTitle}
+            >
+              Complete o Versículo
+            </Text>
+            {subtitle ? (
+              <Text
+                allowFontScaling
+                maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
+                numberOfLines={1}
+                style={styles.topSubtitle}
+              >
+                {subtitle}
+              </Text>
+            ) : null}
+          </View>
+          <View style={styles.topRight}>
+            <ExpressiveTag label="1 Celular" tone="action" />
+          </View>
         </View>
 
         <ScrollView
@@ -106,15 +191,17 @@ const VersiculoScreen = () => {
 
                 {!hasEnoughTeams ? (
                   <View style={styles.warningBox}>
-                    <MaterialCommunityIcons
-                      name="account-group"
-                      size={activeTokens.semantic.icon.md}
-                      color={activeTokens.component.banner.error.text}
-                    />
-                    <Text allowFontScaling style={styles.warningText}>
-                      Cadastre pelo menos 2 equipes para jogar Complete o
-                      Versículo.
-                    </Text>
+                    <View style={styles.warningHeader}>
+                      <MaterialCommunityIcons
+                        name="account-group"
+                        size={activeTokens.semantic.icon.md}
+                        color={activeTokens.component.banner.error.text}
+                      />
+                      <Text allowFontScaling style={styles.warningText}>
+                        Cadastre pelo menos 2 equipes para jogar Complete o
+                        Versículo.
+                      </Text>
+                    </View>
                     <ExpressiveButton
                       label="Gerenciar Equipes"
                       icon="account-multiple-plus"
@@ -130,54 +217,84 @@ const VersiculoScreen = () => {
                   Pacotes de Passagens
                 </Text>
                 <View style={styles.chipWrap}>
-                  {ALL_VERSE_PACKS.map((pack) => (
-                    <ExpressiveChip
-                      key={pack}
-                      label={pack}
-                      selected={state.selectedPacks.includes(pack)}
-                      onPress={() => actions.togglePack(pack)}
-                    />
-                  ))}
+                  {ALL_VERSE_PACKS.map((pack) => {
+                    const isSelected = state.selectedPacks.includes(pack);
+                    return (
+                      <ExpressiveChip
+                        key={pack}
+                        label={pack}
+                        icon={isSelected ? 'check' : undefined}
+                        selected={isSelected}
+                        onPress={() => actions.togglePack(pack)}
+                      />
+                    );
+                  })}
+                </View>
+
+                <Text allowFontScaling style={styles.sectionLabel}>
+                  Versão Bíblica
+                </Text>
+                <View style={styles.chipWrap}>
+                  {VERSE_TRANSLATION_OPTIONS.map((option) => {
+                    const isSelected = state.translationId === option.id;
+                    return (
+                      <ExpressiveChip
+                        key={option.id}
+                        label={option.label}
+                        icon={isSelected ? 'check' : 'book-open-page-variant'}
+                        selected={isSelected}
+                        onPress={() => actions.selectTranslation(option.id)}
+                      />
+                    );
+                  })}
                 </View>
 
                 <Text allowFontScaling style={styles.sectionLabel}>
                   Tempo por Passagem
                 </Text>
                 <View style={styles.chipWrap}>
-                  {VERSE_DURATION_OPTIONS.map((seconds) => (
-                    <ExpressiveChip
-                      key={seconds}
-                      label={`${seconds}s`}
-                      selected={state.durationSeconds === seconds}
-                      onPress={() => actions.selectDuration(seconds)}
-                    />
-                  ))}
+                  {VERSE_DURATION_OPTIONS.map((seconds) => {
+                    const isSelected = state.durationSeconds === seconds;
+                    return (
+                      <ExpressiveChip
+                        key={seconds}
+                        label={`${seconds}s`}
+                        icon={isSelected ? 'check' : undefined}
+                        selected={isSelected}
+                        onPress={() => actions.selectDuration(seconds)}
+                      />
+                    );
+                  })}
                 </View>
 
                 <Text allowFontScaling style={styles.sectionLabel}>
                   Passagens por Equipe
                 </Text>
                 <View style={styles.chipWrap}>
-                  {VERSE_ROUNDS_OPTIONS.map((count) => (
-                    <ExpressiveChip
-                      key={count}
-                      label={`${count}`}
-                      selected={state.passagesPerTeam === count}
-                      onPress={() => actions.selectPassagesPerTeam(count)}
-                    />
-                  ))}
+                  {VERSE_ROUNDS_OPTIONS.map((count) => {
+                    const isSelected = state.passagesPerTeam === count;
+                    return (
+                      <ExpressiveChip
+                        key={count}
+                        label={`${count}`}
+                        icon={isSelected ? 'check' : undefined}
+                        selected={isSelected}
+                        onPress={() => actions.selectPassagesPerTeam(count)}
+                      />
+                    );
+                  })}
                 </View>
-
-                <ExpressiveButton
-                  label="Iniciar Partida"
-                  icon="play-circle"
-                  variant="primary"
-                  disabled={!hasEnoughTeams}
-                  onPress={() => {
-                    void actions.startMatch();
-                  }}
-                />
               </View>
+
+              <ExpressiveButton
+                label="Iniciar Partida"
+                icon="play-circle"
+                variant="primaryJumbo"
+                disabled={!hasEnoughTeams}
+                onPress={() => {
+                  void actions.startMatch();
+                }}
+              />
             </View>
           ) : null}
 
@@ -197,20 +314,25 @@ const VersiculoScreen = () => {
           state.preGameStep === null &&
           state.currentTeam &&
           state.currentPassage ? (
-            <View style={styles.card}>
-              <Text allowFontScaling style={styles.eyebrow}>
-                {`Passagem ${state.currentPassageIndex + 1} de ${state.passages.length}`}
-              </Text>
-              <Text allowFontScaling style={styles.heroTitle}>
-                {`Vez da Equipe ${state.currentTeam.name}`}
-              </Text>
-              <Text allowFontScaling style={styles.bodyText}>
-                {`Pacote: ${state.currentPassage.pack} · Tempo: ${state.durationSeconds}s`}
-              </Text>
+            <View style={styles.sectionStack}>
+              <View style={styles.card}>
+                <ExpressiveTag
+                  label={`Passagem ${state.currentPassageIndex + 1} de ${state.passages.length}`}
+                  icon="bookmark-outline"
+                  tone="action"
+                />
+                <Text allowFontScaling style={styles.heroTitle}>
+                  {`Vez da Equipe ${state.currentTeam.name}`}
+                </Text>
+                <Text allowFontScaling style={styles.bodyText}>
+                  {`Pacote: ${state.currentPassage.pack} · Tempo: ${state.durationSeconds}s · Versão: ${selectedTranslationLabel}`}
+                </Text>
+              </View>
+
               <ExpressiveButton
                 label="Estou Pronto!"
                 icon="check-bold"
-                variant="primary"
+                variant="primaryJumbo"
                 onPress={actions.startTurn}
               />
             </View>
@@ -222,10 +344,12 @@ const VersiculoScreen = () => {
           state.currentPassage ? (
             <View style={styles.sectionStack}>
               <View style={styles.timerRow}>
-                <ExpressiveTag
-                  label={`Equipe ${state.currentTeam.name} · ${state.currentPassageIndex + 1}/${state.passages.length}`}
-                  tone="action"
-                />
+                <View style={styles.timerTeamWrap}>
+                  <ExpressiveTag
+                    label={`Equipe ${state.currentTeam.name} · ${state.currentPassageIndex + 1}/${state.passages.length}`}
+                    tone="action"
+                  />
+                </View>
                 <ExpressiveTimer
                   secondsRemaining={state.secondsRemaining}
                   reduceMotion={state.reduceMotion}
@@ -241,7 +365,7 @@ const VersiculoScreen = () => {
                   {`${state.currentPassage.pack} · Referência oculta`}
                 </Text>
                 <Text allowFontScaling style={styles.passageText}>
-                  {state.currentPassage.textWithBlanks}
+                  {renderPassageBody(state.currentPassage.textWithBlanks)}
                 </Text>
               </View>
 
@@ -272,7 +396,7 @@ const VersiculoScreen = () => {
                     </Text>
                   )}
 
-                  <View style={styles.optionsGrid}>
+                  <View style={styles.optionsList}>
                     {activeBlank.options.map((option, idx) => {
                       const letter = OPTION_LETTERS[idx] ?? 'A';
                       const isSelected =
@@ -298,7 +422,7 @@ const VersiculoScreen = () => {
 
                   <View style={styles.actionStack}>
                     <ExpressiveButton
-                      label={state.usedHint ? 'Dica (+5)' : 'Dica 50/50'}
+                      label={state.usedHint ? 'Dica usada (+5 pts)' : 'Dica 50/50'}
                       icon="lightbulb-outline"
                       variant="secondary"
                       disabled={state.usedHint}
@@ -307,7 +431,7 @@ const VersiculoScreen = () => {
                     <ExpressiveButton
                       label="Conferir"
                       icon="check-circle"
-                      variant="primary"
+                      variant="primaryJumbo"
                       onPress={actions.submitAnswers}
                     />
                   </View>
@@ -333,7 +457,8 @@ const VersiculoScreen = () => {
                   {state.currentPassage.fullText}
                 </Text>
                 <ExpressiveTag
-                  label={`Pontuação da rodada (${state.currentTeam.name}): +${state.turnPoints} pts`}
+                  label={`Pontuação (${state.currentTeam.name}): +${state.turnPoints} pts`}
+                  icon="star-circle"
                   tone="highlight"
                 />
               </View>
@@ -385,7 +510,7 @@ const VersiculoScreen = () => {
                     : 'Próxima Passagem'
                 }
                 icon="arrow-right-circle"
-                variant="primary"
+                variant="primaryJumbo"
                 onPress={() => {
                   void actions.nextTurn();
                 }}
@@ -394,38 +519,64 @@ const VersiculoScreen = () => {
           ) : null}
 
           {!state.loading && state.phase === 'finished' ? (
-            <View style={styles.card}>
-              <Text allowFontScaling style={styles.heroTitle}>
-                Partida Concluída!
-              </Text>
-              <Text allowFontScaling style={styles.bodyText}>
-                Os pontos conquistados foram somados ao Placar Geral do PG.
-              </Text>
+            <View style={styles.sectionStack}>
+              <View style={styles.winnerBanner}>
+                <MaterialCommunityIcons
+                  name="trophy"
+                  size={activeTokens.semantic.icon.lg}
+                  color={activeTokens.semantic.color.onHighlight}
+                />
+                <View style={styles.winnerTextWrap}>
+                  <Text allowFontScaling style={styles.winnerTitle}>
+                    Partida Concluída!
+                  </Text>
+                  <Text allowFontScaling style={styles.winnerSub}>
+                    Os pontos conquistados foram somados ao Placar Geral do PG.
+                  </Text>
+                </View>
+              </View>
 
-              <View style={styles.summaryList}>
-                {state.teams.map((team) => (
-                  <View key={team.id} style={styles.summaryRow}>
-                    <Text allowFontScaling style={styles.summaryTeamName}>
-                      {team.name}
-                    </Text>
-                    <Text allowFontScaling style={styles.summaryPoints}>
-                      {`+${state.sessionScoresByTeamId[team.id] ?? 0} pts na partida`}
-                    </Text>
-                  </View>
-                ))}
+              <View style={styles.card}>
+                <Text allowFontScaling style={styles.cardTitle}>
+                  Resultado da Partida
+                </Text>
+
+                <View style={styles.summaryList}>
+                  {rankedTeams.map((team, idx) => {
+                    const isLeader = idx === 0;
+                    const points = state.sessionScoresByTeamId[team.id] ?? 0;
+                    return (
+                      <View
+                        key={team.id}
+                        style={[
+                          styles.summaryRow,
+                          isLeader && styles.summaryRowLeader,
+                        ]}
+                      >
+                        <Text allowFontScaling style={styles.summaryTeamName}>
+                          {`${idx + 1}º · ${team.name}`}
+                        </Text>
+                        <ExpressiveTag
+                          label={`+${points} pts`}
+                          tone={isLeader ? 'highlight' : 'action'}
+                        />
+                      </View>
+                    );
+                  })}
+                </View>
               </View>
 
               <View style={styles.actionStack}>
                 <ExpressiveButton
                   label="Ir para o Placar Final"
                   icon="trophy"
-                  variant="primary"
+                  variant="primaryJumbo"
                   onPress={actions.goToScoreboard}
                 />
                 <ExpressiveButton
                   label="Jogar Novamente"
                   icon="refresh"
-                  variant="secondary"
+                  variant="outlined"
                   onPress={actions.restartMatch}
                 />
               </View>
@@ -462,16 +613,43 @@ const createStyles = (activeTokens: AppTokens) => {
     topBar: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: space.md,
+      gap: space.sm,
       marginBottom: space.md,
+    },
+    topLeft: {
+      flexShrink: 0,
+    },
+    topCenter: {
+      flex: 1,
+      alignItems: 'center',
+      gap: space.xs,
+    },
+    topRight: {
+      flexShrink: 0,
+      alignItems: 'flex-end',
+    },
+    topTitle: {
+      fontFamily: font.subtitle.family,
+      fontSize: font.subtitle.size,
+      lineHeight: font.subtitle.lineHeight,
+      fontWeight: font.subtitle.weight,
+      color: color.onSurface,
+      textAlign: 'center',
+    },
+    topSubtitle: {
+      fontFamily: font.caption.family,
+      fontSize: font.caption.size,
+      lineHeight: font.caption.lineHeight,
+      fontWeight: font.caption.weight,
+      color: color.onSurfaceMuted,
+      textAlign: 'center',
     },
     scrollContent: {
       paddingBottom: space['3xl'],
-      gap: space.lg,
+      gap: space.md,
     },
     sectionStack: {
-      gap: space.lg,
+      gap: space.md,
     },
     centerBox: {
       alignItems: 'center',
@@ -500,6 +678,7 @@ const createStyles = (activeTokens: AppTokens) => {
     },
     errorText: {
       flex: 1,
+      flexShrink: 1,
       fontFamily: font.body.family,
       fontSize: font.body.size,
       lineHeight: font.body.lineHeight,
@@ -514,7 +693,14 @@ const createStyles = (activeTokens: AppTokens) => {
       padding: space.md,
       gap: space.sm,
     },
+    warningHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.sm,
+    },
     warningText: {
+      flex: 1,
+      flexShrink: 1,
       fontFamily: font.body.family,
       fontSize: font.body.size,
       lineHeight: font.body.lineHeight,
@@ -550,6 +736,7 @@ const createStyles = (activeTokens: AppTokens) => {
       color: color.onSurfaceMuted,
     },
     bodyText: {
+      flexShrink: 1,
       fontFamily: font.body.family,
       fontSize: font.body.size,
       lineHeight: font.body.lineHeight,
@@ -572,8 +759,12 @@ const createStyles = (activeTokens: AppTokens) => {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      gap: space.md,
+      gap: space.sm,
       flexWrap: 'wrap',
+    },
+    timerTeamWrap: {
+      flexShrink: 1,
+      maxWidth: '100%',
     },
     passageText: {
       fontFamily: font.subtitle.family,
@@ -582,9 +773,14 @@ const createStyles = (activeTokens: AppTokens) => {
       fontWeight: font.subtitle.weight,
       color: color.onSurface,
     },
-    optionsGrid: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
+    passageBlankFilled: {
+      color: color.action,
+      textDecorationLine: 'underline',
+    },
+    passageBlankEmpty: {
+      color: color.secondary,
+    },
+    optionsList: {
       gap: space.sm,
     },
     actionStack: {
@@ -607,9 +803,12 @@ const createStyles = (activeTokens: AppTokens) => {
     resultHeader: {
       flexDirection: 'row',
       alignItems: 'center',
+      flexWrap: 'wrap',
       gap: space.sm,
     },
     resultTitle: {
+      flex: 1,
+      flexShrink: 1,
       fontFamily: font.subtitle.family,
       fontSize: font.subtitle.size,
       lineHeight: font.subtitle.lineHeight,
@@ -617,11 +816,41 @@ const createStyles = (activeTokens: AppTokens) => {
       color: color.onSurface,
     },
     expectedText: {
+      flexShrink: 1,
       fontFamily: font.label.family,
       fontSize: font.label.size,
       lineHeight: font.label.lineHeight,
       fontWeight: font.label.weight,
       color: color.onSurface,
+    },
+    winnerBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.md,
+      backgroundColor: color.highlight,
+      borderColor: card.borderLeader,
+      borderWidth: border.focus,
+      borderRadius: card.radius,
+      padding: space.lg,
+      elevation: elevation.card,
+    },
+    winnerTextWrap: {
+      flex: 1,
+      gap: space.xs,
+    },
+    winnerTitle: {
+      fontFamily: font.title.family,
+      fontSize: font.title.size,
+      lineHeight: font.title.lineHeight,
+      fontWeight: font.title.weight,
+      color: color.onHighlight,
+    },
+    winnerSub: {
+      fontFamily: font.tag.family,
+      fontSize: font.tag.size,
+      lineHeight: font.tag.lineHeight,
+      fontWeight: font.tag.weight,
+      color: color.onHighlight,
     },
     summaryList: {
       gap: space.sm,
@@ -630,23 +859,27 @@ const createStyles = (activeTokens: AppTokens) => {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      backgroundColor: card.bg,
+      flexWrap: 'wrap',
+      gap: space.sm,
+      backgroundColor: color.surface,
+      borderColor: card.border,
+      borderWidth: border.thin,
       borderRadius: radius.md,
-      padding: space.md,
+      paddingHorizontal: space.md,
+      paddingVertical: space.sm,
+    },
+    summaryRowLeader: {
+      backgroundColor: color.highlightContainer,
+      borderColor: card.borderLeader,
     },
     summaryTeamName: {
+      flex: 1,
+      flexShrink: 1,
       fontFamily: font.subtitle.family,
       fontSize: font.subtitle.size,
       lineHeight: font.subtitle.lineHeight,
       fontWeight: font.subtitle.weight,
       color: color.onSurface,
-    },
-    summaryPoints: {
-      fontFamily: font.label.family,
-      fontSize: font.label.size,
-      lineHeight: font.label.lineHeight,
-      fontWeight: font.label.weight,
-      color: color.action,
     },
   });
 };
