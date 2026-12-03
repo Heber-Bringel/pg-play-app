@@ -188,6 +188,9 @@ Todas as escalas utilizam a família **Plus Jakarta Sans** mapeada por peso expl
 | `button.minHeight` | `space.2xl` (`48 dp`) | Herdado (M3 Touch Target) |
 | `button.iconSize` | `space.2xl` (`48 dp`) | Novo (v1.1.0 — variante `icon` #51) |
 | `button.jumbo.height` | `space.3xl` (`64 dp`) | Adaptado (M3 Expressive Jumbo Button) |
+| `button.compact.minHeight` | `space.xl + space.sm` (`40 dp`) | Novo (`#145` — altura visual compacta para TopBar; alvo `48 dp` via `hitSlop`) |
+| `button.compact.paddingHorizontal` | `space.sm + space.xs` (`12 dp`) | Novo (`#145` — espaçamento horizontal compacto de botão em TopBar) |
+| `button.compact.hitSlop` | `space.xs` (`4 dp`) | Novo (`#145` — expansão de área de toque para manter `48 dp` mínimos) |
 | `input.bg` | `color.surface-container` | Herdado (M3 Text Field Container) |
 | `input.text` | `color.on-surface` | Herdado (M3 Text Field Input Text) |
 | `input.border` | `color.outline` | Herdado (M3 Outlined Text Field Outline) |
@@ -211,6 +214,11 @@ Todas as escalas utilizam a família **Plus Jakarta Sans** mapeada por peso expl
 | `chip.border.error` | `color.error` | Novo (v1.1.0 — borda tom erro) |
 | `chip.border.success` | `color.success` | Novo (v1.1.0 — borda tom sucesso) |
 | `chip.border.secondary` | `color.secondary` | Novo (v1.1.0 — borda tom secundário) |
+| `chip.compact.minHeight` | `space.xl + space.sm` (`40 dp`) | Novo (`#145` — altura visual compacta para TopBar; alvo `48 dp` via `hitSlop`) |
+| `chip.compact.minWidth` | `space.2xl` (`48 dp`) | Novo (`#145` — largura mínima compacta do chip na TopBar) |
+| `chip.compact.paddingHorizontal` | `space.sm + space.xs` (`12 dp`) | Novo (`#145` — preenchimento horizontal compacto) |
+| `chip.compact.paddingVertical` | `space.xs` (`4 dp`) | Novo (`#145` — preenchimento vertical compacto) |
+| `chip.compact.hitSlop` | `space.xs` (`4 dp`) | Novo (`#145` — expansão de área de toque para manter `48 dp` mínimos) |
 | `option.bg.default` | `color.surface-container` | Novo (v1.1.0 — fundo padrão de `SelectableOptionItem`) |
 | `option.bg.selected` | `color.action-container` | Novo (v1.1.0 — fundo selecionado) |
 | `option.bg.disabled` | `color.disabled-bg` | Novo (v1.1.0 — fundo desabilitado) |

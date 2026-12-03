@@ -103,12 +103,12 @@ Este documento descreve os fluxos completos de interação do **PG PLAY**, conec
 
 ## Padrão 5: Barra Superior de Arena e Telas Secundárias (`TopBar` Centralizada)
 
-- **Objetivo do usuário:** identificar imediatamente a tela ou fase atual (ex.: *"Cidade Dorme"*, *"Lobby"*, *"Parâmetros"*, *"Noite 1 · Assassino"*) com o título alinhado no eixo central da tela, sem ser empurrado pela largura de botões textuais à esquerda (`← Voltar` / `← Sair`) ou de ícones/tags à direita.
-- **Componentes usados:** [Botão](04-componentes/botao.md) (`Delineado` à esquerda e variante `Ícone` opcional à direita), [Chip](04-componentes/chip.md) ou [Tag](04-componentes/tag.md).
+- **Objetivo do usuário:** identificar imediatamente a tela ou fase atual (ex.: *"Cidade Dorme"*, *"Lobby"*, *"Parâmetros"*, *"Noite 1 · Assassino"*) com o título alinhado no eixo central da tela, sem ser empurrado ou comprimido pela largura de botões textuais à esquerda (`← Voltar` / `← Sair`) ou de chips/tags à direita (`5 vivos`).
+- **Componentes usados:** [Botão](04-componentes/botao.md) (`Delineado` com `size="compact"` à esquerda e variante `Ícone` opcional à direita), [Chip](04-componentes/chip.md) (`size="compact"`) ou [Tag](04-componentes/tag.md).
 - **Anatomia obrigatória (3 slots):**
-  - `topBar`: `flexDirection: 'row'`, `alignItems: 'center'`, `gap: space.sm`.
-  - `topLeft`: `flex: 1`, `alignItems: 'flex-start'` — contém o botão `← Voltar` ou `← Sair`.
-  - `topCenter`: `alignItems: 'center'`, `flexShrink: 1` — contém o título com `textAlign: 'center'` e, quando aplicável, indicadores compactos de etapa (*dots*).
-  - `topRight`: `flex: 1`, `alignItems: 'flex-end'` — contém ação secundária, chip/tag de status ou permanece vazio como contrapeso simétrico.
-- **Faça:** use colunas laterais simétricas (`flex: 1`) e `flexShrink: 1` no centro (com `allowFontScaling`) para preservar a centralização real sem sobrepor botões em telas estreitas ou com fontes ampliadas.
-- **Evite:** usar `justifyContent: 'space-between'` com espaçador fixo de `48 dp` (`space['2xl']`) ao lado de um botão textual (`← Voltar` / `← Sair`), ou aplicar `flex: 1` apenas no título central com laterais de larguras diferentes — isso desloca o título para a direita ou para a esquerda.
+  - `topBar`: `flexDirection: 'row'`, `alignItems: 'center'`, `gap: space.xs`.
+  - `topLeft`: `flexShrink: 0`, `alignItems: 'flex-start'` — contém o botão `← Voltar` ou `← Sair` (`size="compact"`).
+  - `topCenter`: `flex: 1`, `alignItems: 'center'`, `overflow: 'hidden'`, `gap: space.xs` — contém o título (`font.tag`, `numberOfLines={1}`, `ellipsizeMode="tail"`, `adjustsFontSizeToFit`, `textAlign: 'center'`) e, quando aplicável, indicadores compactos de etapa (*dots*).
+  - `topRight`: `flexShrink: 0`, `alignItems: 'flex-end'` — contém ação secundária, chip compacto (`size="compact"` com `numberOfLines={1}`) / tag de status ou espaçador equivalente.
+- **Faça:** use controles compactos (`size="compact"`, altura visual `40 dp` com `hitSlop` de `4 dp` mantendo `48 dp` de toque) nas laterais (`flexShrink: 0`) e `flex: 1` no centro (`allowFontScaling`, `numberOfLines={1}`) para impedir quebra de linha em `5 vivos` e evitar sobreposição com títulos de fase em telas estreitas.
+- **Evite:** usar `flex: 1` nas laterais quando os rótulos centrais variam (ex.: `"Noite 1 · Assassino"`), pois isso espreme o centro em celulares estreitos (`~360 dp`), ou permitir quebra em 2 linhas dentro de chips/botões da barra superior.
