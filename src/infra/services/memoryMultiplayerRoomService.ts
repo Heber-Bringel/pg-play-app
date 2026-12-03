@@ -2172,10 +2172,17 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
 
     const drawerLeft =
       room.phase === 'drawing' && room.currentDrawerId === playerId;
+    const remainingGuessers = updatedPlayers.filter(
+      (p) => p.id !== room.currentDrawerId
+    );
+    const allRemainingGuessed =
+      room.phase === 'drawing' &&
+      remainingGuessers.length > 0 &&
+      remainingGuessers.every((p) => p.hasGuessedCurrentTurn);
     const nextPhase =
       room.phase !== 'lobby' && updatedPlayers.length < 2
         ? 'finished'
-        : drawerLeft
+        : drawerLeft || allRemainingGuessed
           ? 'turn_summary'
           : room.phase;
 
@@ -2214,6 +2221,9 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
     input: StartDesenhoTurnInput
   ): Promise<DesenhoRoom> {
     const room = this.resolveDesenhoRoom(roomId);
+    if (input.expectedPhase && room.phase !== input.expectedPhase) {
+      throw new ConflictError('A sala já avançou para outra fase.');
+    }
     this.desenhoSecretsByRoom.set(room.id, input.secretWord);
 
     const updated: DesenhoRoom = {
