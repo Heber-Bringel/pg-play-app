@@ -233,7 +233,7 @@ export default {
     }
 
     const match = url.pathname.match(
-      /^\/rooms\/([^/]+)\/(connect|subscribe|peers|leave)$/
+      /^\/rooms\/([^/]+)\/(connect|datachannels|subscribe|peers|leave)$/
     );
     if (!match) {
       return jsonResponse({ error: 'Rota invalida' }, 404);
@@ -277,38 +277,6 @@ export default {
             }
           );
 
-        const existingPeers = await listRoomPeers(env, roomId);
-        const requestedChannels: CloudflareDataChannelItem[] = [
-          {
-            location: 'local',
-            dataChannelName,
-          },
-          ...existingPeers
-            .filter((p) => p.sessionId !== sessionRes.sessionId)
-            .map((p) => ({
-              location: 'remote' as const,
-              sessionId: p.sessionId,
-              dataChannelName: p.dataChannelName,
-            })),
-        ];
-
-        const dcRes =
-          await callCloudflareRealtime<CloudflareDataChannelsResponse>(
-            env,
-            `/sessions/${sessionRes.sessionId}/datachannels/new`,
-            { dataChannels: requestedChannels }
-          );
-
-        const allocated = dcRes.dataChannels ?? [];
-        const localChannel = allocated.find((c) => c.location === 'local');
-        const remoteChannels = allocated
-          .filter((c) => c.location === 'remote' && typeof c.id === 'number')
-          .map((c) => ({
-            sessionId: c.sessionId ?? '',
-            channelId: c.id as number,
-            dataChannelName: c.dataChannelName,
-          }));
-
         const allPeers = await registerRoomPeer(env, roomId, {
           playerId: body.playerId,
           sessionId: sessionRes.sessionId,
@@ -320,9 +288,79 @@ export default {
           roomId,
           sessionId: sessionRes.sessionId,
           sdpAnswer: sessionRes.sessionDescription?.sdp ?? '',
+          peers: allPeers,
+        });
+      }
+
+      if (action === 'datachannels' && request.method === 'POST') {
+        const body = (await request.json()) as {
+          sessionId: string;
+          dataChannelName?: string;
+        };
+        if (!body.sessionId) {
+          return jsonResponse({ error: 'sessionId e obrigatorio' }, 400);
+        }
+
+        const dataChannelName = body.dataChannelName ?? DEFAULT_CHANNEL_NAME;
+        const existingPeers = await listRoomPeers(env, roomId);
+        const remotePeerTargets = existingPeers.filter(
+          (p) => p.sessionId !== body.sessionId
+        );
+
+        // Cloudflare Realtime SFU exige chamadas separadas para push (local) e pull (remote).
+        const localDcRes =
+          await callCloudflareRealtime<CloudflareDataChannelsResponse>(
+            env,
+            `/sessions/${body.sessionId}/datachannels/new`,
+            {
+              dataChannels: [
+                {
+                  location: 'local',
+                  dataChannelName,
+                },
+              ],
+            }
+          );
+
+        const localChannel = (localDcRes.dataChannels ?? []).find(
+          (c) => c.location === 'local'
+        );
+
+        let remoteChannels: Array<{
+          sessionId: string;
+          channelId: number;
+          dataChannelName: string;
+        }> = [];
+
+        if (remotePeerTargets.length > 0) {
+          const remoteDcRes =
+            await callCloudflareRealtime<CloudflareDataChannelsResponse>(
+              env,
+              `/sessions/${body.sessionId}/datachannels/new`,
+              {
+                dataChannels: remotePeerTargets.map((p) => ({
+                  location: 'remote' as const,
+                  sessionId: p.sessionId,
+                  dataChannelName: p.dataChannelName,
+                })),
+              }
+            );
+
+          remoteChannels = (remoteDcRes.dataChannels ?? [])
+            .filter((c) => typeof c.id === 'number')
+            .map((c) => ({
+              sessionId: c.sessionId ?? '',
+              channelId: c.id as number,
+              dataChannelName: c.dataChannelName,
+            }));
+        }
+
+        return jsonResponse({
+          roomId,
+          sessionId: body.sessionId,
           localChannelId: localChannel?.id ?? null,
           remoteChannels,
-          peers: allPeers,
+          peers: existingPeers,
         });
       }
 

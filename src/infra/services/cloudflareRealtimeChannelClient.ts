@@ -47,6 +47,15 @@ type ConnectApiResponse = {
   roomId: string;
   sessionId: string;
   sdpAnswer: string;
+  peers: Array<{
+    playerId: string;
+    sessionId: string;
+  }>;
+};
+
+type DataChannelsApiResponse = {
+  roomId: string;
+  sessionId: string;
   localChannelId: number | null;
   remoteChannels: Array<{
     sessionId: string;
@@ -305,14 +314,36 @@ export class CloudflareRealtimeChannelClient implements IRealtimeChannelService 
         sdp: data.sdpAnswer,
       });
 
-      if (typeof data.localChannelId === 'number') {
+      await this.waitForPeerConnected(state);
+      if (state.closed) return;
+
+      const dcRes = await this.fetchFn(
+        `${this.signalingUrl}/rooms/${encodeURIComponent(state.roomId)}/datachannels`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sessionId: state.sessionId,
+            dataChannelName: DATA_CHANNEL_NAME,
+          }),
+        }
+      );
+
+      if (!dcRes.ok || state.closed) {
+        return;
+      }
+
+      const dcData = (await dcRes.json()) as DataChannelsApiResponse;
+      if (state.closed) return;
+
+      if (typeof dcData.localChannelId === 'number') {
         state.localChannel = state.pc.createDataChannel(DATA_CHANNEL_NAME, {
           negotiated: true,
-          id: data.localChannelId,
+          id: dcData.localChannelId,
         });
       }
 
-      for (const remote of data.remoteChannels) {
+      for (const remote of dcData.remoteChannels) {
         this.attachRemoteChannel(state, remote.sessionId, remote.channelId);
       }
 
@@ -323,6 +354,28 @@ export class CloudflareRealtimeChannelClient implements IRealtimeChannelService 
       // Falha de sinalização mantém fallback Supabase ativo sem quebrar a tela.
       if (!this.rooms.has(key)) return;
     }
+  }
+
+  private waitForPeerConnected(state: RoomConnectionState): Promise<void> {
+    if (state.pc.connectionState === 'connected') {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      const timeout = setTimeout(resolve, 10000);
+      const prevHandler = state.pc.onconnectionstatechange;
+      state.pc.onconnectionstatechange = () => {
+        prevHandler?.();
+        if (
+          state.closed ||
+          state.pc.connectionState === 'connected' ||
+          state.pc.connectionState === 'failed' ||
+          state.pc.connectionState === 'closed'
+        ) {
+          clearTimeout(timeout);
+          resolve();
+        }
+      };
+    });
   }
 
   private async syncMissingPeers(state: RoomConnectionState): Promise<void> {
