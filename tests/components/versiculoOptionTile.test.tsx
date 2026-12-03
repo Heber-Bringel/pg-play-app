@@ -26,6 +26,8 @@ describe('VersiculoOptionTile (RNTL)', () => {
     });
     expect(screen.getByText('B')).toBeTruthy();
     expect(screen.getByText('fortalece')).toBeTruthy();
+    const tileStyle = StyleSheet.flatten(btn.props.style);
+    expect(tileStyle.width).toBe('100%');
 
     await fireEvent.press(btn);
     expect(onPress).toHaveBeenCalledTimes(1);

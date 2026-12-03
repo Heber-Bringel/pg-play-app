@@ -85,14 +85,17 @@ describe('useVersiculoViewModel', () => {
     expect(hook.state.loading).toBe(false);
     expect(hook.state.phase).toBe('setup');
     expect(hook.state.teams).toHaveLength(2);
+    expect(hook.state.translationId).toBe('por_onbv');
 
     act(() => {
       hook.actions.togglePack('Salmos e Provérbios');
       hook.actions.togglePack('Cartas de Paulo');
       hook.actions.togglePack('Antigo Testamento');
+      hook.actions.selectTranslation('por_blj');
       hook.actions.selectDuration(30);
       hook.actions.selectPassagesPerTeam(1);
     });
+    expect(hook.state.translationId).toBe('por_blj');
 
     await act(async () => {
       await hook.actions.startMatch();
