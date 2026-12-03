@@ -32,6 +32,7 @@ import type {
   StartDesenhoTurnInput,
   SubmitDesenhoGuessResult,
 } from '@/model/services/iMultiplayerRoomService';
+import type { IRealtimeChannelService } from '@/model/services/iRealtimeChannelService';
 
 export type SupabaseServiceConfig = {
   supabaseUrl: string;
@@ -174,6 +175,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
   private readonly delegateService?: IMultiplayerRoomService;
   private readonly supabaseUrl: string;
   private readonly supabaseAnonKey: string;
+  private readonly realtimeClient?: IRealtimeChannelService;
   private client?: SupabaseClient;
   private activeRoomId: string | null = null;
   private cachedUserId: string | null = null;
@@ -189,12 +191,14 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       supabaseAnonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '',
     },
     delegateService?: IMultiplayerRoomService,
-    customClient?: SupabaseClient
+    customClient?: SupabaseClient,
+    realtimeClient?: IRealtimeChannelService
   ) {
     this.supabaseUrl = config.supabaseUrl.trim();
     this.supabaseAnonKey = config.supabaseAnonKey.trim();
     this.delegateService = delegateService;
     this.client = customClient;
+    this.realtimeClient = realtimeClient;
   }
 
   private ensureCredentials(): void {
@@ -434,6 +438,12 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
     version: number,
     phase: AdedonhaPhase
   ): void {
+    this.realtimeClient?.publishRoomUpdated(
+      roomId,
+      'adedonha',
+      this.cachedUserId ?? undefined,
+      { event: 'room_updated', payload: { roomId, version, phase } }
+    );
     try {
       const channel = this.activeChannels.get(`adedonha-room-${roomId}`) as
         | {
@@ -639,7 +649,31 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
 
     this.activeChannels.set(channelName, channel);
 
+    const cloudflareUnsubscribe = this.realtimeClient?.isSupported()
+      ? this.realtimeClient.subscribeRoom(
+          roomId,
+          'adedonha',
+          this.cachedUserId ?? 'anon',
+          (event) => {
+            const payload = event.payload as
+              | { version?: number }
+              | undefined;
+            const incomingVersion = payload?.version;
+            const cached = this.adedonhaRoomCache.get(roomId);
+            if (
+              typeof incomingVersion === 'number' &&
+              cached &&
+              incomingVersion <= cached.version
+            ) {
+              return;
+            }
+            refresh();
+          }
+        )
+      : undefined;
+
     return () => {
+      cloudflareUnsubscribe?.();
       if (trailingTimer !== null) {
         clearTimeout(trailingTimer);
         trailingTimer = null;
@@ -1822,6 +1856,20 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
     roomId: string,
     snapshot?: CidadeDormeRoom
   ): void {
+    this.realtimeClient?.publishRoomUpdated(
+      roomId,
+      'cidade-dorme',
+      this.cachedUserId ?? undefined,
+      {
+        event: 'room_updated',
+        payload: {
+          roomId,
+          version: snapshot?.version,
+          phase: snapshot?.phase,
+          senderId: this.cachedUserId,
+        },
+      }
+    );
     try {
       const channel = this.activeChannels.get(`cidade-dorme-room-${roomId}`) as
         | {
@@ -3022,7 +3070,19 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
 
     this.activeChannels.set(channelName, channel);
 
+    const cloudflareUnsubscribe = this.realtimeClient?.isSupported()
+      ? this.realtimeClient.subscribeRoom(
+          roomId,
+          'cidade-dorme',
+          this.cachedUserId ?? 'anon',
+          (event) => {
+            handleBroadcastUpdate({ payload: event.payload });
+          }
+        )
+      : undefined;
+
     return () => {
+      cloudflareUnsubscribe?.();
       clearReconnectTimer();
       clearTrailingTimer();
       if (this.activeChannels.get(channelName) === channel) {
@@ -3033,6 +3093,12 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
   }
 
   private async broadcastDesenhoUpdate(roomId: string): Promise<void> {
+    this.realtimeClient?.publishRoomUpdated(
+      roomId,
+      'desenho',
+      this.cachedUserId ?? undefined,
+      { event: 'room_updated', payload: { roomId, updatedAt: Date.now() } }
+    );
     const channel = this.activeChannels.get(`desenho-room-${roomId}`);
     if (!channel) return;
     try {
@@ -3049,6 +3115,12 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
   private async broadcastDesenhoCanvasDelta(
     payload: DesenhoCanvasDeltaPayload
   ): Promise<void> {
+    this.realtimeClient?.publishRoomUpdated(
+      payload.roomId,
+      'desenho',
+      this.cachedUserId ?? undefined,
+      { event: 'canvas_delta', payload }
+    );
     const channel = this.activeChannels.get(`desenho-room-${payload.roomId}`);
     if (!channel) return;
     try {
@@ -3893,7 +3965,23 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
 
     this.activeChannels.set(channelName, channel);
 
+    const cloudflareUnsubscribe = this.realtimeClient?.isSupported()
+      ? this.realtimeClient.subscribeRoom(
+          roomId,
+          'desenho',
+          this.cachedUserId ?? 'anon',
+          (event) => {
+            if (event.event === 'canvas_delta') {
+              handleCanvasDelta({ payload: event.payload });
+              return;
+            }
+            refresh();
+          }
+        )
+      : undefined;
+
     return () => {
+      cloudflareUnsubscribe?.();
       if (this.activeChannels.get(channelName) === channel) {
         this.activeChannels.delete(channelName);
       }

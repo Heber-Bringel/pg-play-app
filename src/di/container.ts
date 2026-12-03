@@ -13,6 +13,7 @@ import { ExpoHapticService } from '@/infra/services/expoHapticService';
 import { ExpoScreenOrientationService } from '@/infra/services/expoScreenOrientationService';
 import { ExpoSensorsTiltSensorService } from '@/infra/services/expoSensorsTiltSensorService';
 import { ExpoSpeechNarratorAudioService } from '@/infra/services/expoSpeechNarratorAudioService';
+import { CloudflareRealtimeChannelClient } from '@/infra/services/cloudflareRealtimeChannelClient';
 import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayerRoomService';
 import { SupabaseMultiplayerRoomService } from '@/infra/services/supabaseMultiplayerRoomService';
 import type { IHapticService } from '@/model/services/iHapticService';
@@ -71,13 +72,27 @@ const supabaseUrl = (process.env.EXPO_PUBLIC_SUPABASE_URL ?? '').trim();
 const supabaseAnonKey = (
   process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? ''
 ).trim();
+const cloudflareSignalingUrl = (
+  process.env.EXPO_PUBLIC_CLOUDFLARE_SIGNALING_URL ?? ''
+).trim();
+
+const cloudflareRealtimeClient = cloudflareSignalingUrl
+  ? new CloudflareRealtimeChannelClient({
+      signalingUrl: cloudflareSignalingUrl,
+    })
+  : undefined;
 
 const multiplayerRoomService: IMultiplayerRoomService =
   supabaseUrl && supabaseAnonKey
-    ? new SupabaseMultiplayerRoomService({
-        supabaseUrl,
-        supabaseAnonKey,
-      })
+    ? new SupabaseMultiplayerRoomService(
+        {
+          supabaseUrl,
+          supabaseAnonKey,
+        },
+        undefined,
+        undefined,
+        cloudflareRealtimeClient
+      )
     : new MemoryMultiplayerRoomService();
 
 export const isSupabaseMultiplayerEnabled: boolean = Boolean(

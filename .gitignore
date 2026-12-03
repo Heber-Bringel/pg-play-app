@@ -19,3 +19,8 @@ web-build/
 
 # Firebase Hosting (cache local do deploy)
 .firebase/
+
+# Cloudflare Worker (segredos locais e dependências)
+.dev.vars
+cloudflare/**/node_modules/
+cloudflare/**/.wrangler/
