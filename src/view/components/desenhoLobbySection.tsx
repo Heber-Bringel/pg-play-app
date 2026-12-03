@@ -23,6 +23,7 @@ export type DesenhoLobbySectionProps = {
   isCurrentPlayerHost: boolean;
   availableCategories: DesenhoCategory[];
   categoryWarning: string | null;
+  isStartingMatch?: boolean;
   onStartMatch: () => Promise<void>;
   onToggleCategory: (category: DesenhoCategory) => Promise<void>;
   onSelectDuration: (seconds: DesenhoTurnDuration) => Promise<void>;
@@ -35,6 +36,7 @@ export const DesenhoLobbySection = ({
   isCurrentPlayerHost,
   availableCategories,
   categoryWarning,
+  isStartingMatch = false,
   onStartMatch,
   onToggleCategory,
   onSelectDuration,
@@ -110,10 +112,10 @@ export const DesenhoLobbySection = ({
                 {`Partida com ${room.config.categories.length} pacote(s) · ${room.config.turnDurationSeconds}s por turno · ${room.config.totalRounds} rodada(s).`}
               </Text>
               <ExpressiveButton
-                label="Começar Partida!"
+                label={isStartingMatch ? 'Iniciando...' : 'Começar Partida!'}
                 variant="primaryJumbo"
                 icon="play"
-                disabled={!canStart}
+                disabled={!canStart || isStartingMatch}
                 onPress={() => {
                   void onStartMatch();
                 }}
