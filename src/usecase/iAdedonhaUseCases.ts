@@ -61,7 +61,11 @@ export interface IAdedonhaUseCases {
     playerId: string,
     answers: Record<string, string>
   ): Promise<AdedonhaRoom>;
-  raiseDoubt(roomId: string, submissionId: string): Promise<AdedonhaRoom>;
+  raiseDoubt(
+    roomId: string,
+    submissionId: string,
+    playerId: string
+  ): Promise<AdedonhaRoom>;
   judgeSubmission(
     roomId: string,
     submissionId: string,
