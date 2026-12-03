@@ -26,13 +26,13 @@ jest.mock('expo-router/head', () => ({
   default: () => null,
 }));
 jest.mock('expo-status-bar', () => ({ StatusBar: () => null }));
+const mockUseFonts = jest.fn((_fonts: Record<string, number>) => [true, null]);
+
 jest.mock('@expo-google-fonts/plus-jakarta-sans', () => ({
-  useFonts: () => [true, null],
+  useFonts: (fonts: Record<string, number>) => mockUseFonts(fonts),
   PlusJakartaSans_400Regular: 1,
-  PlusJakartaSans_500Medium: 1,
-  PlusJakartaSans_600SemiBold: 1,
-  PlusJakartaSans_700Bold: 1,
-  PlusJakartaSans_800ExtraBold: 1,
+  PlusJakartaSans_700Bold: 2,
+  PlusJakartaSans_800ExtraBold: 3,
 }));
 jest.mock('@/viewmodel/useThemePreferenceViewModel', () => ({
   useThemePreferenceViewModel: () => [
@@ -65,6 +65,10 @@ describe('RootLayout — transição padronizada entre todas as telas (spec 040)
     return tree;
   };
 
+  beforeEach(() => {
+    mockUseFonts.mockClear();
+  });
+
   it('desliga a animação de pilha em todas as rotas', () => {
     const tree = renderLayout();
     const stack = tree.root.findByType(Stack);
@@ -74,5 +78,14 @@ describe('RootLayout — transição padronizada entre todas as telas (spec 040)
   it('não sobrescreve a animação rota a rota', () => {
     const tree = renderLayout();
     expect(tree.root.findAllByType(Stack.Screen)).toHaveLength(0);
+  });
+
+  it('carrega apenas os 3 pesos de fonte efetivamente usados (#136)', () => {
+    renderLayout();
+    expect(mockUseFonts).toHaveBeenCalledWith({
+      PlusJakartaSans_400Regular: 1,
+      PlusJakartaSans_700Bold: 2,
+      PlusJakartaSans_800ExtraBold: 3,
+    });
   });
 });

@@ -185,6 +185,7 @@ export const TeamsScreen = () => {
 
 const createStyles = (activeTokens: AppTokens) => {
   const { color, font, radius, space, border } = activeTokens.semantic;
+  const { card } = activeTokens.component;
   return StyleSheet.create({
     screen: {
       flex: 1,
@@ -193,12 +194,12 @@ const createStyles = (activeTokens: AppTokens) => {
     centerScreen: {
       flex: 1,
       backgroundColor: color.surface,
-      padding: space.lg,
+      padding: space.md,
       justifyContent: 'center',
       alignItems: 'center',
     },
     scrollContent: {
-      paddingHorizontal: space.lg,
+      paddingHorizontal: space.md,
       paddingTop: space.md,
       paddingBottom: space.xl,
       gap: space.md,
@@ -221,11 +222,11 @@ const createStyles = (activeTokens: AppTokens) => {
       lineHeight: font.body.lineHeight,
     },
     formCard: {
-      backgroundColor: activeTokens.component.card.bg,
-      padding: space.md,
-      borderRadius: radius.lg,
+      backgroundColor: card.bg,
+      padding: card.padding,
+      borderRadius: card.radius,
       borderWidth: border.thin,
-      borderColor: activeTokens.component.card.border,
+      borderColor: card.border,
       gap: space.sm,
     },
     listSection: {
@@ -247,11 +248,11 @@ const createStyles = (activeTokens: AppTokens) => {
     emptyCard: {
       alignItems: 'center',
       gap: space.sm,
-      padding: space.lg,
-      borderRadius: radius.xl,
+      padding: card.padding,
+      borderRadius: card.radius,
       borderWidth: border.thin,
       borderStyle: 'dashed',
-      borderColor: activeTokens.component.card.border,
+      borderColor: card.border,
     },
     emptyTitle: {
       fontSize: font.subtitle.size,
@@ -273,11 +274,12 @@ const createStyles = (activeTokens: AppTokens) => {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      backgroundColor: activeTokens.component.card.bg,
-      borderRadius: radius.md,
+      backgroundColor: card.bg,
+      borderRadius: card.radius,
       borderWidth: border.thin,
-      borderColor: activeTokens.component.card.border,
-      padding: space.sm,
+      borderColor: card.border,
+      paddingHorizontal: space.md,
+      paddingVertical: space.sm,
       minHeight: space.container,
     },
     teamInfo: {
@@ -312,21 +314,21 @@ const createStyles = (activeTokens: AppTokens) => {
       color: color.onSurface,
     },
     teamScore: {
-      fontSize: font.caption.size,
-      fontFamily: font.caption.family,
-      fontWeight: font.caption.weight,
+      fontSize: font.tag.size,
+      fontFamily: font.tag.family,
+      fontWeight: font.tag.weight,
       color: color.onSurfaceMuted,
-      lineHeight: font.caption.lineHeight,
+      lineHeight: font.tag.lineHeight,
     },
     footerSection: {
       marginTop: space.sm,
       gap: space.xs,
     },
     helperNotice: {
-      fontSize: font.caption.size,
-      fontFamily: font.caption.family,
-      fontWeight: font.caption.weight,
-      lineHeight: font.caption.lineHeight,
+      fontSize: font.body.size,
+      fontFamily: font.body.family,
+      fontWeight: font.body.weight,
+      lineHeight: font.body.lineHeight,
       color: color.onSurfaceMuted,
       textAlign: 'center',
     },

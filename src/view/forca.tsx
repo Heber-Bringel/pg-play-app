@@ -224,13 +224,15 @@ export const ForcaScreen = () => {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.topBar}>
-          <ExpressiveButton
-            label="Sair"
-            variant="outlined"
-            icon="arrow-left"
-            onPress={actions.handleRequestExit}
-          />
-          <View style={styles.topBarTitleBlock} pointerEvents="none">
+          <View style={styles.topBarLeft}>
+            <ExpressiveButton
+              label="Sair"
+              variant="outlined"
+              icon="arrow-left"
+              onPress={actions.handleRequestExit}
+            />
+          </View>
+          <View style={styles.topBarTitleBlock}>
             <Text
               allowFontScaling
               maxFontSizeMultiplier={maxScale}
@@ -250,19 +252,21 @@ export const ForcaScreen = () => {
               </Text>
             )}
           </View>
-          {state.phase === 'playing' && (
-            <ExpressiveButton
-              variant="outlined"
-              icon="refresh"
-              disabled={!state.canSwapWord}
-              accessibilityLabel={
-                state.canSwapWord
-                  ? 'Trocar palavra'
-                  : 'Troca de palavra indisponível'
-              }
-              onPress={actions.handleRequestSwapWord}
-            />
-          )}
+          <View style={styles.topBarRight}>
+            {state.phase === 'playing' ? (
+              <ExpressiveButton
+                variant="outlined"
+                icon="refresh"
+                disabled={!state.canSwapWord}
+                accessibilityLabel={
+                  state.canSwapWord
+                    ? 'Trocar palavra'
+                    : 'Troca de palavra indisponível'
+                }
+                onPress={actions.handleRequestSwapWord}
+              />
+            ) : null}
+          </View>
         </View>
 
         <ConfirmModal
@@ -779,19 +783,23 @@ const createStyles = (activeTokens: AppTokens) => {
       paddingBottom: space.xl,
     },
     topBar: {
-      position: 'relative',
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
+      gap: space.sm,
       minHeight: space['2xl'],
     },
+    topBarLeft: {
+      flex: 1,
+      alignItems: 'flex-start',
+    },
     topBarTitleBlock: {
-      position: 'absolute',
-      left: 0,
-      right: 0,
-      paddingHorizontal: space['3xl'] + space['2xl'],
+      flexShrink: 1,
       alignItems: 'center',
       justifyContent: 'center',
+    },
+    topBarRight: {
+      flex: 1,
+      alignItems: 'flex-end',
     },
     topBarTitle: {
       fontFamily: font.subtitle.family,

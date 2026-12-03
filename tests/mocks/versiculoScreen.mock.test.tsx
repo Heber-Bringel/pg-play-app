@@ -97,6 +97,13 @@ describe('VersiculoScreen (Mocks)', () => {
 
     const texts = tree.root.findAllByType('Text' as any).map((n) => n.props.children);
     expect(texts).toContain('Preparar Partida');
+    expect(
+      texts.some(
+        (text) =>
+          typeof text === 'string' &&
+          text.includes('escolhe a palavra correta entre as opções (A–D)')
+      )
+    ).toBe(true);
     expect(texts).toContain(
       'Selecione pelo menos 1 pacote de passagens bíblicas.'
     );
