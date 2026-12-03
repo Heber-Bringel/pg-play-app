@@ -8,7 +8,6 @@ import type {
 } from '@/model/entities/multiplayerSession';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
-import { GameCard } from '@/view/components/gameCard';
 import { useTheme, type AppTokens } from '@/view/theme';
 
 const ROLE_ICONS: Record<
@@ -35,6 +34,7 @@ export type CidadeDormeRoleSectionProps = {
   roleInfo: CidadeDormeRoleViewInfo | null;
   isRoleVisible: boolean;
   reduceMotion?: boolean;
+  pendingAction?: string | null;
   onToggleRoleVisibility: () => void;
   onConfirmRoleReady: () => Promise<void>;
 };
@@ -45,6 +45,7 @@ export const CidadeDormeRoleSection = ({
   roleInfo,
   isRoleVisible,
   reduceMotion = false,
+  pendingAction = null,
   onToggleRoleVisibility,
   onConfirmRoleReady,
 }: CidadeDormeRoleSectionProps) => {
@@ -52,8 +53,11 @@ export const CidadeDormeRoleSection = ({
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
 
   const isPlayerAlreadyReady = Boolean(currentPlayer?.isReady);
+  const isSubmittingReady = pendingAction === 'role_ready';
   const isAssassin = roleInfo?.role === 'assassino';
   const roleIcon = roleInfo ? ROLE_ICONS[roleInfo.role] : 'home-account';
+  const readyCount = room.players.filter((p) => p.isReady).length;
+  const remainingReady = Math.max(0, room.players.length - readyCount);
 
   const flipScaleAnim = useRef(new Animated.Value(1)).current;
   const narratorFadeAnim = useRef(new Animated.Value(1)).current;
@@ -98,27 +102,22 @@ export const CidadeDormeRoleSection = ({
 
   return (
     <View style={styles.container}>
-      <Animated.View
-        style={[styles.narratorBanner, { opacity: narratorFadeAnim }]}
-        accessibilityRole="text"
-        accessibilityLabel={`Legenda do Narrador: ${room.narratorCaption}`}
-      >
-        <MaterialCommunityIcons
-          name="volume-high"
-          size={activeTokens.semantic.icon.md}
-          color={activeTokens.component.banner.info.text}
-        />
-        <Text allowFontScaling style={styles.narratorText}>
-          {room.narratorCaption}
-        </Text>
-      </Animated.View>
-
-      <GameCard
-        title="Fase 0 · Revelação Secreta de Papel"
-        description="Apenas você deve olhar para a tela agora. Proteja o celular dos jogadores ao lado antes de tocar para revelar."
-        playersTag="Sigilo Individual"
-        icon="weather-night"
-      />
+      {!isRoleVisible && (
+        <Animated.View
+          style={[styles.narratorBanner, { opacity: narratorFadeAnim }]}
+          accessibilityRole="text"
+          accessibilityLabel={`Legenda do Narrador: ${room.narratorCaption}`}
+        >
+          <MaterialCommunityIcons
+            name="volume-high"
+            size={activeTokens.semantic.icon.md}
+            color={activeTokens.component.banner.info.text}
+          />
+          <Text allowFontScaling style={styles.narratorText}>
+            {room.narratorCaption}
+          </Text>
+        </Animated.View>
+      )}
 
       {!isRoleVisible ? (
         <Animated.View
@@ -131,6 +130,7 @@ export const CidadeDormeRoleSection = ({
               color={activeTokens.semantic.color.onActionContainer}
             />
           </View>
+          <ExpressiveTag label="Sigilo Individual" tone="neutral" />
           <Text
             allowFontScaling
             maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
@@ -139,7 +139,7 @@ export const CidadeDormeRoleSection = ({
             {`Carta Secreta de ${currentPlayer?.nickname ?? 'Jogador'}`}
           </Text>
           <Text allowFontScaling style={styles.secretSubtitle}>
-            Toque no botão abaixo para ver seu personagem e sua missão na cidade.
+            Apenas você deve olhar para a tela agora. Proteja o celular antes de revelar.
           </Text>
 
           <ExpressiveButton
@@ -163,7 +163,7 @@ export const CidadeDormeRoleSection = ({
             tone={isAssassin ? 'error' : 'success'}
           />
 
-          <View style={styles.roleTitleRow}>
+          <View style={styles.roleBadge}>
             <MaterialCommunityIcons
               name={roleIcon}
               size={activeTokens.semantic.icon.lg}
@@ -173,23 +173,27 @@ export const CidadeDormeRoleSection = ({
                   : activeTokens.semantic.color.action
               }
             />
-            <Text
-              allowFontScaling
-              maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
-              style={styles.roleTitle}
-            >
-              {roleInfo?.title ?? 'Cidadão'}
-            </Text>
           </View>
+
+          <Text
+            allowFontScaling
+            maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
+            style={styles.roleTitle}
+          >
+            {roleInfo?.title ?? 'Cidadão'}
+          </Text>
 
           <Text allowFontScaling style={styles.roleDescription}>
             {roleInfo?.description ?? ''}
           </Text>
 
           <ExpressiveButton
-            label="Esconder e Estou Pronto"
+            label={
+              isSubmittingReady ? 'Confirmando...' : 'Esconder e Estou Pronto'
+            }
             variant="successJumbo"
             icon="eye-off-outline"
+            disabled={isSubmittingReady}
             onPress={() => {
               void onConfirmRoleReady();
             }}
@@ -205,7 +209,7 @@ export const CidadeDormeRoleSection = ({
             color={activeTokens.component.banner.success.text}
           />
           <Text allowFontScaling style={styles.readyNoticeText}>
-            Papel ocultado e confirmado! Aguardando todos os jogadores confirmarem para iniciar a primeira noite.
+            {`Papel ocultado e confirmado! Aguardando ${remainingReady} jogador(es) (${readyCount}/${room.players.length}).`}
           </Text>
         </View>
       )}
@@ -218,7 +222,7 @@ const createStyles = (activeTokens: AppTokens) => {
   const { card, banner } = activeTokens.component;
   return StyleSheet.create({
     container: {
-      gap: space.lg,
+      gap: space.md,
     },
     narratorBanner: {
       flexDirection: 'row',
@@ -232,10 +236,10 @@ const createStyles = (activeTokens: AppTokens) => {
     },
     narratorText: {
       flex: 1,
-      fontFamily: font.body.family,
-      fontSize: font.body.size,
-      lineHeight: font.body.lineHeight,
-      fontWeight: font.label.weight,
+      fontFamily: font.tag.family,
+      fontSize: font.tag.size,
+      lineHeight: font.tag.lineHeight,
+      fontWeight: font.tag.weight,
       color: banner.info.text,
     },
     secretCard: {
@@ -251,7 +255,7 @@ const createStyles = (activeTokens: AppTokens) => {
     lockBadge: {
       width: card.badgeSize,
       height: card.badgeSize,
-      borderRadius: radius.full,
+      borderRadius: radius.lg,
       backgroundColor: color.actionContainer,
       alignItems: 'center',
       justifyContent: 'center',
@@ -275,6 +279,7 @@ const createStyles = (activeTokens: AppTokens) => {
       backgroundColor: card.bg,
       borderWidth: border.focus,
       padding: card.padding,
+      alignItems: 'center',
       gap: space.md,
       elevation: elevation.card,
     },
@@ -286,10 +291,13 @@ const createStyles = (activeTokens: AppTokens) => {
       borderColor: banner.error.border,
       borderRadius: radius.md,
     },
-    roleTitleRow: {
-      flexDirection: 'row',
+    roleBadge: {
+      width: card.badgeSize,
+      height: card.badgeSize,
+      borderRadius: radius.lg,
+      backgroundColor: color.actionContainer,
       alignItems: 'center',
-      gap: space.sm,
+      justifyContent: 'center',
     },
     roleTitle: {
       fontFamily: font.display.family,
@@ -297,14 +305,18 @@ const createStyles = (activeTokens: AppTokens) => {
       lineHeight: font.display.lineHeight,
       fontWeight: font.display.weight,
       color: color.onSurface,
+      textAlign: 'center',
     },
     roleDescription: {
       fontFamily: font.body.family,
       fontSize: font.body.size,
       lineHeight: font.body.lineHeight,
-      color: color.onSurface,
+      color: color.onSurfaceMuted,
+      textAlign: 'center',
     },
     readyNotice: {
+      flexDirection: 'row',
+      alignItems: 'center',
       backgroundColor: banner.success.bg,
       borderColor: banner.success.border,
       borderWidth: border.thin,
@@ -313,9 +325,11 @@ const createStyles = (activeTokens: AppTokens) => {
       gap: space.sm,
     },
     readyNoticeText: {
-      fontFamily: font.body.family,
-      fontSize: font.body.size,
-      lineHeight: font.body.lineHeight,
+      flex: 1,
+      fontFamily: font.tag.family,
+      fontSize: font.tag.size,
+      lineHeight: font.tag.lineHeight,
+      fontWeight: font.tag.weight,
       color: banner.success.text,
     },
   });

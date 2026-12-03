@@ -360,8 +360,8 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
       />
     );
 
-    expect(cdHost.getByText('Sala CD2026 · Lobby Multiplayer')).toBeTruthy();
-    expect(cdHost.getByText('Participantes na Sala')).toBeTruthy();
+    expect(cdHost.getByText('CD2026')).toBeTruthy();
+    expect(cdHost.getByText('Jogadores na Roda')).toBeTruthy();
     expect(cdHost.getByText('Líder (Você)')).toBeTruthy();
     await fireEvent.press(cdHost.getByLabelText('Remover participante Ana'));
     expect(onRemovePlayer).toHaveBeenCalledWith('p2');

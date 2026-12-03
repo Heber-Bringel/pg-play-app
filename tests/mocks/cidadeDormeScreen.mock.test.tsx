@@ -44,6 +44,11 @@ const createMockActions = (): CidadeDormeActions => ({
   handleCancelExit: jest.fn(),
   handleExitArena: jest.fn(),
   handleRetry: jest.fn(async () => {}),
+  handleOpenLobbySettings: jest.fn(),
+  handleCloseLobbySettings: jest.fn(),
+  handleOpenPlayersModal: jest.fn(),
+  handleClosePlayersModal: jest.fn(),
+  handleCopyPin: jest.fn(),
 });
 
 const baseRoom: CidadeDormeRoom = {
@@ -152,6 +157,10 @@ const baseState: CidadeDormeState = {
   loading: false,
   error: null,
   confirmingExit: false,
+  pendingAction: null,
+  isPlayersModalVisible: false,
+  isLobbySettingsOpen: false,
+  pinCopied: false,
 };
 
 describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', () => {
@@ -344,6 +353,7 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
       .mockReturnValue([
         {
           ...baseState,
+          selectedVoteTargetId: 'cd-player-2',
           room: {
             ...baseRoom,
             phase: 'day_voting',
@@ -358,10 +368,10 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
     });
 
     const castVoteBtn = voteTree.root.findByProps({
-      accessibilityLabel: 'Confirmar Meu Voto',
+      accessibilityLabel: 'Confirmar Voto em Ana',
     } as any);
     const tallyBtn = voteTree.root.findByProps({
-      accessibilityLabel: 'Encerrar e Apurar Votos da Cidade',
+      accessibilityLabel: 'Apurar Votos (0/5)',
     } as any);
 
     await act(async () => {
@@ -517,7 +527,7 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
     ).toHaveLength(0);
     expect(
       guestFinishedTree.root.findAllByProps({
-        accessibilityLabel: 'Trocar de Jogo',
+        accessibilityLabel: 'Voltar ao Hub de Jogos',
       } as any).length
     ).toBeGreaterThan(0);
   });
@@ -525,16 +535,16 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
   it('deve aplicar melhorias de IHC (#42, #43): cabeçalho contextual, aviso para convidados, opções numeradas sem A-D e filtragem de alvos', () => {
     const actions = createMockActions();
 
-    // 1. Cabeçalho contextual por fase
+    // 1. Cabeçalho contextual por fase na TopBar limpa (Figma PG Play Expressive)
     const phaseExpectations: Array<{
       phase: CidadeDormeRoom['phase'];
       expectedText: string;
     }> = [
-      { phase: 'lobby', expectedText: 'PIN CD2026 · Lobby' },
-      { phase: 'role_reveal', expectedText: 'PIN CD2026 · Revelação' },
-      { phase: 'night_assassin', expectedText: 'PIN CD2026 · A Noite 1' },
-      { phase: 'day_debate', expectedText: 'PIN CD2026 · O Dia 1' },
-      { phase: 'finished', expectedText: 'PIN CD2026 · Fim de Jogo' },
+      { phase: 'lobby', expectedText: 'Lobby' },
+      { phase: 'role_reveal', expectedText: 'Seu Papel' },
+      { phase: 'night_assassin', expectedText: 'Noite 1 · Assassino' },
+      { phase: 'day_debate', expectedText: 'Dia 1 · Debate' },
+      { phase: 'finished', expectedText: 'Fim de Jogo' },
     ];
 
     for (const item of phaseExpectations) {
@@ -556,18 +566,19 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
       expect(texts.some((t) => t.props.children === item.expectedText)).toBe(
         true
       );
-      expect(texts.some((t) => t.props.children === 'PIN CD2026 · O Dia 1')).toBe(
+      expect(texts.some((t) => t.props.children === 'Dia 1 · Debate')).toBe(
         item.phase === 'day_debate'
       );
     }
 
-    // 2. Aviso claro na aba Parâmetros para convidados
+    // 2. Aviso claro na tela de Configurações para convidados
     jest
       .spyOn(cidadeDormeVmModule, 'useCidadeDormeViewModel')
       .mockReturnValue([
         {
           ...baseState,
           isCurrentPlayerHost: false,
+          isLobbySettingsOpen: true,
           currentPlayerId: 'cd-player-2',
           currentPlayer: baseRoom.players[1],
           room: { ...baseRoom, phase: 'lobby' },
@@ -577,12 +588,6 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
     let guestLobbyTree!: renderer.ReactTestRenderer;
     act(() => {
       guestLobbyTree = renderer.create(<CidadeDormeScreen />);
-    });
-    const configTab = guestLobbyTree.root.findByProps({
-      accessibilityLabel: 'Aba Configurar Parâmetros da Partida',
-    } as any);
-    act(() => {
-      configTab.props.onPress();
     });
     const guestLobbyTexts = guestLobbyTree.root.findAllByType('Text' as any);
     expect(
@@ -734,11 +739,11 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
 
     const angelTexts = angelTree.root.findAllByType('Text' as any).map((t) => t.props.children);
     const citizenTexts = citizenTree.root.findAllByType('Text' as any).map((t) => t.props.children);
-    expect(angelTexts).toContain('Noite 2');
-    expect(citizenTexts).toContain('Noite 2');
-    expect(angelTexts).toContain('Vivos 4 · Eliminados 1');
-    expect(citizenTexts).toContain('Vivos 4 · Eliminados 1');
-    // Nenhum papel secreto aparece no painel da cidade durante a noite
+    expect(angelTexts).toContain('Noite 2 · Anjo');
+    expect(citizenTexts).toContain('Noite 2 · Anjo');
+    expect(angelTexts).toContain('4 vivos');
+    expect(citizenTexts).toContain('4 vivos');
+    // Nenhum papel secreto aparece na tela neutra noturna
     expect(citizenTexts).not.toContain('Assassino');
     expect(citizenTexts).not.toContain('Anjo');
 
@@ -936,14 +941,14 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
       beforeTapTree = renderer.create(<CidadeDormeScreen />);
     });
     const consultBtn = beforeTapTree.root.findByProps({
-      accessibilityLabel: 'Tocar para Consultar Turno',
+      accessibilityLabel: 'Consultar Meu Turno',
     } as any);
     act(() => {
       consultBtn.props.onPress();
     });
     expect(actions.handleToggleNightCardVisibility).toHaveBeenCalledTimes(1);
 
-    // Quem dorme ao tocar vê aviso neutro + botão Ocultar Tela Noturna
+    // Quem dorme ao tocar vê aviso neutro + botão Ocultar tela
     jest
       .spyOn(cidadeDormeVmModule, 'useCidadeDormeViewModel')
       .mockReturnValue([
@@ -965,7 +970,7 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
       .findAllByType('Text' as any)
       .map((t) => t.props.children);
     expect(revealedTexts).toContain(
-      'Não é seu turno de ação — mantenha os olhos fechados'
+      'Mantenha os olhos fechados e oculte a tela para preservar o sigilo na mesa.'
     );
     const hideBtn = sleeperRevealedTree.root.findByProps({
       accessibilityLabel: 'Ocultar Tela Noturna',
@@ -979,7 +984,7 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
   it('deve aplicar os ajustes visuais da noite, votação e revelação (Issue #67)', () => {
     const actions = createMockActions();
 
-    // Issue #67 Item 1: o cartão da noite "A Noite · Turno do…" usa themeMode="dark"
+    // Em night_assassin, a tela força modo escuro (surface escura) e exibe o estado neutro sem rolagem
     jest
       .spyOn(cidadeDormeVmModule, 'useCidadeDormeViewModel')
       .mockReturnValue([
@@ -994,15 +999,12 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
     act(() => {
       nightCardTree = renderer.create(<CidadeDormeScreen />);
     });
-    const nightCards = nightCardTree.root.findAll(
-      (node) =>
-        typeof node.props?.title === 'string' &&
-        node.props.title.startsWith('A Noite · Turno do')
-    );
-    expect(nightCards.length).toBeGreaterThan(0);
-    expect(nightCards[0].props.themeMode).toBe('dark');
+    const nightTexts = nightCardTree.root
+      .findAllByType('Text' as any)
+      .map((t) => String(t.props.children));
+    expect(nightTexts).toContain('A cidade dorme...');
 
-    // Issue #67 Item 4: em role_reveal, "Prontos 0/5" não duplica no GameCard
+    // Issue #67 Item 4: em role_reveal, "Prontos 0/5" aparece uma única vez
     jest
       .spyOn(cidadeDormeVmModule, 'useCidadeDormeViewModel')
       .mockReturnValue([
@@ -1022,7 +1024,7 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
     expect(roleTexts.filter((txt) => txt.includes('Prontos'))).toHaveLength(1);
     expect(roleTexts).toContain('Sigilo Individual');
 
-    // Issue #67 Item 2: em vote_result, o GameCard usa ícone diurno/votação (vote-outline), não weather-night
+    // Em vote_result, o card de resultado exibe a tag "Eliminado no Voto" com ícone gavel
     jest
       .spyOn(cidadeDormeVmModule, 'useCidadeDormeViewModel')
       .mockReturnValue([
@@ -1048,10 +1050,11 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
     act(() => {
       voteResultIconTree = renderer.create(<CidadeDormeScreen />);
     });
-    const voteResultCard = voteResultIconTree.root.findByProps({
-      title: 'Resultado da Votação · Ana Eliminado',
-    } as any);
-    expect(voteResultCard.props.icon).toBe('vote-outline');
+    const voteResultTexts = voteResultIconTree.root
+      .findAllByType('Text' as any)
+      .map((t) => String(t.props.children));
+    expect(voteResultTexts).toContain('Eliminado no Voto');
+    expect(voteResultTexts).toContain('Ana foi eliminado!');
   });
 
   it('força modo claro fora da Noite e modo escuro na Noite mesmo com sistema em dark, mantendo entrada e retorno ao sistema em dark', () => {
@@ -1096,12 +1099,10 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
     expect(StyleSheet.flatten(entryScroll.props.style).backgroundColor).toBe(
       darkTokens.semantic.color.surface
     );
-    const entryCard = entryTree.root.findByProps({
-      accessibilityRole: 'summary',
-    } as any);
-    expect(StyleSheet.flatten(entryCard.props.style).backgroundColor).toBe(
-      darkTokens.component.card.bg
-    );
+    const entryTexts = entryTree.root
+      .findAllByType('Text' as any)
+      .map((t) => String(t.props.children));
+    expect(entryTexts).toContain('Identificação na Sala');
 
     // 2. Todas as fases fora da Noite forçam modo claro (tokens) na sala e no ThemeProvider raiz
     const nonNightPhases: CidadeDormeRoom['phase'][] = [
@@ -1168,16 +1169,14 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
       }
 
       if (phase === 'day_debate') {
-        const timeline = phaseTree.root.findByProps({
-          accessibilityLabel: 'Linha do tempo da partida, Dia 1',
+        const playersChip = phaseTree.root.findByProps({
+          accessibilityLabel: 'Ver jogadores na roda (5 vivos)',
         } as any);
-        expect(StyleSheet.flatten(timeline.props.style).backgroundColor).toBe(
-          tokens.component.card.bg
-        );
-        const cityPanelText = phaseTree.root.findByProps({
-          children: 'Vivos 5 · Eliminados 0',
+        expect(playersChip).toBeTruthy();
+        const debateTitle = phaseTree.root.findByProps({
+          children: 'Debate Presencial na Roda',
         } as any);
-        expect(StyleSheet.flatten(cityPanelText.props.style).color).toBe(
+        expect(StyleSheet.flatten(debateTitle.props.style).color).toBe(
           tokens.semantic.color.onSurface
         );
       }
@@ -1222,24 +1221,18 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
       ).toBe(step.expectedTokens.semantic.color.surface);
 
       if (step.phase === 'night_assassin' || step.phase === 'night_angel') {
-        const timeline = transitionTree.root.findByProps({
-          accessibilityLabel: 'Linha do tempo da partida, Noite 1',
+        const nightHeaderText = transitionTree.root.findByProps({
+          children: step.phase === 'night_assassin' ? 'Noite 1 · Assassino' : 'Noite 1 · Anjo',
         } as any);
-        expect(StyleSheet.flatten(timeline.props.style).backgroundColor).toBe(
-          darkTokens.component.card.bg
-        );
-        expect(StyleSheet.flatten(timeline.props.style).borderColor).toBe(
-          darkTokens.semantic.color.outline
+        expect(StyleSheet.flatten(nightHeaderText.props.style).color).toBe(
+          darkTokens.semantic.color.onSurface
         );
       } else if (step.phase === 'day_debate') {
-        const timeline = transitionTree.root.findByProps({
-          accessibilityLabel: 'Linha do tempo da partida, Dia 1',
+        const dayHeaderText = transitionTree.root.findByProps({
+          children: 'Dia 1 · Debate',
         } as any);
-        expect(StyleSheet.flatten(timeline.props.style).backgroundColor).toBe(
-          tokens.component.card.bg
-        );
-        expect(StyleSheet.flatten(timeline.props.style).borderColor).toBe(
-          tokens.semantic.color.outline
+        expect(StyleSheet.flatten(dayHeaderText.props.style).color).toBe(
+          tokens.semantic.color.onSurface
         );
       }
     }
@@ -1247,5 +1240,101 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
     // 4. Ao sair/desmontar a tela do Cidade Dorme, o ThemeProvider raiz volta para 'dark' (sistema)
     renderWithRoot(false, transitionTree);
     expect(observedRootTokens).toBe(darkTokens);
+  });
+
+  it('deve abrir e fechar o modal de jogadores da roda e a tela de Configurações do Lobby (Spec 048)', () => {
+    const actions = createMockActions();
+    jest
+      .spyOn(cidadeDormeVmModule, 'useCidadeDormeViewModel')
+      .mockReturnValue([
+        {
+          ...baseState,
+          isNightPhase: true,
+          room: { ...baseRoom, phase: 'night_assassin' },
+        },
+        actions,
+      ]);
+
+    let nightTree!: renderer.ReactTestRenderer;
+    act(() => {
+      nightTree = renderer.create(<CidadeDormeScreen />);
+    });
+    const playersChip = nightTree.root.findByProps({
+      accessibilityLabel: 'Ver jogadores na roda (5 vivos)',
+    } as any);
+    act(() => {
+      playersChip.props.onPress();
+    });
+    expect(actions.handleOpenPlayersModal).toHaveBeenCalledTimes(1);
+
+    // Modal aberto renderiza jogadores vivos e fecha ao pressionar Fechar
+    jest
+      .spyOn(cidadeDormeVmModule, 'useCidadeDormeViewModel')
+      .mockReturnValue([
+        {
+          ...baseState,
+          isPlayersModalVisible: true,
+          room: { ...baseRoom, phase: 'day_debate' },
+        },
+        actions,
+      ]);
+    let modalTree!: renderer.ReactTestRenderer;
+    act(() => {
+      modalTree = renderer.create(<CidadeDormeScreen />);
+    });
+    const closeModalBtn = modalTree.root.findByProps({
+      accessibilityLabel: 'Fechar',
+    } as any);
+    act(() => {
+      closeModalBtn.props.onPress();
+    });
+    expect(actions.handleClosePlayersModal).toHaveBeenCalledTimes(1);
+
+    // Engrenagem no Lobby abre Configurações e pinCopied exibe feedback Copiado!
+    jest
+      .spyOn(cidadeDormeVmModule, 'useCidadeDormeViewModel')
+      .mockReturnValue([
+        {
+          ...baseState,
+          pinCopied: true,
+          room: { ...baseRoom, phase: 'lobby' },
+        },
+        actions,
+      ]);
+    let lobbyTree!: renderer.ReactTestRenderer;
+    act(() => {
+      lobbyTree = renderer.create(<CidadeDormeScreen />);
+    });
+    const cogBtn = lobbyTree.root.findByProps({
+      accessibilityLabel: 'Configurar parâmetros da partida',
+    } as any);
+    act(() => {
+      cogBtn.props.onPress();
+    });
+    expect(actions.handleOpenLobbySettings).toHaveBeenCalledTimes(1);
+    const lobbyTexts = lobbyTree.root
+      .findAllByType('Text' as any)
+      .map((t) => String(t.props.children));
+    expect(lobbyTexts).toContain('Copiado!');
+
+    // Tela de Configurações aberta renderiza parâmetros e botão de fechar
+    jest
+      .spyOn(cidadeDormeVmModule, 'useCidadeDormeViewModel')
+      .mockReturnValue([
+        {
+          ...baseState,
+          isLobbySettingsOpen: true,
+          room: { ...baseRoom, phase: 'lobby' },
+        },
+        actions,
+      ]);
+    let settingsTree!: renderer.ReactTestRenderer;
+    act(() => {
+      settingsTree = renderer.create(<CidadeDormeScreen />);
+    });
+    const settingsTexts = settingsTree.root
+      .findAllByType('Text' as any)
+      .map((t) => String(t.props.children));
+    expect(settingsTexts).toContain('Parâmetros');
   });
 });

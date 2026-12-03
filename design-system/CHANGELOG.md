@@ -4,6 +4,12 @@ Versões no formato `MAIOR.MENOR.CORREÇÃO` (Semantic Versioning). Mudanças qu
 
 ---
 
+## 1.4.1 · 02/12/2026
+
+- Adição do **Padrão 4 (`TopBar` Centralizada com laterais simétricas)** em [05-padroes.md](05-padroes.md), definindo a estrutura obrigatória em 3 slots (`topLeft` e `topRight` com `flex: 1`, `topCenter` com `flexShrink: 1`) para evitar deslocamento do título por botões textuais (`← Voltar` / `← Sair`).
+
+---
+
 ## 1.4.0 · 02/12/2026
 
 - Evolução do `DrawingCanvas` para quadro estilo **Gartic** (`UC12`, Issue `#123` / `specs/044-uc12-desenho-quadro-gartic-pacotes/`):
