@@ -140,6 +140,33 @@ describe('Componentes do Sistema de Design PG Play Expressive v1.1.0 (04-compone
       expect(disabledStyle.backgroundColor).toBe(tokens.component.button.bgDisabled);
       expect(disabledPressable.props.accessibilityState).toEqual({ disabled: true });
     });
+
+    it('suporta size="compact" com hitSlop e linha única para TopBar (#145)', () => {
+      let compactTree!: renderer.ReactTestRenderer;
+      act(() => {
+        compactTree = renderer.create(
+          <ExpressiveButton
+            label="Sair"
+            variant="outlined"
+            size="compact"
+            icon="arrow-left"
+            onPress={jest.fn()}
+          />
+        );
+      });
+
+      const pressable = compactTree.root.findByType('Pressable' as any);
+      const flatStyle = StyleSheet.flatten(pressable.props.style);
+      expect(pressable.props.accessibilityRole).toBe('button');
+      expect(pressable.props.hitSlop).toBe(tokens.component.button.compact.hitSlop);
+      expect(flatStyle.minHeight).toBe(tokens.component.button.compact.minHeight);
+      expect(flatStyle.paddingHorizontal).toBe(
+        tokens.component.button.compact.paddingHorizontal
+      );
+
+      const textNode = compactTree.root.findByType('Text' as any);
+      expect(textNode.props.numberOfLines).toBe(1);
+    });
   });
 
   describe('2. ExpressiveTextField (campo-de-texto.md)', () => {
@@ -608,6 +635,33 @@ describe('Componentes do Sistema de Design PG Play Expressive v1.1.0 (04-compone
       expect(keyboardStyle.borderColor).toBe(tokens.component.chip.border.success);
       expect(keyboardStyle.outlineColor).toBe(tokens.component.chip.border.focus);
       expect(keyboardStyle.outlineWidth).toBe(tokens.semantic.border.focus);
+    });
+
+    it('suporta size="compact" com hitSlop e linha única para TopBar (#145)', () => {
+      let compactTree!: renderer.ReactTestRenderer;
+      act(() => {
+        compactTree = renderer.create(
+          <ExpressiveChip
+            label="5 vivos"
+            size="compact"
+            icon="account-group-outline"
+            onPress={jest.fn()}
+          />
+        );
+      });
+
+      const pressable = compactTree.root.findByType('Pressable' as any);
+      const flatStyle = StyleSheet.flatten(pressable.props.style);
+      expect(pressable.props.accessibilityRole).toBe('button');
+      expect(pressable.props.hitSlop).toBe(tokens.component.chip.compact.hitSlop);
+      expect(flatStyle.minHeight).toBe(tokens.component.chip.compact.minHeight);
+      expect(flatStyle.minWidth).toBe(tokens.component.chip.compact.minWidth);
+      expect(flatStyle.paddingHorizontal).toBe(
+        tokens.component.chip.compact.paddingHorizontal
+      );
+
+      const textNode = compactTree.root.findByType('Text' as any);
+      expect(textNode.props.numberOfLines).toBe(1);
     });
   });
 });

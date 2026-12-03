@@ -17,6 +17,7 @@ import type {
   CidadeDormeActionKind,
   CidadeDormeConfig,
   CidadeDormeDetectiveVerdict,
+  CidadeDormePhase,
   CidadeDormeRole,
   CidadeDormeRoom,
   DesenhoConfig,
@@ -2838,13 +2839,47 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       );
       this.activeRoomId = roomId;
       const snapshot = await this.getCidadeDormeRoom(roomId);
-      this.notifyCidadeDormeRoomBroadcast(roomId);
+      this.notifyCidadeDormeRoomBroadcast(roomId, snapshot);
       return snapshot;
     } catch (err: unknown) {
       return this.wrapError(
         err,
         'Não foi possível apurar o amanhecer da cidade.'
       );
+    }
+  }
+
+  async advanceCidadeDormeNightTurn(
+    roomId: string,
+    options?: {
+      expectedPhase?: CidadeDormePhase;
+      expectedRound?: number;
+      nowMs?: number;
+    }
+  ): Promise<CidadeDormeRoom> {
+    this.ensureCredentials();
+    if (this.delegateService) {
+      return this.delegateService.advanceCidadeDormeNightTurn(roomId, options);
+    }
+
+    try {
+      await this.ensureAuthenticatedUserId();
+      await this.invokeCidadeDormeRpc(
+        'cidade_dorme_advance_night_turn',
+        {
+          p_room_id: roomId,
+          p_expected_phase: options?.expectedPhase ?? null,
+          p_expected_round: options?.expectedRound ?? null,
+          p_now_ms: options?.nowMs ?? null,
+        },
+        'Não foi possível avançar o turno da noite.'
+      );
+      this.activeRoomId = roomId;
+      const snapshot = await this.getCidadeDormeRoom(roomId);
+      this.notifyCidadeDormeRoomBroadcast(roomId, snapshot);
+      return snapshot;
+    } catch (err: unknown) {
+      return this.wrapError(err, 'Não foi possível avançar o turno da noite.');
     }
   }
 

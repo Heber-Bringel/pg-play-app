@@ -1547,4 +1547,127 @@ describe('SupabaseMultiplayerRoomService — Integração Postgres, Auth Anônim
     unsubscribe();
     jest.useRealTimers();
   });
+
+  it('deve invocar a RPC cidade_dorme_advance_night_turn e publicar broadcast com snapshot (Issue #145)', async () => {
+    const fake = createFakeSupabaseClient({
+      authUserId: 'host-adv-1',
+      rooms: [
+        {
+          id: 'room-adv-1',
+          code: 'ADV001',
+          game_type: 'cidade-dorme',
+          host_id: 'host-adv-1',
+          status: 'playing',
+          phase: 'night_assassin',
+          version: 4,
+          current_round: 2,
+          phase_ends_at: null,
+          narrator_caption: 'Noite 2',
+          config: {
+            config: {
+              narratorVoice: 'masculina',
+              assassinCount: 1,
+              dayDebateSeconds: 120,
+              nightTurnSeconds: 15,
+              revealRoleOnDeath: true,
+            },
+          },
+        },
+      ],
+      room_players: [
+        {
+          id: 'rp-adv-1',
+          room_id: 'room-adv-1',
+          user_id: 'host-adv-1',
+          nickname: 'Héber',
+          is_host: true,
+          is_alive: true,
+          is_ready: true,
+          has_voted: false,
+          score: 0,
+        },
+      ],
+      cidade_dorme_secrets: [
+        {
+          room_id: 'room-adv-1',
+          user_id: 'host-adv-1',
+          secret_role: 'detetive',
+          detective_verdict: null,
+        },
+      ],
+      cidade_dorme_actions: [],
+    });
+
+    const baseRpc = fake.rawClient.rpc;
+    fake.rawClient.rpc = jest.fn(async (fnName: string, params: Record<string, unknown>) => {
+      if (fnName === 'cidade_dorme_advance_night_turn') {
+        fake.db.rooms[0].phase = 'night_detective';
+        fake.db.rooms[0].version = 5;
+        fake.db.rooms[0].narrator_caption =
+          'Assassino, volte a dormir e feche os olhos. Detetive, acorde e aponte um suspeito para investigar.';
+        return {
+          data: { roomId: 'room-adv-1', phase: 'night_detective', currentRound: 2 },
+          error: null,
+        };
+      }
+      if (fnName === 'cidade_dorme_get_snapshot') {
+        return {
+          data: {
+            room: fake.db.rooms[0],
+            players: fake.db.room_players,
+            secrets: fake.db.cidade_dorme_secrets,
+            actions: fake.db.cidade_dorme_actions,
+            allyAssassins: [],
+          },
+          error: null,
+        };
+      }
+      return baseRpc(fnName, params);
+    });
+
+    const service = new SupabaseMultiplayerRoomService(
+      {
+        supabaseUrl: 'https://proj.supabase.co',
+        supabaseAnonKey: 'anon-key',
+      },
+      undefined,
+      fake.client
+    );
+
+    const unsubscribe = service.subscribeToCidadeDormeRoom('room-adv-1', jest.fn());
+    const channel = fake.rawClient.channel.mock.results[0].value as {
+      send: jest.Mock;
+    };
+
+    const nextRoom = await service.advanceCidadeDormeNightTurn('room-adv-1', {
+      expectedPhase: 'night_assassin',
+      expectedRound: 2,
+      nowMs: 1_700_000_000_000,
+    });
+
+    expect(fake.rawClient.rpc).toHaveBeenCalledWith(
+      'cidade_dorme_advance_night_turn',
+      {
+        p_room_id: 'room-adv-1',
+        p_expected_phase: 'night_assassin',
+        p_expected_round: 2,
+        p_now_ms: 1_700_000_000_000,
+      }
+    );
+    expect(nextRoom.phase).toBe('night_detective');
+    expect(nextRoom.version).toBe(5);
+    expect(channel.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'broadcast',
+        event: 'room_updated',
+        payload: expect.objectContaining({
+          roomId: 'room-adv-1',
+          version: 5,
+          phase: 'night_detective',
+        }),
+      })
+    );
+
+    unsubscribe();
+  });
 });

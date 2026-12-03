@@ -9,10 +9,13 @@ import { useTheme, type AppTokens, type ThemeMode } from '@/view/theme';
 
 export type ChipTone = 'neutral' | 'action' | 'success' | 'secondary' | 'error';
 
+export type ChipSize = 'default' | 'compact';
+
 export type ExpressiveChipProps = {
   label: string;
   icon?: keyof typeof MaterialCommunityIcons.glyphMap;
   tone?: ChipTone;
+  size?: ChipSize;
   selected?: boolean;
   disabled?: boolean;
   fullWidth?: boolean;
@@ -27,6 +30,7 @@ export const ExpressiveChip = ({
   label,
   icon,
   tone = 'neutral',
+  size = 'default',
   selected = false,
   disabled = false,
   fullWidth = false,
@@ -40,6 +44,7 @@ export const ExpressiveChip = ({
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
   const [pressed, setPressed] = useState(false);
   const keyboardFocus = useKeyboardFocus();
+  const isCompact = size === 'compact';
 
   const resolveColors = () => {
     if (disabled) {
@@ -106,6 +111,7 @@ export const ExpressiveChip = ({
     <Pressable
       onPress={onPress}
       disabled={disabled}
+      hitSlop={isCompact ? activeTokens.component.chip.compact.hitSlop : undefined}
       onPressIn={() => {
         setPressed(true);
         keyboardFocus.onPressIn();
@@ -121,6 +127,7 @@ export const ExpressiveChip = ({
       accessibilityState={{ disabled, selected }}
       style={[
         styles.base,
+        isCompact && styles.compact,
         fullWidth && styles.fullWidth,
         flexGrow && styles.flexGrow,
         flexGrow && styles.flexGrowPadding,
@@ -144,6 +151,7 @@ export const ExpressiveChip = ({
       )}
       <Text
         allowFontScaling
+        numberOfLines={isCompact ? 1 : undefined}
         maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
         style={[styles.label, { color: palette.text }]}
       >
@@ -164,6 +172,12 @@ const createStyles = (activeTokens: AppTokens) =>
       alignItems: 'center',
       justifyContent: 'center',
       gap: activeTokens.semantic.space.xs,
+    },
+    compact: {
+      minHeight: activeTokens.component.chip.compact.minHeight,
+      minWidth: activeTokens.component.chip.compact.minWidth,
+      paddingHorizontal: activeTokens.component.chip.compact.paddingHorizontal,
+      paddingVertical: activeTokens.component.chip.compact.paddingVertical,
     },
     fullWidth: {
       width: '100%',

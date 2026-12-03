@@ -18,8 +18,9 @@ import type {
 } from '@/usecase/iCidadeDormeUseCases';
 
 const CONNECTION_TIMEOUT_MS = 10_000;
-const NIGHT_SYNC_WATCHDOG_INTERVAL_MS = 1_500;
-const NIGHT_SYNC_WATCHDOG_MAX_ATTEMPTS = 4;
+const COUNTDOWN_TICK_MS = 250;
+const NIGHT_SYNC_WATCHDOG_INTERVAL_MS = 600;
+const NIGHT_SYNC_WATCHDOG_MAX_ATTEMPTS = 8;
 const NIGHT_VERDICT_AUTO_HIDE_MS = 4_000;
 const DAWN_HIGHLIGHT_DURATION_MS = 4_000;
 const PIN_COPIED_FEEDBACK_MS = 2_000;
@@ -1029,19 +1030,32 @@ export function useCidadeDormeViewModel(
       isPhaseNight(room.phase) || room.phase === 'day_debate';
     if (!isTimedPhase) return;
 
-    const updateCountdown = () => {
-      if (room.phaseEndsAt) {
-        setSecondsRemaining(computeSecondsRemaining(room));
-        return;
-      }
-      setSecondsRemaining((prev) => (prev <= 1 ? 0 : prev - 1));
-    };
-
     if (room.phaseEndsAt) {
-      updateCountdown();
+      const syncFromEndsAt = () => {
+        const next = computeSecondsRemaining(room);
+        setSecondsRemaining((prev) => (prev === next ? prev : next));
+      };
+
+      syncFromEndsAt();
+      const intervalId = setInterval(syncFromEndsAt, COUNTDOWN_TICK_MS);
+      const endsAtMs = Date.parse(room.phaseEndsAt);
+      const remainingMs = Number.isNaN(endsAtMs)
+        ? null
+        : Math.max(0, endsAtMs - Date.now());
+      const expiryTimeoutId =
+        remainingMs !== null ? setTimeout(syncFromEndsAt, remainingMs) : null;
+
+      return () => {
+        clearInterval(intervalId);
+        if (expiryTimeoutId !== null) {
+          clearTimeout(expiryTimeoutId);
+        }
+      };
     }
 
-    const timerId = setInterval(updateCountdown, 1000);
+    const timerId = setInterval(() => {
+      setSecondsRemaining((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
     return () => clearInterval(timerId);
   }, [room]);
 

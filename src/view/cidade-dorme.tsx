@@ -173,6 +173,7 @@ const CidadeDormeRoomContent = ({
               <ExpressiveButton
                 label={leftLabel}
                 variant="outlined"
+                size="compact"
                 icon="arrow-left"
                 onPress={handleLeftAction}
               />
@@ -181,6 +182,9 @@ const CidadeDormeRoomContent = ({
             <View style={styles.topCenter}>
               <Text
                 allowFontScaling
+                numberOfLines={1}
+                ellipsizeMode="tail"
+                adjustsFontSizeToFit
                 maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
                 style={styles.topTitle}
               >
@@ -237,6 +241,7 @@ const CidadeDormeRoomContent = ({
                       ? `Votos ${totalVotesCast}/${state.aliveCount}`
                       : `${state.aliveCount} vivos`
                   }
+                  size="compact"
                   icon={
                     room.phase === 'day_voting'
                       ? 'vote-outline'
@@ -511,26 +516,27 @@ const createStyles = (activeTokens: AppTokens) => {
     topBar: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: space.sm,
+      gap: space.xs,
     },
     topLeft: {
-      flex: 1,
+      flexShrink: 0,
       alignItems: 'flex-start',
     },
     topCenter: {
+      flex: 1,
       alignItems: 'center',
-      flexShrink: 1,
+      overflow: 'hidden',
       gap: space.xs,
     },
     topRight: {
-      flex: 1,
+      flexShrink: 0,
       alignItems: 'flex-end',
     },
     topTitle: {
-      fontFamily: font.label.family,
-      fontSize: font.label.size,
-      lineHeight: font.label.lineHeight,
-      fontWeight: font.label.weight,
+      fontFamily: font.tag.family,
+      fontSize: font.tag.size,
+      lineHeight: font.tag.lineHeight,
+      fontWeight: font.tag.weight,
       color: color.onSurface,
       textAlign: 'center',
     },

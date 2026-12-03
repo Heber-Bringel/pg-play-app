@@ -595,47 +595,29 @@ describe('CidadeDormeUseCases — Dedução Social com Narrador por Áudio (UC07
     const voteRes = await useCases.tallyVotes(initial.id);
     expect(voteRes.phase).toBe('vote_result');
 
-    // Noite 2: Anjo E Detetive estão mortos! Nenhum jogador age -> deve amanhecer normalmente sem travar
+    // Noite 2: Anjo E Detetive já foram revelados como mortos! Pula turnos inativos e vai direto ao Amanhecer sem travar (Issue #145)
     const night2Start = await useCases.startNextNight(initial.id);
     expect(night2Start.phase).toBe('night_assassin');
 
-    // Chamada dupla idempotente no mesmo turno não pula 2 fases
-    const n2Angel1 = await useCases.autoAdvanceNightTurn(
+    // Chamada dupla idempotente no mesmo turno não pula 2 fases nem duplica transição
+    currentTime += 15_000;
+    const n2Dawn1 = await useCases.autoAdvanceNightTurn(
       initial.id,
       'night_assassin',
       2
     );
-    const n2Angel2 = await useCases.autoAdvanceNightTurn(
+    const n2Dawn2 = await useCases.autoAdvanceNightTurn(
       initial.id,
       'night_assassin',
       2
     );
-    expect(n2Angel1.phase).toBe('night_angel');
-    expect(n2Angel2.phase).toBe('night_angel');
-    expect(n2Angel1.phaseEndsAt).toBe(
-      new Date(currentTime + 15_000).toISOString()
+    expect(n2Dawn1.phase).toBe('day_debate');
+    expect(n2Dawn2.phase).toBe('day_debate');
+    expect(n2Dawn1.phaseEndsAt).toBe(
+      new Date(currentTime + 120_000).toISOString()
     );
-
-    currentTime += 15_000;
-    const n2Det = await useCases.autoAdvanceNightTurn(
-      initial.id,
-      'night_angel',
-      2
-    );
-    expect(n2Det.phase).toBe('night_detective');
-    expect(n2Det.phaseEndsAt).toBe(
-      new Date(currentTime + 15_000).toISOString()
-    );
-
-    currentTime += 15_000;
-    const dawn2 = await useCases.autoAdvanceNightTurn(
-      initial.id,
-      'night_detective',
-      2
-    );
-    expect(dawn2.phase).toBe('day_debate');
-    expect(dawn2.dawnReport?.attackedPlayerId).toBeNull();
-    expect(dawn2.dawnReport?.eliminatedPlayerId).toBeNull();
+    expect(n2Dawn1.dawnReport?.attackedPlayerId).toBeNull();
+    expect(n2Dawn1.dawnReport?.eliminatedPlayerId).toBeNull();
   });
 
   it('deve validar ator, vida, papel, alvos inválidos, limite de 1 investigação e permitir auto-proteção do Anjo (Issue #42)', async () => {
@@ -737,5 +719,189 @@ describe('CidadeDormeUseCases — Dedução Social com Narrador por Áudio (UC07
         'cd-player-2'
       )
     ).rejects.toThrow(ValidationError);
+  });
+
+  it('deve pular o turno noturno e não mencionar papéis já revelados como mortos (Issue #145)', async () => {
+    // 1. Anjo morto revelado (revealRoleOnDeath = true): Noite 2 pula night_angel -> vai direto para night_detective
+    const sutAngelDead = createSut();
+    const room1 = await sutAngelDead.useCases.getRoom();
+    await sutAngelDead.useCases.startMatch(room1.id, [
+      'detetive',
+      'assassino',
+      'cidadao',
+      'anjo',
+      'cidadao',
+      'cidadao',
+    ]);
+    await sutAngelDead.useCases.confirmPlayerReady(room1.id, room1.hostId, true);
+
+    // Noite 1: Assassino ataca o Anjo (cd-player-4); como ainda não foi revelado morto, night_angel ainda ocorre na Noite 1
+    await sutAngelDead.useCases.submitAssassinTarget(
+      room1.id,
+      'cd-player-2',
+      'cd-player-4'
+    );
+    const night1Angel = await sutAngelDead.useCases.autoAdvanceNightTurn(
+      room1.id,
+      'night_assassin',
+      1
+    );
+    expect(night1Angel.phase).toBe('night_angel');
+    const night1Det = await sutAngelDead.useCases.autoAdvanceNightTurn(
+      room1.id,
+      'night_angel',
+      1
+    );
+    expect(night1Det.phase).toBe('night_detective');
+    const dawn1 = await sutAngelDead.useCases.autoAdvanceNightTurn(
+      room1.id,
+      'night_detective',
+      1
+    );
+    expect(dawn1.dawnReport?.eliminatedRole).toBe('anjo');
+
+    await sutAngelDead.useCases.startVotingPhase(room1.id);
+    await sutAngelDead.useCases.castVote(room1.id, 'cd-player-1', 'skip');
+    await sutAngelDead.useCases.tallyVotes(room1.id);
+    await sutAngelDead.useCases.startNextNight(room1.id);
+
+    const night2Next = await sutAngelDead.useCases.autoAdvanceNightTurn(
+      room1.id,
+      'night_assassin',
+      2
+    );
+    expect(night2Next.phase).toBe('night_detective');
+    expect(night2Next.narratorCaption).not.toContain('Anjo');
+    expect(night2Next.narratorCaption).toContain('Detetive');
+
+    // 2. Detetive morto revelado (com Anjo vivo): após night_angel vai direto ao Amanhecer sem mencionar Detetive
+    const sutDetDead = createSut();
+    const room2 = await sutDetDead.useCases.getRoom();
+    await sutDetDead.useCases.startMatch(room2.id, [
+      'detetive',
+      'assassino',
+      'cidadao',
+      'anjo',
+      'cidadao',
+      'cidadao',
+    ]);
+    await sutDetDead.useCases.confirmPlayerReady(room2.id, room2.hostId, true);
+    await sutDetDead.useCases.submitAssassinTarget(
+      room2.id,
+      'cd-player-2',
+      'cd-player-1'
+    );
+    await sutDetDead.useCases.autoAdvanceNightTurn(room2.id, 'night_assassin', 1);
+    await sutDetDead.useCases.autoAdvanceNightTurn(room2.id, 'night_angel', 1);
+    const dawnDetDead = await sutDetDead.useCases.autoAdvanceNightTurn(
+      room2.id,
+      'night_detective',
+      1
+    );
+    expect(dawnDetDead.dawnReport?.eliminatedRole).toBe('detetive');
+
+    await sutDetDead.useCases.startVotingPhase(room2.id);
+    await sutDetDead.useCases.castVote(room2.id, 'cd-player-4', 'skip');
+    await sutDetDead.useCases.tallyVotes(room2.id);
+    await sutDetDead.useCases.startNextNight(room2.id);
+
+    const n2Angel = await sutDetDead.useCases.autoAdvanceNightTurn(
+      room2.id,
+      'night_assassin',
+      2
+    );
+    expect(n2Angel.phase).toBe('night_angel');
+    const n2Dawn = await sutDetDead.useCases.autoAdvanceNightTurn(
+      room2.id,
+      'night_angel',
+      2
+    );
+    expect(n2Dawn.phase).toBe('day_debate');
+    expect(n2Dawn.narratorCaption).not.toContain('Detetive');
+
+    // 3. Anjo e Detetive ambos revelados como mortos: night_assassin vai direto ao Amanhecer
+    await sutDetDead.useCases.startVotingPhase(room2.id);
+    await sutDetDead.useCases.castVote(room2.id, 'cd-player-2', 'cd-player-4');
+    await sutDetDead.useCases.castVote(room2.id, 'cd-player-3', 'cd-player-4');
+    await sutDetDead.useCases.castVote(room2.id, 'cd-player-5', 'cd-player-4');
+    const voteKillAngel = await sutDetDead.useCases.tallyVotes(room2.id);
+    expect(voteKillAngel.voteReport?.eliminatedRole).toBe('anjo');
+
+    await sutDetDead.useCases.startNextNight(room2.id);
+    const n3Dawn = await sutDetDead.useCases.autoAdvanceNightTurn(
+      room2.id,
+      'night_assassin',
+      3
+    );
+    expect(n3Dawn.phase).toBe('day_debate');
+
+    // 4. Modo difícil (revealRoleOnDeath = false): mantém todos os turnos noturnos para preservar sigilo
+    const sutHard = createSut();
+    const roomHard = await sutHard.useCases.getRoom();
+    await sutHard.useCases.updateConfig(roomHard.id, { revealRoleOnDeath: false });
+    await sutHard.useCases.startMatch(roomHard.id, [
+      'detetive',
+      'assassino',
+      'cidadao',
+      'anjo',
+      'cidadao',
+      'cidadao',
+    ]);
+    await sutHard.useCases.confirmPlayerReady(
+      roomHard.id,
+      roomHard.hostId,
+      true
+    );
+    await sutHard.useCases.submitAssassinTarget(
+      roomHard.id,
+      'cd-player-2',
+      'cd-player-4'
+    );
+    await sutHard.useCases.autoAdvanceNightTurn(roomHard.id);
+    await sutHard.useCases.autoAdvanceNightTurn(roomHard.id);
+    await sutHard.useCases.autoAdvanceNightTurn(roomHard.id);
+    await sutHard.useCases.startVotingPhase(roomHard.id);
+    await sutHard.useCases.castVote(roomHard.id, 'cd-player-1', 'skip');
+    await sutHard.useCases.tallyVotes(roomHard.id);
+    await sutHard.useCases.startNextNight(roomHard.id);
+
+    const hardNight2 = await sutHard.useCases.autoAdvanceNightTurn(
+      roomHard.id,
+      'night_assassin',
+      2
+    );
+    expect(hardNight2.phase).toBe('night_angel');
+  });
+
+  it('não deve bloquear autoAdvanceNightTurn aguardando a conclusão da síntese de voz do Narrador (#145)', async () => {
+    const roomService = new MemoryMultiplayerRoomService();
+    const pendingSpeakNarrator = {
+      speak: jest.fn(async () => {}),
+      stop: jest.fn(async () => {}),
+      getLastSpeech: jest.fn(() => null),
+      getSpeechHistory: jest.fn(() => []),
+    };
+    const useCases = new CidadeDormeUseCases(roomService, pendingSpeakNarrator);
+    const room = await useCases.getRoom();
+
+    await useCases.startMatch(room.id, [
+      'detetive',
+      'assassino',
+      'anjo',
+      'cidadao',
+      'cidadao',
+      'cidadao',
+    ]);
+    await useCases.confirmPlayerReady(room.id, room.hostId, true);
+
+    pendingSpeakNarrator.speak.mockImplementationOnce(
+      () => new Promise<void>(() => {})
+    );
+    const next = await useCases.autoAdvanceNightTurn(
+      room.id,
+      'night_assassin',
+      1
+    );
+    expect(next.phase).toBe('night_angel');
   });
 });

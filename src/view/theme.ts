@@ -244,6 +244,11 @@ export function createTokens(
       jumbo: {
         height: semantic.space['3xl'],
       },
+      compact: {
+        minHeight: semantic.space.xl + semantic.space.sm,
+        paddingHorizontal: semantic.space.sm + semantic.space.xs,
+        hitSlop: semantic.space.xs,
+      },
     },
     input: {
       bg: semantic.color.surfaceContainer,
@@ -289,6 +294,13 @@ export function createTokens(
       radiusPressed: semantic.radius.md,
       minHeight: semantic.space['2xl'],
       minWidth: semantic.space['3xl'],
+      compact: {
+        minHeight: semantic.space.xl + semantic.space.sm,
+        minWidth: semantic.space['2xl'],
+        paddingHorizontal: semantic.space.sm + semantic.space.xs,
+        paddingVertical: semantic.space.xs,
+        hitSlop: semantic.space.xs,
+      },
     },
     option: {
       bg: {

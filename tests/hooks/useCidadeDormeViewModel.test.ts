@@ -1091,4 +1091,119 @@ describe('useCidadeDormeViewModel — Hook do Cidade Dorme em Sala Multiplayer (
 
     harness.unmount();
   });
+
+  it('deve disparar autoAdvanceNightTurn no instante exato de phaseEndsAt e acionar watchdog de 600ms para convidados (#145)', async () => {
+    const roomService = new MemoryMultiplayerRoomService();
+    const useCases = new CidadeDormeUseCases(
+      roomService,
+      new MemoryNarratorAudioService()
+    );
+    const advanceSpy = jest.spyOn(useCases, 'autoAdvanceNightTurn');
+
+    const hostHarness = createHookHarness(useCases);
+    await hostHarness.mount();
+    await act(async () => {
+      await hostHarness.getActions().handleCreateRoom('Héber');
+    });
+    await act(async () => {
+      await hostHarness
+        .getActions()
+        .handleStartMatch([
+          'detetive',
+          'assassino',
+          'anjo',
+          'cidadao',
+          'cidadao',
+          'cidadao',
+        ]);
+    });
+    await act(async () => {
+      await hostHarness.getActions().handleConfirmRoleReady(true);
+    });
+
+    expect(hostHarness.getState().room?.phase).toBe('night_assassin');
+    const roomId = hostHarness.getState().room!.id;
+
+    // Simula phaseEndsAt expirando exatamente em 300ms (sub-segundo, antes de completar 1000ms)
+    const saved = await roomService.saveCidadeDormeRoom({
+      ...hostHarness.getState().room!,
+      phaseEndsAt: new Date(Date.now() + 300).toISOString(),
+    });
+    expect(saved.phase).toBe('night_assassin');
+
+    await act(async () => {
+      jest.advanceTimersByTime(300);
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(advanceSpy).toHaveBeenCalledWith(roomId, 'night_assassin', 1);
+    expect(hostHarness.getState().room?.phase).toBe('night_angel');
+    hostHarness.unmount();
+
+    // Convidado aciona watchdog rápido em 600ms quando evento Realtime atrasa
+    let currentServerRoom = {
+      ...hostHarness.getState().room!,
+      phase: 'night_assassin' as const,
+      version: 10,
+      phaseEndsAt: new Date(Date.now() + 300).toISOString(),
+    };
+    const getRoomMock = jest.fn(async () => currentServerRoom);
+    const guestUseCases: ICidadeDormeUseCases = {
+      ...useCases,
+      getLocalPlayerId: async () => 'cd-player-2',
+      getRoom: getRoomMock,
+      subscribeToRoom: () => () => {},
+      joinRoom: async () => currentServerRoom,
+      getRoleMetadata: (role) => useCases.getRoleMetadata(role),
+      createRoom: useCases.createRoom.bind(useCases),
+      leaveRoom: useCases.leaveRoom.bind(useCases),
+      removePlayer: useCases.removePlayer.bind(useCases),
+      updateConfig: useCases.updateConfig.bind(useCases),
+      startMatch: useCases.startMatch.bind(useCases),
+      confirmPlayerReady: useCases.confirmPlayerReady.bind(useCases),
+      submitAssassinTarget: useCases.submitAssassinTarget.bind(useCases),
+      submitAngelProtection: useCases.submitAngelProtection.bind(useCases),
+      submitDetectiveInvestigation:
+        useCases.submitDetectiveInvestigation.bind(useCases),
+      advanceToDawn: useCases.advanceToDawn.bind(useCases),
+      autoAdvanceNightTurn: useCases.autoAdvanceNightTurn.bind(useCases),
+      startVotingPhase: useCases.startVotingPhase.bind(useCases),
+      castVote: useCases.castVote.bind(useCases),
+      tallyVotes: useCases.tallyVotes.bind(useCases),
+      startNextNight: useCases.startNextNight.bind(useCases),
+      restartMatch: useCases.restartMatch.bind(useCases),
+      speakNarratorCaption: async () => {},
+      stopNarratorAudio: async () => {},
+    };
+
+    const guestHarness = createHookHarness(guestUseCases);
+    await guestHarness.mount();
+    await act(async () => {
+      await guestHarness.getActions().handleJoinRoom(currentServerRoom.code, 'Ana');
+    });
+
+    currentServerRoom = {
+      ...currentServerRoom,
+      phase: 'night_angel' as unknown as 'night_assassin',
+      version: 11,
+      phaseEndsAt: new Date(Date.now() + 15_000).toISOString(),
+    };
+
+    await act(async () => {
+      jest.advanceTimersByTime(300);
+    });
+    expect(guestHarness.getState().secondsRemaining).toBe(0);
+
+    await act(async () => {
+      jest.advanceTimersByTime(600);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(getRoomMock).toHaveBeenCalledWith(currentServerRoom.id);
+    expect(guestHarness.getState().room?.version).toBe(11);
+    guestHarness.unmount();
+  });
 });
