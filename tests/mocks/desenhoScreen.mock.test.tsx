@@ -543,4 +543,20 @@ describe('DesenhoScreen — Testes de Tela com Mock (UC12 Multiplayer)', () => {
     const advancingScreen = await render(<DesenhoScreen />);
     expect(advancingScreen.getByText('Carregando...')).toBeTruthy();
   });
+
+  it('deve tratar o teclado com behavior padding e rolagem persistente (Issue #159)', async () => {
+    const actions = createMockActions();
+    mockUseDesenhoViewModel.mockReturnValue([
+      createMockState({ room: createMockRoom({ phase: 'lobby' }) }),
+      actions,
+    ]);
+
+    const screen = await render(<DesenhoScreen />);
+    const keyboard = screen.getByTestId('desenho-keyboard-avoiding');
+    expect(keyboard.props.behavior).toBe('padding');
+
+    const scroll = screen.getByTestId('desenho-scroll-view');
+    expect(scroll.props.keyboardShouldPersistTaps).toBe('handled');
+    expect(scroll.props.automaticallyAdjustKeyboardInsets).toBe(true);
+  });
 });

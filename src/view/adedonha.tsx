@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
 import {
   KeyboardAvoidingView,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -65,7 +64,7 @@ export const AdedonhaScreen = () => {
       <FadeThroughView>
         <KeyboardAvoidingView
           style={styles.scroll}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          behavior="padding"
         >
           <ScrollView
             style={styles.scroll}
@@ -124,7 +123,7 @@ export const AdedonhaScreen = () => {
     <FadeThroughView>
       <KeyboardAvoidingView
         style={styles.scroll}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior="padding"
       >
         <ScrollView
           style={styles.scroll}
