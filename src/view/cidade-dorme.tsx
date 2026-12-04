@@ -3,7 +3,6 @@ import {
   AccessibilityInfo,
   Animated,
   KeyboardAvoidingView,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -160,7 +159,7 @@ const CidadeDormeRoomContent = ({
     >
       <KeyboardAvoidingView
         style={styles.flexFill}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior="padding"
       >
         <ScrollView
           style={styles.flexFill}
@@ -445,7 +444,7 @@ export const CidadeDormeScreen = () => {
       <FadeThroughView>
         <KeyboardAvoidingView
           style={styles.scroll}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          behavior="padding"
         >
           <ScrollView
             style={styles.scroll}

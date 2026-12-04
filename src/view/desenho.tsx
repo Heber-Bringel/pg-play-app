@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -73,7 +72,7 @@ export const DesenhoScreen = () => {
       <FadeThroughView>
         <KeyboardAvoidingView
           style={styles.scroll}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          behavior="padding"
         >
           <ScrollView
             style={styles.scroll}
@@ -129,7 +128,7 @@ export const DesenhoScreen = () => {
       <KeyboardAvoidingView
         testID="desenho-keyboard-avoiding"
         style={styles.keyboardAvoiding}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior="padding"
       >
         <ScrollView
           testID="desenho-scroll-view"

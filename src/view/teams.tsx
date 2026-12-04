@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
 import {
   KeyboardAvoidingView,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -42,7 +41,7 @@ export const TeamsScreen = () => {
       <FadeThroughView ready={!state.loading} fallback={loadingFallback}>
         <KeyboardAvoidingView
           style={styles.screen}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          behavior="padding"
         >
           <ScrollView
             style={styles.screen}
