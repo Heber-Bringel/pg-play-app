@@ -1382,4 +1382,30 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
     expect(phaseTitle.props.numberOfLines).toBe(1);
     expect(phaseTitle.props.ellipsizeMode).toBe('tail');
   });
+
+  it('deve tratar o teclado com behavior padding e rolagem persistente (Issue #159)', () => {
+    const actions = createMockActions();
+    jest
+      .spyOn(cidadeDormeVmModule, 'useCidadeDormeViewModel')
+      .mockReturnValue([baseState, actions]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<CidadeDormeScreen />);
+    });
+
+    const keyboards = tree.root.findAllByType('KeyboardAvoidingView' as any);
+    expect(keyboards.length).toBeGreaterThan(0);
+    expect(keyboards.every((node) => node.props.behavior === 'padding')).toBe(
+      true
+    );
+
+    const scrolls = tree.root.findAllByType('ScrollView' as any);
+    expect(
+      scrolls.some((node) => node.props.keyboardShouldPersistTaps === 'handled')
+    ).toBe(true);
+    expect(
+      scrolls.some((node) => node.props.automaticallyAdjustKeyboardInsets === true)
+    ).toBe(true);
+  });
 });

@@ -530,4 +530,30 @@ describe('AdedonhaScreen — Testes de Tela com Mocks de ViewModel (UC08)', () =
     expect(actions.handleRestartMatch).toHaveBeenCalledTimes(1);
     expect(actions.handleExitArena).toHaveBeenCalledTimes(1);
   });
+
+  it('deve tratar o teclado com behavior padding e rolagem persistente (Issue #159)', () => {
+    const actions = createMockActions();
+    jest
+      .spyOn(adedonhaVmModule, 'useAdedonhaViewModel')
+      .mockReturnValue([baseState, actions]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<AdedonhaScreen />);
+    });
+
+    const keyboards = tree.root.findAllByType('KeyboardAvoidingView' as any);
+    expect(keyboards.length).toBeGreaterThan(0);
+    expect(keyboards.every((node) => node.props.behavior === 'padding')).toBe(
+      true
+    );
+
+    const scrolls = tree.root.findAllByType('ScrollView' as any);
+    expect(
+      scrolls.some((node) => node.props.keyboardShouldPersistTaps === 'handled')
+    ).toBe(true);
+    expect(
+      scrolls.some((node) => node.props.automaticallyAdjustKeyboardInsets === true)
+    ).toBe(true);
+  });
 });

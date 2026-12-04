@@ -380,4 +380,32 @@ describe('TermometroScreen — Testes de Tela com Mocks de ViewModel (UC11)', ()
     });
     expect(actions.handleBackToHub).toHaveBeenCalledTimes(1);
   });
+
+  it('deve manter o campo de nome personalizado dentro do KeyboardAvoidingView (Issue #159)', () => {
+    const actions = createMockActions();
+    const spy = jest.spyOn(termometroVmModule, 'useTermometroViewModel');
+    spy.mockReturnValue([
+      {
+        ...baseState,
+        stage: 'setup',
+        participantMode: 'custom',
+        participants: ['Ana'],
+      },
+      actions,
+    ]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<TermometroScreen />);
+    });
+
+    const keyboard = tree.root.findByType('KeyboardAvoidingView' as any);
+    expect(keyboard.props.behavior).toBe('padding');
+
+    const scroll = keyboard.findByType('ScrollView' as any);
+    expect(scroll.props.keyboardShouldPersistTaps).toBe('handled');
+    expect(scroll.props.automaticallyAdjustKeyboardInsets).toBe(true);
+
+    expect(keyboard.findAllByType('TextInput' as any).length).toBeGreaterThan(0);
+  });
 });
