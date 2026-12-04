@@ -232,11 +232,11 @@ describe('DesenhoUseCases — Sala Multiplayer, Formas Geométricas e Palpites (
     const secret = drawerRoom.currentSecretWord!;
 
     // Palpite errado fica visível no feed
-    const wrong = await useCases.submitGuess(room.id, ana.id, 'abacaxi');
+    const wrong = await useCases.submitGuess(room.id, ana.id, 'zzzzxpto123');
     expect(wrong.isCorrect).toBe(false);
     expect(wrong.isClose).toBe(false);
     expect(wrong.pointsAwarded).toBe(0);
-    expect(wrong.room.guesses[0].text).toBe('abacaxi');
+    expect(wrong.room.guesses[0].text).toBe('zzzzxpto123');
     expect(wrong.room.guesses[0].isClose).toBe(false);
 
     // Desenhista não pode enviar palpite
