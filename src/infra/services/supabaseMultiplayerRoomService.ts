@@ -3605,12 +3605,16 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
     }
     try {
       const client = this.getClient();
-      await client
-        .from('room_players')
-        .delete()
-        .eq('room_id', roomId)
-        .eq('user_id', playerId);
-      await this.broadcastDesenhoUpdate(roomId);
+      const { error } = await client.rpc('desenho_leave_room', {
+        p_room_id: roomId,
+      });
+      if (error) {
+        this.mapDesenhoRpcError(
+          error.message,
+          'Não foi possível sair da sala.'
+        );
+      }
+      void this.broadcastDesenhoUpdate(roomId);
     } catch (err: unknown) {
       this.wrapError(err, 'Não foi possível sair da sala.');
     }
@@ -3655,7 +3659,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
           'Não foi possível salvar os parâmetros da sala.'
         );
       }
-      await this.broadcastDesenhoUpdate(roomId);
+      void this.broadcastDesenhoUpdate(roomId);
       return await this.loadDesenhoSnapshot(roomId);
     } catch (err: unknown) {
       this.wrapError(err, 'Não foi possível atualizar a configuração da sala.');
@@ -3683,11 +3687,15 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
         p_category: input.category,
         p_used_card_ids: input.usedCardIds,
         p_phase_ends_at: input.phaseEndsAt,
+        p_expected_phase: input.expectedPhase ?? null,
       });
       if (error) {
-        throw new DataSourceError(error.message);
+        this.mapDesenhoRpcError(
+          error.message,
+          'Não foi possível iniciar o turno de desenho.'
+        );
       }
-      await this.broadcastDesenhoUpdate(roomId);
+      void this.broadcastDesenhoUpdate(roomId);
       return await this.loadDesenhoSnapshot(roomId);
     } catch (err: unknown) {
       this.wrapError(err, 'Não foi possível iniciar o turno de desenho.');
@@ -3843,7 +3851,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
         isClose?: boolean;
         pointsAwarded?: number;
       };
-      await this.broadcastDesenhoUpdate(roomId);
+      void this.broadcastDesenhoUpdate(roomId);
       const room = await this.loadDesenhoSnapshot(roomId, playerId);
       return {
         room,
@@ -3871,7 +3879,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       if (error) {
         throw new DataSourceError(error.message);
       }
-      await this.broadcastDesenhoUpdate(roomId);
+      void this.broadcastDesenhoUpdate(roomId);
       return await this.loadDesenhoSnapshot(roomId);
     } catch (err: unknown) {
       this.wrapError(err, 'Não foi possível encerrar o turno de desenho.');
@@ -3892,7 +3900,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       if (error) {
         throw new DataSourceError(error.message);
       }
-      await this.broadcastDesenhoUpdate(roomId);
+      void this.broadcastDesenhoUpdate(roomId);
       return await this.loadDesenhoSnapshot(roomId);
     } catch (err: unknown) {
       this.wrapError(err, 'Não foi possível encerrar a partida.');
@@ -3940,7 +3948,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       if (error) {
         throw new DataSourceError(error.message);
       }
-      await this.broadcastDesenhoUpdate(roomId);
+      void this.broadcastDesenhoUpdate(roomId);
       return await this.loadDesenhoSnapshot(roomId);
     } catch (err: unknown) {
       this.wrapError(err, 'Não foi possível reiniciar o lobby.');

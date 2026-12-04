@@ -11,6 +11,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ConfirmModal } from '@/view/components/confirmModal';
 import { DesenhoGuessFeed } from '@/view/components/desenhoGuessFeed';
 import { DesenhoLobbySection } from '@/view/components/desenhoLobbySection';
+import { DesenhoPodiumSection } from '@/view/components/desenhoPodiumSection';
 import { DrawingCanvas } from '@/view/components/drawingCanvas';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
@@ -135,6 +136,7 @@ export const DesenhoScreen = () => {
           style={styles.scroll}
           contentContainerStyle={styles.screen}
           keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
           scrollEnabled={!isDrawing && !isResizingCanvas}
         >
         <View style={styles.topBar}>
@@ -199,6 +201,7 @@ export const DesenhoScreen = () => {
             isCurrentPlayerHost={state.isCurrentPlayerHost}
             availableCategories={ALL_DESENHO_CATEGORIES}
             categoryWarning={state.categoryWarning}
+            isStartingMatch={state.pendingAction === 'starting_match'}
             onStartMatch={actions.handleStartMatch}
             onToggleCategory={actions.handleToggleCategory}
             onSelectDuration={actions.handleSelectDuration}
@@ -313,84 +316,6 @@ export const DesenhoScreen = () => {
               currentPlayerId={state.currentPlayerId}
               reduceMotion={state.reduceMotion}
             />
-
-            {!state.isCurrentPlayerDrawer && (
-              <View style={styles.sectionCard}>
-                {state.currentPlayer?.hasGuessedCurrentTurn ? (
-                  <View
-                    style={styles.successBanner}
-                    accessibilityLiveRegion="polite"
-                  >
-                    <Text allowFontScaling style={styles.successText}>
-                      Você já acertou! Aguarde os colegas ou o fim do tempo.
-                    </Text>
-                  </View>
-                ) : (
-                  <View style={styles.guessForm}>
-                    <ExpressiveTextField
-                      label="Qual é o desenho?"
-                      placeholder="Digite seu palpite..."
-                      value={state.guessDraft}
-                      maxLength={40}
-                      onChangeText={actions.handleChangeGuessDraft}
-                    />
-                    <ExpressiveButton
-                      label="Enviar Palpite"
-                      variant="primaryJumbo"
-                      icon="send"
-                      onPress={() => {
-                        void actions.handleSubmitGuess();
-                      }}
-                    />
-                  </View>
-                )}
-
-                {state.guessFeedback && (
-                  <View
-                    testID="desenho-guess-feedback-banner"
-                    style={[
-                      styles.feedbackBannerBase,
-                      state.guessFeedbackTone === 'warning'
-                        ? styles.warningFeedbackBanner
-                        : state.guessFeedbackTone === 'success'
-                          ? styles.successFeedbackBanner
-                          : styles.infoFeedbackBanner,
-                    ]}
-                    accessibilityLiveRegion="polite"
-                  >
-                    <MaterialCommunityIcons
-                      name={
-                        state.guessFeedbackTone === 'warning'
-                          ? 'fire'
-                          : state.guessFeedbackTone === 'success'
-                            ? 'check-circle'
-                            : 'information-outline'
-                      }
-                      size={activeTokens.semantic.icon.sm}
-                      color={
-                        state.guessFeedbackTone === 'warning'
-                          ? activeTokens.component.banner.warning.text
-                          : state.guessFeedbackTone === 'success'
-                            ? activeTokens.component.banner.success.text
-                            : activeTokens.component.banner.info.text
-                      }
-                    />
-                    <Text
-                      allowFontScaling
-                      style={
-                        state.guessFeedbackTone === 'warning'
-                          ? styles.warningFeedbackText
-                          : state.guessFeedbackTone === 'success'
-                            ? styles.successFeedbackText
-                            : styles.infoFeedbackText
-                      }
-                    >
-                      {state.guessFeedback}
-                    </Text>
-                  </View>
-                )}
-              </View>
-            )}
           </View>
         )}
 
@@ -432,9 +357,14 @@ export const DesenhoScreen = () => {
 
             {state.isCurrentPlayerHost ? (
               <ExpressiveButton
-                label="Próximo Desenhista"
+                label={
+                  state.pendingAction === 'advancing_turn'
+                    ? 'Carregando...'
+                    : 'Próximo Desenhista'
+                }
                 variant="primaryJumbo"
                 icon="play"
+                disabled={state.pendingAction === 'advancing_turn'}
                 onPress={() => {
                   void actions.handleAdvanceTurn();
                 }}
@@ -450,79 +380,104 @@ export const DesenhoScreen = () => {
         )}
 
         {room.phase === 'finished' && (
-          <View style={styles.phaseContainer} accessibilityLiveRegion="polite">
-            <GameCard
-              title="Pódio Final — Desenho Relâmpago"
-              description={
-                state.awards.generalChampion
-                  ? `Campeão Geral: ${state.awards.generalChampion.nickname} (${state.awards.generalChampion.score} pts)!`
-                  : 'Partida concluída com sucesso!'
-              }
-              playersTag="Concluído"
-              playersTagTone="success"
-              highlightLeader
-              icon="trophy"
-            />
-
-            <View style={styles.sectionCard}>
-              <Text allowFontScaling style={styles.sectionTitle}>
-                Destaques da Sala
-              </Text>
-              <View style={styles.playersWrap}>
-                {state.awards.generalChampion && (
-                  <ExpressiveTag
-                    label={`Campeão: ${state.awards.generalChampion.nickname}`}
-                    tone="highlight"
-                  />
-                )}
-                {state.awards.bestArtist && (
-                  <ExpressiveTag
-                    label={`Melhor Artista: ${state.awards.bestArtist.nickname}`}
-                    tone="secondary"
-                  />
-                )}
-                {state.awards.eagleEye && (
-                  <ExpressiveTag
-                    label={`Olho de Águia: ${state.awards.eagleEye.nickname}`}
-                    tone="success"
-                  />
-                )}
-              </View>
-              {state.rankedPlayers.map((player, index) => (
-                <View key={player.id} style={styles.rankRow}>
-                  <Text allowFontScaling style={styles.rankName}>
-                    {`${index + 1}º · ${player.nickname}`}
-                  </Text>
-                  <ExpressiveTag
-                    label={`${player.score} pts`}
-                    tone={index === 0 ? 'highlight' : 'neutral'}
-                  />
-                </View>
-              ))}
-            </View>
-
-            {state.isCurrentPlayerHost && (
-              <ExpressiveButton
-                label="Jogar Novamente"
-                variant="primaryJumbo"
-                icon="replay"
-                onPress={() => {
-                  void actions.handleRestartLobby();
-                }}
-              />
-            )}
-
-            <ExpressiveButton
-              label="Voltar ao Hub"
-              variant="outlined"
-              icon="home-outline"
-              onPress={() => {
-                void actions.handleConfirmExit();
-              }}
-            />
-          </View>
+          <DesenhoPodiumSection
+            rankedPlayers={state.rankedPlayers}
+            awards={state.awards}
+            currentPlayerId={state.currentPlayerId}
+            isCurrentPlayerHost={state.isCurrentPlayerHost}
+            isRestartingLobby={state.pendingAction === 'restarting_lobby'}
+            onRestartLobby={() => {
+              void actions.handleRestartLobby();
+            }}
+            onExitRoom={() => {
+              void actions.handleConfirmExit();
+            }}
+          />
         )}
       </ScrollView>
+
+      {room.phase === 'drawing' && !state.isCurrentPlayerDrawer && (
+        <View testID="desenho-guess-dock" style={styles.guessDock}>
+          {state.currentPlayer?.hasGuessedCurrentTurn ? (
+            <View style={styles.successBanner} accessibilityLiveRegion="polite">
+              <Text allowFontScaling style={styles.successText}>
+                Você já acertou! Aguarde os colegas ou o fim do tempo.
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.guessForm}>
+              <ExpressiveTextField
+                label="Qual é o desenho?"
+                placeholder="Digite seu palpite..."
+                value={state.guessDraft}
+                maxLength={40}
+                onChangeText={actions.handleChangeGuessDraft}
+                onSubmitEditing={() => {
+                  void actions.handleSubmitGuess();
+                }}
+              />
+              <ExpressiveButton
+                label={
+                  state.pendingAction === 'submitting_guess'
+                    ? 'Enviando...'
+                    : 'Enviar Palpite'
+                }
+                variant="primaryJumbo"
+                icon="send"
+                disabled={state.pendingAction === 'submitting_guess'}
+                onPress={() => {
+                  void actions.handleSubmitGuess();
+                }}
+              />
+            </View>
+          )}
+
+          {state.guessFeedback && (
+            <View
+              testID="desenho-guess-feedback-banner"
+              style={[
+                styles.feedbackBannerBase,
+                state.guessFeedbackTone === 'warning'
+                  ? styles.warningFeedbackBanner
+                  : state.guessFeedbackTone === 'success'
+                    ? styles.successFeedbackBanner
+                    : styles.infoFeedbackBanner,
+              ]}
+              accessibilityLiveRegion="polite"
+            >
+              <MaterialCommunityIcons
+                name={
+                  state.guessFeedbackTone === 'warning'
+                    ? 'fire'
+                    : state.guessFeedbackTone === 'success'
+                      ? 'check-circle'
+                      : 'information-outline'
+                }
+                size={activeTokens.semantic.icon.sm}
+                color={
+                  state.guessFeedbackTone === 'warning'
+                    ? activeTokens.component.banner.warning.text
+                    : state.guessFeedbackTone === 'success'
+                      ? activeTokens.component.banner.success.text
+                      : activeTokens.component.banner.info.text
+                }
+              />
+              <Text
+                allowFontScaling
+                style={
+                  state.guessFeedbackTone === 'warning'
+                    ? styles.warningFeedbackText
+                    : state.guessFeedbackTone === 'success'
+                      ? styles.successFeedbackText
+                      : styles.infoFeedbackText
+                }
+              >
+                {state.guessFeedback}
+              </Text>
+            </View>
+          )}
+        </View>
+      )}
       </KeyboardAvoidingView>
     </FadeThroughView>
   );
@@ -556,7 +511,16 @@ const createStyles = (activeTokens: AppTokens) => {
       flexGrow: 1,
       backgroundColor: color.surface,
       padding: space.md,
+      paddingBottom: space['3xl'],
       gap: space.md,
+    },
+    guessDock: {
+      backgroundColor: card.bg,
+      borderTopColor: card.border,
+      borderTopWidth: border.thin,
+      padding: space.md,
+      gap: space.sm,
+      elevation: elevation.card,
     },
     topBar: {
       flexDirection: 'row',
@@ -571,7 +535,6 @@ const createStyles = (activeTokens: AppTokens) => {
       gap: space.xs,
     },
     phaseContainer: {
-      flex: 1,
       gap: space.md,
     },
     sectionCard: {

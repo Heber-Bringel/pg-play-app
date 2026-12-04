@@ -531,4 +531,92 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
 
     harness.unmount();
   });
+
+  it('deve travar cliques múltiplos em handleStartMatch, sair imediatamente sem bloquear na rede e chamar leaveRoom no unmount (Issue #154)', async () => {
+    const roomService = new MemoryMultiplayerRoomService();
+    const realUseCases = new DesenhoUseCases(
+      roomService,
+      new MemoryGameCatalogDataSource(),
+      () => 0
+    );
+
+    let resolveStart!: (room: Awaited<ReturnType<IDesenhoUseCases['startMatch']>>) => void;
+    const startSpy = jest.fn(
+      () =>
+        new Promise<Awaited<ReturnType<IDesenhoUseCases['startMatch']>>>(
+          (resolve) => {
+            resolveStart = resolve;
+          }
+        )
+    );
+    const leaveSpy = jest.fn(
+      () => new Promise<void>(() => {})
+    );
+
+    const controlledUseCases: IDesenhoUseCases = {
+      getLocalPlayerId: (id) => realUseCases.getLocalPlayerId(id),
+      getRoom: (id, viewer) => realUseCases.getRoom(id, viewer),
+      createRoom: (nick, cats) => realUseCases.createRoom(nick, cats),
+      joinRoom: (code, nick) => realUseCases.joinRoom(code, nick),
+      leaveRoom: leaveSpy,
+      subscribeToRoom: (id, cb) => realUseCases.subscribeToRoom(id, cb),
+      updateConfig: (id, cfg) => realUseCases.updateConfig(id, cfg),
+      startMatch: startSpy,
+      addElement: (id, d, draft) => realUseCases.addElement(id, d, draft),
+      undoElement: (id, d) => realUseCases.undoElement(id, d),
+      clearCanvas: (id, d) => realUseCases.clearCanvas(id, d),
+      submitGuess: (id, p, t) => realUseCases.submitGuess(id, p, t),
+      finishTurn: (id, r) => realUseCases.finishTurn(id, r),
+      advanceTurn: (id) => realUseCases.advanceTurn(id),
+      restartLobby: (id) => realUseCases.restartLobby(id),
+      getRankedPlayers: (r) => realUseCases.getRankedPlayers(r),
+      getAwards: (r) => realUseCases.getAwards(r),
+    };
+
+    const harness = createHookHarness(controlledUseCases);
+    await harness.mount();
+
+    await act(async () => {
+      await harness.getActions().handleJoinDemoRoom();
+    });
+
+    const startedRoom = await realUseCases.startMatch(harness.getState().room!.id);
+
+    // Dois cliques rápidos no mesmo frame -> apenas 1 chamada ao UseCase
+    let p1!: Promise<void>;
+    let p2!: Promise<void>;
+    act(() => {
+      p1 = harness.getActions().handleStartMatch();
+      p2 = harness.getActions().handleStartMatch();
+    });
+    expect(startSpy).toHaveBeenCalledTimes(1);
+    expect(harness.getState().pendingAction).toBe('starting_match');
+
+    await act(async () => {
+      resolveStart(startedRoom);
+      await p1;
+      await p2;
+    });
+    expect(harness.getState().pendingAction).toBeNull();
+
+    // Saída imediata mesmo com leaveRoom pendente na rede
+    await act(async () => {
+      await harness.getActions().handleConfirmExit();
+    });
+    expect(mockReplace).toHaveBeenCalledWith('/');
+    expect(leaveSpy).toHaveBeenCalledTimes(1);
+
+    // Unmount após já ter saído não duplica leaveRoom
+    harness.unmount();
+    expect(leaveSpy).toHaveBeenCalledTimes(1);
+
+    // Unmount direto (ex.: botão Voltar físico) sem passar pelo modal dispara leaveRoom
+    const secondHarness = createHookHarness(controlledUseCases);
+    await secondHarness.mount();
+    await act(async () => {
+      await secondHarness.getActions().handleCreateRoom('Lucas');
+    });
+    secondHarness.unmount();
+    expect(leaveSpy).toHaveBeenCalledTimes(2);
+  });
 });
