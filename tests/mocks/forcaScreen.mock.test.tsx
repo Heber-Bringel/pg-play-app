@@ -296,6 +296,13 @@ describe('ForcaScreen — Testes de Tela com Mocks de ViewModel (UC05)', () => {
     const resultTexts = tree.root.findAllByType('Text' as any);
     expect(resultTexts.some((t) => t.props.children === 'Placar Parcial')).toBe(true);
     expect(resultTexts.some((t) => t.props.children === '+40 pts')).toBe(true);
+    expect(resultTexts.some((t) => t.props.children === 'Líder')).toBe(false);
+    expect(resultTexts.some((t) => t.props.children === 'Palavra Descoberta!')).toBe(true);
+    expect(
+      tree.root.findByProps({
+        accessibilityLabel: baseState.currentPuzzle?.word,
+      } as any)
+    ).toBeDefined();
 
     const nextWordBtn = tree.root.findByProps({
       accessibilityLabel: 'Passar para Leões da Fé',
