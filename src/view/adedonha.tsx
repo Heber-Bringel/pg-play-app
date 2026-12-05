@@ -11,6 +11,7 @@ import { AdedonhaFillingSection } from '@/view/components/adedonhaFillingSection
 import { AdedonhaLobbySection } from '@/view/components/adedonhaLobbySection';
 import { AdedonhaSummarySection } from '@/view/components/adedonhaSummarySection';
 import { AdedonhaTallySection } from '@/view/components/adedonhaTallySection';
+import { ArenaTopBar } from '@/view/components/arenaTopBar';
 import { ConfirmModal } from '@/view/components/confirmModal';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
@@ -131,44 +132,23 @@ export const AdedonhaScreen = () => {
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
         >
-          <View style={styles.topBar}>
-            <View style={styles.topLeft}>
-              <ExpressiveButton
-                label={isSettingsOpen ? 'Voltar' : isFinished ? 'Hub' : 'Sair'}
-                variant="outlined"
-                icon="arrow-left"
-                onPress={
-                  isSettingsOpen
-                    ? actions.handleCloseLobbySettings
-                    : isFinished
-                      ? actions.handleExitArena
-                      : actions.handleRequestExit
-                }
-              />
-            </View>
-
-            <View style={styles.topCenter}>
-              <Text
-                allowFontScaling
-                maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
-                numberOfLines={1}
-                style={styles.topTitle}
-              >
-                {resolveCenterTitle()}
-              </Text>
-
-              {room.phase === 'lobby' && !isSettingsOpen && (
-                <Text
-                  allowFontScaling
-                  maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
-                  numberOfLines={1}
-                  style={styles.topSubtitle}
-                >
-                  {`Rodada ${room.currentRound}/${room.config.totalRounds}`}
-                </Text>
-              )}
-
-              {showPhaseDots && (
+          <ArenaTopBar
+            exitLabel={isSettingsOpen ? 'Voltar' : isFinished ? 'Hub' : 'Sair'}
+            onExit={
+              isSettingsOpen
+                ? actions.handleCloseLobbySettings
+                : isFinished
+                  ? actions.handleExitArena
+                  : actions.handleRequestExit
+            }
+            title={resolveCenterTitle()}
+            subtitle={
+              room.phase === 'lobby' && !isSettingsOpen
+                ? `Rodada ${room.currentRound}/${room.config.totalRounds}`
+                : undefined
+            }
+            centerAccessory={
+              showPhaseDots ? (
                 <View
                   style={styles.dotsRow}
                   accessible
@@ -184,22 +164,19 @@ export const AdedonhaScreen = () => {
                     />
                   ))}
                 </View>
-              )}
-            </View>
-
-            <View style={styles.topRight}>
-              {room.phase === 'lobby' && !isSettingsOpen && (
+              ) : undefined
+            }
+            rightSlot={
+              room.phase === 'lobby' && !isSettingsOpen ? (
                 <ExpressiveButton
                   variant="icon"
                   icon="cog-outline"
                   accessibilityLabel="Configurar parâmetros da partida"
                   onPress={actions.handleOpenLobbySettings}
                 />
-              )}
-
-              {(room.phase === 'filling' ||
+              ) : room.phase === 'filling' ||
                 room.phase === 'roulette' ||
-                room.phase === 'stop_countdown') && (
+                room.phase === 'stop_countdown' ? (
                 <ExpressiveTag
                   label={`${answeredCount}/${room.config.columns.length}`}
                   icon="check"
@@ -210,32 +187,26 @@ export const AdedonhaScreen = () => {
                   }
                   accessibilityLabel={`${answeredCount} de ${room.config.columns.length} colunas preenchidas`}
                 />
-              )}
-
-              {room.phase === 'tally' && (
+              ) : room.phase === 'tally' ? (
                 <ExpressiveTag
                   label={`Letra ${room.currentLetter ?? ''}`}
                   tone="action"
                   accessibilityLabel={`Sala ${room.code}, Letra ${room.currentLetter ?? ''}`}
                 />
-              )}
-
-              {room.phase === 'round_summary' && (
+              ) : room.phase === 'round_summary' ? (
                 <ExpressiveTag
                   label={`Rodada ${room.currentRound}/${room.config.totalRounds}`}
                   tone="action"
                 />
-              )}
-
-              {isFinished && (
+              ) : isFinished ? (
                 <ExpressiveTag
                   label={`${room.config.totalRounds} Rodadas`}
                   icon="account-group-outline"
                   tone="neutral"
                 />
-              )}
-            </View>
-          </View>
+              ) : undefined
+            }
+          />
 
           <ConfirmModal
             visible={state.confirmingExit}
@@ -351,41 +322,6 @@ const createStyles = (activeTokens: AppTokens) => {
       alignItems: 'center',
       backgroundColor: color.surface,
       padding: space.lg,
-    },
-    topBar: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.sm,
-    },
-    topLeft: {
-      flex: 1,
-      alignItems: 'flex-start',
-      flexShrink: 0,
-    },
-    topCenter: {
-      alignItems: 'center',
-      flexShrink: 1,
-      gap: space.xs,
-    },
-    topRight: {
-      flex: 1,
-      alignItems: 'flex-end',
-    },
-    topTitle: {
-      fontFamily: font.subtitle.family,
-      fontSize: font.subtitle.size,
-      lineHeight: font.subtitle.lineHeight,
-      fontWeight: font.subtitle.weight,
-      color: color.onSurface,
-      textAlign: 'center',
-    },
-    topSubtitle: {
-      fontFamily: font.caption.family,
-      fontSize: font.caption.size,
-      lineHeight: font.caption.lineHeight,
-      fontWeight: font.caption.weight,
-      color: color.onSurfaceMuted,
-      textAlign: 'center',
     },
     dotsRow: {
       flexDirection: 'row',

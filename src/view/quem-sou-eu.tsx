@@ -7,6 +7,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { ArenaTopBar } from '@/view/components/arenaTopBar';
 import { ConfirmModal } from '@/view/components/confirmModal';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
@@ -48,6 +49,22 @@ const QuemSouEuScreen = () => {
     isLandscape &&
     (state.phase === 'handoff' || state.phase === 'countdown');
 
+  const defaultTopBar = (
+    <ArenaTopBar
+      exitLabel="Sair"
+      onExit={actions.requestExit}
+      rightSlot={
+        <View style={styles.tagSlot}>
+          <ExpressiveTag
+            label="Quem Sou Eu?"
+            icon="account-question-outline"
+            tone="action"
+          />
+        </View>
+      }
+    />
+  );
+
   return (
     <FadeThroughView>
       <View
@@ -64,36 +81,36 @@ const QuemSouEuScreen = () => {
               isLandscape ? styles.playingStageLandscape : null,
             ]}
           >
-            <View style={styles.playingTopBar}>
-              <ExpressiveButton
-                label="Sair"
-                icon="arrow-left"
-                variant="outlined"
-                onPress={actions.requestExit}
-              />
-              {isLandscape ? (
-                <View style={styles.playingMetaRow}>
-                  <View style={styles.tagSlot}>
-                    <ExpressiveTag
-                      label={state.currentTeam?.name ?? 'Equipe'}
-                      icon="account-group"
-                      tone="secondary"
-                    />
-                  </View>
-                  <View style={styles.tagSlot}>
-                    <ExpressiveTag
-                      label={state.currentCard.pack}
-                      icon="tag-outline"
-                      tone="action"
-                    />
-                  </View>
+            <ArenaTopBar
+              exitLabel="Sair"
+              onExit={actions.requestExit}
+              rightSlot={
+                <View style={styles.playingRightGroup}>
+                  {isLandscape ? (
+                    <View style={styles.playingMetaRow}>
+                      <View style={styles.tagSlot}>
+                        <ExpressiveTag
+                          label={state.currentTeam?.name ?? 'Equipe'}
+                          icon="account-group"
+                          tone="secondary"
+                        />
+                      </View>
+                      <View style={styles.tagSlot}>
+                        <ExpressiveTag
+                          label={state.currentCard.pack}
+                          icon="tag-outline"
+                          tone="action"
+                        />
+                      </View>
+                    </View>
+                  ) : null}
+                  <ExpressiveTimer
+                    secondsRemaining={state.secondsRemaining}
+                    reduceMotion={state.reduceMotion}
+                  />
                 </View>
-              ) : null}
-              <ExpressiveTimer
-                secondsRemaining={state.secondsRemaining}
-                reduceMotion={state.reduceMotion}
-              />
-            </View>
+              }
+            />
 
             {!isLandscape ? (
               <View style={styles.playingTeamRow}>
@@ -228,24 +245,10 @@ const QuemSouEuScreen = () => {
           </View>
         ) : (
           <>
-            <View style={styles.topBar}>
-              <ExpressiveButton
-                label="Sair"
-                icon="arrow-left"
-                variant="outlined"
-                onPress={actions.requestExit}
-              />
-              <View style={styles.tagSlot}>
-                <ExpressiveTag
-                  label="Quem Sou Eu?"
-                  icon="account-question-outline"
-                  tone="action"
-                />
-              </View>
-            </View>
-
             {isCompactStage ? (
-              <View style={styles.compactStage}>
+              <>
+                <View style={styles.topBarWrap}>{defaultTopBar}</View>
+                <View style={styles.compactStage}>
                 {state.phase === 'handoff' && state.currentTeam ? (
                   <View style={styles.handoffCardLandscape}>
                     <View style={styles.centeredTagWrap}>
@@ -282,12 +285,14 @@ const QuemSouEuScreen = () => {
                     reduceMotion={state.reduceMotion}
                   />
                 ) : null}
-              </View>
+                </View>
+              </>
             ) : (
               <ScrollView
                 contentContainerStyle={styles.scrollContent}
                 showsVerticalScrollIndicator={false}
               >
+                {defaultTopBar}
                 {state.error ? (
                   <View
                     style={styles.errorBanner}
@@ -672,14 +677,10 @@ const createStyles = (activeTokens: AppTokens) =>
     rootPassFlash: {
       backgroundColor: activeTokens.semantic.color.highlightContainer,
     },
-    topBar: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
+    topBarWrap: {
       paddingHorizontal: activeTokens.semantic.space.md,
       paddingTop: activeTokens.semantic.space.md,
       paddingBottom: activeTokens.semantic.space.sm,
-      gap: activeTokens.semantic.space.sm,
     },
     playingStage: {
       flex: 1,
@@ -693,18 +694,18 @@ const createStyles = (activeTokens: AppTokens) =>
       paddingBottom: activeTokens.semantic.space.md,
       gap: activeTokens.semantic.space.md,
     },
-    playingTopBar: {
+    playingRightGroup: {
+      flexShrink: 1,
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
       gap: activeTokens.semantic.space.sm,
     },
     playingMetaRow: {
-      flex: 1,
+      flexShrink: 1,
       minWidth: 0,
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'center',
+      justifyContent: 'flex-end',
       flexWrap: 'wrap',
       gap: activeTokens.semantic.space.sm,
     },
@@ -880,11 +881,11 @@ const createStyles = (activeTokens: AppTokens) =>
     },
     foreheadCardHit: {
       backgroundColor: activeTokens.semantic.color.success,
-      borderColor: activeTokens.semantic.color.success,
+      borderColor: activeTokens.component.banner.success.border,
     },
     foreheadCardPass: {
       backgroundColor: activeTokens.semantic.color.highlight,
-      borderColor: activeTokens.semantic.color.highlightBorder,
+      borderColor: activeTokens.component.card.borderLeader,
     },
     foreheadCardLandscape: {
       paddingVertical: activeTokens.semantic.space.md,
@@ -935,7 +936,7 @@ const createStyles = (activeTokens: AppTokens) =>
     },
     resultRowHit: {
       backgroundColor: activeTokens.semantic.color.successContainer,
-      borderColor: activeTokens.semantic.color.success,
+      borderColor: activeTokens.component.banner.success.border,
     },
     resultRowPass: {
       backgroundColor: activeTokens.semantic.color.surfaceVariant,

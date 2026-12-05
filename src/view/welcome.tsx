@@ -71,7 +71,7 @@ const WelcomeScreen = () => {
           ) : state.teams.length === 0 ? (
             <View style={styles.emptySection}>
               <Text allowFontScaling style={styles.sectionTitle}>
-                Ranking do PG
+                Ranking do Encontro
               </Text>
               <View style={styles.emptyOuterCard}>
                 <View style={styles.emptyInnerBox}>

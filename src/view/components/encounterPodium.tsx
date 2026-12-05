@@ -59,13 +59,13 @@ export const EncounterPodium = ({
   return (
     <View style={styles.container}>
       <Text allowFontScaling style={styles.heading}>
-        Pódio do Encontro
+        Ranking do Encontro
       </Text>
 
       <View
         style={styles.podiumRow}
         accessible
-        accessibilityLabel={`Pódio do Encontro com ${topThree.length} equipes`}
+        accessibilityLabel={`Ranking do Encontro com ${topThree.length} equipes`}
       >
         {slots.map(({ rank, team }) => {
           const isFirst = rank === 1;

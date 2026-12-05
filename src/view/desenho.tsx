@@ -7,6 +7,7 @@ import {
   View,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { ArenaTopBar } from '@/view/components/arenaTopBar';
 import { ConfirmModal } from '@/view/components/confirmModal';
 import { DesenhoGuessFeed } from '@/view/components/desenhoGuessFeed';
 import { DesenhoLobbySection } from '@/view/components/desenhoLobbySection';
@@ -138,28 +139,26 @@ export const DesenhoScreen = () => {
           automaticallyAdjustKeyboardInsets
           scrollEnabled={!isDrawing && !isResizingCanvas}
         >
-        <View style={styles.topBar}>
-          <ExpressiveButton
-            label="Sair"
-            variant="outlined"
-            icon="arrow-left"
-            onPress={actions.handleRequestExit}
-          />
-          <ExpressiveTag
-            label={
-              room.phase === 'lobby'
-                ? `PIN ${room.code} · Lobby`
-                : `PIN ${room.code} · Rodada ${room.currentRound}/${room.config.totalRounds}`
-            }
-            icon="access-point"
-            tone="action"
-            accessibilityLabel={
-              room.phase === 'lobby'
-                ? `Sala ${room.code}, Lobby`
-                : `Sala ${room.code}, Rodada ${room.currentRound} de ${room.config.totalRounds}`
-            }
-          />
-        </View>
+        <ArenaTopBar
+          exitLabel="Sair"
+          onExit={actions.handleRequestExit}
+          rightSlot={
+            <ExpressiveTag
+              label={
+                room.phase === 'lobby'
+                  ? `PIN ${room.code} · Lobby`
+                  : `PIN ${room.code} · Rodada ${room.currentRound}/${room.config.totalRounds}`
+              }
+              icon="access-point"
+              tone="action"
+              accessibilityLabel={
+                room.phase === 'lobby'
+                  ? `Sala ${room.code}, Lobby`
+                  : `Sala ${room.code}, Rodada ${room.currentRound} de ${room.config.totalRounds}`
+              }
+            />
+          }
+        />
 
         <ConfirmModal
           visible={state.confirmingExit}
@@ -520,13 +519,6 @@ const createStyles = (activeTokens: AppTokens) => {
       padding: space.md,
       gap: space.sm,
       elevation: elevation.card,
-    },
-    topBar: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      gap: space.sm,
-      flexWrap: 'wrap',
     },
     topMeta: {
       flexDirection: 'row',

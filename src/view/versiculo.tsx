@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { ArenaTopBar } from '@/view/components/arenaTopBar';
 import { ConfirmModal } from '@/view/components/confirmModal';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
@@ -104,44 +105,17 @@ const VersiculoScreen = () => {
   return (
     <FadeThroughView>
       <View style={styles.root}>
-        <View style={styles.topBar}>
-          <View style={styles.topLeft}>
-            <ExpressiveButton
-              label="Sair"
-              icon="arrow-left"
-              variant="outlined"
-              onPress={actions.requestExit}
-            />
-          </View>
-          <View style={styles.topCenter}>
-            <Text
-              allowFontScaling
-              maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
-              numberOfLines={1}
-              style={styles.topTitle}
-            >
-              Complete o Versículo
-            </Text>
-            {subtitle ? (
-              <Text
-                allowFontScaling
-                maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
-                numberOfLines={1}
-                style={styles.topSubtitle}
-              >
-                {subtitle}
-              </Text>
-            ) : null}
-          </View>
-          <View style={styles.topRight}>
-            <ExpressiveTag label="1 Celular" tone="action" />
-          </View>
-        </View>
-
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
+          <ArenaTopBar
+            exitLabel="Sair"
+            onExit={actions.requestExit}
+            title="Complete o Versículo"
+            subtitle={subtitle ?? undefined}
+            rightSlot={<ExpressiveTag label="1 Celular" tone="action" />}
+          />
           {state.error ? (
             <View
               style={styles.errorBanner}
@@ -607,44 +581,10 @@ const createStyles = (activeTokens: AppTokens) => {
     root: {
       flex: 1,
       backgroundColor: color.surface,
-      paddingHorizontal: space.md,
-      paddingTop: space.md,
-    },
-    topBar: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.sm,
-      marginBottom: space.md,
-    },
-    topLeft: {
-      flexShrink: 0,
-    },
-    topCenter: {
-      flex: 1,
-      alignItems: 'center',
-      gap: space.xs,
-    },
-    topRight: {
-      flexShrink: 0,
-      alignItems: 'flex-end',
-    },
-    topTitle: {
-      fontFamily: font.subtitle.family,
-      fontSize: font.subtitle.size,
-      lineHeight: font.subtitle.lineHeight,
-      fontWeight: font.subtitle.weight,
-      color: color.onSurface,
-      textAlign: 'center',
-    },
-    topSubtitle: {
-      fontFamily: font.caption.family,
-      fontSize: font.caption.size,
-      lineHeight: font.caption.lineHeight,
-      fontWeight: font.caption.weight,
-      color: color.onSurfaceMuted,
-      textAlign: 'center',
     },
     scrollContent: {
+      paddingHorizontal: space.md,
+      paddingTop: space.md,
       paddingBottom: space['3xl'],
       gap: space.md,
     },

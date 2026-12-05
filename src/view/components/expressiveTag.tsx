@@ -52,6 +52,8 @@ export const ExpressiveTag = ({
       <Text
         allowFontScaling
         maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
+        numberOfLines={1}
+        ellipsizeMode="tail"
         style={[styles.label, { color: palette.text }]}
       >
         {label}
@@ -66,6 +68,7 @@ const createStyles = (activeTokens: AppTokens) =>
       flexDirection: 'row',
       alignItems: 'center',
       alignSelf: 'flex-start',
+      flexShrink: 1,
       maxWidth: '100%',
       gap: activeTokens.semantic.space.xs,
       paddingHorizontal: activeTokens.semantic.space.sm,

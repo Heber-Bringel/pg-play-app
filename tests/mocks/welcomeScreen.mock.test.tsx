@@ -125,7 +125,7 @@ describe('WelcomeScreen — Testes de Tela com Mocks de ViewModel (Issue #80)', 
       screen.getByLabelText('Abrindo PG PLAY, Minigames para Pequenos Grupos')
     ).toBeTruthy();
     expect(screen.getByTestId('fade-through-view-pending')).toBeTruthy();
-    expect(screen.queryByText('Pódio do Encontro')).toBeNull();
+    expect(screen.queryByText('Ranking do Encontro')).toBeNull();
 
     jest
       .spyOn(welcomeVmModule, 'useWelcomeViewModel')
@@ -135,7 +135,7 @@ describe('WelcomeScreen — Testes de Tela com Mocks de ViewModel (Issue #80)', 
     expect(screen.queryByText('3 equipes · 140 pts')).toBeNull();
     expect(screen.queryByLabelText('Ir para Início')).toBeNull();
     expect(screen.getByLabelText('Alternar para tema escuro')).toBeTruthy();
-    expect(screen.getByText('Pódio do Encontro')).toBeTruthy();
+    expect(screen.getByText('Ranking do Encontro')).toBeTruthy();
     expect(screen.getByText('Leões de Judá')).toBeTruthy();
     expect(screen.getByText('Zerar o placar do PG?')).toBeTruthy();
 

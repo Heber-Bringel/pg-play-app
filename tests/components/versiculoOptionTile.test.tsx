@@ -1,8 +1,8 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { VersiculoOptionTile } from '@/view/components/versiculoOptionTile';
-import { tokens } from '@/view/theme';
+import { darkTokens, tokens } from '@/view/theme';
 
 describe('VersiculoOptionTile (RNTL)', () => {
   it('renderiza letra, texto da opção e dispara onPress quando disponível', async () => {
@@ -28,6 +28,20 @@ describe('VersiculoOptionTile (RNTL)', () => {
     expect(screen.getByText('fortalece')).toBeTruthy();
     const tileStyle = StyleSheet.flatten(btn.props.style);
     expect(tileStyle.width).toBe('100%');
+    expect(tileStyle.minHeight).toBeGreaterThanOrEqual(
+      tokens.component.option.minHeight
+    );
+
+    const letterText = screen.getByText('B');
+    const optionText = screen.getByText('fortalece');
+    expect(letterText.props.allowFontScaling).toBe(true);
+    expect(letterText.props.maxFontSizeMultiplier).toBe(
+      tokens.semantic.typography.maxScale
+    );
+    expect(optionText.props.allowFontScaling).toBe(true);
+    expect(optionText.props.maxFontSizeMultiplier).toBe(
+      tokens.semantic.typography.maxScale
+    );
 
     await fireEvent.press(btn);
     expect(onPress).toHaveBeenCalledTimes(1);
@@ -76,5 +90,29 @@ describe('VersiculoOptionTile (RNTL)', () => {
     });
     const flatStyle = StyleSheet.flatten(btn.props.style);
     expect(flatStyle.backgroundColor).toBe(tokens.component.option.bg.disabled);
+    expect(flatStyle.borderColor).toBe(tokens.component.option.border.disabled);
+  });
+
+  it('aplica tokens do tema escuro quando themeMode="dark"', async () => {
+    await render(
+      <VersiculoOptionTile
+        letter="D"
+        option="acompanha"
+        isSelected={false}
+        isEliminated={false}
+        themeMode="dark"
+        onPress={jest.fn()}
+      />
+    );
+
+    const tile = screen.getByLabelText('Opção D: acompanha');
+    expect(tile.props.accessibilityRole).toBe('button');
+    const tileStyle = StyleSheet.flatten(tile.props.style);
+    expect(tileStyle.backgroundColor).toBe(
+      darkTokens.component.option.bg.default
+    );
+    expect(tileStyle.borderColor).toBe(
+      darkTokens.component.option.border.default
+    );
   });
 });
