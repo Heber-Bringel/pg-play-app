@@ -45,7 +45,10 @@ const VersiculoScreen = () => {
   return (
     <FadeThroughView>
       <View style={styles.root}>
-        <View style={styles.topBarWrap}>
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
           <ArenaTopBar
             exitLabel="Sair"
             onExit={actions.requestExit}
@@ -57,12 +60,6 @@ const VersiculoScreen = () => {
               />
             }
           />
-        </View>
-
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-        >
           {state.error ? (
             <View
               style={styles.errorBanner}
@@ -465,13 +462,10 @@ const createStyles = (activeTokens: AppTokens) => {
     root: {
       flex: 1,
       backgroundColor: color.surface,
-      paddingHorizontal: space.md,
-      paddingTop: space.md,
-    },
-    topBarWrap: {
-      marginBottom: space.md,
     },
     scrollContent: {
+      paddingHorizontal: space.md,
+      paddingTop: space.md,
       paddingBottom: space['3xl'],
       gap: space.lg,
     },

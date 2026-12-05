@@ -76,7 +76,26 @@ export const ArenaTopBar = ({
         </View>
       ) : null}
 
-      {rightSlot ? <View style={styles.rightSlot}>{rightSlot}</View> : null}
+      {rightSlot ? (
+        <View
+          testID={testID ? `${testID}-right` : 'arena-top-bar-right'}
+          style={[
+            styles.rightSlot,
+            !hasCenterContent ? styles.rightSlotFlexible : null,
+          ]}
+        >
+          {rightSlot}
+        </View>
+      ) : hasCenterContent ? (
+        <View
+          accessible={false}
+          importantForAccessibility="no-hide-descendants"
+          testID={
+            testID ? `${testID}-right-spacer` : 'arena-top-bar-right-spacer'
+          }
+          style={styles.rightSpacer}
+        />
+      ) : null}
     </View>
   );
 };
@@ -121,7 +140,16 @@ const createStyles = (activeTokens: AppTokens) => {
       flexShrink: 0,
       flexDirection: 'row',
       alignItems: 'center',
+      justifyContent: 'flex-end',
       gap: space.xs,
+    },
+    rightSlotFlexible: {
+      flexShrink: 1,
+      minWidth: 0,
+    },
+    rightSpacer: {
+      width: space['2xl'],
+      flexShrink: 0,
     },
   });
 };

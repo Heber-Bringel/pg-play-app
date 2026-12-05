@@ -63,6 +63,7 @@ export const VersiculoOptionTile = ({
       >
         <Text
           allowFontScaling
+          maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
           style={[
             styles.optionLetter,
             isSelected ? styles.optionLetterSelected : null,
@@ -73,6 +74,7 @@ export const VersiculoOptionTile = ({
       </View>
       <Text
         allowFontScaling
+        maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
         numberOfLines={2}
         style={[
           styles.optionText,

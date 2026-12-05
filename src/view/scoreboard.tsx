@@ -21,7 +21,7 @@ export const ScoreboardScreen = () => {
     <View
       style={styles.screen}
       accessibilityRole="progressbar"
-      accessibilityLabel="Carregando Placar e Ranking do PG"
+      accessibilityLabel="Carregando Placar e Ranking do Encontro"
     >
       <Text allowFontScaling style={styles.title}>
         Calculando o Ranking do Encontro...
@@ -63,7 +63,7 @@ export const ScoreboardScreen = () => {
             <AppHeader />
             <GameCard
               title="Nenhuma Equipe no Placar"
-              description="Cadastre equipes e jogue uma rodada para visualizar o ranking do PG."
+              description="Cadastre equipes e jogue uma rodada para visualizar o Ranking do Encontro."
               playersTag="0 equipes"
               icon="account-group-outline"
             />

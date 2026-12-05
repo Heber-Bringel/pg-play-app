@@ -49,6 +49,22 @@ const QuemSouEuScreen = () => {
     isLandscape &&
     (state.phase === 'handoff' || state.phase === 'countdown');
 
+  const defaultTopBar = (
+    <ArenaTopBar
+      exitLabel="Sair"
+      onExit={actions.requestExit}
+      rightSlot={
+        <View style={styles.tagSlot}>
+          <ExpressiveTag
+            label="Quem Sou Eu?"
+            icon="account-question-outline"
+            tone="action"
+          />
+        </View>
+      }
+    />
+  );
+
   return (
     <FadeThroughView>
       <View
@@ -219,24 +235,10 @@ const QuemSouEuScreen = () => {
           </View>
         ) : (
           <>
-            <View style={styles.topBarWrap}>
-              <ArenaTopBar
-                exitLabel="Sair"
-                onExit={actions.requestExit}
-                rightSlot={
-                  <View style={styles.tagSlot}>
-                    <ExpressiveTag
-                      label="Quem Sou Eu?"
-                      icon="account-question-outline"
-                      tone="action"
-                    />
-                  </View>
-                }
-              />
-            </View>
-
             {isCompactStage ? (
-              <View style={styles.compactStage}>
+              <>
+                <View style={styles.topBarWrap}>{defaultTopBar}</View>
+                <View style={styles.compactStage}>
                 {state.phase === 'handoff' && state.currentTeam ? (
                   <View style={styles.handoffCardLandscape}>
                     <View style={styles.centeredTagWrap}>
@@ -273,12 +275,14 @@ const QuemSouEuScreen = () => {
                     reduceMotion={state.reduceMotion}
                   />
                 ) : null}
-              </View>
+                </View>
+              </>
             ) : (
               <ScrollView
                 contentContainerStyle={styles.scrollContent}
                 showsVerticalScrollIndicator={false}
               >
+                {defaultTopBar}
                 {state.error ? (
                   <View
                     style={styles.errorBanner}
