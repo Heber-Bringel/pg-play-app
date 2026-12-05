@@ -1,6 +1,8 @@
 import React from 'react';
+import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { ShortNavigationBar } from '@/view/components/shortNavigationBar';
+import { darkTokens } from '@/view/theme';
 
 describe('ShortNavigationBar (Material 3 Expressive)', () => {
   it('renderiza os 3 destinos globais da sessão (Início, Equipes, Placar) e destaca o destino ativo', async () => {
@@ -8,6 +10,8 @@ describe('ShortNavigationBar (Material 3 Expressive)', () => {
 
     await render(<ShortNavigationBar activeKey="games" onSelect={onSelect} />);
 
+    const tablist = (screen.toJSON() as { props: { accessibilityRole?: string; style?: StyleProp<ViewStyle> } });
+    expect(tablist.props.accessibilityRole).toBe('tablist');
     expect(screen.getByText('Início')).toBeTruthy();
     expect(screen.getByText('Equipes')).toBeTruthy();
     expect(screen.getByText('Placar')).toBeTruthy();
@@ -37,5 +41,22 @@ describe('ShortNavigationBar (Material 3 Expressive)', () => {
     expect(onSelect).toHaveBeenNthCalledWith(1, 'teams');
     expect(onSelect).toHaveBeenNthCalledWith(2, 'scoreboard');
     expect(onSelect).toHaveBeenNthCalledWith(3, 'games');
+  });
+
+  it('aplica tokens do tema escuro quando themeMode="dark"', async () => {
+    await render(
+      <ShortNavigationBar
+        activeKey="scoreboard"
+        onSelect={jest.fn()}
+        themeMode="dark"
+      />
+    );
+
+    const tablist = (screen.toJSON() as { props: { accessibilityRole?: string; style?: StyleProp<ViewStyle> } });
+    const barStyle = StyleSheet.flatten(tablist.props.style);
+    expect(barStyle).toMatchObject({
+      backgroundColor: darkTokens.component.navBar.bg,
+      borderTopColor: darkTokens.component.navBar.borderTop,
+    });
   });
 });

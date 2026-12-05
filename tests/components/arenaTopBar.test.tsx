@@ -1,0 +1,87 @@
+import React from 'react';
+import { StyleSheet } from 'react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { ArenaTopBar } from '@/view/components/arenaTopBar';
+import { ExpressiveTag } from '@/view/components/expressiveTag';
+import { darkTokens, tokens } from '@/view/theme';
+
+describe('ArenaTopBar (Padrão 5 · Issue #138)', () => {
+  it('renderiza botão padrão Sair à esquerda (>= 48dp) e aciona onExit', async () => {
+    const onExit = jest.fn();
+
+    await render(<ArenaTopBar testID="arena-top" onExit={onExit} />);
+
+    const exitBtn = screen.getByLabelText('Sair');
+    expect(exitBtn).toBeTruthy();
+    const btnStyle = StyleSheet.flatten(exitBtn.props.style);
+    expect(btnStyle.minHeight).toBeGreaterThanOrEqual(tokens.semantic.space['2xl']);
+
+    await fireEvent.press(exitBtn);
+    expect(onExit).toHaveBeenCalledTimes(1);
+  });
+
+  it('renderiza variante Voltar e slot direito opcional', async () => {
+    const onExit = jest.fn();
+
+    await render(
+      <ArenaTopBar
+        exitLabel="Voltar"
+        onExit={onExit}
+        rightSlot={<ExpressiveTag label="Rodada 1/3" tone="action" />}
+      />
+    );
+
+    const backBtn = screen.getByLabelText('Voltar');
+    expect(backBtn).toBeTruthy();
+    expect(screen.getByText('Rodada 1/3')).toBeTruthy();
+
+    await fireEvent.press(backBtn);
+    expect(onExit).toHaveBeenCalledTimes(1);
+  });
+
+  it('trunca título longo em 1 linha sem position absolute para não sobrepor o botão Sair', async () => {
+    const longTitle = 'Os Mensageiros da Esperança e Comunhão do Pequeno Grupo';
+
+    await render(
+      <ArenaTopBar
+        testID="arena-top"
+        onExit={jest.fn()}
+        title={longTitle}
+        subtitle="Rodada 1 de 3"
+        rightSlot={<ExpressiveTag label="Ação" tone="neutral" />}
+      />
+    );
+
+    const center = screen.getByTestId('arena-top-center');
+    const centerStyle = StyleSheet.flatten(center.props.style);
+    expect(centerStyle.position).not.toBe('absolute');
+    expect(centerStyle).toMatchObject({
+      flex: 1,
+      flexShrink: 1,
+      minWidth: 0,
+    });
+
+    const titleNode = screen.getByText(longTitle);
+    expect(titleNode.props.numberOfLines).toBe(1);
+    expect(titleNode.props.ellipsizeMode).toBe('tail');
+
+    const subtitleNode = screen.getByText('Rodada 1 de 3');
+    expect(subtitleNode.props.numberOfLines).toBe(1);
+    expect(subtitleNode.props.ellipsizeMode).toBe('tail');
+  });
+
+  it('aplica tokens de modo escuro quando themeMode="dark"', async () => {
+    await render(
+      <ArenaTopBar
+        onExit={jest.fn()}
+        title="Equipe Ágape"
+        themeMode="dark"
+      />
+    );
+
+    const titleNode = screen.getByText('Equipe Ágape');
+    const flattened = StyleSheet.flatten(titleNode.props.style);
+    expect(flattened.color).toBe(darkTokens.semantic.color.onSurface);
+    expect(titleNode.props.allowFontScaling).toBe(true);
+  });
+});

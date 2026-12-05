@@ -500,4 +500,49 @@ describe('ForcaScreen — Testes de Tela com Mocks de ViewModel (UC05)', () => {
     });
     expect(actions.handleSelectDifficulty).toHaveBeenCalledWith('dificil');
   });
+
+  it('deve renderizar nome de equipe longo no ArenaTopBar sem sobrepor Sair na fase playing (#138/#158)', () => {
+    const actions = createMockActions();
+    const longTeamName =
+      'Os Mensageiros da Esperança e Comunhão do Pequeno Grupo';
+    jest.spyOn(forcaVmModule, 'useForcaViewModel').mockReturnValue([
+      {
+        ...baseState,
+        phase: 'playing',
+        currentTeam: { id: 't1', name: longTeamName, score: 30 },
+      },
+      actions,
+    ]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<ForcaScreen />);
+    });
+
+    const center = tree.root.findByProps({
+      testID: 'arena-top-bar-center',
+    } as any);
+    const centerStyle = StyleSheet.flatten(center.props.style);
+    expect(centerStyle.position).not.toBe('absolute');
+    expect(centerStyle).toMatchObject({
+      flex: 1,
+      flexShrink: 1,
+      minWidth: 0,
+    });
+
+    const titleNode = tree.root.findByProps({ children: longTeamName } as any);
+    expect(titleNode.props.numberOfLines).toBe(1);
+    expect(titleNode.props.ellipsizeMode).toBe('tail');
+
+    const exitBtn = tree.root.findByProps({ accessibilityLabel: 'Sair' } as any);
+    const swapBtn = tree.root.findByProps({
+      accessibilityLabel: 'Trocar palavra',
+    } as any);
+    act(() => {
+      exitBtn.props.onPress();
+      swapBtn.props.onPress();
+    });
+    expect(actions.handleRequestExit).toHaveBeenCalledTimes(1);
+    expect(actions.handleRequestSwapWord).toHaveBeenCalledTimes(1);
+  });
 });
