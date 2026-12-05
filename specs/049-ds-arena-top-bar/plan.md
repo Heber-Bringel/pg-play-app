@@ -9,7 +9,7 @@
 
 ## 1. Resumo Técnico
 
-A solução cria o componente compartilhado `ArenaTopBar` em `src/view/components/arenaTopBar.tsx` (Padrão 5, layout flexível sem `position: 'absolute'`), extrai `VersiculoOptionTile` para `src/view/components/versiculoOptionTile.tsx`, aplica `ArenaTopBar` nas 9 arenas e em `MultiplayerEntrySection`, corrige as violações de bordas semânticas diretas (`mimica.tsx`, `quem-sou-eu.tsx`) e margens laterais (`index.tsx`, `teams.tsx`, `scoreboard.tsx`, `welcome.tsx`, `versiculo.tsx`), e unifica os títulos de ranking para `"Ranking do Encontro"`. Toda a alteração fica contida na camada `src/view/` e `tests/`, mantendo intactas as camadas `model`, `infra`, `usecase`, `di`, `viewmodel` e `app`.
+A solução cria o componente compartilhado `ArenaTopBar` em `src/view/components/arenaTopBar.tsx` (Padrão 5, layout flexível sem `position: 'absolute'`, `rightSlotFlexible` quando não há título central e `rightSpacer` simétrico quando há título sem `rightSlot`), adiciona truncamento seguro em `ExpressiveTag`, extrai `VersiculoOptionTile` para `src/view/components/versiculoOptionTile.tsx`, aplica `ArenaTopBar` no topo do `ScrollView` das arenas roláveis (e fixa em palcos sem rolagem de `quem-sou-eu.tsx`), corrige as violações de bordas semânticas diretas (`mimica.tsx`, `quem-sou-eu.tsx`) e margens laterais (`index.tsx`, `teams.tsx`, `scoreboard.tsx`, `welcome.tsx`, `versiculo.tsx`), unifica os títulos/textos de ranking para `"Ranking do Encontro"` e documenta o Padrão 5 e os novos componentes em `design-system/`. Sobre a `ShortNavigationBar`, manteve-se `"Início"` → `/` (Hub de Jogos) conforme `design-system/04-componentes/barra-de-navegacao.md`, pois `/welcome` é restrita ao Cold Start. Toda a alteração fica contida na camada `src/view/`, `design-system/`, `specs/` e `tests/`, mantendo intactas as camadas `model`, `infra`, `usecase`, `di`, `viewmodel` e `app`.
 
 ---
 
@@ -68,7 +68,9 @@ src/
 
 ## 5. Estratégia de Testes (`tests/`)
 
-- `tests/components/arenaTopBar.test.tsx`: testes unitários/RNTL de renderização, variantes `"Sair"`/`"Voltar"`, título longo truncado sem `position: 'absolute'`, `rightSlot` e temas `light`/`dark`.
-- `tests/mocks/forcaScreen.mock.test.tsx`: teste de nome de equipe longo na fase `playing` garantindo truncamento no `ArenaTopBar` sem sobreposição e botões acessíveis.
+- `tests/components/arenaTopBar.test.tsx`: testes unitários/RNTL de renderização, variantes `"Sair"`/`"Voltar"`, título longo truncado sem `position: 'absolute'`, `rightSpacer` simétrico não-acessível, `rightSlotFlexible` sem título central e temas `light`/`dark`.
+- `tests/components/expressiveTag.test.tsx`: cobertura de `flexShrink: 1`, `numberOfLines={1}` e `ellipsizeMode="tail"`.
+- `tests/components/versiculoOptionTile.test.tsx`: cobertura dedicada de `VersiculoOptionTile` (estados padrão, `isSelected`, `isEliminated`, `themeMode="dark"` e `maxFontSizeMultiplier`).
+- `tests/mocks/forcaScreen.mock.test.tsx`: teste de nome de equipe longo na fase `playing` garantindo truncamento no `ArenaTopBar` sem sobreposição, botões acessíveis e tipagem estrita sem `any`.
 - `tests/components/encounterPodium.test.tsx` e `tests/mocks/welcomeScreen.mock.test.tsx`: atualização das asserções para `"Ranking do Encontro"`.
 - `tests/components/shortNavigationBar.test.tsx`: cobertura de `accessibilityRole="tablist"` e `themeMode="dark"`.

@@ -25,3 +25,12 @@
 
 - [x] **T007** Criar `tests/components/arenaTopBar.test.tsx`, ampliar `tests/mocks/forcaScreen.mock.test.tsx` (nome longo) e `tests/components/shortNavigationBar.test.tsx`, e atualizar `tests/components/encounterPodium.test.tsx` e `tests/mocks/welcomeScreen.mock.test.tsx`.
 - [x] **T008** Executar `npm run check:ds` (0 erros e 0 avisos) e `npm run check` (`check-arquitetura.mjs` + `tsc --noEmit` + `jest`) com 0 violações.
+
+---
+
+## Fase 4: Refinamentos da Auditoria do PR #166
+
+- [x] **T009** Refinar `ArenaTopBar` (`rightSlotFlexible` e `rightSpacer`), adicionar truncamento seguro em `ExpressiveTag` e `maxFontSizeMultiplier` em `VersiculoOptionTile`.
+- [x] **T010** Unificar `ArenaTopBar` dentro do `ScrollView` em `versiculo.tsx` e nas fases roláveis de `quem-sou-eu.tsx`, e atualizar strings residuais de ranking em `scoreboard.tsx`.
+- [x] **T011** Documentar Padrão 5 (`05-padroes.md`), `cabecalho-de-arena.md`, `opcao-versiculo.md`, atualização de `tag.md`, `README.md` (`v1.5.0`) e `CHANGELOG.md`, além de registrar decisões em `specs/049-ds-arena-top-bar/`.
+- [x] **T012** Ampliar testes (`arenaTopBar.test.tsx`, `expressiveTag.test.tsx`, criar `versiculoOptionTile.test.tsx`, remover `as any` em `forcaScreen.mock.test.tsx`) e validar com `npm run check`.
