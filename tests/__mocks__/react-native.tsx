@@ -50,6 +50,15 @@ export const AccessibilityInfo = {
   addEventListener: jest.fn(() => ({ remove: jest.fn() })),
 };
 
+export const BackHandler = {
+  addEventListener: jest.fn(() => ({ remove: jest.fn() })),
+};
+
+export const AppState = {
+  currentState: 'active',
+  addEventListener: jest.fn(() => ({ remove: jest.fn() })),
+};
+
 export const Animated = {
   View: (props: any) => React.createElement('View', props, props.children),
   Text: (props: any) => React.createElement('Text', props, props.children),
