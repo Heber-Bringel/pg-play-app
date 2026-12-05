@@ -14,6 +14,8 @@ import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
 import { TurnCountdownOverlay } from '@/view/components/turnCountdownOverlay';
 import { FeedbackBurst } from '@/view/components/feedbackBurst';
+import { useAppBackgroundPause } from '@/view/components/useAppBackgroundPause';
+import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { useTheme, type AppTokens } from '@/view/theme';
@@ -32,6 +34,19 @@ const QuemSouEuScreen = () => {
   const { width, height } = useWindowDimensions();
   const isLandscape = width > height;
   useReduceMotion(actions.setReduceMotion);
+  useHardwareBackGuard(
+    !state.loading &&
+      state.phase !== 'setup' &&
+      state.phase !== 'finished' &&
+      !state.exitConfirmVisible,
+    actions.requestExit
+  );
+  useAppBackgroundPause(
+    !state.loading &&
+      (state.phase === 'playing' || state.phase === 'countdown') &&
+      !state.exitConfirmVisible,
+    actions.requestExit
+  );
 
   const hasEnoughTeams = state.teams.length >= 2;
   const hitResults = state.turnResults.filter((item) => item.outcome === 'hit');

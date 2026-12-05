@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { memo, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   getFocusRingStyle,
@@ -15,7 +15,7 @@ export type VersiculoOptionTileProps = {
   onPress: () => void;
 };
 
-export const VersiculoOptionTile = ({
+export const VersiculoOptionTile = memo(({
   letter,
   option,
   isSelected,
@@ -81,7 +81,7 @@ export const VersiculoOptionTile = ({
       </Text>
     </Pressable>
   );
-};
+});
 
 const createStyles = (activeTokens: AppTokens) => {
   const { color, font, radius, space, border } = activeTokens.semantic;
