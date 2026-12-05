@@ -578,21 +578,61 @@ export const ForcaScreen = () => {
         {state.phase === 'word-result' && (
           <View style={styles.phaseGrowSection}>
             <View style={styles.contentSection}>
-              <View style={styles.resultHeroCard}>
+              <View
+                style={[
+                  styles.resultHeroCard,
+                  state.wordWon
+                    ? styles.resultHeroCardWin
+                    : styles.resultHeroCardLoss,
+                ]}
+              >
                 {state.wordWon ? (
                   <>
-                    <ExpressiveTag
-                      label="Palavra Descoberta!"
-                      icon="check"
-                      tone="success"
-                    />
-                    <Text
-                      allowFontScaling
-                      maxFontSizeMultiplier={maxScale}
-                      style={styles.revealedWordText}
+                    <View style={styles.centeredTagWrap}>
+                      <ExpressiveTag
+                        label="Palavra Descoberta!"
+                        icon="check"
+                        tone="success"
+                      />
+                    </View>
+                    <View
+                      accessible
+                      accessibilityRole="text"
+                      accessibilityLabel={state.currentPuzzle?.word ?? ''}
+                      style={styles.resultWordTilesGroup}
                     >
-                      {state.currentPuzzle?.word ?? ''}
-                    </Text>
+                      {(state.currentPuzzle?.word ?? '')
+                        .trim()
+                        .split(/\s+/)
+                        .filter(Boolean)
+                        .map((wordSegment, wordIdx) => (
+                          <View
+                            key={`${wordIdx}-${wordSegment}`}
+                            style={styles.resultWordRow}
+                          >
+                            {wordSegment.split('').map((char, charIdx) => (
+                              <View
+                                key={`${charIdx}-${char}`}
+                                style={[
+                                  styles.resultWordTile,
+                                  styles.resultWordTileWin,
+                                ]}
+                              >
+                                <Text
+                                  allowFontScaling
+                                  maxFontSizeMultiplier={maxScale}
+                                  style={[
+                                    styles.resultWordTileText,
+                                    styles.resultWordTileTextWin,
+                                  ]}
+                                >
+                                  {char}
+                                </Text>
+                              </View>
+                            ))}
+                          </View>
+                        ))}
+                    </View>
                     <Text
                       allowFontScaling
                       maxFontSizeMultiplier={maxScale}
@@ -605,16 +645,26 @@ export const ForcaScreen = () => {
                       maxFontSizeMultiplier={maxScale}
                       style={styles.resultBreakdownText}
                     >
-                      {`30 base + ${state.bonusPoints} de bônus · ${remainingText} · ${state.currentPuzzle?.category ?? ''}`}
+                      {`30 base + ${state.bonusPoints} de bônus · ${remainingText}`}
                     </Text>
+                    {state.currentPuzzle?.category ? (
+                      <View style={styles.centeredTagWrap}>
+                        <ExpressiveTag
+                          label={state.currentPuzzle.category}
+                          tone="secondary"
+                        />
+                      </View>
+                    ) : null}
                   </>
                 ) : (
                   <>
-                    <ExpressiveTag
-                      label="Tentativas Esgotadas"
-                      icon="close"
-                      tone="error"
-                    />
+                    <View style={styles.centeredTagWrap}>
+                      <ExpressiveTag
+                        label="Tentativas Esgotadas"
+                        icon="close"
+                        tone="error"
+                      />
+                    </View>
                     <HangmanFigure
                       remainingAttempts={0}
                       maxAttempts={state.maxAttempts}
@@ -626,20 +676,59 @@ export const ForcaScreen = () => {
                     >
                       A palavra secreta era:
                     </Text>
-                    <Text
-                      allowFontScaling
-                      maxFontSizeMultiplier={maxScale}
-                      style={styles.revealedWordText}
+                    <View
+                      accessible
+                      accessibilityRole="text"
+                      accessibilityLabel={state.currentPuzzle?.word ?? ''}
+                      style={styles.resultWordTilesGroup}
                     >
-                      {state.currentPuzzle?.word ?? ''}
-                    </Text>
+                      {(state.currentPuzzle?.word ?? '')
+                        .trim()
+                        .split(/\s+/)
+                        .filter(Boolean)
+                        .map((wordSegment, wordIdx) => (
+                          <View
+                            key={`${wordIdx}-${wordSegment}`}
+                            style={styles.resultWordRow}
+                          >
+                            {wordSegment.split('').map((char, charIdx) => (
+                              <View
+                                key={`${charIdx}-${char}`}
+                                style={[
+                                  styles.resultWordTile,
+                                  styles.resultWordTileLoss,
+                                ]}
+                              >
+                                <Text
+                                  allowFontScaling
+                                  maxFontSizeMultiplier={maxScale}
+                                  style={[
+                                    styles.resultWordTileText,
+                                    styles.resultWordTileTextLoss,
+                                  ]}
+                                >
+                                  {char}
+                                </Text>
+                              </View>
+                            ))}
+                          </View>
+                        ))}
+                    </View>
                     <Text
                       allowFontScaling
                       maxFontSizeMultiplier={maxScale}
                       style={styles.resultBreakdownText}
                     >
-                      {`Sem pontos nesta rodada · ${state.currentPuzzle?.category ?? ''}`}
+                      Sem pontos nesta rodada
                     </Text>
+                    {state.currentPuzzle?.category ? (
+                      <View style={styles.centeredTagWrap}>
+                        <ExpressiveTag
+                          label={state.currentPuzzle.category}
+                          tone="secondary"
+                        />
+                      </View>
+                    ) : null}
                   </>
                 )}
               </View>
@@ -684,9 +773,6 @@ export const ForcaScreen = () => {
                           </Text>
                         </View>
                         <View style={styles.scoreRowRight}>
-                          {isLeader && (
-                            <ExpressiveTag label="Líder" tone="highlight" />
-                          )}
                           <Text
                             allowFontScaling
                             maxFontSizeMultiplier={maxScale}
@@ -975,24 +1061,66 @@ const createStyles = (activeTokens: AppTokens) => {
       borderColor: card.border,
       borderWidth: border.thin,
       borderRadius: card.radius,
-      padding: card.padding,
-      gap: space.sm,
+      padding: space.lg,
+      gap: space.md,
       alignItems: 'center',
     },
-    revealedWordText: {
-      fontFamily: font.display.family,
-      fontSize: font.display.size,
-      fontWeight: font.display.weight,
-      lineHeight: font.display.lineHeight,
-      color: color.onSurface,
+    resultHeroCardWin: {
+      borderColor: color.success,
+    },
+    resultHeroCardLoss: {
+      borderColor: color.error,
+    },
+    centeredTagWrap: {
+      alignItems: 'center',
+    },
+    resultWordTilesGroup: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'center',
+      gap: space.md,
+    },
+    resultWordRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'center',
+      gap: space.sm,
+    },
+    resultWordTile: {
+      minWidth: space.xl + space.sm,
+      height: activeTokens.component.key.size,
+      borderRadius: radius.md,
+      paddingHorizontal: space.xs,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    resultWordTileWin: {
+      backgroundColor: color.success,
+    },
+    resultWordTileLoss: {
+      backgroundColor: color.errorContainer,
+      borderColor: color.error,
+      borderWidth: border.thin,
+    },
+    resultWordTileText: {
+      fontFamily: font.title.family,
+      fontSize: font.title.size,
+      fontWeight: font.title.weight,
+      lineHeight: font.title.lineHeight,
       textAlign: 'center',
+    },
+    resultWordTileTextWin: {
+      color: color.onSuccess,
+    },
+    resultWordTileTextLoss: {
+      color: color.onErrorContainer,
     },
     earnedPointsText: {
       fontFamily: font.title.family,
       fontSize: font.title.size,
       fontWeight: font.title.weight,
       lineHeight: font.title.lineHeight,
-      color: color.action,
+      color: color.success,
       textAlign: 'center',
     },
     resultBreakdownText: {
