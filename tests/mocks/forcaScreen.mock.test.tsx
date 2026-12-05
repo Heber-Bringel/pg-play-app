@@ -519,9 +519,9 @@ describe('ForcaScreen — Testes de Tela com Mocks de ViewModel (UC05)', () => {
       tree = renderer.create(<ForcaScreen />);
     });
 
-    const center = tree.root.findByProps({
-      testID: 'arena-top-bar-center',
-    } as any);
+    const center = tree.root.find(
+      (node) => node.props.testID === 'arena-top-bar-center'
+    );
     const centerStyle = StyleSheet.flatten(center.props.style);
     expect(centerStyle.position).not.toBe('absolute');
     expect(centerStyle).toMatchObject({
@@ -530,14 +530,22 @@ describe('ForcaScreen — Testes de Tela com Mocks de ViewModel (UC05)', () => {
       minWidth: 0,
     });
 
-    const titleNode = tree.root.findByProps({ children: longTeamName } as any);
+    const titleNode = tree.root.find(
+      (node) => node.props.children === longTeamName
+    );
     expect(titleNode.props.numberOfLines).toBe(1);
     expect(titleNode.props.ellipsizeMode).toBe('tail');
 
-    const exitBtn = tree.root.findByProps({ accessibilityLabel: 'Sair' } as any);
-    const swapBtn = tree.root.findByProps({
-      accessibilityLabel: 'Trocar palavra',
-    } as any);
+    const exitBtn = tree.root.find(
+      (node) =>
+        node.props.accessibilityLabel === 'Sair' &&
+        typeof node.props.onPress === 'function'
+    );
+    const swapBtn = tree.root.find(
+      (node) =>
+        node.props.accessibilityLabel === 'Trocar palavra' &&
+        typeof node.props.onPress === 'function'
+    );
     act(() => {
       exitBtn.props.onPress();
       swapBtn.props.onPress();

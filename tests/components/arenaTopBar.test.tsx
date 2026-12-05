@@ -84,4 +84,38 @@ describe('ArenaTopBar (Padrão 5 · Issue #138)', () => {
     expect(flattened.color).toBe(darkTokens.semantic.color.onSurface);
     expect(titleNode.props.allowFontScaling).toBe(true);
   });
+
+  it('renderiza espaçador simétrico não-acessível quando há title sem rightSlot', async () => {
+    await render(
+      <ArenaTopBar testID="arena-top" onExit={jest.fn()} title="Jogo da Forca" />
+    );
+
+    const spacer = screen.getByTestId('arena-top-right-spacer', {
+      includeHiddenElements: true,
+    });
+    expect(spacer.props.accessible).toBe(false);
+    const spacerStyle = StyleSheet.flatten(spacer.props.style);
+    expect(spacerStyle.width).toBe(tokens.semantic.space['2xl']);
+    expect(spacerStyle.flexShrink).toBe(0);
+  });
+
+  it('permite flexShrink no rightSlot quando não há title nem subtitle', async () => {
+    await render(
+      <ArenaTopBar
+        testID="arena-top"
+        onExit={jest.fn()}
+        rightSlot={
+          <ExpressiveTag
+            label="Equipe Muito Longa de Teste"
+            tone="action"
+          />
+        }
+      />
+    );
+
+    const rightContainer = screen.getByTestId('arena-top-right');
+    const rightStyle = StyleSheet.flatten(rightContainer.props.style);
+    expect(rightStyle.flexShrink).toBe(1);
+    expect(rightStyle.minWidth).toBe(0);
+  });
 });

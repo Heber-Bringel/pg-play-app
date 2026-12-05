@@ -27,8 +27,11 @@ describe('ExpressiveTag (design-system/04-componentes/tag.md — v1.1.0)', () =>
       expect(flatStyle.borderColor).toBe(tokens.component.tag[tone].border);
       expect(flatStyle.borderWidth).toBe(tokens.semantic.border.thin);
       expect(flatStyle.borderRadius).toBe(tokens.component.tag.radius);
+      expect(flatStyle.flexShrink).toBe(1);
 
       const text = lightTree.root.findByType('Text' as any);
+      expect(text.props.numberOfLines).toBe(1);
+      expect(text.props.ellipsizeMode).toBe('tail');
       const textStyle = StyleSheet.flatten(text.props.style);
       expect(textStyle.fontSize).toBe(14);
       expect(textStyle.fontFamily).toBe('PlusJakartaSans_700Bold');
