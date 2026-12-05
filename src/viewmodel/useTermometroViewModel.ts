@@ -147,13 +147,15 @@ export function useTermometroViewModel(
     }
   }, [useCases, syncSessionState]);
 
+  const hasTimeRemaining = secondsRemaining > 0;
+
   useEffect(() => {
     if (
       stage !== 'turn' ||
       !hasStartedSpeaking ||
       isPaused ||
       confirmingExit ||
-      secondsRemaining <= 0
+      !hasTimeRemaining
     ) {
       return undefined;
     }
@@ -168,7 +170,7 @@ export function useTermometroViewModel(
     hasStartedSpeaking,
     isPaused,
     confirmingExit,
-    secondsRemaining,
+    hasTimeRemaining,
     handleTick,
   ]);
 

@@ -227,16 +227,7 @@ export function useQuizViewModel(
     : null;
 
   const handleTick = useCallback(() => {
-    setSecondsRemaining((prev) => {
-      if (prev <= 1) {
-        setPhase('answered');
-        setIsCorrect(false);
-        setAnswerOutcome('timeout');
-        setTurnScoreDelta(0);
-        return 0;
-      }
-      return prev - 1;
-    });
+    setSecondsRemaining((prev) => Math.max(0, prev - 1));
   }, []);
 
   useEffect(() => {
@@ -249,6 +240,15 @@ export function useQuizViewModel(
     }, 1000);
     return () => clearInterval(timerId);
   }, [phase, confirmingExit, handleTick]);
+
+  useEffect(() => {
+    if (phase === 'playing' && !confirmingExit && secondsRemaining <= 0) {
+      setPhase('answered');
+      setIsCorrect(false);
+      setAnswerOutcome('timeout');
+      setTurnScoreDelta(0);
+    }
+  }, [phase, confirmingExit, secondsRemaining]);
 
   // Contagem pré-jogo "3, 2, 1, VAI!" (issue #99): a pergunta só abre no fim.
   const [preGameStep, setPreGameStep] = useState<PreGameCountdownStep | null>(null);
