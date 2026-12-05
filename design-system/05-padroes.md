@@ -101,25 +101,15 @@ Este documento descreve os fluxos completos de interação do **PG PLAY**, conec
 
 ---
 
-## Padrão 5: Cabeçalho Padrão de Arena (`ArenaTopBar`)
+## Padrão 5: Cabeçalho Padrão de Arena e Telas Secundárias (`ArenaTopBar` / `TopBar` Centralizada)
 
-- **Objetivo do usuário:** sair com segurança de qualquer arena ou pré-sala e identificar rapidamente a equipe ativa, a rodada ou o PIN da sala sem sobreposição de texto sobre o botão de saída.
-- **Componentes usados:** [Cabeçalho de Arena (`ArenaTopBar`)](04-componentes/cabecalho-de-arena.md), [Botão](04-componentes/botao.md) (`Delineado`), [Tag](04-componentes/tag.md), [Cronômetro Expressivo](04-componentes/cronometro-expressivo.md), [Modal de Confirmação](04-componentes/modal-confirmacao.md).
-- **Regras de comportamento único:**
-  1. **Posição:** posicionado como primeiro elemento dentro do fluxo rolável (`ScrollView`) em todas as arenas roláveis; ancorado no topo do container apenas em palcos sem rolagem (como `Quem Sou Eu?` durante o turno ativo ou em paisagem).
-  2. **Rótulo de saída:** exibe `"Voltar"` exclusivamente na pré-sala sem partida ativa (`MultiplayerEntrySection`) e `"Sair"` dentro de todas as arenas e salas ativas (acionando `ConfirmModal` quando há partida em andamento).
-  3. **Slots e proteção contra sobreposição:**
-     - `leftSlot`: `flexShrink: 0`, botão `Delineado` com ícone `arrow-left` e alvo mínimo `48 dp × 48 dp` (`space['2xl']`).
-     - `centerSlot` (opcional): `flex: 1`, `flexShrink: 1`, `minWidth: 0`, `numberOfLines={1}`, `ellipsizeMode="tail"` e **zero** `position: 'absolute'`. Quando há conteúdo central sem `rightSlot`, renderiza um espaçador simétrico não-acessível (`width: space['2xl']`, `flexShrink: 0`) à direita.
-     - `rightSlot` (opcional): `flexShrink: 0` quando há conteúdo central (preservando botões de ação como trocar palavra na Forca) e `flexShrink: 1, minWidth: 0` quando não há conteúdo central (evitando overflow horizontal de tags longas).
-- **Estados que precisam de tela:**
-
-| Situação | O que o usuário vê | Componentes e tokens |
-| --- | --- | --- |
-| Sem título central (ex.: Mímica, Quiz, Multiplayer) | Botão `"Sair"`/`"Voltar"` à esquerda e `rightSlot` flexível à direita alinhados por `justifyContent: 'space-between'` | [Cabeçalho de Arena](04-componentes/cabecalho-de-arena.md), [Tag](04-componentes/tag.md) |
-| Com título longo (ex.: Forca em `playing`) | Título e subtítulo truncados em 1 linha com reticências (`ellipsizeMode="tail"`) entre `leftSlot` e `rightSlot` | `font.subtitle`, `font.caption`, `space.sm`, `space['2xl']` |
-| Com título central e sem `rightSlot` (ex.: Forca em `setup`) | Título centralizado com espaçador simétrico não-acessível (`space['2xl']`) à direita | [Cabeçalho de Arena](04-componentes/cabecalho-de-arena.md) |
-| Pré-sala vs Arena ativa | `"Voltar"` retorna ao Hub sem modal; `"Sair"` em arena ativa abre `ConfirmModal` antes de encerrar | [Botão](04-componentes/botao.md), [Modal de Confirmação](04-componentes/modal-confirmacao.md) |
-
-- **Faça:** use `ArenaTopBar` em todas as arenas e pré-salas multiplayer com `allowFontScaling` e `maxFontSizeMultiplier={typography.maxScale}`.
-- **Evite:** posicionar o título central com `position: 'absolute'` ou colocar tags com textos longos sem truncamento (`numberOfLines={1}`).
+- **Objetivo do usuário:** sair com segurança de qualquer arena ou pré-sala e identificar imediatamente a tela, equipe ativa, rodada ou fase atual (ex.: *"Cidade Dorme"*, *"Lobby"*, *"Parâmetros"*, *"Noite 1 · Assassino"*) com o título alinhado no eixo central, sem sobreposição com botões à esquerda (`← Voltar` / `← Sair` / `← Hub`) ou chips/tags à direita (`5 vivos`).
+- **Componentes usados:** [Cabeçalho de Arena (`ArenaTopBar`)](04-componentes/cabecalho-de-arena.md), [Botão](04-componentes/botao.md) (`Delineado`, `default` ou `size="compact"` à esquerda e variante `Ícone` opcional à direita), [Chip](04-componentes/chip.md) (`size="compact"`), [Tag](04-componentes/tag.md), [Cronômetro Expressivo](04-componentes/cronometro-expressivo.md), [Modal de Confirmação](04-componentes/modal-confirmacao.md).
+- **Anatomia e comportamento único (3 slots):**
+  - **Posição:** primeiro elemento dentro do fluxo rolável (`ScrollView`) em todas as arenas roláveis; ancorado no topo do container apenas em palcos sem rolagem (como `Quem Sou Eu?` em turno ativo/paisagem).
+  - **Rótulo de saída (`exitLabel`):** `"Voltar"` na pré-sala sem partida ativa (`MultiplayerEntrySection`) ou em subtelas de parâmetros; `"Hub"` ao concluir partidas multiplayer; `"Sair"` dentro de arenas e salas ativas (acionando `ConfirmModal` quando há partida em andamento).
+  - `leftSlot` (`flexShrink: 0`): contém o botão `← Sair`, `← Voltar` ou `← Hub` (`size="default"` ou `size="compact"` com altura visual `40 dp` + `hitSlop` de `4 dp`, mantendo `48 dp` de toque).
+  - `centerSlot` (`flex: 1`, `flexShrink: 1`, `minWidth: 0`, `overflow: 'hidden'`, `alignItems: 'center'`, `gap: space.xs`, sem `position: 'absolute'`): contém título (`font.subtitle` ou `font.tag` quando `exitSize="compact"`, `numberOfLines={1}`, `ellipsizeMode="tail"`), subtítulo opcional (`font.caption`) e `centerAccessory` opcional (ex.: indicadores compactos *dots*). Quando há conteúdo central sem `rightSlot`, renderiza um espaçador simétrico não-acessível (`width: space['2xl']`, `flexShrink: 0`) à direita.
+  - `rightSlot`: `flexShrink: 0` quando há conteúdo central (preservando botões/chips compactos) e `flexShrink: 1, minWidth: 0` quando não há conteúdo central (evitando overflow horizontal de tags longas).
+- **Faça:** use `ArenaTopBar` em todas as arenas e pré-salas multiplayer, com `exitSize="compact"` nas barras densas (`Cidade Dorme`) e `allowFontScaling` + `maxFontSizeMultiplier={typography.maxScale}`.
+- **Evite:** posicionar o título central com `position: 'absolute'`, usar `flex: 1` nas laterais quando os rótulos centrais variam, ou permitir quebra em 2 linhas dentro de tags/chips/botões da barra superior.

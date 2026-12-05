@@ -4,6 +4,8 @@ export type VersePack =
   | 'Cartas de Paulo'
   | 'Antigo Testamento';
 
+export type VerseTranslationId = 'por_onbv' | 'por_blj';
+
 export type VerseBlank = {
   index: number;
   answer: string;
@@ -34,6 +36,7 @@ export type VerseMatchConfig = {
   packs: VersePack[];
   durationSeconds: VerseDurationOption;
   passagesPerTeam: number;
+  translationId?: VerseTranslationId;
 };
 
 export type VerseHint = {

@@ -16,13 +16,32 @@ import { DomainError } from '@/model/errors';
 import type { IAdedonhaUseCases } from '@/usecase/iAdedonhaUseCases';
 
 const ADEDONHA_STOP_COUNTDOWN_SECONDS = 5;
+const PIN_COPIED_FEEDBACK_MS = 2_000;
+
+export type AdedonhaPendingAction =
+  | 'config'
+  | 'columns'
+  | 'remove_player'
+  | 'spin'
+  | 'stop'
+  | 'finalize_stop'
+  | 'doubt'
+  | 'judge'
+  | 'advance_tally'
+  | 'next_round'
+  | 'restart'
+  | null;
 
 export type AdedonhaState = {
+  reduceMotion: boolean;
   room: AdedonhaRoom | null;
   currentPlayerId: string | null;
   isCurrentPlayerHost: boolean;
   isRealtimeEnabled: boolean;
   loading: boolean;
+  pendingAction: AdedonhaPendingAction;
+  isLobbySettingsOpen: boolean;
+  pinCopied: boolean;
   error: string | null;
   suggestedColumns: string[];
   availableLetters: string[];
@@ -38,9 +57,14 @@ export type AdedonhaState = {
 };
 
 export type AdedonhaActions = {
+  setReduceMotion: (enabled: boolean) => void;
   handleCreateRoom: (hostNickname: string) => Promise<boolean>;
   handleJoinRoom: (code: string, nickname: string) => Promise<boolean>;
   handleJoinDemoRoom: () => Promise<boolean>;
+  handleOpenLobbySettings: () => void;
+  handleCloseLobbySettings: () => void;
+  handleCopyPin: () => void;
+  handleRemovePlayer: (playerId: string) => Promise<void>;
   handleAddColumn: (columnName: string) => Promise<boolean>;
   handleRemoveColumn: (columnName: string) => Promise<void>;
   handleUpdateConfig: (
@@ -58,6 +82,7 @@ export type AdedonhaActions = {
   ) => Promise<void>;
   handleAdvanceTallyColumn: () => Promise<void>;
   handleAdvanceToNextRound: () => Promise<void>;
+  handleRestartMatch: () => Promise<void>;
   handleGoToScoreboard: () => void;
   handleRequestExit: () => void;
   handleCancelExit: () => void;
@@ -65,30 +90,68 @@ export type AdedonhaActions = {
   handleRetry: () => Promise<void>;
 };
 
+function computeSecondsRemaining(room: AdedonhaRoom): number {
+  if (room.phaseEndsAt) {
+    const endsAtMs = Date.parse(room.phaseEndsAt);
+    if (!Number.isNaN(endsAtMs)) {
+      return Math.max(0, Math.ceil((endsAtMs - Date.now()) / 1000));
+    }
+  }
+  if (room.phase === 'stop_countdown') {
+    return ADEDONHA_STOP_COUNTDOWN_SECONDS;
+  }
+  return room.config.roundDurationSeconds;
+}
+
 export function useAdedonhaViewModel(
   useCase: IAdedonhaUseCases = adedonhaUseCases
 ): [AdedonhaState, AdedonhaActions] {
   const router = useRouter();
 
+  const [reduceMotion, setReduceMotionState] = useState<boolean>(false);
   const [room, setRoom] = useState<AdedonhaRoom | null>(null);
   const [currentPlayerId, setCurrentPlayerId] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
+  const [pendingAction, setPendingAction] =
+    useState<AdedonhaPendingAction>(null);
+  const [isLobbySettingsOpen, setIsLobbySettingsOpen] =
+    useState<boolean>(false);
+  const [pinCopied, setPinCopied] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmingExit, setConfirmingExit] = useState<boolean>(false);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [secondsRemaining, setSecondsRemaining] = useState<number>(90);
+
+  const pendingActionRef = useRef<AdedonhaPendingAction>(null);
+  const pinCopiedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastRoundKeyRef = useRef<string | null>(null);
   const lastStopKeyRef = useRef<string | null>(null);
   const lastVersionRef = useRef<number>(-1);
   const answersRef = useRef<Record<string, string>>({});
   answersRef.current = answers;
+  const roomRef = useRef<AdedonhaRoom | null>(null);
+  roomRef.current = room;
+
+  const setPending = useCallback((next: AdedonhaPendingAction) => {
+    pendingActionRef.current = next;
+    setPendingAction(next);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (pinCopiedTimeoutRef.current !== null) {
+        clearTimeout(pinCopiedTimeoutRef.current);
+      }
+    };
+  }, []);
 
   const applyRoomState = useCallback(
     async (loadedRoom: AdedonhaRoom) => {
       const localId = await useCase.getLocalPlayerId(loadedRoom.id);
       setCurrentPlayerId(localId ?? loadedRoom.hostId);
       setRoom(loadedRoom);
-      setSecondsRemaining(loadedRoom.config.roundDurationSeconds);
+      lastVersionRef.current = loadedRoom.version;
+      setSecondsRemaining(computeSecondsRemaining(loadedRoom));
       lastRoundKeyRef.current = `${loadedRoom.currentRound}:${loadedRoom.currentLetter ?? ''}`;
     },
     [useCase]
@@ -172,13 +235,21 @@ export function useAdedonhaViewModel(
         lastRoundKeyRef.current = roundKey;
         lastStopKeyRef.current = null;
         setAnswers({});
-        setSecondsRemaining(updatedRoom.config.roundDurationSeconds);
+        setSecondsRemaining(computeSecondsRemaining(updatedRoom));
       } else if (
         updatedRoom.phase === 'stop_countdown' &&
         lastStopKeyRef.current !== roundKey
       ) {
         lastStopKeyRef.current = roundKey;
-        setSecondsRemaining(ADEDONHA_STOP_COUNTDOWN_SECONDS);
+        setSecondsRemaining(computeSecondsRemaining(updatedRoom));
+      } else if (updatedRoom.phase === 'lobby') {
+        if (updatedRoom.currentRound === 1 && updatedRoom.usedLetters.length === 0) {
+          setAnswers({});
+        }
+        setSecondsRemaining(computeSecondsRemaining(updatedRoom));
+      }
+      if (updatedRoom.phase !== 'lobby') {
+        setIsLobbySettingsOpen(false);
       }
       setRoom(updatedRoom);
     });
@@ -188,22 +259,32 @@ export function useAdedonhaViewModel(
   const activePlayerId = currentPlayerId ?? room?.hostId ?? '';
 
   const handleTimeOut = useCallback(async () => {
-    if (!room) return;
+    const currentRoom = roomRef.current;
+    if (!currentRoom) return;
     try {
       setError(null);
-      const isHost = !currentPlayerId || room.hostId === currentPlayerId;
+      const isHost =
+        !currentPlayerId || currentRoom.hostId === currentPlayerId;
       if (isHost) {
         const updated = await useCase.finishRoundByTimeOut(
-          room.id,
+          currentRoom.id,
           activePlayerId,
-          answers
+          answersRef.current
+        );
+        lastVersionRef.current = Math.max(
+          lastVersionRef.current,
+          updated.version
         );
         setRoom(updated);
       } else {
         const updated = await useCase.submitAnswers(
-          room.id,
+          currentRoom.id,
           activePlayerId,
-          answers
+          answersRef.current
+        );
+        lastVersionRef.current = Math.max(
+          lastVersionRef.current,
+          updated.version
         );
         setRoom(updated);
       }
@@ -214,14 +295,21 @@ export function useAdedonhaViewModel(
         setError('Não foi possível encerrar o tempo da rodada.');
       }
     }
-  }, [activePlayerId, answers, room, useCase]);
+  }, [activePlayerId, currentPlayerId, useCase]);
 
   const handleFinalizeStopNow = useCallback(async (): Promise<void> => {
-    if (!room) return;
+    const currentRoom = roomRef.current;
+    if (!currentRoom || pendingActionRef.current) return;
+    setPending('finalize_stop');
     try {
       setError(null);
-      await useCase.submitAnswers(room.id, activePlayerId, answersRef.current);
-      const updated = await useCase.finalizeStopCountdown(room.id);
+      await useCase.submitAnswers(
+        currentRoom.id,
+        activePlayerId,
+        answersRef.current
+      );
+      const updated = await useCase.finalizeStopCountdown(currentRoom.id);
+      lastVersionRef.current = Math.max(lastVersionRef.current, updated.version);
       setRoom(updated);
     } catch (err: unknown) {
       if (err instanceof DomainError) {
@@ -229,19 +317,52 @@ export function useAdedonhaViewModel(
       } else {
         setError('Não foi possível iniciar a apuração da rodada.');
       }
+    } finally {
+      setPending(null);
     }
-  }, [activePlayerId, room, useCase]);
+  }, [activePlayerId, setPending, useCase]);
+
+  const handleTimeOutRef = useRef(handleTimeOut);
+  handleTimeOutRef.current = handleTimeOut;
 
   useEffect(() => {
     if (!room || room.phase !== 'filling') {
       return;
     }
 
+    const phaseEndsAtMs = room.phaseEndsAt ? Date.parse(room.phaseEndsAt) : NaN;
+    const hasValidServerDeadline = !Number.isNaN(phaseEndsAtMs);
+
+    if (hasValidServerDeadline) {
+      const initial = Math.max(
+        0,
+        Math.ceil((phaseEndsAtMs - Date.now()) / 1000)
+      );
+      setSecondsRemaining(initial);
+      if (initial <= 0) {
+        void handleTimeOutRef.current();
+        return;
+      }
+    }
+
     const timerId = setInterval(() => {
+      if (hasValidServerDeadline) {
+        const remaining = Math.max(
+          0,
+          Math.ceil((phaseEndsAtMs - Date.now()) / 1000)
+        );
+        setSecondsRemaining(remaining);
+        if (remaining <= 0) {
+          clearInterval(timerId);
+          void handleTimeOutRef.current();
+        }
+        return;
+      }
+
       setSecondsRemaining((prev) => {
         if (prev <= 1) {
           clearInterval(timerId);
-          void handleTimeOut();
+          void handleTimeOutRef.current();
           return 0;
         }
         return prev - 1;
@@ -249,36 +370,71 @@ export function useAdedonhaViewModel(
     }, 1000);
 
     return () => clearInterval(timerId);
-  }, [room, handleTimeOut]);
+  }, [room?.id, room?.phase, room?.phaseEndsAt]);
 
   useEffect(() => {
     if (!room || room.phase !== 'stop_countdown') {
       return;
     }
 
+    const phaseEndsAtMs = room.phaseEndsAt ? Date.parse(room.phaseEndsAt) : NaN;
+    const hasValidServerDeadline = !Number.isNaN(phaseEndsAtMs);
+
+    const finalizeOnZero = () => {
+      void (async () => {
+        try {
+          await useCase.submitAnswers(
+            room.id,
+            activePlayerId,
+            answersRef.current
+          );
+          const isHost = !currentPlayerId || room.hostId === currentPlayerId;
+          if (isHost) {
+            const updated = await useCase.finalizeStopCountdown(room.id);
+            lastVersionRef.current = Math.max(
+              lastVersionRef.current,
+              updated.version
+            );
+            setRoom(updated);
+          }
+        } catch (err: unknown) {
+          if (err instanceof DomainError) {
+            setError(err.message);
+          }
+        }
+      })();
+    };
+
+    if (hasValidServerDeadline) {
+      const initial = Math.max(
+        0,
+        Math.ceil((phaseEndsAtMs - Date.now()) / 1000)
+      );
+      setSecondsRemaining(initial);
+      if (initial <= 0) {
+        finalizeOnZero();
+        return;
+      }
+    }
+
     const timerId = setInterval(() => {
+      if (hasValidServerDeadline) {
+        const remaining = Math.max(
+          0,
+          Math.ceil((phaseEndsAtMs - Date.now()) / 1000)
+        );
+        setSecondsRemaining(remaining);
+        if (remaining <= 0) {
+          clearInterval(timerId);
+          finalizeOnZero();
+        }
+        return;
+      }
+
       setSecondsRemaining((prev) => {
         if (prev <= 1) {
           clearInterval(timerId);
-          void (async () => {
-            try {
-              await useCase.submitAnswers(
-                room.id,
-                activePlayerId,
-                answersRef.current
-              );
-              const isHost =
-                !currentPlayerId || room.hostId === currentPlayerId;
-              if (isHost) {
-                const updated = await useCase.finalizeStopCountdown(room.id);
-                setRoom(updated);
-              }
-            } catch (err: unknown) {
-              if (err instanceof DomainError) {
-                setError(err.message);
-              }
-            }
-          })();
+          finalizeOnZero();
           return 0;
         }
         return prev - 1;
@@ -286,78 +442,219 @@ export function useAdedonhaViewModel(
     }, 1000);
 
     return () => clearInterval(timerId);
-  }, [activePlayerId, currentPlayerId, room, useCase]);
+  }, [activePlayerId, currentPlayerId, room?.id, room?.phase, room?.phaseEndsAt, room?.hostId, useCase]);
+
+  const setReduceMotion = useCallback((enabled: boolean) => {
+    setReduceMotionState(enabled);
+  }, []);
+
+  const handleOpenLobbySettings = useCallback(() => {
+    setIsLobbySettingsOpen(true);
+  }, []);
+
+  const handleCloseLobbySettings = useCallback(() => {
+    setIsLobbySettingsOpen(false);
+  }, []);
+
+  const handleCopyPin = useCallback(() => {
+    const code = roomRef.current?.code;
+    if (!code) return;
+    try {
+      const nav = (globalThis as {
+        navigator?: { clipboard?: { writeText?: (value: string) => Promise<void> } };
+      }).navigator;
+      if (nav?.clipboard && typeof nav.clipboard.writeText === 'function') {
+        void nav.clipboard.writeText(code).catch(() => {});
+      }
+    } catch {
+      // Clipboard indisponível no ambiente atual.
+    }
+    setPinCopied(true);
+    if (pinCopiedTimeoutRef.current !== null) {
+      clearTimeout(pinCopiedTimeoutRef.current);
+    }
+    pinCopiedTimeoutRef.current = setTimeout(() => {
+      pinCopiedTimeoutRef.current = null;
+      setPinCopied(false);
+    }, PIN_COPIED_FEEDBACK_MS);
+  }, []);
+
+  const handleRemovePlayer = useCallback(
+    async (playerId: string): Promise<void> => {
+      const currentRoom = roomRef.current;
+      if (!currentRoom || pendingActionRef.current) return;
+      const prevRoom = currentRoom;
+      setPending('remove_player');
+      setError(null);
+      setRoom({
+        ...currentRoom,
+        players: currentRoom.players.filter((p) => p.id !== playerId),
+      });
+      try {
+        const updated = await useCase.removePlayer(currentRoom.id, playerId);
+        lastVersionRef.current = Math.max(
+          lastVersionRef.current,
+          updated.version
+        );
+        setRoom(updated);
+      } catch (err: unknown) {
+        setRoom(prevRoom);
+        if (err instanceof DomainError) {
+          setError(err.message);
+        } else {
+          setError('Não foi possível remover o participante da sala.');
+        }
+      } finally {
+        setPending(null);
+      }
+    },
+    [setPending, useCase]
+  );
 
   const handleAddColumn = useCallback(
     async (columnName: string): Promise<boolean> => {
-      if (!room) return false;
+      const currentRoom = roomRef.current;
+      if (!currentRoom || pendingActionRef.current) return false;
+      const clean = columnName.trim();
+      const prevRoom = currentRoom;
+      setPending('columns');
+      setError(null);
+      if (clean.length >= 2 && clean.length <= 40 && currentRoom.config.columns.length < 8) {
+        setRoom({
+          ...currentRoom,
+          config: {
+            ...currentRoom.config,
+            columns: [...currentRoom.config.columns, clean],
+          },
+        });
+      }
       try {
-        setError(null);
-        const updated = await useCase.addColumn(room.id, columnName);
+        const updated = await useCase.addColumn(currentRoom.id, columnName);
+        lastVersionRef.current = Math.max(
+          lastVersionRef.current,
+          updated.version
+        );
         setRoom(updated);
         return true;
       } catch (err: unknown) {
+        setRoom(prevRoom);
         if (err instanceof DomainError) {
           setError(err.message);
         } else {
           setError('Não foi possível adicionar a coluna bíblica.');
         }
         return false;
+      } finally {
+        setPending(null);
       }
     },
-    [room, useCase]
+    [setPending, useCase]
   );
 
   const handleRemoveColumn = useCallback(
     async (columnName: string): Promise<void> => {
-      if (!room) return;
+      const currentRoom = roomRef.current;
+      if (!currentRoom || pendingActionRef.current) return;
+      const prevRoom = currentRoom;
+      setPending('columns');
+      setError(null);
+      if (currentRoom.config.columns.length > 1) {
+        setRoom({
+          ...currentRoom,
+          config: {
+            ...currentRoom.config,
+            columns: currentRoom.config.columns.filter((c) => c !== columnName),
+          },
+        });
+      }
       try {
-        setError(null);
-        const updated = await useCase.removeColumn(room.id, columnName);
+        const updated = await useCase.removeColumn(currentRoom.id, columnName);
+        lastVersionRef.current = Math.max(
+          lastVersionRef.current,
+          updated.version
+        );
         setRoom(updated);
       } catch (err: unknown) {
+        setRoom(prevRoom);
         if (err instanceof DomainError) {
           setError(err.message);
         } else {
           setError('Não foi possível remover a coluna.');
         }
+      } finally {
+        setPending(null);
       }
     },
-    [room, useCase]
+    [setPending, useCase]
   );
 
   const handleUpdateConfig = useCallback(
     async (
       partialConfig: Partial<Omit<AdedonhaConfig, 'columns'>>
     ): Promise<void> => {
-      if (!room) return;
+      const currentRoom = roomRef.current;
+      if (!currentRoom || pendingActionRef.current) return;
+      const prevRoom = currentRoom;
+      setPending('config');
+      setError(null);
+      setRoom({
+        ...currentRoom,
+        config: {
+          ...currentRoom.config,
+          ...partialConfig,
+        },
+      });
+      if (partialConfig.roundDurationSeconds !== undefined) {
+        setSecondsRemaining(partialConfig.roundDurationSeconds);
+      }
       try {
-        setError(null);
-        const updated = await useCase.updateConfig(room.id, partialConfig);
+        const updated = await useCase.updateConfig(
+          currentRoom.id,
+          partialConfig
+        );
+        lastVersionRef.current = Math.max(
+          lastVersionRef.current,
+          updated.version
+        );
         setRoom(updated);
         if (partialConfig.roundDurationSeconds !== undefined) {
           setSecondsRemaining(partialConfig.roundDurationSeconds);
         }
       } catch (err: unknown) {
+        setRoom(prevRoom);
+        setSecondsRemaining(computeSecondsRemaining(prevRoom));
         if (err instanceof DomainError) {
           setError(err.message);
         } else {
           setError('Não foi possível atualizar os parâmetros da sala.');
         }
+      } finally {
+        setPending(null);
       }
     },
-    [room, useCase]
+    [setPending, useCase]
   );
 
   const handleSpinRoulette = useCallback(
     async (preferredLetter?: string): Promise<void> => {
-      if (!room) return;
+      const currentRoom = roomRef.current;
+      if (!currentRoom || pendingActionRef.current) return;
+      setPending('spin');
       try {
         setError(null);
-        const updated = await useCase.spinRoulette(room.id, preferredLetter);
+        const updated = await useCase.spinRoulette(
+          currentRoom.id,
+          preferredLetter
+        );
         lastRoundKeyRef.current = `${updated.currentRound}:${updated.currentLetter ?? ''}`;
+        lastStopKeyRef.current = null;
+        lastVersionRef.current = Math.max(
+          lastVersionRef.current,
+          updated.version
+        );
         setAnswers({});
-        setSecondsRemaining(updated.config.roundDurationSeconds);
+        setIsLobbySettingsOpen(false);
+        setSecondsRemaining(computeSecondsRemaining(updated));
         setRoom(updated);
       } catch (err: unknown) {
         if (err instanceof DomainError) {
@@ -365,9 +662,11 @@ export function useAdedonhaViewModel(
         } else {
           setError('Não foi possível sortear a letra da rodada.');
         }
+      } finally {
+        setPending(null);
       }
     },
-    [room, useCase]
+    [setPending, useCase]
   );
 
   const handleChangeAnswer = useCallback(
@@ -382,16 +681,22 @@ export function useAdedonhaViewModel(
   );
 
   const handleTriggerAdedonha = useCallback(async (): Promise<void> => {
-    if (!room) return;
+    const currentRoom = roomRef.current;
+    if (!currentRoom || pendingActionRef.current) return;
+    setPending('stop');
     try {
       setError(null);
       const updated = await useCase.startStopCountdown(
-        room.id,
+        currentRoom.id,
         activePlayerId,
-        answers
+        answersRef.current
       );
       lastStopKeyRef.current = `${updated.currentRound}:${updated.currentLetter ?? ''}`;
-      setSecondsRemaining(ADEDONHA_STOP_COUNTDOWN_SECONDS);
+      lastVersionRef.current = Math.max(
+        lastVersionRef.current,
+        updated.version
+      );
+      setSecondsRemaining(computeSecondsRemaining(updated));
       setRoom(updated);
     } catch (err: unknown) {
       if (err instanceof DomainError) {
@@ -399,25 +704,63 @@ export function useAdedonhaViewModel(
       } else {
         setError('Não foi possível acionar o botão ADEDONHA!');
       }
+    } finally {
+      setPending(null);
     }
-  }, [activePlayerId, answers, room, useCase]);
+  }, [activePlayerId, setPending, useCase]);
 
   const handleRaiseDoubt = useCallback(
     async (submissionId: string): Promise<void> => {
-      if (!room) return;
+      const currentRoom = roomRef.current;
+      if (!currentRoom || pendingActionRef.current) return;
+      const voterId = currentPlayerId ?? currentRoom.hostId;
+      const target = currentRoom.submissions.find((s) => s.id === submissionId);
+      if (target && target.playerId === voterId) {
+        setError('Você não pode levantar dúvida sobre a própria resposta.');
+        return;
+      }
+      if (target && (target.doubtPlayerIds ?? []).includes(voterId)) {
+        return;
+      }
+
+      const prevRoom = currentRoom;
+      setPending('doubt');
+      setError(null);
+      setRoom({
+        ...currentRoom,
+        submissions: currentRoom.submissions.map((s) =>
+          s.id === submissionId
+            ? {
+                ...s,
+                doubtCount: s.doubtCount + 1,
+                doubtPlayerIds: [...(s.doubtPlayerIds ?? []), voterId],
+              }
+            : s
+        ),
+      });
       try {
-        setError(null);
-        const updated = await useCase.raiseDoubt(room.id, submissionId);
+        const updated = await useCase.raiseDoubt(
+          currentRoom.id,
+          submissionId,
+          voterId
+        );
+        lastVersionRef.current = Math.max(
+          lastVersionRef.current,
+          updated.version
+        );
         setRoom(updated);
       } catch (err: unknown) {
+        setRoom(prevRoom);
         if (err instanceof DomainError) {
           setError(err.message);
         } else {
           setError('Não foi possível levantar dúvida sobre a resposta.');
         }
+      } finally {
+        setPending(null);
       }
     },
-    [room, useCase]
+    [currentPlayerId, setPending, useCase]
   );
 
   const handleJudgeSubmission = useCallback(
@@ -425,31 +768,69 @@ export function useAdedonhaViewModel(
       submissionId: string,
       verdict: AdedonhaTallyVerdict
     ): Promise<void> => {
-      if (!room) return;
+      const currentRoom = roomRef.current;
+      if (!currentRoom || pendingActionRef.current) return;
+      const prevRoom = currentRoom;
+      const points =
+        verdict === 'unique' ? 10 : verdict === 'repeated' ? 5 : 0;
+      const optimisticSubmissions = currentRoom.submissions.map((s) =>
+        s.id === submissionId ? { ...s, status: verdict, points } : s
+      );
+      const optimisticPlayers = currentRoom.players.map((p) => {
+        const playerSubs = optimisticSubmissions.filter(
+          (s) => s.playerId === p.id
+        );
+        return {
+          ...p,
+          score: playerSubs.reduce((acc, s) => acc + s.points, 0),
+          uniqueAnswersCount: playerSubs.filter((s) => s.status === 'unique')
+            .length,
+        };
+      });
+
+      setPending('judge');
+      setError(null);
+      setRoom({
+        ...currentRoom,
+        submissions: optimisticSubmissions,
+        players: optimisticPlayers,
+      });
       try {
-        setError(null);
         const updated = await useCase.judgeSubmission(
-          room.id,
+          currentRoom.id,
           submissionId,
           verdict
         );
+        lastVersionRef.current = Math.max(
+          lastVersionRef.current,
+          updated.version
+        );
         setRoom(updated);
       } catch (err: unknown) {
+        setRoom(prevRoom);
         if (err instanceof DomainError) {
           setError(err.message);
         } else {
           setError('Não foi possível registrar o veredito do Moderador.');
         }
+      } finally {
+        setPending(null);
       }
     },
-    [room, useCase]
+    [setPending, useCase]
   );
 
   const handleAdvanceTallyColumn = useCallback(async (): Promise<void> => {
-    if (!room) return;
+    const currentRoom = roomRef.current;
+    if (!currentRoom || pendingActionRef.current) return;
+    setPending('advance_tally');
     try {
       setError(null);
-      const updated = await useCase.advanceTallyColumn(room.id);
+      const updated = await useCase.advanceTallyColumn(currentRoom.id);
+      lastVersionRef.current = Math.max(
+        lastVersionRef.current,
+        updated.version
+      );
       setRoom(updated);
     } catch (err: unknown) {
       if (err instanceof DomainError) {
@@ -457,17 +838,26 @@ export function useAdedonhaViewModel(
       } else {
         setError('Não foi possível avançar para a próxima coluna.');
       }
+    } finally {
+      setPending(null);
     }
-  }, [room, useCase]);
+  }, [setPending, useCase]);
 
   const handleAdvanceToNextRound = useCallback(async (): Promise<void> => {
-    if (!room) return;
+    const currentRoom = roomRef.current;
+    if (!currentRoom || pendingActionRef.current) return;
+    setPending('next_round');
     try {
       setError(null);
-      const updated = await useCase.advanceToNextRound(room.id);
+      const updated = await useCase.advanceToNextRound(currentRoom.id);
       lastRoundKeyRef.current = `${updated.currentRound}:${updated.currentLetter ?? ''}`;
+      lastStopKeyRef.current = null;
+      lastVersionRef.current = Math.max(
+        lastVersionRef.current,
+        updated.version
+      );
       setAnswers({});
-      setSecondsRemaining(updated.config.roundDurationSeconds);
+      setSecondsRemaining(computeSecondsRemaining(updated));
       setRoom(updated);
     } catch (err: unknown) {
       if (err instanceof DomainError) {
@@ -475,8 +865,38 @@ export function useAdedonhaViewModel(
       } else {
         setError('Não foi possível iniciar a próxima rodada.');
       }
+    } finally {
+      setPending(null);
     }
-  }, [room, useCase]);
+  }, [setPending, useCase]);
+
+  const handleRestartMatch = useCallback(async (): Promise<void> => {
+    const currentRoom = roomRef.current;
+    if (!currentRoom || pendingActionRef.current) return;
+    setPending('restart');
+    try {
+      setError(null);
+      const updated = await useCase.restartMatch(currentRoom.id);
+      lastRoundKeyRef.current = `${updated.currentRound}:`;
+      lastStopKeyRef.current = null;
+      lastVersionRef.current = Math.max(
+        lastVersionRef.current,
+        updated.version
+      );
+      setAnswers({});
+      setIsLobbySettingsOpen(false);
+      setSecondsRemaining(computeSecondsRemaining(updated));
+      setRoom(updated);
+    } catch (err: unknown) {
+      if (err instanceof DomainError) {
+        setError(err.message);
+      } else {
+        setError('Não foi possível reiniciar a partida.');
+      }
+    } finally {
+      setPending(null);
+    }
+  }, [setPending, useCase]);
 
   const handleGoToScoreboard = useCallback((): void => {
     router.push('/scoreboard');
@@ -499,10 +919,12 @@ export function useAdedonhaViewModel(
     }
     setRoom(null);
     setCurrentPlayerId(null);
+    setIsLobbySettingsOpen(false);
+    setPending(null);
     setError(null);
     setAnswers({});
     router.replace('/');
-  }, [activePlayerId, room?.id, router, useCase]);
+  }, [activePlayerId, room?.id, router, setPending, useCase]);
 
   const handleRetry = useCallback(async (): Promise<void> => {
     if (!room) {
@@ -575,11 +997,15 @@ export function useAdedonhaViewModel(
       };
 
   const state: AdedonhaState = {
+    reduceMotion,
     room,
     currentPlayerId,
     isCurrentPlayerHost,
     isRealtimeEnabled: isSupabaseMultiplayerEnabled,
     loading,
+    pendingAction,
+    isLobbySettingsOpen,
+    pinCopied,
     error,
     suggestedColumns,
     availableLetters,
@@ -595,9 +1021,14 @@ export function useAdedonhaViewModel(
   };
 
   const actions: AdedonhaActions = {
+    setReduceMotion,
     handleCreateRoom,
     handleJoinRoom,
     handleJoinDemoRoom,
+    handleOpenLobbySettings,
+    handleCloseLobbySettings,
+    handleCopyPin,
+    handleRemovePlayer,
     handleAddColumn,
     handleRemoveColumn,
     handleUpdateConfig,
@@ -610,6 +1041,7 @@ export function useAdedonhaViewModel(
     handleJudgeSubmission,
     handleAdvanceTallyColumn,
     handleAdvanceToNextRound,
+    handleRestartMatch,
     handleGoToScoreboard,
     handleRequestExit,
     handleCancelExit,

@@ -9,9 +9,11 @@ import type {
   AdedonhaSubmission,
   AdedonhaTallyVerdict,
   CidadeDormeConfig,
+  CidadeDormePhase,
   CidadeDormeRole,
   CidadeDormeRoom,
   DesenhoConfig,
+  DesenhoPhase,
   DesenhoRoom,
 } from '@/model/entities/multiplayerSession';
 
@@ -25,6 +27,7 @@ export type StartDesenhoTurnInput = {
   category: DesenhoCategory;
   usedCardIds: string[];
   phaseEndsAt: string;
+  expectedPhase?: DesenhoPhase;
 };
 
 export type SubmitDesenhoGuessResult = {
@@ -43,6 +46,7 @@ export interface IMultiplayerRoomService {
   ): Promise<AdedonhaRoom>;
   joinAdedonhaRoom(code: string, nickname: string): Promise<AdedonhaRoom>;
   leaveAdedonhaRoom(roomId: string, playerId: string): Promise<void>;
+  removeAdedonhaPlayer(roomId: string, playerId: string): Promise<AdedonhaRoom>;
   updateAdedonhaColumns(roomId: string, columns: string[]): Promise<AdedonhaRoom>;
   updateAdedonhaConfig(
     roomId: string,
@@ -70,7 +74,11 @@ export interface IMultiplayerRoomService {
     classifiedSubmissions: AdedonhaSubmission[],
     expectedPhase?: AdedonhaPhase
   ): Promise<AdedonhaRoom>;
-  raiseDoubt(roomId: string, submissionId: string): Promise<AdedonhaRoom>;
+  raiseDoubt(
+    roomId: string,
+    submissionId: string,
+    playerId: string
+  ): Promise<AdedonhaRoom>;
   judgeSubmission(
     roomId: string,
     submissionId: string,
@@ -82,6 +90,7 @@ export interface IMultiplayerRoomService {
     roomId: string,
     expectedPhase?: AdedonhaPhase
   ): Promise<AdedonhaRoom>;
+  restartAdedonhaMatch(roomId: string): Promise<AdedonhaRoom>;
   subscribeToRoom(
     roomId: string,
     onRoomUpdated: (room: AdedonhaRoom) => void
@@ -127,6 +136,14 @@ export interface IMultiplayerRoomService {
     roomId: string,
     options?: {
       debateEndsAt?: string | null;
+    }
+  ): Promise<CidadeDormeRoom>;
+  advanceCidadeDormeNightTurn(
+    roomId: string,
+    options?: {
+      expectedPhase?: CidadeDormePhase;
+      expectedRound?: number;
+      nowMs?: number;
     }
   ): Promise<CidadeDormeRoom>;
   tallyCidadeDormeVotes(roomId: string): Promise<CidadeDormeRoom>;

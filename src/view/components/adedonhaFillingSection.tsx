@@ -1,19 +1,25 @@
-import React, { useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { AdedonhaRoom } from '@/model/entities/multiplayerSession';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
+import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTextField } from '@/view/components/expressiveTextField';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
 import { useTheme, type AppTokens } from '@/view/theme';
 
+const ROULETTE_CYCLE_POOL = ['A', 'E', 'J', 'M', 'P', 'S', 'D', 'C', 'L'];
+
 export type AdedonhaFillingSectionProps = {
   room: AdedonhaRoom;
+  currentPlayerId?: string | null;
   answers: Record<string, string>;
   fieldErrors: Record<string, string | null>;
   canTriggerAdedonha: boolean;
   secondsRemaining: number;
   isCurrentPlayerHost: boolean;
+  reduceMotion?: boolean;
+  pendingAction?: string | null;
   onChangeAnswer: (columnName: string, value: string) => void;
   onTriggerAdedonha: () => Promise<void>;
   onFinalizeStopNow: () => Promise<void>;
@@ -22,11 +28,14 @@ export type AdedonhaFillingSectionProps = {
 
 export const AdedonhaFillingSection = ({
   room,
+  currentPlayerId = null,
   answers,
   fieldErrors,
   canTriggerAdedonha,
   secondsRemaining,
   isCurrentPlayerHost,
+  reduceMotion = false,
+  pendingAction = null,
   onChangeAnswer,
   onTriggerAdedonha,
   onFinalizeStopNow,
@@ -34,13 +43,265 @@ export const AdedonhaFillingSection = ({
 }: AdedonhaFillingSectionProps) => {
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
+  const { motion } = activeTokens.semantic;
   const isStopCountdown = room.phase === 'stop_countdown';
+  const isTriggeringStop = pendingAction === 'stop';
+  const isFinalizingStop = pendingAction === 'finalize_stop';
+
+  const currentPlayer = room.players.find((p) => p.id === currentPlayerId) ?? null;
+  const isTriggeredByMe = Boolean(
+    currentPlayer &&
+      room.stopTriggeredBy &&
+      currentPlayer.nickname === room.stopTriggeredBy
+  );
+
+  const roundKey =
+    room.phase === 'filling' && room.currentLetter
+      ? `${room.currentRound}:${room.currentLetter}`
+      : null;
+  const lastAnimatedRoundRef = useRef<string | null>(null);
+  const [isRouletteAnimating, setIsRouletteAnimating] = useState<boolean>(false);
+  const [rouletteDisplayLetter, setRouletteDisplayLetter] = useState<string>(
+    room.currentLetter ?? '?'
+  );
+  const letterScale = useRef(new Animated.Value(1)).current;
+  const stopImpactScale = useRef(new Animated.Value(1)).current;
+  const stopIconScale = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    if (!roundKey || !room.currentLetter) {
+      setIsRouletteAnimating(false);
+      return;
+    }
+
+    if (lastAnimatedRoundRef.current === roundKey) {
+      return;
+    }
+    lastAnimatedRoundRef.current = roundKey;
+
+    if (reduceMotion) {
+      setRouletteDisplayLetter(room.currentLetter);
+      setIsRouletteAnimating(false);
+      letterScale.setValue(1);
+      return;
+    }
+
+    const finalLetter = room.currentLetter;
+    setIsRouletteAnimating(true);
+    let stepIndex = 0;
+    const maxSteps = 6;
+    setRouletteDisplayLetter(ROULETTE_CYCLE_POOL[0] ?? finalLetter);
+
+    const intervalId = setInterval(() => {
+      stepIndex += 1;
+      if (stepIndex < maxSteps) {
+        const nextChar =
+          ROULETTE_CYCLE_POOL[stepIndex % ROULETTE_CYCLE_POOL.length] ??
+          finalLetter;
+        setRouletteDisplayLetter(nextChar);
+        return;
+      }
+
+      clearInterval(intervalId);
+      setRouletteDisplayLetter(finalLetter);
+      letterScale.setValue(1.35);
+      Animated.spring(letterScale, {
+        toValue: 1,
+        damping: motion.spring.spatial.damping,
+        stiffness: motion.spring.spatial.stiffness,
+        useNativeDriver: true,
+      }).start();
+    }, Math.max(60, Math.round(motion.duration.short / 2)));
+
+    const finishTimerId = setTimeout(() => {
+      setIsRouletteAnimating(false);
+    }, motion.duration.long + motion.duration.medium);
+
+    return () => {
+      clearInterval(intervalId);
+      clearTimeout(finishTimerId);
+    };
+  }, [
+    letterScale,
+    motion.duration.long,
+    motion.duration.medium,
+    motion.duration.short,
+    motion.spring.spatial.damping,
+    motion.spring.spatial.stiffness,
+    reduceMotion,
+    room.currentLetter,
+    roundKey,
+  ]);
+
+  useEffect(() => {
+    if (!isStopCountdown) {
+      stopImpactScale.setValue(1);
+      stopIconScale.setValue(1);
+      return;
+    }
+
+    if (reduceMotion) {
+      stopImpactScale.setValue(1);
+      stopIconScale.setValue(1);
+      return;
+    }
+
+    stopImpactScale.setValue(0.86);
+    stopIconScale.setValue(1.35);
+
+    const animation = Animated.parallel([
+      Animated.sequence([
+        Animated.spring(stopImpactScale, {
+          toValue: 1.03,
+          damping: motion.spring.spatial.damping,
+          stiffness: motion.spring.spatial.stiffness,
+          useNativeDriver: true,
+        }),
+        Animated.spring(stopImpactScale, {
+          toValue: 1,
+          damping: motion.spring.effects.damping,
+          stiffness: motion.spring.effects.stiffness,
+          useNativeDriver: true,
+        }),
+      ]),
+      Animated.sequence([
+        Animated.spring(stopIconScale, {
+          toValue: 1,
+          damping: motion.spring.spatial.damping,
+          stiffness: motion.spring.spatial.stiffness,
+          useNativeDriver: true,
+        }),
+        Animated.timing(stopIconScale, {
+          toValue: 1.12,
+          duration: motion.duration.medium,
+          useNativeDriver: true,
+        }),
+        Animated.timing(stopIconScale, {
+          toValue: 1,
+          duration: motion.duration.medium,
+          useNativeDriver: true,
+        }),
+      ]),
+    ]);
+
+    animation.start();
+    return () => animation.stop();
+  }, [
+    isStopCountdown,
+    motion.duration.medium,
+    motion.spring.effects.damping,
+    motion.spring.effects.stiffness,
+    motion.spring.spatial.damping,
+    motion.spring.spatial.stiffness,
+    reduceMotion,
+    room.stopTriggeredBy,
+    stopIconScale,
+    stopImpactScale,
+  ]);
+
+  if (isStopCountdown) {
+    return (
+      <View style={styles.container}>
+        <Animated.View
+          testID="adedonha-stop-animation"
+          style={[
+            styles.stopAlertBanner,
+            { transform: [{ scale: stopImpactScale }] },
+          ]}
+          accessibilityLiveRegion="assertive"
+        >
+          <View style={styles.stopAlertLeft}>
+            <Animated.View
+              style={[
+                styles.stopIconBadge,
+                { transform: [{ scale: stopIconScale }] },
+              ]}
+            >
+              <MaterialCommunityIcons
+                name="hand-back-right"
+                size={activeTokens.semantic.icon.md}
+                color={activeTokens.semantic.color.onError}
+              />
+            </Animated.View>
+            <View style={styles.stopAlertTextWrap}>
+              <Text allowFontScaling style={styles.stopAlertTitle}>
+                {isTriggeredByMe
+                  ? 'Você gritou ADEDONHA!'
+                  : `PAREM! ${room.stopTriggeredBy ?? 'Um jogador'} gritou ADEDONHA!`}
+              </Text>
+              <Text allowFontScaling style={styles.stopAlertSub}>
+                {isTriggeredByMe
+                  ? `Rodada travada! Encerrando em ${secondsRemaining}s...`
+                  : `Enviando respostas da sala em ${secondsRemaining}s...`}
+              </Text>
+            </View>
+          </View>
+          <ExpressiveTimer
+            secondsRemaining={secondsRemaining}
+            reduceMotion={reduceMotion}
+          />
+        </Animated.View>
+
+        <View style={styles.summaryCard}>
+          <View style={styles.summaryHeader}>
+            <Text allowFontScaling style={styles.summaryTitle}>
+              {`Suas Respostas (${room.currentLetter ?? '?'})`}
+            </Text>
+            <ExpressiveTag label="Enviado" icon="check" tone="success" />
+          </View>
+
+          <View style={styles.sentList}>
+            {room.config.columns.map((columnName) => {
+              const value = (answers[columnName] ?? '').trim();
+              return (
+                <View key={columnName} style={styles.sentRow}>
+                  <Text
+                    allowFontScaling
+                    numberOfLines={1}
+                    style={styles.sentCol}
+                  >
+                    {columnName}
+                  </Text>
+                  <Text
+                    allowFontScaling
+                    numberOfLines={1}
+                    style={styles.sentVal}
+                  >
+                    {value || '(Em branco)'}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+        </View>
+
+        {isCurrentPlayerHost && (
+          <ExpressiveButton
+            label={
+              isFinalizingStop
+                ? 'Abrindo apuração...'
+                : 'Ir para Apuração Agora'
+            }
+            variant="primaryJumbo"
+            icon="scale-balance"
+            disabled={isFinalizingStop}
+            onPress={() => {
+              void onFinalizeStopNow();
+            }}
+          />
+        )}
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
       <View style={styles.roundHeader}>
-        <View
-          style={styles.heroLetterBadge}
+        <Animated.View
+          style={[
+            styles.heroLetterBadge,
+            { transform: [{ scale: letterScale }] },
+          ]}
           accessibilityLiveRegion="polite"
           accessibilityLabel={`Letra sorteada: ${room.currentLetter}`}
         >
@@ -56,23 +317,37 @@ export const AdedonhaFillingSection = ({
             maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
             style={styles.heroLetterText}
           >
-            {room.currentLetter ?? '?'}
+            {isRouletteAnimating
+              ? rouletteDisplayLetter
+              : room.currentLetter ?? '?'}
           </Text>
-        </View>
-        <ExpressiveTimer secondsRemaining={secondsRemaining} />
+        </Animated.View>
+        <ExpressiveTimer
+          secondsRemaining={secondsRemaining}
+          reduceMotion={reduceMotion}
+        />
       </View>
 
-      {isStopCountdown && (
-        <View style={styles.stopAlertBanner} accessibilityLiveRegion="assertive">
+      {isRouletteAnimating && (
+        <Animated.View
+          testID="adedonha-roulette-animation"
+          style={[
+            styles.rouletteBanner,
+            { transform: [{ scale: letterScale }] },
+          ]}
+          accessibilityLiveRegion="polite"
+        >
           <MaterialCommunityIcons
-            name="alert"
+            name="rotate-3d-variant"
             size={activeTokens.semantic.icon.md}
-            color={activeTokens.component.banner.error.text}
+            color={activeTokens.component.banner.info.text}
           />
-          <Text allowFontScaling style={styles.stopAlertText}>
-            {`${room.stopTriggeredBy ?? 'Um jogador'} pediu ADEDONHA! Enviando respostas em ${secondsRemaining}s...`}
+          <Text allowFontScaling style={styles.rouletteBannerText}>
+            {rouletteDisplayLetter === room.currentLetter
+              ? `Roleta parou na letra ${room.currentLetter}!`
+              : `Girando Roleta Expressiva... ${rouletteDisplayLetter}`}
           </Text>
-        </View>
+        </Animated.View>
       )}
 
       <View style={styles.fieldsList}>
@@ -92,43 +367,29 @@ export const AdedonhaFillingSection = ({
       </View>
 
       <View style={styles.actionsContainer}>
-        {isStopCountdown ? (
-          isCurrentPlayerHost && (
-            <ExpressiveButton
-              label="Ir para Apuração Agora"
-              variant="primaryJumbo"
-              icon="scale-balance"
-              onPress={() => {
-                void onFinalizeStopNow();
-              }}
-            />
-          )
-        ) : (
+        <ExpressiveButton
+          label={
+            isTriggeringStop
+              ? 'Enviando respostas...'
+              : 'ADEDONHA! (Parar Rodada)'
+          }
+          variant="primaryJumbo"
+          icon="hand-back-right"
+          disabled={!canTriggerAdedonha || isTriggeringStop}
+          onPress={() => {
+            void onTriggerAdedonha();
+          }}
+        />
+
+        {isCurrentPlayerHost && (
           <ExpressiveButton
-            label="ADEDONHA! (Parar Rodada)"
-            variant="primaryJumbo"
-            icon="hand-back-right"
-            disabled={!canTriggerAdedonha}
+            label="Encerrar Tempo da Rodada"
+            variant="outlined"
+            icon="timer-off-outline"
             onPress={() => {
-              void onTriggerAdedonha();
+              void onTimeOut();
             }}
           />
-        )}
-
-        {isCurrentPlayerHost && !isStopCountdown && (
-          <View style={styles.moderatorDivider}>
-            <Text allowFontScaling style={styles.moderatorHint}>
-              Controle do Moderador
-            </Text>
-            <ExpressiveButton
-              label="Encerrar Tempo da Rodada"
-              variant="outlined"
-              icon="timer-off-outline"
-              onPress={() => {
-                void onTimeOut();
-              }}
-            />
-          </View>
         )}
       </View>
     </View>
@@ -136,11 +397,12 @@ export const AdedonhaFillingSection = ({
 };
 
 const createStyles = (activeTokens: AppTokens) => {
-  const { color, font, radius, space, border, elevation } = activeTokens.semantic;
-  const { banner } = activeTokens.component;
+  const { color, font, radius, space, border, elevation } =
+    activeTokens.semantic;
+  const { banner, card } = activeTokens.component;
   return StyleSheet.create({
     container: {
-      gap: space.lg,
+      gap: space.md,
     },
     roundHeader: {
       flexDirection: 'row',
@@ -149,14 +411,14 @@ const createStyles = (activeTokens: AppTokens) => {
       gap: space.md,
     },
     heroLetterBadge: {
-      minWidth: space['3xl'],
-      minHeight: space['3xl'],
-      paddingHorizontal: space.lg,
+      flexDirection: 'row',
+      paddingHorizontal: space.md,
       paddingVertical: space.sm,
-      borderRadius: radius.xl,
+      borderRadius: radius.lg,
       backgroundColor: color.action,
       alignItems: 'center',
       justifyContent: 'center',
+      gap: space.sm,
       elevation: elevation.card,
     },
     heroLetterCaption: {
@@ -176,40 +438,123 @@ const createStyles = (activeTokens: AppTokens) => {
     stopAlertBanner: {
       flexDirection: 'row',
       alignItems: 'center',
+      justifyContent: 'space-between',
       gap: space.sm,
       padding: space.md,
-      borderRadius: radius.md,
+      borderRadius: banner.radius,
       borderWidth: border.thin,
       borderColor: banner.error.border,
       backgroundColor: banner.error.bg,
+      flexWrap: 'wrap',
     },
-    stopAlertText: {
+    stopAlertLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.sm,
       flex: 1,
+    },
+    stopIconBadge: {
+      width: space['2xl'],
+      height: space['2xl'],
+      borderRadius: radius.full,
+      backgroundColor: color.error,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    rouletteBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: space.sm,
+      padding: space.sm,
+      borderRadius: banner.radius,
+      borderWidth: border.thin,
+      borderColor: banner.info.border,
+      backgroundColor: banner.info.bg,
+    },
+    rouletteBannerText: {
       fontFamily: font.label.family,
-      fontSize: font.body.size,
-      lineHeight: font.body.lineHeight,
+      fontSize: font.label.size,
+      lineHeight: font.label.lineHeight,
+      fontWeight: font.label.weight,
+      color: banner.info.text,
+    },
+    stopAlertTextWrap: {
+      flex: 1,
+      gap: space.xs,
+    },
+    stopAlertTitle: {
+      fontFamily: font.label.family,
+      fontSize: font.label.size,
+      lineHeight: font.label.lineHeight,
       fontWeight: font.label.weight,
       color: banner.error.text,
+    },
+    stopAlertSub: {
+      fontFamily: font.tag.family,
+      fontSize: font.tag.size,
+      lineHeight: font.tag.lineHeight,
+      fontWeight: font.tag.weight,
+      color: banner.error.text,
+    },
+    summaryCard: {
+      backgroundColor: card.bg,
+      borderColor: card.border,
+      borderWidth: border.thin,
+      borderRadius: card.radius,
+      padding: space.md,
+      gap: space.sm,
+      elevation: elevation.card,
+    },
+    summaryHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: space.sm,
+    },
+    summaryTitle: {
+      fontFamily: font.subtitle.family,
+      fontSize: font.subtitle.size,
+      lineHeight: font.subtitle.lineHeight,
+      fontWeight: font.subtitle.weight,
+      color: color.onSurface,
+    },
+    sentList: {
+      gap: space.sm,
+    },
+    sentRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: space.sm,
+      backgroundColor: color.surface,
+      borderColor: card.border,
+      borderWidth: border.thin,
+      borderRadius: radius.md,
+      paddingHorizontal: space.sm,
+      paddingVertical: space.sm,
+    },
+    sentCol: {
+      flex: 1,
+      fontFamily: font.tag.family,
+      fontSize: font.tag.size,
+      lineHeight: font.tag.lineHeight,
+      fontWeight: font.tag.weight,
+      color: color.onSurfaceMuted,
+    },
+    sentVal: {
+      fontFamily: font.label.family,
+      fontSize: font.label.size,
+      lineHeight: font.label.lineHeight,
+      fontWeight: font.label.weight,
+      color: color.onSurface,
     },
     fieldsList: {
       gap: space.md,
     },
     actionsContainer: {
-      gap: space.lg,
-      paddingTop: space.sm,
-    },
-    moderatorDivider: {
-      borderTopWidth: border.thin,
-      borderTopColor: activeTokens.component.card.border,
-      paddingTop: space.md,
       gap: space.sm,
-    },
-    moderatorHint: {
-      fontFamily: font.caption.family,
-      fontSize: font.caption.size,
-      lineHeight: font.caption.lineHeight,
-      fontWeight: font.caption.weight,
-      color: color.onSurfaceMuted,
+      paddingTop: space.xs,
     },
   });
 };

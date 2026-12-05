@@ -18,10 +18,25 @@ import type {
 } from '@/usecase/iCidadeDormeUseCases';
 
 const CONNECTION_TIMEOUT_MS = 10_000;
-const NIGHT_SYNC_WATCHDOG_INTERVAL_MS = 1_500;
-const NIGHT_SYNC_WATCHDOG_MAX_ATTEMPTS = 4;
+const COUNTDOWN_TICK_MS = 250;
+const NIGHT_SYNC_WATCHDOG_INTERVAL_MS = 600;
+const NIGHT_SYNC_WATCHDOG_MAX_ATTEMPTS = 8;
 const NIGHT_VERDICT_AUTO_HIDE_MS = 4_000;
 const DAWN_HIGHLIGHT_DURATION_MS = 4_000;
+const PIN_COPIED_FEEDBACK_MS = 2_000;
+
+export type CidadeDormePendingAction =
+  | 'config'
+  | 'remove_player'
+  | 'start_match'
+  | 'role_ready'
+  | 'night_action'
+  | 'start_voting'
+  | 'cast_vote'
+  | 'tally_votes'
+  | 'next_night'
+  | 'restart'
+  | null;
 
 export type CidadeDormeTimelineStepId = 'night' | 'dawn' | 'debate' | 'voting';
 
@@ -51,6 +66,10 @@ export type CidadeDormeState = {
   aliveCount: number;
   eliminatedCount: number;
   loading: boolean;
+  pendingAction: CidadeDormePendingAction;
+  isPlayersModalVisible: boolean;
+  isLobbySettingsOpen: boolean;
+  pinCopied: boolean;
   error: string | null;
   confirmingExit: boolean;
 };
@@ -62,6 +81,11 @@ export type CidadeDormeActions = {
   handleUpdateConfig: (
     partialConfig: Partial<CidadeDormeConfig>
   ) => Promise<void>;
+  handleOpenLobbySettings: () => void;
+  handleCloseLobbySettings: () => void;
+  handleOpenPlayersModal: () => void;
+  handleClosePlayersModal: () => void;
+  handleCopyPin: () => void;
   handleStartMatch: (preferredRoles?: CidadeDormeRole[]) => Promise<void>;
   handleToggleRoleVisibility: () => void;
   handleConfirmRoleReady: (markAllReady?: boolean) => Promise<void>;
@@ -182,8 +206,18 @@ export function useCidadeDormeViewModel(
   const [secondsRemaining, setSecondsRemaining] = useState<number>(15);
   const [reduceMotion, setReduceMotion] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
+  const [pendingAction, setPendingAction] =
+    useState<CidadeDormePendingAction>(null);
+  const [isPlayersModalVisible, setIsPlayersModalVisible] =
+    useState<boolean>(false);
+  const [isLobbySettingsOpen, setIsLobbySettingsOpen] =
+    useState<boolean>(false);
+  const [pinCopied, setPinCopied] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmingExit, setConfirmingExit] = useState<boolean>(false);
+
+  const pendingActionRef = useRef<CidadeDormePendingAction>(null);
+  const pinCopiedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const lastPhaseKeyRef = useRef<string | null>(null);
   const lastSpokenKeyRef = useRef<string | null>(null);
@@ -274,6 +308,12 @@ export function useCidadeDormeViewModel(
         if (nextRoom.phase !== 'role_reveal') {
           setIsRoleVisible(false);
         }
+        if (nextRoom.phase !== 'lobby') {
+          setIsLobbySettingsOpen(false);
+        }
+        if (nextRoom.phase === 'finished') {
+          setIsPlayersModalVisible(false);
+        }
         if (nextRoom.phase === 'day_debate' && nextRoom.dawnReport !== null) {
           setIsDawnHighlightActive(true);
           const timeoutId = setTimeout(() => {
@@ -324,6 +364,11 @@ export function useCidadeDormeViewModel(
         setHasSubmittedNightAction(false);
         setSelectedNightTargetId(null);
         setSelectedVoteTargetId(null);
+        setPendingAction(null);
+        pendingActionRef.current = null;
+        setIsPlayersModalVisible(false);
+        setIsLobbySettingsOpen(false);
+        setPinCopied(false);
         setError('Você foi removido da sala pelo Moderador.');
         return false;
       }
@@ -467,7 +512,9 @@ export function useCidadeDormeViewModel(
 
   const handleRemovePlayer = useCallback(
     async (playerId: string): Promise<void> => {
-      if (!room) return;
+      if (!room || pendingActionRef.current) return;
+      pendingActionRef.current = 'remove_player';
+      setPendingAction('remove_player');
       try {
         setError(null);
         const updated = await useCase.removePlayer(room.id, playerId);
@@ -478,6 +525,11 @@ export function useCidadeDormeViewModel(
         } else {
           setError('Não foi possível remover o participante.');
         }
+      } finally {
+        pendingActionRef.current = null;
+        if (isMountedRef.current) {
+          setPendingAction(null);
+        }
       }
     },
     [acceptRoomSnapshot, room, useCase]
@@ -485,35 +537,97 @@ export function useCidadeDormeViewModel(
 
   const handleUpdateConfig = useCallback(
     async (partialConfig: Partial<CidadeDormeConfig>): Promise<void> => {
-      if (!room) return;
+      if (!room || pendingActionRef.current) return;
+      const previousRoom = room;
+      const optimisticRoom: CidadeDormeRoom = {
+        ...room,
+        config: {
+          ...room.config,
+          ...partialConfig,
+        },
+      };
+      pendingActionRef.current = 'config';
+      setPendingAction('config');
+      setError(null);
+      setRoom(optimisticRoom);
       try {
-        setError(null);
         const updated = await useCase.updateConfig(room.id, partialConfig);
         acceptRoomSnapshot(updated);
       } catch (err: unknown) {
+        if (isMountedRef.current) {
+          setRoom(previousRoom);
+        }
         if (err instanceof DomainError) {
           setError(err.message);
         } else {
           setError('Não foi possível atualizar as configurações da sala.');
+        }
+      } finally {
+        pendingActionRef.current = null;
+        if (isMountedRef.current) {
+          setPendingAction(null);
         }
       }
     },
     [acceptRoomSnapshot, room, useCase]
   );
 
+  const handleOpenLobbySettings = useCallback((): void => {
+    setIsLobbySettingsOpen(true);
+  }, []);
+
+  const handleCloseLobbySettings = useCallback((): void => {
+    setIsLobbySettingsOpen(false);
+  }, []);
+
+  const handleOpenPlayersModal = useCallback((): void => {
+    setIsPlayersModalVisible(true);
+  }, []);
+
+  const handleClosePlayersModal = useCallback((): void => {
+    setIsPlayersModalVisible(false);
+  }, []);
+
+  const handleCopyPin = useCallback((): void => {
+    if (pinCopiedTimeoutRef.current !== null) {
+      clearTimeout(pinCopiedTimeoutRef.current);
+      activeTimeoutsRef.current.delete(pinCopiedTimeoutRef.current);
+    }
+    setPinCopied(true);
+    const timeoutId = setTimeout(() => {
+      activeTimeoutsRef.current.delete(timeoutId);
+      if (pinCopiedTimeoutRef.current === timeoutId) {
+        pinCopiedTimeoutRef.current = null;
+      }
+      if (isMountedRef.current) {
+        setPinCopied(false);
+      }
+    }, PIN_COPIED_FEEDBACK_MS);
+    pinCopiedTimeoutRef.current = timeoutId;
+    activeTimeoutsRef.current.add(timeoutId);
+  }, []);
+
   const handleStartMatch = useCallback(
     async (preferredRoles?: CidadeDormeRole[]): Promise<void> => {
-      if (!room) return;
+      if (!room || pendingActionRef.current) return;
+      pendingActionRef.current = 'start_match';
+      setPendingAction('start_match');
       try {
         setError(null);
         const started = await useCase.startMatch(room.id, preferredRoles);
         setIsRoleVisible(false);
+        setIsLobbySettingsOpen(false);
         acceptRoomSnapshot(started);
       } catch (err: unknown) {
         if (err instanceof DomainError) {
           setError(err.message);
         } else {
           setError('Não foi possível distribuir os papéis da partida.');
+        }
+      } finally {
+        pendingActionRef.current = null;
+        if (isMountedRef.current) {
+          setPendingAction(null);
         }
       }
     },
@@ -526,10 +640,20 @@ export function useCidadeDormeViewModel(
 
   const handleConfirmRoleReady = useCallback(
     async (markAllReady = false): Promise<void> => {
-      if (!room) return;
+      if (!room || pendingActionRef.current) return;
+      const previousRoom = room;
+      const optimisticRoom: CidadeDormeRoom = {
+        ...room,
+        players: room.players.map((p) =>
+          markAllReady || p.id === activePlayerId ? { ...p, isReady: true } : p
+        ),
+      };
+      pendingActionRef.current = 'role_ready';
+      setPendingAction('role_ready');
+      setError(null);
+      setIsRoleVisible(false);
+      setRoom(optimisticRoom);
       try {
-        setError(null);
-        setIsRoleVisible(false);
         const updated = await useCase.confirmPlayerReady(
           room.id,
           activePlayerId,
@@ -537,10 +661,18 @@ export function useCidadeDormeViewModel(
         );
         acceptRoomSnapshot(updated);
       } catch (err: unknown) {
+        if (isMountedRef.current) {
+          setRoom(previousRoom);
+        }
         if (err instanceof DomainError) {
           setError(err.message);
         } else {
           setError('Não foi possível confirmar a visualização do papel.');
+        }
+      } finally {
+        pendingActionRef.current = null;
+        if (isMountedRef.current) {
+          setPendingAction(null);
         }
       }
     },
@@ -567,8 +699,10 @@ export function useCidadeDormeViewModel(
 
   const handleConfirmAssassinTarget = useCallback(
     async (targetPlayerId?: string): Promise<void> => {
-      if (!room) return;
+      if (!room || pendingActionRef.current) return;
       const chosen = targetPlayerId ?? selectedNightTargetId ?? '';
+      pendingActionRef.current = 'night_action';
+      setPendingAction('night_action');
       try {
         setError(null);
         const updated = await useCase.submitAssassinTarget(
@@ -586,6 +720,11 @@ export function useCidadeDormeViewModel(
         } else {
           setError('Não foi possível registrar o alvo do Assassino.');
         }
+      } finally {
+        pendingActionRef.current = null;
+        if (isMountedRef.current) {
+          setPendingAction(null);
+        }
       }
     },
     [
@@ -600,11 +739,13 @@ export function useCidadeDormeViewModel(
 
   const handleConfirmAngelProtection = useCallback(
     async (protectedPlayerId?: string | null): Promise<void> => {
-      if (!room) return;
+      if (!room || pendingActionRef.current) return;
       const chosen =
         protectedPlayerId !== undefined
           ? protectedPlayerId
           : selectedNightTargetId;
+      pendingActionRef.current = 'night_action';
+      setPendingAction('night_action');
       try {
         setError(null);
         const updated = await useCase.submitAngelProtection(
@@ -622,6 +763,11 @@ export function useCidadeDormeViewModel(
         } else {
           setError('Não foi possível registrar a proteção do Anjo.');
         }
+      } finally {
+        pendingActionRef.current = null;
+        if (isMountedRef.current) {
+          setPendingAction(null);
+        }
       }
     },
     [
@@ -636,9 +782,11 @@ export function useCidadeDormeViewModel(
 
   const handleConfirmDetectiveInvestigation = useCallback(
     async (suspectPlayerId?: string | null): Promise<void> => {
-      if (!room) return;
+      if (!room || pendingActionRef.current) return;
       const chosen =
         suspectPlayerId !== undefined ? suspectPlayerId : selectedNightTargetId;
+      pendingActionRef.current = 'night_action';
+      setPendingAction('night_action');
       try {
         setError(null);
         const updated = await useCase.submitDetectiveInvestigation(
@@ -666,6 +814,11 @@ export function useCidadeDormeViewModel(
           setError(err.message);
         } else {
           setError('Não foi possível investigar o suspeito.');
+        }
+      } finally {
+        pendingActionRef.current = null;
+        if (isMountedRef.current) {
+          setPendingAction(null);
         }
       }
     },
@@ -720,7 +873,9 @@ export function useCidadeDormeViewModel(
   );
 
   const handleStartVotingPhase = useCallback(async (): Promise<void> => {
-    if (!room) return;
+    if (!room || pendingActionRef.current) return;
+    pendingActionRef.current = 'start_voting';
+    setPendingAction('start_voting');
     try {
       setError(null);
       const updated = await useCase.startVotingPhase(room.id);
@@ -730,6 +885,11 @@ export function useCidadeDormeViewModel(
         setError(err.message);
       } else {
         setError('Não foi possível iniciar a fase de votação.');
+      }
+    } finally {
+      pendingActionRef.current = null;
+      if (isMountedRef.current) {
+        setPendingAction(null);
       }
     }
   }, [acceptRoomSnapshot, room, useCase]);
@@ -741,10 +901,24 @@ export function useCidadeDormeViewModel(
 
   const handleCastVote = useCallback(
     async (targetIdOrSkip?: string): Promise<void> => {
-      if (!room) return;
+      if (!room || pendingActionRef.current) return;
       const chosen = targetIdOrSkip ?? selectedVoteTargetId ?? '';
+      const previousRoom = room;
+      const optimisticRoom: CidadeDormeRoom = {
+        ...room,
+        votesByPlayerId: {
+          ...room.votesByPlayerId,
+          [activePlayerId]: chosen,
+        },
+        players: room.players.map((p) =>
+          p.id === activePlayerId ? { ...p, hasVoted: true } : p
+        ),
+      };
+      pendingActionRef.current = 'cast_vote';
+      setPendingAction('cast_vote');
+      setError(null);
+      setRoom(optimisticRoom);
       try {
-        setError(null);
         const updated = await useCase.castVote(
           room.id,
           activePlayerId,
@@ -752,10 +926,18 @@ export function useCidadeDormeViewModel(
         );
         acceptRoomSnapshot(updated);
       } catch (err: unknown) {
+        if (isMountedRef.current) {
+          setRoom(previousRoom);
+        }
         if (err instanceof DomainError) {
           setError(err.message);
         } else {
           setError('Não foi possível registrar seu voto.');
+        }
+      } finally {
+        pendingActionRef.current = null;
+        if (isMountedRef.current) {
+          setPendingAction(null);
         }
       }
     },
@@ -763,7 +945,9 @@ export function useCidadeDormeViewModel(
   );
 
   const handleTallyVotes = useCallback(async (): Promise<void> => {
-    if (!room) return;
+    if (!room || pendingActionRef.current) return;
+    pendingActionRef.current = 'tally_votes';
+    setPendingAction('tally_votes');
     try {
       setError(null);
       const hasVotes =
@@ -780,6 +964,11 @@ export function useCidadeDormeViewModel(
       } else {
         setError('Não foi possível apurar os votos da cidade.');
       }
+    } finally {
+      pendingActionRef.current = null;
+      if (isMountedRef.current) {
+        setPendingAction(null);
+      }
     }
   }, [
     acceptRoomSnapshot,
@@ -790,7 +979,9 @@ export function useCidadeDormeViewModel(
   ]);
 
   const handleStartNextNight = useCallback(async (): Promise<void> => {
-    if (!room) return;
+    if (!room || pendingActionRef.current) return;
+    pendingActionRef.current = 'next_night';
+    setPendingAction('next_night');
     try {
       setError(null);
       const updated = await useCase.startNextNight(room.id);
@@ -801,11 +992,18 @@ export function useCidadeDormeViewModel(
       } else {
         setError('Não foi possível iniciar a próxima noite.');
       }
+    } finally {
+      pendingActionRef.current = null;
+      if (isMountedRef.current) {
+        setPendingAction(null);
+      }
     }
   }, [acceptRoomSnapshot, room, useCase]);
 
   const handleRestartMatch = useCallback(async (): Promise<void> => {
-    if (!room) return;
+    if (!room || pendingActionRef.current) return;
+    pendingActionRef.current = 'restart';
+    setPendingAction('restart');
     try {
       setError(null);
       const restarted = await useCase.restartMatch(room.id);
@@ -817,6 +1015,11 @@ export function useCidadeDormeViewModel(
       } else {
         setError('Não foi possível iniciar a revanche.');
       }
+    } finally {
+      pendingActionRef.current = null;
+      if (isMountedRef.current) {
+        setPendingAction(null);
+      }
     }
   }, [acceptRoomSnapshot, room, useCase]);
 
@@ -827,19 +1030,32 @@ export function useCidadeDormeViewModel(
       isPhaseNight(room.phase) || room.phase === 'day_debate';
     if (!isTimedPhase) return;
 
-    const updateCountdown = () => {
-      if (room.phaseEndsAt) {
-        setSecondsRemaining(computeSecondsRemaining(room));
-        return;
-      }
-      setSecondsRemaining((prev) => (prev <= 1 ? 0 : prev - 1));
-    };
-
     if (room.phaseEndsAt) {
-      updateCountdown();
+      const syncFromEndsAt = () => {
+        const next = computeSecondsRemaining(room);
+        setSecondsRemaining((prev) => (prev === next ? prev : next));
+      };
+
+      syncFromEndsAt();
+      const intervalId = setInterval(syncFromEndsAt, COUNTDOWN_TICK_MS);
+      const endsAtMs = Date.parse(room.phaseEndsAt);
+      const remainingMs = Number.isNaN(endsAtMs)
+        ? null
+        : Math.max(0, endsAtMs - Date.now());
+      const expiryTimeoutId =
+        remainingMs !== null ? setTimeout(syncFromEndsAt, remainingMs) : null;
+
+      return () => {
+        clearInterval(intervalId);
+        if (expiryTimeoutId !== null) {
+          clearTimeout(expiryTimeoutId);
+        }
+      };
     }
 
-    const timerId = setInterval(updateCountdown, 1000);
+    const timerId = setInterval(() => {
+      setSecondsRemaining((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
     return () => clearInterval(timerId);
   }, [room]);
 
@@ -952,6 +1168,11 @@ export function useCidadeDormeViewModel(
     setHasSubmittedNightAction(false);
     setSelectedNightTargetId(null);
     setSelectedVoteTargetId(null);
+    setPendingAction(null);
+    pendingActionRef.current = null;
+    setIsPlayersModalVisible(false);
+    setIsLobbySettingsOpen(false);
+    setPinCopied(false);
     router.replace('/');
   }, [
     activePlayerId,
@@ -1017,6 +1238,10 @@ export function useCidadeDormeViewModel(
     aliveCount,
     eliminatedCount,
     loading,
+    pendingAction,
+    isPlayersModalVisible,
+    isLobbySettingsOpen,
+    pinCopied,
     error,
     confirmingExit,
   };
@@ -1026,6 +1251,11 @@ export function useCidadeDormeViewModel(
     handleJoinRoom,
     handleRemovePlayer,
     handleUpdateConfig,
+    handleOpenLobbySettings,
+    handleCloseLobbySettings,
+    handleOpenPlayersModal,
+    handleClosePlayersModal,
+    handleCopyPin,
     handleStartMatch,
     handleToggleRoleVisibility,
     handleConfirmRoleReady,

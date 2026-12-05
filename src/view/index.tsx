@@ -169,7 +169,7 @@ const createStyles = (activeTokens: AppTokens) => {
     centerScreen: {
       flex: 1,
       backgroundColor: color.surface,
-      padding: space.lg,
+      padding: space.md,
       justifyContent: 'center',
       gap: space.md,
     },

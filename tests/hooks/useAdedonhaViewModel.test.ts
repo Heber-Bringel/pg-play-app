@@ -189,23 +189,56 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
       'Personagem Bíblico'
     );
 
-    const firstSub = harness.getState().currentColumnSubmissions[0];
+    const ownSub = harness
+      .getState()
+      .currentColumnSubmissions.find((s) => s.playerId === 'player-host')!;
+    const otherSub = harness
+      .getState()
+      .currentColumnSubmissions.find((s) => s.playerId !== 'player-host')!;
+
     await act(async () => {
-      await harness.getActions().handleRaiseDoubt(firstSub.id);
+      await harness.getActions().handleRaiseDoubt(ownSub.id);
+    });
+    expect(harness.getState().error).toBe(
+      'Você não pode levantar dúvida sobre a própria resposta.'
+    );
+    expect(
+      harness
+        .getState()
+        .currentColumnSubmissions.find((s) => s.id === ownSub.id)?.doubtCount
+    ).toBe(0);
+
+    await act(async () => {
+      await harness.getActions().handleRaiseDoubt(otherSub.id);
     });
     expect(
       harness
         .getState()
-        .currentColumnSubmissions.find((s) => s.id === firstSub.id)?.doubtCount
+        .currentColumnSubmissions.find((s) => s.id === otherSub.id)?.doubtCount
+    ).toBe(1);
+    expect(
+      harness
+        .getState()
+        .currentColumnSubmissions.find((s) => s.id === otherSub.id)
+        ?.doubtPlayerIds
+    ).toContain('player-host');
+
+    await act(async () => {
+      await harness.getActions().handleRaiseDoubt(otherSub.id);
+    });
+    expect(
+      harness
+        .getState()
+        .currentColumnSubmissions.find((s) => s.id === otherSub.id)?.doubtCount
     ).toBe(1);
 
     await act(async () => {
-      await harness.getActions().handleJudgeSubmission(firstSub.id, 'unique');
+      await harness.getActions().handleJudgeSubmission(otherSub.id, 'unique');
     });
     expect(
       harness
         .getState()
-        .currentColumnSubmissions.find((s) => s.id === firstSub.id)?.points
+        .currentColumnSubmissions.find((s) => s.id === otherSub.id)?.points
     ).toBe(10);
 
     await act(async () => {
@@ -301,6 +334,9 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
         throw new ValidationError('Código PIN inválido.');
       },
       leaveRoom: async () => {},
+      removePlayer: async () => {
+        throw new ValidationError('Erro');
+      },
       addColumn: async () => {
         throw new ValidationError('Erro');
       },
@@ -343,6 +379,9 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
       advanceToNextRound: async () => {
         throw new ValidationError('Erro');
       },
+      restartMatch: async () => {
+        throw new ValidationError('Erro');
+      },
       getAwards: () => ({
         generalChampion: null,
         fastestHand: null,
@@ -372,6 +411,82 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
     expect(harness.getState().error).toBe(
       'Falha ao conectar à sala multiplayer.'
     );
+    harness.unmount();
+  });
+
+  it('deve suportar Parâmetros/PIN copiado, UI otimista com rollback, timer via phaseEndsAt e revanche', async () => {
+    const service = new MemoryMultiplayerRoomService();
+    const useCases = new AdedonhaUseCases(service);
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+
+    await act(async () => {
+      await harness.getActions().handleCreateRoom('Heber');
+    });
+
+    act(() => {
+      harness.getActions().handleOpenLobbySettings();
+    });
+    expect(harness.getState().isLobbySettingsOpen).toBe(true);
+
+    act(() => {
+      harness.getActions().handleCopyPin();
+    });
+    expect(harness.getState().pinCopied).toBe(true);
+    act(() => {
+      jest.advanceTimersByTime(2100);
+    });
+    expect(harness.getState().pinCopied).toBe(false);
+
+    act(() => {
+      harness.getActions().handleCloseLobbySettings();
+    });
+    expect(harness.getState().isLobbySettingsOpen).toBe(false);
+
+    // Remoção otimista de participante + rollback quando o service falha
+    const removeSpy = jest
+      .spyOn(useCases, 'removePlayer')
+      .mockRejectedValueOnce(new ValidationError('Falha ao remover convidado'));
+    await act(async () => {
+      await harness.getActions().handleRemovePlayer('player-2');
+    });
+    expect(harness.getState().error).toBe('Falha ao remover convidado');
+    expect(
+      harness.getState().room?.players.some((p) => p.id === 'player-2')
+    ).toBe(true);
+    removeSpy.mockRestore();
+
+    await act(async () => {
+      await harness.getActions().handleRemovePlayer('player-2');
+    });
+    expect(
+      harness.getState().room?.players.some((p) => p.id === 'player-2')
+    ).toBe(false);
+
+    // Timer sincronizado com phaseEndsAt (não reinicia ao digitar)
+    await act(async () => {
+      await harness.getActions().handleSpinRoulette('D');
+    });
+    const initialRemaining = harness.getState().secondsRemaining;
+    expect(initialRemaining).toBeGreaterThan(80);
+    act(() => {
+      jest.advanceTimersByTime(5000);
+    });
+    expect(harness.getState().secondsRemaining).toBeLessThan(initialRemaining);
+
+    // Encerrar por tempo, julgar e reiniciar (revanche)
+    await act(async () => {
+      await harness.getActions().handleTimeOut();
+    });
+    expect(harness.getState().room?.phase).toBe('tally');
+
+    await act(async () => {
+      await harness.getActions().handleRestartMatch();
+    });
+    expect(harness.getState().room?.phase).toBe('lobby');
+    expect(harness.getState().room?.currentRound).toBe(1);
+    expect(harness.getState().pendingAction).toBeNull();
+
     harness.unmount();
   });
 });

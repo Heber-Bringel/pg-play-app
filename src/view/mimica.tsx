@@ -272,7 +272,7 @@ export const MimicaScreen = () => {
         )}
 
         {state.phase === 'playing' && (
-          <View style={styles.phaseContainer}>
+          <View style={styles.playingContainer}>
             <ExpressiveTimer
               secondsRemaining={state.secondsRemaining}
               reduceMotion={state.reduceMotion}
@@ -389,7 +389,7 @@ export const MimicaScreen = () => {
 
 const createStyles = (activeTokens: AppTokens) => {
   const { color, font, radius, space, border, elevation } = activeTokens.semantic;
-  const { card, banner } = activeTokens.component;
+  const { card } = activeTokens.component;
   return StyleSheet.create({
     scroll: {
       flex: 1,
@@ -415,10 +415,10 @@ const createStyles = (activeTokens: AppTokens) => {
       flex: 1,
     },
     teamCaption: {
-      fontFamily: font.caption.family,
-      fontSize: font.caption.size,
-      fontWeight: font.caption.weight,
-      lineHeight: font.caption.lineHeight,
+      fontFamily: font.tag.family,
+      fontSize: font.tag.size,
+      fontWeight: font.tag.weight,
+      lineHeight: font.tag.lineHeight,
       color: color.onActionContainer,
     },
     teamLabel: {
@@ -441,12 +441,17 @@ const createStyles = (activeTokens: AppTokens) => {
       gap: space.md,
       justifyContent: 'center',
     },
+    playingContainer: {
+      flex: 1,
+      gap: space.md,
+      justifyContent: 'flex-start',
+    },
     packsCard: {
       backgroundColor: card.bg,
       borderColor: card.border,
       borderWidth: border.thin,
-      borderRadius: radius.lg,
-      padding: space.md,
+      borderRadius: card.radius,
+      padding: card.padding,
       gap: space.sm,
     },
     packsTitle: {
@@ -457,10 +462,10 @@ const createStyles = (activeTokens: AppTokens) => {
       color: color.onSurface,
     },
     packsCaption: {
-      fontFamily: font.caption.family,
-      fontSize: font.caption.size,
-      fontWeight: font.caption.weight,
-      lineHeight: font.caption.lineHeight,
+      fontFamily: font.body.family,
+      fontSize: font.body.size,
+      fontWeight: font.body.weight,
+      lineHeight: font.body.lineHeight,
       color: color.onSurfaceMuted,
     },
     chipsWrap: {
@@ -475,10 +480,10 @@ const createStyles = (activeTokens: AppTokens) => {
       paddingVertical: space.sm,
     },
     warningText: {
-      fontFamily: font.caption.family,
-      fontSize: font.caption.size,
-      fontWeight: font.caption.weight,
-      lineHeight: font.caption.lineHeight,
+      fontFamily: font.tag.family,
+      fontSize: font.tag.size,
+      fontWeight: font.tag.weight,
+      lineHeight: font.tag.lineHeight,
       color: color.onErrorContainer,
     },
     wordCard: {
@@ -495,13 +500,13 @@ const createStyles = (activeTokens: AppTokens) => {
       position: 'relative',
     },
     wordCardHit: {
-      backgroundColor: color.successContainer,
-      borderColor: banner.success.border,
+      backgroundColor: card.bgSuccess,
+      borderColor: card.borderSuccess,
       borderWidth: border.focus,
     },
     wordCardSkip: {
-      backgroundColor: color.highlightContainer,
-      borderColor: card.borderLeader,
+      backgroundColor: card.bgHighlight,
+      borderColor: card.borderHighlight,
       borderWidth: border.focus,
     },
     secretWord: {

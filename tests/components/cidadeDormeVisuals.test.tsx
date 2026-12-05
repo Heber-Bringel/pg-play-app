@@ -7,6 +7,7 @@ import {
   getAvatarInitials,
 } from '@/view/components/cidadeDormeCityPanel';
 import { CidadeDormePhaseTimeline } from '@/view/components/cidadeDormePhaseTimeline';
+import { CidadeDormePlayersModal } from '@/view/components/cidadeDormePlayersModal';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
 
 const samplePlayers: CidadeDormePlayer[] = [
@@ -170,5 +171,43 @@ describe('Componentes Visuais do Cidade Dorme (UC07 #56)', () => {
       .map((t) => t.props.children);
     expect(texts).toContain('DI');
     expect(texts).toContain('DO');
+  });
+
+  it('renderiza CidadeDormePlayersModal com vivos/eliminados sem vazar papéis secretos (RNF11) e fecha ao clicar em Fechar', () => {
+    const onClose = jest.fn();
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(
+        <CidadeDormePlayersModal
+          visible
+          players={samplePlayers}
+          aliveCount={2}
+          eliminatedCount={1}
+          onClose={onClose}
+        />
+      );
+    });
+
+    const texts = tree.root
+      .findAllByType('Text' as any)
+      .map((t) => t.props.children);
+    expect(texts).toContain('Jogadores na Roda');
+    expect(texts).toContain('Héber');
+    expect(texts).toContain('Ana');
+    expect(texts).toContain('Vivo');
+    expect(texts).toContain('Eliminado');
+    // RNF11: nenhum papel secreto aparece no modal
+    expect(texts).not.toContain('detetive');
+    expect(texts).not.toContain('Detetive');
+    expect(texts).not.toContain('assassino');
+    expect(texts).not.toContain('Assassino');
+
+    const closeBtn = tree.root.findByProps({
+      accessibilityLabel: 'Fechar',
+    } as any);
+    act(() => {
+      closeBtn.props.onPress();
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

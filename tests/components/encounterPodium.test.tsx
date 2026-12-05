@@ -1,7 +1,9 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import type { Team } from '@/model/entities/team';
 import { EncounterPodium } from '@/view/components/encounterPodium';
+import { tokens } from '@/view/theme';
 
 const MOCK_TEAMS: Team[] = [
   { id: 't1', name: 'Leões de Judá', score: 60 },
@@ -33,6 +35,15 @@ describe('EncounterPodium', () => {
 
     const scoreboardBtn = screen.getByLabelText('Ver placar completo');
     expect(scoreboardBtn.props.accessibilityRole).toBe('button');
+
+    const scoreboardLabelStyle = StyleSheet.flatten(
+      screen.getByText('Ver placar completo').props.style
+    );
+    const resetLabelStyle = StyleSheet.flatten(
+      screen.getByText('Zerar').props.style
+    );
+    expect(scoreboardLabelStyle.fontSize).toBe(tokens.semantic.font.tag.size);
+    expect(resetLabelStyle.fontSize).toBe(tokens.semantic.font.tag.size);
 
     await fireEvent.press(scoreboardBtn);
     await fireEvent.press(screen.getByLabelText('Zerar'));

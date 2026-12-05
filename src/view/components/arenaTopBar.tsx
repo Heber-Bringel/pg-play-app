@@ -4,11 +4,13 @@ import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { useTheme, type AppTokens, type ThemeMode } from '@/view/theme';
 
 export type ArenaTopBarProps = {
-  exitLabel?: 'Sair' | 'Voltar';
+  exitLabel?: 'Sair' | 'Voltar' | 'Hub';
+  exitSize?: 'default' | 'compact';
   onExit: () => void;
   exitAccessibilityLabel?: string;
   title?: string;
   subtitle?: string;
+  centerAccessory?: React.ReactNode;
   rightSlot?: React.ReactNode;
   themeMode?: ThemeMode;
   testID?: string;
@@ -21,24 +23,31 @@ export type ArenaTopBarProps = {
  */
 export const ArenaTopBar = ({
   exitLabel = 'Sair',
+  exitSize = 'default',
   onExit,
   exitAccessibilityLabel,
   title,
   subtitle,
+  centerAccessory,
   rightSlot,
   themeMode,
   testID,
 }: ArenaTopBarProps) => {
   const activeTokens = useTheme(themeMode);
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
-  const hasCenterContent = Boolean(title || subtitle);
+  const isCompact = exitSize === 'compact';
+  const hasCenterContent = Boolean(title || subtitle || centerAccessory);
 
   return (
-    <View testID={testID} style={styles.container}>
+    <View
+      testID={testID}
+      style={[styles.container, isCompact ? styles.containerCompact : null]}
+    >
       <View style={styles.leftSlot}>
         <ExpressiveButton
           label={exitLabel}
           variant="outlined"
+          size={exitSize}
           icon="arrow-left"
           accessibilityLabel={exitAccessibilityLabel ?? exitLabel}
           onPress={onExit}
@@ -57,7 +66,7 @@ export const ArenaTopBar = ({
               maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
               numberOfLines={1}
               ellipsizeMode="tail"
-              style={styles.title}
+              style={isCompact ? styles.titleCompact : styles.title}
             >
               {title}
             </Text>
@@ -73,6 +82,7 @@ export const ArenaTopBar = ({
               {subtitle}
             </Text>
           ) : null}
+          {centerAccessory}
         </View>
       ) : null}
 
@@ -110,6 +120,9 @@ const createStyles = (activeTokens: AppTokens) => {
       gap: space.sm,
       minHeight: space['2xl'],
     },
+    containerCompact: {
+      gap: space.xs,
+    },
     leftSlot: {
       flexShrink: 0,
     },
@@ -117,14 +130,24 @@ const createStyles = (activeTokens: AppTokens) => {
       flex: 1,
       flexShrink: 1,
       minWidth: 0,
+      overflow: 'hidden',
       alignItems: 'center',
       justifyContent: 'center',
+      gap: space.xs,
     },
     title: {
       fontFamily: font.subtitle.family,
       fontSize: font.subtitle.size,
       fontWeight: font.subtitle.weight,
       lineHeight: font.subtitle.lineHeight,
+      color: color.onSurface,
+      textAlign: 'center',
+    },
+    titleCompact: {
+      fontFamily: font.tag.family,
+      fontSize: font.tag.size,
+      fontWeight: font.tag.weight,
+      lineHeight: font.tag.lineHeight,
       color: color.onSurface,
       textAlign: 'center',
     },

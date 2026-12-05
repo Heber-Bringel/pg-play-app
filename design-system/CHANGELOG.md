@@ -7,10 +7,16 @@ Versões no formato `MAIOR.MENOR.CORREÇÃO` (Semantic Versioning). Mudanças qu
 ## 1.5.0 · 04/12/2026
 
 - Padronização do cabeçalho de arenas, extração de opção do Versículo e conformidade das 13 telas (`Issue #138` / `specs/049-ds-arena-top-bar/`):
-  - **Novo componente `ArenaTopBar` ([04-componentes/cabecalho-de-arena.md](04-componentes/cabecalho-de-arena.md)):** cabeçalho padrão do **Padrão 5 ([05-padroes.md](05-padroes.md))** sem `position: 'absolute'`, com truncamento em 1 linha no bloco central (`flex: 1, flexShrink: 1, minWidth: 0`), espaçador simétrico não-acessível (`space['2xl']`) e `rightSlot` flexível quando não há título central.
+  - **Novo componente `ArenaTopBar` ([04-componentes/cabecalho-de-arena.md](04-componentes/cabecalho-de-arena.md)):** cabeçalho padrão do **Padrão 5 ([05-padroes.md](05-padroes.md))** sem `position: 'absolute'`, com truncamento em 1 linha no bloco central (`flex: 1, flexShrink: 1, minWidth: 0`), suporte a `exitSize="compact"` e `centerAccessory`, espaçador simétrico não-acessível (`space['2xl']`) e `rightSlot` flexível quando não há título central.
   - **Novo componente `VersiculoOptionTile` ([04-componentes/opcao-versiculo.md](04-componentes/opcao-versiculo.md)):** extração das alternativas A–D de `versiculo.tsx` para componente dedicado com suporte a dica 50/50 e foco por teclado, zerando avisos `DS-COMPONENTE-PADRAO`.
   - **Truncamento seguro em `ExpressiveTag` ([04-componentes/tag.md](04-componentes/tag.md)):** adição de `numberOfLines={1}`, `ellipsizeMode="tail"` e `flexShrink: 1` para evitar overflow horizontal em cabeçalhos compactos.
   - **Consistência das 13 telas:** unificação do título `"Ranking do Encontro"`, margens laterais `space.md` (`16 dp`) e bordas semânticas via tokens de componente (`banner.success.border`, `card.borderLeader`).
+
+---
+
+## 1.4.1 · 02/12/2026
+
+- Adição do **Padrão 4 (`TopBar` Centralizada com laterais simétricas)** em [05-padroes.md](05-padroes.md), definindo a estrutura obrigatória em 3 slots (`topLeft` e `topRight` com `flex: 1`, `topCenter` com `flexShrink: 1`) para evitar deslocamento do título por botões textuais (`← Voltar` / `← Sair`).
 
 ---
 

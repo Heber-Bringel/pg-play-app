@@ -15,6 +15,7 @@ export interface IAdedonhaUseCases {
   ): Promise<AdedonhaRoom>;
   joinRoom(code: string, nickname: string): Promise<AdedonhaRoom>;
   leaveRoom(roomId: string, playerId: string): Promise<void>;
+  removePlayer(roomId: string, playerId: string): Promise<AdedonhaRoom>;
   subscribeToRoom(
     roomId: string,
     onRoomUpdated: (room: AdedonhaRoom) => void
@@ -60,7 +61,11 @@ export interface IAdedonhaUseCases {
     playerId: string,
     answers: Record<string, string>
   ): Promise<AdedonhaRoom>;
-  raiseDoubt(roomId: string, submissionId: string): Promise<AdedonhaRoom>;
+  raiseDoubt(
+    roomId: string,
+    submissionId: string,
+    playerId: string
+  ): Promise<AdedonhaRoom>;
   judgeSubmission(
     roomId: string,
     submissionId: string,
@@ -68,5 +73,6 @@ export interface IAdedonhaUseCases {
   ): Promise<AdedonhaRoom>;
   advanceTallyColumn(roomId: string): Promise<AdedonhaRoom>;
   advanceToNextRound(roomId: string): Promise<AdedonhaRoom>;
+  restartMatch(roomId: string): Promise<AdedonhaRoom>;
   getAwards(room: AdedonhaRoom): AdedonhaAwards;
 }

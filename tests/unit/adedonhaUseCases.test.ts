@@ -133,9 +133,22 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha Bíblica (UC08)', 
     expect(danielBookSub?.status).toBe('repeated');
     expect(danielBookSub?.points).toBe(5);
 
-    const afterDoubt = await useCases.raiseDoubt(room.id, deboraSub!.id);
+    await expect(
+      useCases.raiseDoubt(room.id, deboraSub!.id, 'player-host')
+    ).rejects.toThrow(ValidationError);
+
+    const afterDoubt = await useCases.raiseDoubt(
+      room.id,
+      deboraSub!.id,
+      'player-2'
+    );
     const doubted = afterDoubt.submissions.find((s) => s.id === deboraSub!.id);
     expect(doubted?.doubtCount).toBe(1);
+    expect(doubted?.doubtPlayerIds).toContain('player-2');
+
+    await expect(
+      useCases.raiseDoubt(room.id, deboraSub!.id, 'player-2')
+    ).rejects.toThrow(ValidationError);
 
     const afterJudge = await useCases.judgeSubmission(
       room.id,
@@ -256,5 +269,43 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha Bíblica (UC08)', 
         (s) => s.playerId === 'player-2' && s.answerText === 'Débora'
       )
     ).toBe(true);
+  });
+
+  it('deve remover participante convidado, reiniciar partida (revanche) e pular openRoundFilling quando spin já retorna filling', async () => {
+    const roomService = new MemoryMultiplayerRoomService();
+    const useCases = new AdedonhaUseCases(roomService);
+    const created = await useCases.createRoom('Heber');
+
+    await expect(useCases.removePlayer(created.id, '   ')).rejects.toThrow(
+      ValidationError
+    );
+    await expect(
+      useCases.removePlayer(created.id, 'player-host')
+    ).rejects.toThrow(ValidationError);
+
+    const afterRemove = await useCases.removePlayer(created.id, 'player-2');
+    expect(afterRemove.players.some((p) => p.id === 'player-2')).toBe(false);
+
+    await useCases.spinRoulette(created.id, 'D');
+    await useCases.triggerAdedonha(created.id, 'player-host', {
+      'Personagem Bíblico': 'Davi',
+      'Livro da Bíblia': 'Daniel',
+      'Cidade, Monte ou Rio Bíblico': 'Damasco',
+    });
+
+    const restarted = await useCases.restartMatch(created.id);
+    expect(restarted.phase).toBe('lobby');
+    expect(restarted.currentRound).toBe(1);
+    expect(restarted.usedLetters).toEqual([]);
+    expect(restarted.submissions).toEqual([]);
+    expect(restarted.players.every((p) => p.score === 0)).toBe(true);
+
+    const openSpy = jest.spyOn(roomService, 'openRoundFilling');
+    jest
+      .spyOn(roomService, 'spinAlphabetRoulette')
+      .mockResolvedValueOnce({ ...restarted, phase: 'filling', currentLetter: 'E' });
+    const fastSpin = await useCases.spinRoulette(created.id, 'E');
+    expect(fastSpin.phase).toBe('filling');
+    expect(openSpy).not.toHaveBeenCalled();
   });
 });

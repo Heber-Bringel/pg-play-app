@@ -17,6 +17,7 @@ import type {
   CidadeDormeActionKind,
   CidadeDormeConfig,
   CidadeDormeDetectiveVerdict,
+  CidadeDormePhase,
   CidadeDormeRole,
   CidadeDormeRoom,
   DesenhoConfig,
@@ -32,6 +33,7 @@ import type {
   StartDesenhoTurnInput,
   SubmitDesenhoGuessResult,
 } from '@/model/services/iMultiplayerRoomService';
+import type { IRealtimeChannelService } from '@/model/services/iRealtimeChannelService';
 
 export type SupabaseServiceConfig = {
   supabaseUrl: string;
@@ -101,6 +103,7 @@ type DbSubmissionRow = {
   answer_text: string;
   status: string;
   doubt_count: number;
+  doubt_user_ids?: unknown;
   points: number;
 };
 
@@ -174,11 +177,14 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
   private readonly delegateService?: IMultiplayerRoomService;
   private readonly supabaseUrl: string;
   private readonly supabaseAnonKey: string;
+  private readonly realtimeClient?: IRealtimeChannelService;
   private client?: SupabaseClient;
   private activeRoomId: string | null = null;
   private cachedUserId: string | null = null;
   private activeChannels: Map<string, ReturnType<SupabaseClient['channel']>> =
     new Map();
+  private adedonhaRoomCache: Map<string, AdedonhaRoom> = new Map();
+  private cidadeDormeRoomCache: Map<string, CidadeDormeRoom> = new Map();
   private desenhoRoomCache: Map<string, DesenhoRoom> = new Map();
 
   constructor(
@@ -187,12 +193,14 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       supabaseAnonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '',
     },
     delegateService?: IMultiplayerRoomService,
-    customClient?: SupabaseClient
+    customClient?: SupabaseClient,
+    realtimeClient?: IRealtimeChannelService
   ) {
     this.supabaseUrl = config.supabaseUrl.trim();
     this.supabaseAnonKey = config.supabaseAnonKey.trim();
     this.delegateService = delegateService;
     this.client = customClient;
+    this.realtimeClient = realtimeClient;
   }
 
   private ensureCredentials(): void {
@@ -297,6 +305,9 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       answerText: sub.answer_text,
       status: sub.status as AdedonhaSubmissionStatus,
       doubtCount: sub.doubt_count,
+      doubtPlayerIds: Array.isArray(sub.doubt_user_ids)
+        ? sub.doubt_user_ids.filter((id): id is string => typeof id === 'string')
+        : [],
       points: sub.points,
     }));
 
@@ -349,69 +360,195 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
   }> {
     const client = this.getClient();
 
-    const { data: roomData, error: roomError } = await client
-      .from('rooms')
-      .select(
-        'id, code, game_type, host_id, status, phase, config, current_round, current_letter'
-      )
-      .eq('id', roomId)
-      .single();
+    const [
+      { data: roomData, error: roomError },
+      { data: playersData, error: playersError },
+      { data: submissionsData, error: submissionsError },
+    ] = await Promise.all([
+      client
+        .from('rooms')
+        .select(
+          'id, code, game_type, host_id, status, phase, version, phase_ends_at, config, current_round, current_letter'
+        )
+        .eq('id', roomId)
+        .single(),
+      client
+        .from('room_players')
+        .select('id, room_id, user_id, nickname, is_host, score')
+        .eq('room_id', roomId),
+      client
+        .from('adedonha_submissions')
+        .select(
+          'id, room_id, round_number, user_id, column_name, answer_text, status, doubt_count, doubt_user_ids, points'
+        )
+        .eq('room_id', roomId),
+    ]);
 
     if (roomError || !roomData) {
       throw new DataSourceError('Sala multiplayer não encontrada no Supabase.');
     }
 
-    const { data: playersData, error: playersError } = await client
-      .from('room_players')
-      .select('id, room_id, user_id, nickname, is_host, score')
-      .eq('room_id', roomId);
-
     if (playersError) {
       throw new DataSourceError('Erro ao carregar jogadores da sala.');
     }
 
-    const { data: submissionsData, error: submissionsError } = await client
-      .from('adedonha_submissions')
-      .select(
-        'id, room_id, round_number, user_id, column_name, answer_text, status, doubt_count, points'
-      )
-      .eq('room_id', roomId);
-
+    let resolvedSubmissions: DbSubmissionRow[] = (submissionsData ??
+      []) as DbSubmissionRow[];
     if (submissionsError) {
-      throw new DataSourceError('Erro ao carregar respostas da rodada.');
+      const msg = submissionsError.message ?? '';
+      if (submissionsError.code === '42703' || msg.includes('doubt_user_ids')) {
+        const fallback = await client
+          .from('adedonha_submissions')
+          .select(
+            'id, room_id, round_number, user_id, column_name, answer_text, status, doubt_count, points'
+          )
+          .eq('room_id', roomId);
+        if (fallback.error) {
+          throw new DataSourceError('Erro ao carregar respostas da rodada.');
+        }
+        resolvedSubmissions = (fallback.data ?? []) as DbSubmissionRow[];
+      } else {
+        throw new DataSourceError('Erro ao carregar respostas da rodada.');
+      }
     }
 
     return {
       roomRow: roomData as DbRoomRow,
       playerRows: (playersData ?? []) as DbRoomPlayerRow[],
-      submissionRows: (submissionsData ?? []) as DbSubmissionRow[],
+      submissionRows: resolvedSubmissions,
     };
   }
 
+  private isMissingRpcError(
+    error: { code?: string; message?: string } | null | undefined
+  ): boolean {
+    if (!error) return false;
+    const code = error.code ?? '';
+    const msg = error.message ?? '';
+    return (
+      code === '42883' ||
+      code === 'PGRST202' ||
+      msg.includes('Could not find the function') ||
+      msg.includes('does not exist')
+    );
+  }
+
+  private parseAdedonhaSnapshotPayload(payload: unknown): AdedonhaRoom | null {
+    if (!payload || typeof payload !== 'object') {
+      return null;
+    }
+    const raw = payload as {
+      room?: DbRoomRow | null;
+      players?: DbRoomPlayerRow[] | null;
+      submissions?: DbSubmissionRow[] | null;
+    };
+    if (!raw.room || typeof raw.room.id !== 'string') {
+      return null;
+    }
+    const mapped = this.mapToDomainRoom(
+      raw.room,
+      Array.isArray(raw.players) ? raw.players : [],
+      Array.isArray(raw.submissions) ? raw.submissions : []
+    );
+    this.adedonhaRoomCache.set(mapped.id, mapped);
+    return mapped;
+  }
+
+  private broadcastAdedonhaUpdate(
+    roomId: string,
+    version: number,
+    phase: AdedonhaPhase
+  ): void {
+    this.realtimeClient?.publishRoomUpdated(
+      roomId,
+      'adedonha',
+      this.cachedUserId ?? undefined,
+      { event: 'room_updated', payload: { roomId, version, phase } }
+    );
+    try {
+      const channel = this.activeChannels.get(`adedonha-room-${roomId}`) as
+        | {
+            send?: (payload: {
+              type: 'broadcast';
+              event: string;
+              payload: Record<string, unknown>;
+            }) => unknown;
+          }
+        | undefined;
+      if (channel && typeof channel.send === 'function') {
+        void channel.send({
+          type: 'broadcast',
+          event: 'room_updated',
+          payload: { roomId, version, phase },
+        });
+      }
+    } catch {
+      // Falha transitória no broadcast não bloqueia a persistência via Postgres Changes.
+    }
+  }
+
+  private async tryAdedonhaSnapshotRpc(
+    fnName: string,
+    params: Record<string, unknown>,
+    fallbackMessage: string
+  ): Promise<AdedonhaRoom | null> {
+    const client = this.getClient();
+    if (typeof client.rpc !== 'function') {
+      return null;
+    }
+    const { data, error } = await client.rpc(fnName, params);
+    if (error) {
+      if (this.isMissingRpcError(error)) {
+        return null;
+      }
+      if (error.code === 'P0001') {
+        if (error.message?.includes('CONFLICT_PHASE')) {
+          throw new ConflictError(error.message);
+        }
+        throw new ValidationError(error.message || fallbackMessage);
+      }
+      throw new DataSourceError(error.message || fallbackMessage);
+    }
+    return this.parseAdedonhaSnapshotPayload(data);
+  }
+
   private async loadRoomSnapshot(roomId: string): Promise<AdedonhaRoom> {
+    const rpcRoom = await this.tryAdedonhaSnapshotRpc(
+      'adedonha_get_snapshot',
+      { p_room_id: roomId },
+      'Sala multiplayer não encontrada no Supabase.'
+    );
+    if (rpcRoom) {
+      return rpcRoom;
+    }
+
     const { roomRow, playerRows, submissionRows } =
       await this.fetchRawRoomState(roomId);
-    return this.mapToDomainRoom(roomRow, playerRows, submissionRows);
+    const mapped = this.mapToDomainRoom(roomRow, playerRows, submissionRows);
+    this.adedonhaRoomCache.set(mapped.id, mapped);
+    return mapped;
   }
 
   private async recalculateAndPersistScores(roomId: string): Promise<void> {
     const client = this.getClient();
     const { playerRows, submissionRows } = await this.fetchRawRoomState(roomId);
 
-    for (const player of playerRows) {
-      const totalScore = submissionRows
-        .filter((s) => s.user_id === player.user_id)
-        .reduce((acc, s) => acc + s.points, 0);
+    const results = await Promise.all(
+      playerRows.map((player) => {
+        const totalScore = submissionRows
+          .filter((s) => s.user_id === player.user_id)
+          .reduce((acc, s) => acc + s.points, 0);
 
-      const { error } = await client
-        .from('room_players')
-        .update({ score: totalScore })
-        .eq('room_id', roomId)
-        .eq('user_id', player.user_id);
+        return client
+          .from('room_players')
+          .update({ score: totalScore })
+          .eq('room_id', roomId)
+          .eq('user_id', player.user_id);
+      })
+    );
 
-      if (error) {
-        throw new DataSourceError('Falha ao atualizar pontuação dos jogadores.');
-      }
+    if (results.some((res) => Boolean(res.error))) {
+      throw new DataSourceError('Falha ao atualizar pontuação dos jogadores.');
     }
   }
 
@@ -445,7 +582,12 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
     }
 
     let latestSeq = 0;
-    const refresh = () => {
+    let lastRefreshAt = 0;
+    let trailingTimer: ReturnType<typeof setTimeout> | null = null;
+    const COALESCE_WINDOW_MS = 150;
+
+    const executeRefresh = () => {
+      lastRefreshAt = Date.now();
       const seq = ++latestSeq;
       void this.loadRoomSnapshot(roomId)
         .then((snapshot) => {
@@ -456,6 +598,24 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
         .catch(() => {
           // Atualizações em segundo plano ignoram falhas transitórias de rede.
         });
+    };
+
+    const refresh = () => {
+      const elapsed = Date.now() - lastRefreshAt;
+      if (elapsed >= COALESCE_WINDOW_MS) {
+        if (trailingTimer !== null) {
+          clearTimeout(trailingTimer);
+          trailingTimer = null;
+        }
+        executeRefresh();
+        return;
+      }
+      if (trailingTimer === null) {
+        trailingTimer = setTimeout(() => {
+          trailingTimer = null;
+          executeRefresh();
+        }, COALESCE_WINDOW_MS - elapsed);
+      }
     };
 
     const channel = client
@@ -490,11 +650,55 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
         },
         refresh
       )
+      .on(
+        'broadcast',
+        { event: 'room_updated' },
+        (message?: { payload?: { version?: number } }) => {
+          const incomingVersion = message?.payload?.version;
+          const cached = this.adedonhaRoomCache.get(roomId);
+          if (
+            typeof incomingVersion === 'number' &&
+            cached &&
+            incomingVersion <= cached.version
+          ) {
+            return;
+          }
+          refresh();
+        }
+      )
       .subscribe();
 
     this.activeChannels.set(channelName, channel);
 
+    const cloudflareUnsubscribe = this.realtimeClient?.isSupported()
+      ? this.realtimeClient.subscribeRoom(
+          roomId,
+          'adedonha',
+          this.cachedUserId ?? 'anon',
+          (event) => {
+            const payload = event.payload as
+              | { version?: number }
+              | undefined;
+            const incomingVersion = payload?.version;
+            const cached = this.adedonhaRoomCache.get(roomId);
+            if (
+              typeof incomingVersion === 'number' &&
+              cached &&
+              incomingVersion <= cached.version
+            ) {
+              return;
+            }
+            refresh();
+          }
+        )
+      : undefined;
+
     return () => {
+      cloudflareUnsubscribe?.();
+      if (trailingTimer !== null) {
+        clearTimeout(trailingTimer);
+        trailingTimer = null;
+      }
       if (this.activeChannels.get(channelName) === channel) {
         this.activeChannels.delete(channelName);
       }
@@ -726,6 +930,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
     if (this.activeRoomId === roomId) {
       this.activeRoomId = null;
     }
+    this.adedonhaRoomCache.delete(roomId);
 
     try {
       const client = this.getClient();
@@ -750,6 +955,50 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
     }
   }
 
+  async removeAdedonhaPlayer(
+    roomId: string,
+    playerId: string
+  ): Promise<AdedonhaRoom> {
+    this.ensureCredentials();
+    if (this.delegateService) {
+      return this.delegateService.removeAdedonhaPlayer(roomId, playerId);
+    }
+
+    try {
+      const rpcRoom = await this.tryAdedonhaSnapshotRpc(
+        'adedonha_remove_player',
+        { p_room_id: roomId, p_player_id: playerId },
+        'Não foi possível remover participante da sala.'
+      );
+      if (rpcRoom) {
+        this.broadcastAdedonhaUpdate(roomId, rpcRoom.version, rpcRoom.phase);
+        return rpcRoom;
+      }
+
+      const client = this.getClient();
+      const { roomRow } = await this.fetchRawRoomState(roomId);
+      if (roomRow.host_id === playerId) {
+        throw new ValidationError(
+          'O Moderador anfitrião não pode ser removido da sala.'
+        );
+      }
+      const { error } = await client
+        .from('room_players')
+        .delete()
+        .eq('room_id', roomId)
+        .eq('user_id', playerId);
+
+      if (error) {
+        throw new DataSourceError('Falha ao remover participante da sala.');
+      }
+      const snapshot = await this.loadRoomSnapshot(roomId);
+      this.broadcastAdedonhaUpdate(roomId, snapshot.version, snapshot.phase);
+      return snapshot;
+    } catch (err: unknown) {
+      return this.wrapError(err, 'Falha ao remover participante da sala.');
+    }
+  }
+
   async updateAdedonhaColumns(
     roomId: string,
     columns: string[]
@@ -760,6 +1009,16 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
     }
 
     try {
+      const rpcRoom = await this.tryAdedonhaSnapshotRpc(
+        'adedonha_update_config',
+        { p_room_id: roomId, p_columns: columns },
+        'Falha ao atualizar colunas da sala.'
+      );
+      if (rpcRoom) {
+        this.broadcastAdedonhaUpdate(roomId, rpcRoom.version, rpcRoom.phase);
+        return rpcRoom;
+      }
+
       const client = this.getClient();
       const { roomRow } = await this.fetchRawRoomState(roomId);
       const nextConfig: StoredRoomConfig = {
@@ -775,7 +1034,9 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       if (error) {
         throw new DataSourceError('Falha ao atualizar colunas da sala.');
       }
-      return await this.loadRoomSnapshot(roomId);
+      const snapshot = await this.loadRoomSnapshot(roomId);
+      this.broadcastAdedonhaUpdate(roomId, snapshot.version, snapshot.phase);
+      return snapshot;
     } catch (err: unknown) {
       return this.wrapError(err, 'Falha ao atualizar colunas da sala.');
     }
@@ -791,6 +1052,16 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
     }
 
     try {
+      const rpcRoom = await this.tryAdedonhaSnapshotRpc(
+        'adedonha_update_config',
+        { p_room_id: roomId, p_partial_config: partialConfig },
+        'Falha ao atualizar configurações da sala.'
+      );
+      if (rpcRoom) {
+        this.broadcastAdedonhaUpdate(roomId, rpcRoom.version, rpcRoom.phase);
+        return rpcRoom;
+      }
+
       const client = this.getClient();
       const { roomRow } = await this.fetchRawRoomState(roomId);
       const nextConfig: StoredRoomConfig = {
@@ -806,7 +1077,9 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       if (error) {
         throw new DataSourceError('Falha ao atualizar configurações da sala.');
       }
-      return await this.loadRoomSnapshot(roomId);
+      const snapshot = await this.loadRoomSnapshot(roomId);
+      this.broadcastAdedonhaUpdate(roomId, snapshot.version, snapshot.phase);
+      return snapshot;
     } catch (err: unknown) {
       return this.wrapError(err, 'Falha ao atualizar configurações da sala.');
     }
@@ -822,6 +1095,16 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
     }
 
     try {
+      const rpcRoom = await this.tryAdedonhaSnapshotRpc(
+        'adedonha_spin_and_open',
+        { p_room_id: roomId, p_letter: drawnLetter },
+        'Falha ao registrar letra sorteada.'
+      );
+      if (rpcRoom) {
+        this.broadcastAdedonhaUpdate(roomId, rpcRoom.version, rpcRoom.phase);
+        return rpcRoom;
+      }
+
       const client = this.getClient();
       const { roomRow } = await this.fetchRawRoomState(roomId);
       const upper = drawnLetter.trim().toUpperCase();
@@ -851,7 +1134,9 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       if (error) {
         throw new DataSourceError('Falha ao registrar letra sorteada.');
       }
-      return await this.loadRoomSnapshot(roomId);
+      const snapshot = await this.loadRoomSnapshot(roomId);
+      this.broadcastAdedonhaUpdate(roomId, snapshot.version, snapshot.phase);
+      return snapshot;
     } catch (err: unknown) {
       return this.wrapError(err, 'Falha ao registrar letra sorteada.');
     }
@@ -884,7 +1169,9 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       if (error) {
         throw new DataSourceError('Falha ao iniciar preenchimento da rodada.');
       }
-      return await this.loadRoomSnapshot(roomId);
+      const snapshot = await this.loadRoomSnapshot(roomId);
+      this.broadcastAdedonhaUpdate(roomId, snapshot.version, snapshot.phase);
+      return snapshot;
     } catch (err: unknown) {
       return this.wrapError(err, 'Falha ao iniciar preenchimento da rodada.');
     }
@@ -906,6 +1193,26 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
 
     try {
       const client = this.getClient();
+      if (typeof client.rpc === 'function') {
+        const { error: rpcError } = await client.rpc(
+          'adedonha_submit_answers',
+          { p_room_id: roomId, p_answers: answers }
+        );
+        if (!rpcError) {
+          const snapshot = await this.loadRoomSnapshot(roomId);
+          this.broadcastAdedonhaUpdate(roomId, snapshot.version, snapshot.phase);
+          return snapshot;
+        }
+        if (!this.isMissingRpcError(rpcError)) {
+          if (rpcError.code === 'P0001') {
+            throw new ConflictError(rpcError.message);
+          }
+          throw new DataSourceError(
+            rpcError.message || 'Falha ao enviar respostas da rodada.'
+          );
+        }
+      }
+
       const { roomRow } = await this.fetchRawRoomState(roomId);
       const columns = roomRow.config?.columns ?? [...DEFAULT_COLUMNS];
 
@@ -941,7 +1248,9 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
         }
       }
 
-      return await this.loadRoomSnapshot(roomId);
+      const snapshot = await this.loadRoomSnapshot(roomId);
+      this.broadcastAdedonhaUpdate(roomId, snapshot.version, snapshot.phase);
+      return snapshot;
     } catch (err: unknown) {
       return this.wrapError(err, 'Falha ao enviar respostas da rodada.');
     }
@@ -958,6 +1267,26 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
 
     try {
       const client = this.getClient();
+      if (typeof client.rpc === 'function') {
+        const { data: rpcData, error: rpcError } = await client.rpc(
+          'adedonha_trigger_stop',
+          { p_room_id: roomId }
+        );
+        if (!rpcError && rpcData) {
+          const snapshot = await this.loadRoomSnapshot(roomId);
+          this.broadcastAdedonhaUpdate(roomId, snapshot.version, snapshot.phase);
+          return snapshot;
+        }
+        if (rpcError && !this.isMissingRpcError(rpcError)) {
+          if (rpcError.code === 'P0001') {
+            throw new ConflictError(rpcError.message);
+          }
+          throw new DataSourceError(
+            rpcError.message || 'Falha ao registrar pedido de ADEDONHA.'
+          );
+        }
+      }
+
       const { roomRow, playerRows } = await this.fetchRawRoomState(roomId);
       const player = playerRows.find((p) => p.user_id === playerId);
       if (!player) {
@@ -985,7 +1314,9 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       if (error) {
         throw new DataSourceError('Falha ao registrar pedido de ADEDONHA.');
       }
-      return await this.loadRoomSnapshot(roomId);
+      const snapshot = await this.loadRoomSnapshot(roomId);
+      this.broadcastAdedonhaUpdate(roomId, snapshot.version, snapshot.phase);
+      return snapshot;
     } catch (err: unknown) {
       return this.wrapError(err, 'Falha ao registrar pedido de ADEDONHA.');
     }
@@ -1006,17 +1337,39 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
     }
 
     try {
+      const rpcRoom = await this.tryAdedonhaSnapshotRpc(
+        'adedonha_start_tally',
+        {
+          p_room_id: roomId,
+          p_classified: classifiedSubmissions.map((s) => ({
+            id: s.id,
+            status: s.status,
+            points: s.points,
+          })),
+        },
+        'Falha ao iniciar fase de apuração.'
+      );
+      if (rpcRoom) {
+        this.broadcastAdedonhaUpdate(roomId, rpcRoom.version, rpcRoom.phase);
+        return rpcRoom;
+      }
+
       const client = this.getClient();
       const { roomRow } = await this.fetchRawRoomState(roomId);
 
-      for (const sub of classifiedSubmissions) {
-        if (sub.roundNumber !== roomRow.current_round) continue;
-        const { error } = await client
-          .from('adedonha_submissions')
-          .update({ status: sub.status, points: sub.points })
-          .eq('id', sub.id);
-
-        if (error) {
+      const roundClassified = classifiedSubmissions.filter(
+        (sub) => sub.roundNumber === roomRow.current_round
+      );
+      if (roundClassified.length > 0) {
+        const results = await Promise.all(
+          roundClassified.map((sub) =>
+            client
+              .from('adedonha_submissions')
+              .update({ status: sub.status, points: sub.points })
+              .eq('id', sub.id)
+          )
+        );
+        if (results.some((res) => Boolean(res.error))) {
           throw new DataSourceError(
             'Falha ao salvar pré-classificação da rodada.'
           );
@@ -1038,20 +1391,51 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       if (roomError) {
         throw new DataSourceError('Falha ao iniciar fase de apuração.');
       }
-      return await this.loadRoomSnapshot(roomId);
+      const snapshot = await this.loadRoomSnapshot(roomId);
+      this.broadcastAdedonhaUpdate(roomId, snapshot.version, snapshot.phase);
+      return snapshot;
     } catch (err: unknown) {
       return this.wrapError(err, 'Falha ao iniciar fase de apuração.');
     }
   }
 
-  async raiseDoubt(roomId: string, submissionId: string): Promise<AdedonhaRoom> {
+  async raiseDoubt(
+    roomId: string,
+    submissionId: string,
+    playerId: string
+  ): Promise<AdedonhaRoom> {
     this.ensureCredentials();
     if (this.delegateService) {
-      return this.delegateService.raiseDoubt(roomId, submissionId);
+      return this.delegateService.raiseDoubt(roomId, submissionId, playerId);
     }
 
     try {
       const client = this.getClient();
+      if (typeof client.rpc === 'function') {
+        const { error: rpcError } = await client.rpc('adedonha_raise_doubt', {
+          p_room_id: roomId,
+          p_submission_id: submissionId,
+        });
+        if (!rpcError) {
+          const snapshot = await this.loadRoomSnapshot(roomId);
+          this.broadcastAdedonhaUpdate(roomId, snapshot.version, snapshot.phase);
+          return snapshot;
+        }
+        if (!this.isMissingRpcError(rpcError)) {
+          if (rpcError.code === 'P0001') {
+            if (rpcError.message.startsWith('VALIDATION_')) {
+              throw new ValidationError(
+                rpcError.message.replace(/^VALIDATION_[A-Z_]+:\s*/, '')
+              );
+            }
+            throw new ConflictError(rpcError.message);
+          }
+          throw new DataSourceError(
+            rpcError.message || 'Falha ao registrar dúvida na resposta.'
+          );
+        }
+      }
+
       const { submissionRows } = await this.fetchRawRoomState(roomId);
       const target = submissionRows.find((s) => s.id === submissionId);
       if (!target) {
@@ -1059,16 +1443,45 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
           'Submissão não encontrada para levantar dúvida.'
         );
       }
+      if (target.user_id === playerId) {
+        throw new ValidationError(
+          'Você não pode levantar dúvida sobre a própria resposta.'
+        );
+      }
+      const existingDoubters = Array.isArray(target.doubt_user_ids)
+        ? target.doubt_user_ids.filter((id): id is string => typeof id === 'string')
+        : [];
+      if (existingDoubters.includes(playerId)) {
+        throw new ValidationError(
+          'Você já levantou dúvida sobre esta resposta.'
+        );
+      }
 
       const { error } = await client
         .from('adedonha_submissions')
-        .update({ doubt_count: target.doubt_count + 1 })
+        .update({
+          doubt_count: target.doubt_count + 1,
+          doubt_user_ids: [...existingDoubters, playerId],
+        })
         .eq('id', submissionId);
 
       if (error) {
-        throw new DataSourceError('Falha ao registrar dúvida na resposta.');
+        const msg = error.message ?? '';
+        if (error.code === '42703' || msg.includes('doubt_user_ids')) {
+          const { error: fallbackError } = await client
+            .from('adedonha_submissions')
+            .update({ doubt_count: target.doubt_count + 1 })
+            .eq('id', submissionId);
+          if (fallbackError) {
+            throw new DataSourceError('Falha ao registrar dúvida na resposta.');
+          }
+        } else {
+          throw new DataSourceError('Falha ao registrar dúvida na resposta.');
+        }
       }
-      return await this.loadRoomSnapshot(roomId);
+      const snapshot = await this.loadRoomSnapshot(roomId);
+      this.broadcastAdedonhaUpdate(roomId, snapshot.version, snapshot.phase);
+      return snapshot;
     } catch (err: unknown) {
       return this.wrapError(err, 'Falha ao registrar dúvida na resposta.');
     }
@@ -1091,6 +1504,21 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
     }
 
     try {
+      const rpcRoom = await this.tryAdedonhaSnapshotRpc(
+        'adedonha_judge_submission',
+        {
+          p_room_id: roomId,
+          p_submission_id: submissionId,
+          p_status: verdict,
+          p_points: points,
+        },
+        'Falha ao registrar veredito do Moderador.'
+      );
+      if (rpcRoom) {
+        this.broadcastAdedonhaUpdate(roomId, rpcRoom.version, rpcRoom.phase);
+        return rpcRoom;
+      }
+
       const client = this.getClient();
       const { error } = await client
         .from('adedonha_submissions')
@@ -1102,7 +1530,9 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       }
 
       await this.recalculateAndPersistScores(roomId);
-      return await this.loadRoomSnapshot(roomId);
+      const snapshot = await this.loadRoomSnapshot(roomId);
+      this.broadcastAdedonhaUpdate(roomId, snapshot.version, snapshot.phase);
+      return snapshot;
     } catch (err: unknown) {
       return this.wrapError(err, 'Falha ao registrar veredito do Moderador.');
     }
@@ -1115,6 +1545,16 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
     }
 
     try {
+      const rpcRoom = await this.tryAdedonhaSnapshotRpc(
+        'adedonha_advance_tally',
+        { p_room_id: roomId },
+        'Falha ao avançar para a próxima coluna.'
+      );
+      if (rpcRoom) {
+        this.broadcastAdedonhaUpdate(roomId, rpcRoom.version, rpcRoom.phase);
+        return rpcRoom;
+      }
+
       const client = this.getClient();
       const { roomRow } = await this.fetchRawRoomState(roomId);
       const prevConfig = roomRow.config ?? {};
@@ -1135,7 +1575,9 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
         if (error) {
           throw new DataSourceError('Falha ao avançar para a próxima coluna.');
         }
-        return await this.loadRoomSnapshot(roomId);
+        const snapshot = await this.loadRoomSnapshot(roomId);
+        this.broadcastAdedonhaUpdate(roomId, snapshot.version, snapshot.phase);
+        return snapshot;
       }
 
       const totalRounds = prevConfig.totalRounds ?? 5;
@@ -1151,7 +1593,9 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       if (error) {
         throw new DataSourceError('Falha ao encerrar apuração da rodada.');
       }
-      return await this.loadRoomSnapshot(roomId);
+      const snapshot = await this.loadRoomSnapshot(roomId);
+      this.broadcastAdedonhaUpdate(roomId, snapshot.version, snapshot.phase);
+      return snapshot;
     } catch (err: unknown) {
       return this.wrapError(err, 'Falha ao avançar para a próxima coluna.');
     }
@@ -1167,6 +1611,16 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
     }
 
     try {
+      const rpcRoom = await this.tryAdedonhaSnapshotRpc(
+        'adedonha_advance_round',
+        { p_room_id: roomId },
+        'Falha ao iniciar próxima rodada.'
+      );
+      if (rpcRoom) {
+        this.broadcastAdedonhaUpdate(roomId, rpcRoom.version, rpcRoom.phase);
+        return rpcRoom;
+      }
+
       const client = this.getClient();
       const { roomRow } = await this.fetchRawRoomState(roomId);
       const prevConfig = roomRow.config ?? {};
@@ -1181,7 +1635,9 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
         if (error) {
           throw new DataSourceError('Falha ao finalizar partida.');
         }
-        return await this.loadRoomSnapshot(roomId);
+        const snapshot = await this.loadRoomSnapshot(roomId);
+        this.broadcastAdedonhaUpdate(roomId, snapshot.version, snapshot.phase);
+        return snapshot;
       }
 
       const nextConfig: StoredRoomConfig = {
@@ -1204,9 +1660,86 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       if (error) {
         throw new DataSourceError('Falha ao iniciar próxima rodada.');
       }
-      return await this.loadRoomSnapshot(roomId);
+      const snapshot = await this.loadRoomSnapshot(roomId);
+      this.broadcastAdedonhaUpdate(roomId, snapshot.version, snapshot.phase);
+      return snapshot;
     } catch (err: unknown) {
       return this.wrapError(err, 'Falha ao iniciar próxima rodada.');
+    }
+  }
+
+  async restartAdedonhaMatch(roomId: string): Promise<AdedonhaRoom> {
+    this.ensureCredentials();
+    if (this.delegateService) {
+      return this.delegateService.restartAdedonhaMatch(roomId);
+    }
+
+    try {
+      const rpcRoom = await this.tryAdedonhaSnapshotRpc(
+        'adedonha_restart_match',
+        { p_room_id: roomId },
+        'Falha ao reiniciar partida da Adedonha.'
+      );
+      if (rpcRoom) {
+        this.broadcastAdedonhaUpdate(roomId, rpcRoom.version, rpcRoom.phase);
+        return rpcRoom;
+      }
+
+      const client = this.getClient();
+      const { roomRow, playerRows } = await this.fetchRawRoomState(roomId);
+
+      const { error: deleteError } = await client
+        .from('adedonha_submissions')
+        .delete()
+        .eq('room_id', roomId);
+      if (deleteError) {
+        throw new DataSourceError('Falha ao limpar respostas anteriores.');
+      }
+
+      if (playerRows.length > 0) {
+        const resetResults = await Promise.all(
+          playerRows.map((p) =>
+            client
+              .from('room_players')
+              .update({ score: 0 })
+              .eq('room_id', roomId)
+              .eq('user_id', p.user_id)
+          )
+        );
+        if (resetResults.some((res) => Boolean(res.error))) {
+          throw new DataSourceError('Falha ao zerar pontuações dos jogadores.');
+        }
+      }
+
+      const nextConfig: StoredRoomConfig = {
+        ...(roomRow.config ?? {}),
+        usedLetters: [],
+        currentTallyColumnIndex: 0,
+        stopTriggeredBy: null,
+        stopCountsByUserId: {},
+      };
+
+      const { error } = await client
+        .from('rooms')
+        .update({
+          phase: 'lobby',
+          status: 'lobby',
+          current_round: 1,
+          current_letter: null,
+          phase_ends_at: null,
+          config: nextConfig,
+        })
+        .eq('id', roomId);
+
+      if (error) {
+        throw new DataSourceError('Falha ao reiniciar partida.');
+      }
+
+      const snapshot = await this.loadRoomSnapshot(roomId);
+      this.broadcastAdedonhaUpdate(roomId, snapshot.version, snapshot.phase);
+      return snapshot;
+    } catch (err: unknown) {
+      return this.wrapError(err, 'Falha ao reiniciar partida.');
     }
   }
 
@@ -1376,7 +1909,24 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
     };
   }
 
-  private notifyCidadeDormeRoomBroadcast(roomId: string): void {
+  private notifyCidadeDormeRoomBroadcast(
+    roomId: string,
+    snapshot?: CidadeDormeRoom
+  ): void {
+    this.realtimeClient?.publishRoomUpdated(
+      roomId,
+      'cidade-dorme',
+      this.cachedUserId ?? undefined,
+      {
+        event: 'room_updated',
+        payload: {
+          roomId,
+          version: snapshot?.version,
+          phase: snapshot?.phase,
+          senderId: this.cachedUserId,
+        },
+      }
+    );
     try {
       const channel = this.activeChannels.get(`cidade-dorme-room-${roomId}`) as
         | {
@@ -1391,7 +1941,12 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
         void channel.send({
           type: 'broadcast',
           event: 'room_updated',
-          payload: { roomId },
+          payload: {
+            roomId,
+            version: snapshot?.version,
+            phase: snapshot?.phase,
+            senderId: this.cachedUserId,
+          },
         });
       }
     } catch {
@@ -1450,13 +2005,75 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       const authenticatedUserId = await this.ensureAuthenticatedUserId();
       const effectiveViewerId = viewerPlayerId ?? authenticatedUserId;
 
-      const { data, error } = await client
-        .from('rooms')
-        .select(
-          'id, code, host_id, phase, version, current_round, phase_ends_at, narrator_caption, config'
-        )
-        .eq('id', targetId)
-        .single();
+      if (
+        effectiveViewerId === authenticatedUserId &&
+        typeof client.rpc === 'function'
+      ) {
+        const { data: snapData, error: snapError } = await client.rpc(
+          'cidade_dorme_get_snapshot',
+          { p_room_id: targetId }
+        );
+        const snap = snapData as {
+          room?: {
+            id: string;
+            code: string;
+            host_id: string;
+            phase: string;
+            version?: number;
+            current_round: number;
+            phase_ends_at?: string | null;
+            narrator_caption?: string | null;
+            config: Record<string, unknown> | null;
+          };
+          players?: DbRoomPlayerRow[];
+          secrets?: DbCidadeDormeSecretRow[];
+          actions?: DbCidadeDormeActionRow[];
+          allyAssassins?: string[];
+        } | null;
+
+        if (!snapError && snap && snap.room && Array.isArray(snap.players)) {
+          this.activeRoomId = targetId;
+          const mapped = this.mapRowToCidadeDormeRoom(
+            snap.room,
+            snap.players,
+            Array.isArray(snap.secrets) ? snap.secrets : [],
+            Array.isArray(snap.actions) ? snap.actions : [],
+            effectiveViewerId,
+            Array.isArray(snap.allyAssassins) ? snap.allyAssassins : []
+          );
+          this.cidadeDormeRoomCache.set(targetId, mapped);
+          return mapped;
+        }
+      }
+
+      const [
+        { data, error },
+        { data: playersData, error: playersError },
+        { data: secretsData },
+        { data: actionsData },
+      ] = await Promise.all([
+        client
+          .from('rooms')
+          .select(
+            'id, code, host_id, phase, version, current_round, phase_ends_at, narrator_caption, config'
+          )
+          .eq('id', targetId)
+          .single(),
+        client
+          .from('room_players')
+          .select(
+            'id, room_id, user_id, nickname, is_host, is_alive, is_ready, has_voted, score'
+          )
+          .eq('room_id', targetId),
+        client
+          .from('cidade_dorme_secrets')
+          .select('room_id, user_id, secret_role, detective_verdict')
+          .eq('room_id', targetId),
+        client
+          .from('cidade_dorme_actions')
+          .select('id, room_id, round_number, user_id, kind, target_id, created_at')
+          .eq('room_id', targetId),
+      ]);
 
       if (error || !data) {
         throw new DataSourceError(
@@ -1464,28 +2081,11 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
         );
       }
 
-      const { data: playersData, error: playersError } = await client
-        .from('room_players')
-        .select(
-          'id, room_id, user_id, nickname, is_host, is_alive, is_ready, has_voted, score'
-        )
-        .eq('room_id', targetId);
-
       if (playersError) {
         throw new DataSourceError(
           'Erro ao carregar jogadores da sala de Cidade Dorme.'
         );
       }
-
-      const { data: secretsData } = await client
-        .from('cidade_dorme_secrets')
-        .select('room_id, user_id, secret_role, detective_verdict')
-        .eq('room_id', targetId);
-
-      const { data: actionsData } = await client
-        .from('cidade_dorme_actions')
-        .select('id, room_id, round_number, user_id, kind, target_id, created_at')
-        .eq('room_id', targetId);
 
       const secretRows = (secretsData ?? []) as DbCidadeDormeSecretRow[];
       const viewerSecret = secretRows.find((s) => s.user_id === effectiveViewerId);
@@ -1507,7 +2107,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       }
 
       this.activeRoomId = targetId;
-      return this.mapRowToCidadeDormeRoom(
+      const mapped = this.mapRowToCidadeDormeRoom(
         data as {
           id: string;
           code: string;
@@ -1525,6 +2125,8 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
         effectiveViewerId,
         allyAssassinsFromRpc
       );
+      this.cidadeDormeRoomCache.set(targetId, mapped);
+      return mapped;
     } catch (err: unknown) {
       return this.wrapError(
         err,
@@ -1790,6 +2392,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
     if (this.activeRoomId === roomId) {
       this.activeRoomId = null;
     }
+    this.adedonhaRoomCache.delete(roomId);
 
     try {
       const client = this.getClient();
@@ -1854,14 +2457,64 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       return this.delegateService.updateCidadeDormeConfig(roomId, partialConfig);
     }
 
-    const current = await this.getCidadeDormeRoom(roomId);
-    return this.saveCidadeDormeRoom({
-      ...current,
-      config: {
+    try {
+      const client = this.getClient();
+      await this.ensureAuthenticatedUserId();
+
+      if (typeof client.rpc === 'function') {
+        const { data: rpcData, error: rpcError } = await client.rpc(
+          'cidade_dorme_update_config',
+          {
+            p_room_id: roomId,
+            p_partial_config: partialConfig,
+          }
+        );
+        if (!rpcError && rpcData) {
+          const snapshot = await this.getCidadeDormeRoom(roomId);
+          this.notifyCidadeDormeRoomBroadcast(roomId, snapshot);
+          return snapshot;
+        }
+      }
+
+      const current = await this.getCidadeDormeRoom(roomId);
+      const nextConfig: CidadeDormeConfig = {
         ...current.config,
         ...partialConfig,
-      },
-    });
+      };
+      const { data: existingRoomRow } = await client
+        .from('rooms')
+        .select('config')
+        .eq('id', roomId)
+        .single();
+      const existingRaw =
+        ((existingRoomRow as { config?: Record<string, unknown> | null } | null)
+          ?.config ?? {}) as Record<string, unknown>;
+
+      const { error } = await client
+        .from('rooms')
+        .update({
+          config: {
+            ...existingRaw,
+            config: nextConfig,
+          },
+        })
+        .eq('id', roomId);
+
+      if (error) {
+        throw new DataSourceError(
+          'Não foi possível atualizar as configurações da sala.'
+        );
+      }
+
+      const snapshot = await this.getCidadeDormeRoom(roomId);
+      this.notifyCidadeDormeRoomBroadcast(roomId, snapshot);
+      return snapshot;
+    } catch (err: unknown) {
+      return this.wrapError(
+        err,
+        'Não foi possível atualizar as configurações da sala.'
+      );
+    }
   }
 
   async saveCidadeDormeRoom(room: CidadeDormeRoom): Promise<CidadeDormeRoom> {
@@ -1923,6 +2576,8 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
         storedPayload.removedPlayerIds = Array.from(removedSet);
       }
 
+      const cachedBefore = this.cidadeDormeRoomCache.get(room.id);
+
       const { error } = await client
         .from('rooms')
         .update({
@@ -1941,29 +2596,60 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
         );
       }
 
-      for (const removedUserId of playerRowsToDelete) {
-        await client
-          .from('room_players')
-          .delete()
-          .eq('room_id', room.id)
-          .eq('user_id', removedUserId);
+      if (playerRowsToDelete.length > 0) {
+        await Promise.all(
+          playerRowsToDelete.map((removedUserId) =>
+            client
+              .from('room_players')
+              .delete()
+              .eq('room_id', room.id)
+              .eq('user_id', removedUserId)
+          )
+        );
       }
 
-      for (const player of room.players) {
+      const allVotesCleared =
+        room.players.length > 0 && room.players.every((p) => !p.hasVoted);
+      const hadVotesBefore = cachedBefore?.players.some((p) => p.hasVoted);
+
+      if (cachedBefore && allVotesCleared && hadVotesBefore) {
         await client
           .from('room_players')
-          .update({
-            is_alive: player.isAlive,
-            is_ready: player.isReady,
-            has_voted: player.hasVoted,
+          .update({ has_voted: false })
+          .eq('room_id', room.id);
+      }
+
+      const changedPlayers = cachedBefore
+        ? room.players.filter((player) => {
+            const prev = cachedBefore.players.find((p) => p.id === player.id);
+            if (!prev) return true;
+            return (
+              prev.isAlive !== player.isAlive ||
+              prev.isReady !== player.isReady ||
+              prev.hasVoted !== player.hasVoted
+            );
           })
-          .eq('room_id', room.id)
-          .eq('user_id', player.id);
+        : [];
+
+      if (changedPlayers.length > 0) {
+        await Promise.all(
+          changedPlayers.map((player) =>
+            client
+              .from('room_players')
+              .update({
+                is_alive: player.isAlive,
+                is_ready: player.isReady,
+                has_voted: player.hasVoted,
+              })
+              .eq('room_id', room.id)
+              .eq('user_id', player.id)
+          )
+        );
       }
 
       this.activeRoomId = room.id;
       const snapshot = await this.getCidadeDormeRoom(room.id);
-      this.notifyCidadeDormeRoomBroadcast(room.id);
+      this.notifyCidadeDormeRoomBroadcast(room.id, snapshot);
       return snapshot;
     } catch (err: unknown) {
       return this.wrapError(
@@ -2257,13 +2943,47 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       );
       this.activeRoomId = roomId;
       const snapshot = await this.getCidadeDormeRoom(roomId);
-      this.notifyCidadeDormeRoomBroadcast(roomId);
+      this.notifyCidadeDormeRoomBroadcast(roomId, snapshot);
       return snapshot;
     } catch (err: unknown) {
       return this.wrapError(
         err,
         'Não foi possível apurar o amanhecer da cidade.'
       );
+    }
+  }
+
+  async advanceCidadeDormeNightTurn(
+    roomId: string,
+    options?: {
+      expectedPhase?: CidadeDormePhase;
+      expectedRound?: number;
+      nowMs?: number;
+    }
+  ): Promise<CidadeDormeRoom> {
+    this.ensureCredentials();
+    if (this.delegateService) {
+      return this.delegateService.advanceCidadeDormeNightTurn(roomId, options);
+    }
+
+    try {
+      await this.ensureAuthenticatedUserId();
+      await this.invokeCidadeDormeRpc(
+        'cidade_dorme_advance_night_turn',
+        {
+          p_room_id: roomId,
+          p_expected_phase: options?.expectedPhase ?? null,
+          p_expected_round: options?.expectedRound ?? null,
+          p_now_ms: options?.nowMs ?? null,
+        },
+        'Não foi possível avançar o turno da noite.'
+      );
+      this.activeRoomId = roomId;
+      const snapshot = await this.getCidadeDormeRoom(roomId);
+      this.notifyCidadeDormeRoomBroadcast(roomId, snapshot);
+      return snapshot;
+    } catch (err: unknown) {
+      return this.wrapError(err, 'Não foi possível avançar o turno da noite.');
     }
   }
 
@@ -2312,15 +3032,26 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
     }
 
     let latestSeq = 0;
+    let lastRefreshAt = 0;
+    let trailingTimer: ReturnType<typeof setTimeout> | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    const COALESCE_WINDOW_MS = 150;
+
     const clearReconnectTimer = () => {
       if (reconnectTimer !== null) {
         clearTimeout(reconnectTimer);
         reconnectTimer = null;
       }
     };
+    const clearTrailingTimer = () => {
+      if (trailingTimer !== null) {
+        clearTimeout(trailingTimer);
+        trailingTimer = null;
+      }
+    };
 
-    const refresh = () => {
+    const executeRefresh = () => {
+      lastRefreshAt = Date.now();
       const seq = ++latestSeq;
       void this.getCidadeDormeRoom(roomId)
         .then((snapshot) => {
@@ -2333,6 +3064,58 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
         });
     };
 
+    const refresh = () => {
+      const elapsed = Date.now() - lastRefreshAt;
+      if (elapsed >= COALESCE_WINDOW_MS) {
+        clearTrailingTimer();
+        executeRefresh();
+        return;
+      }
+      if (trailingTimer === null) {
+        trailingTimer = setTimeout(() => {
+          trailingTimer = null;
+          executeRefresh();
+        }, COALESCE_WINDOW_MS - elapsed);
+      }
+    };
+
+    const handleRoomChange = (payload?: { new?: Record<string, unknown> }) => {
+      const cached = this.cidadeDormeRoomCache.get(roomId);
+      const nextRow = payload?.new;
+      const incomingVersion =
+        typeof nextRow?.version === 'number' ? nextRow.version : undefined;
+      const incomingPhase =
+        typeof nextRow?.phase === 'string' ? nextRow.phase : undefined;
+      if (
+        cached &&
+        typeof incomingVersion === 'number' &&
+        incomingVersion <= cached.version &&
+        (!incomingPhase || incomingPhase === cached.phase)
+      ) {
+        return;
+      }
+      refresh();
+    };
+
+    const handleBroadcastUpdate = (message?: { payload?: unknown }) => {
+      const msg = message?.payload as
+        | { version?: number; phase?: string; senderId?: string | null }
+        | undefined;
+      if (msg?.senderId && this.cachedUserId && msg.senderId === this.cachedUserId) {
+        return;
+      }
+      const cached = this.cidadeDormeRoomCache.get(roomId);
+      if (
+        cached &&
+        typeof msg?.version === 'number' &&
+        msg.version <= cached.version &&
+        (!msg.phase || msg.phase === cached.phase)
+      ) {
+        return;
+      }
+      refresh();
+    };
+
     const channel = client
       .channel(channelName)
       .on(
@@ -2343,7 +3126,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
           table: 'rooms',
           filter: `id=eq.${roomId}`,
         },
-        refresh
+        handleRoomChange
       )
       .on(
         'postgres_changes',
@@ -2355,7 +3138,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
         },
         refresh
       )
-      .on('broadcast', { event: 'room_updated' }, refresh)
+      .on('broadcast', { event: 'room_updated' }, handleBroadcastUpdate)
       .subscribe((status?: string) => {
         if (status === 'SUBSCRIBED') {
           clearReconnectTimer();
@@ -2378,8 +3161,21 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
 
     this.activeChannels.set(channelName, channel);
 
+    const cloudflareUnsubscribe = this.realtimeClient?.isSupported()
+      ? this.realtimeClient.subscribeRoom(
+          roomId,
+          'cidade-dorme',
+          this.cachedUserId ?? 'anon',
+          (event) => {
+            handleBroadcastUpdate({ payload: event.payload });
+          }
+        )
+      : undefined;
+
     return () => {
+      cloudflareUnsubscribe?.();
       clearReconnectTimer();
+      clearTrailingTimer();
       if (this.activeChannels.get(channelName) === channel) {
         this.activeChannels.delete(channelName);
       }
@@ -2388,6 +3184,12 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
   }
 
   private async broadcastDesenhoUpdate(roomId: string): Promise<void> {
+    this.realtimeClient?.publishRoomUpdated(
+      roomId,
+      'desenho',
+      this.cachedUserId ?? undefined,
+      { event: 'room_updated', payload: { roomId, updatedAt: Date.now() } }
+    );
     const channel = this.activeChannels.get(`desenho-room-${roomId}`);
     if (!channel) return;
     try {
@@ -2404,6 +3206,12 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
   private async broadcastDesenhoCanvasDelta(
     payload: DesenhoCanvasDeltaPayload
   ): Promise<void> {
+    this.realtimeClient?.publishRoomUpdated(
+      payload.roomId,
+      'desenho',
+      this.cachedUserId ?? undefined,
+      { event: 'canvas_delta', payload }
+    );
     const channel = this.activeChannels.get(`desenho-room-${payload.roomId}`);
     if (!channel) return;
     try {
@@ -2797,12 +3605,16 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
     }
     try {
       const client = this.getClient();
-      await client
-        .from('room_players')
-        .delete()
-        .eq('room_id', roomId)
-        .eq('user_id', playerId);
-      await this.broadcastDesenhoUpdate(roomId);
+      const { error } = await client.rpc('desenho_leave_room', {
+        p_room_id: roomId,
+      });
+      if (error) {
+        this.mapDesenhoRpcError(
+          error.message,
+          'Não foi possível sair da sala.'
+        );
+      }
+      void this.broadcastDesenhoUpdate(roomId);
     } catch (err: unknown) {
       this.wrapError(err, 'Não foi possível sair da sala.');
     }
@@ -2847,7 +3659,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
           'Não foi possível salvar os parâmetros da sala.'
         );
       }
-      await this.broadcastDesenhoUpdate(roomId);
+      void this.broadcastDesenhoUpdate(roomId);
       return await this.loadDesenhoSnapshot(roomId);
     } catch (err: unknown) {
       this.wrapError(err, 'Não foi possível atualizar a configuração da sala.');
@@ -2875,11 +3687,15 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
         p_category: input.category,
         p_used_card_ids: input.usedCardIds,
         p_phase_ends_at: input.phaseEndsAt,
+        p_expected_phase: input.expectedPhase ?? null,
       });
       if (error) {
-        throw new DataSourceError(error.message);
+        this.mapDesenhoRpcError(
+          error.message,
+          'Não foi possível iniciar o turno de desenho.'
+        );
       }
-      await this.broadcastDesenhoUpdate(roomId);
+      void this.broadcastDesenhoUpdate(roomId);
       return await this.loadDesenhoSnapshot(roomId);
     } catch (err: unknown) {
       this.wrapError(err, 'Não foi possível iniciar o turno de desenho.');
@@ -3035,7 +3851,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
         isClose?: boolean;
         pointsAwarded?: number;
       };
-      await this.broadcastDesenhoUpdate(roomId);
+      void this.broadcastDesenhoUpdate(roomId);
       const room = await this.loadDesenhoSnapshot(roomId, playerId);
       return {
         room,
@@ -3063,7 +3879,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       if (error) {
         throw new DataSourceError(error.message);
       }
-      await this.broadcastDesenhoUpdate(roomId);
+      void this.broadcastDesenhoUpdate(roomId);
       return await this.loadDesenhoSnapshot(roomId);
     } catch (err: unknown) {
       this.wrapError(err, 'Não foi possível encerrar o turno de desenho.');
@@ -3084,7 +3900,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       if (error) {
         throw new DataSourceError(error.message);
       }
-      await this.broadcastDesenhoUpdate(roomId);
+      void this.broadcastDesenhoUpdate(roomId);
       return await this.loadDesenhoSnapshot(roomId);
     } catch (err: unknown) {
       this.wrapError(err, 'Não foi possível encerrar a partida.');
@@ -3132,7 +3948,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       if (error) {
         throw new DataSourceError(error.message);
       }
-      await this.broadcastDesenhoUpdate(roomId);
+      void this.broadcastDesenhoUpdate(roomId);
       return await this.loadDesenhoSnapshot(roomId);
     } catch (err: unknown) {
       this.wrapError(err, 'Não foi possível reiniciar o lobby.');
@@ -3248,7 +4064,23 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
 
     this.activeChannels.set(channelName, channel);
 
+    const cloudflareUnsubscribe = this.realtimeClient?.isSupported()
+      ? this.realtimeClient.subscribeRoom(
+          roomId,
+          'desenho',
+          this.cachedUserId ?? 'anon',
+          (event) => {
+            if (event.event === 'canvas_delta') {
+              handleCanvasDelta({ payload: event.payload });
+              return;
+            }
+            refresh();
+          }
+        )
+      : undefined;
+
     return () => {
+      cloudflareUnsubscribe?.();
       if (this.activeChannels.get(channelName) === channel) {
         this.activeChannels.delete(channelName);
       }

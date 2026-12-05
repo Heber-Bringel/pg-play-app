@@ -28,6 +28,7 @@ describe('ExpressiveTag (design-system/04-componentes/tag.md — v1.1.0)', () =>
       expect(flatStyle.borderWidth).toBe(tokens.semantic.border.thin);
       expect(flatStyle.borderRadius).toBe(tokens.component.tag.radius);
       expect(flatStyle.flexShrink).toBe(1);
+      expect(flatStyle.maxWidth).toBe('100%');
 
       const text = lightTree.root.findByType('Text' as any);
       expect(text.props.numberOfLines).toBe(1);
@@ -36,6 +37,7 @@ describe('ExpressiveTag (design-system/04-componentes/tag.md — v1.1.0)', () =>
       expect(textStyle.fontSize).toBe(14);
       expect(textStyle.fontFamily).toBe('PlusJakartaSans_700Bold');
       expect(textStyle.color).toBe(tokens.component.tag[tone].text);
+      expect(textStyle.flexShrink).toBe(1);
 
       let darkTree!: renderer.ReactTestRenderer;
       act(() => {

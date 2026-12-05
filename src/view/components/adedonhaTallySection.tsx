@@ -10,7 +10,6 @@ import type {
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip, type ChipTone } from '@/view/components/expressiveChip';
 import { ExpressiveTag, type TagTone } from '@/view/components/expressiveTag';
-import { GameCard } from '@/view/components/gameCard';
 import { useTheme, type AppTokens } from '@/view/theme';
 
 type VerdictOption = {
@@ -73,9 +72,11 @@ function getStatusTagMeta(status: AdedonhaSubmissionStatus, points: number): {
 
 export type AdedonhaTallySectionProps = {
   room: AdedonhaRoom;
+  currentPlayerId?: string | null;
   currentTallyColumnName: string | null;
   submissions: AdedonhaSubmission[];
   isCurrentPlayerHost: boolean;
+  pendingAction?: string | null;
   onRaiseDoubt: (submissionId: string) => Promise<void>;
   onJudgeSubmission: (
     submissionId: string,
@@ -86,9 +87,11 @@ export type AdedonhaTallySectionProps = {
 
 export const AdedonhaTallySection = ({
   room,
+  currentPlayerId = null,
   currentTallyColumnName,
   submissions,
   isCurrentPlayerHost,
+  pendingAction = null,
   onRaiseDoubt,
   onJudgeSubmission,
   onAdvanceTallyColumn,
@@ -96,88 +99,121 @@ export const AdedonhaTallySection = ({
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
 
+  const totalColumns = Math.max(1, room.config.columns.length);
+  const currentStep = Math.min(totalColumns, room.currentTallyColumnIndex + 1);
+  const progressPercent = Math.round((currentStep / totalColumns) * 100);
+  const isAdvancing = pendingAction === 'advance_tally';
+  const isLastColumn = currentStep >= totalColumns;
+  const isLastRound = room.currentRound >= room.config.totalRounds;
+  const advanceButtonLabel = isAdvancing
+    ? 'Confirmando...'
+    : !isLastColumn
+      ? 'Confirmar e Próxima Coluna'
+      : isLastRound
+        ? 'Confirmar e Ir para o Placar Final'
+        : 'Concluir Apuração da Rodada';
+
   return (
     <View style={styles.container}>
-      <GameCard
-        title={`Coluna ${room.currentTallyColumnIndex + 1} de ${room.config.columns.length}: ${currentTallyColumnName ?? ''}`}
-        description={`Apuração Assistida · Letra ${room.currentLetter ?? ''} · ${
-          room.stopTriggeredBy
-            ? `${room.stopTriggeredBy} pediu ADEDONHA!`
-            : 'Tempo esgotado'
-        }`}
-        playersTag={`Letra ${room.currentLetter ?? ''}`}
-        icon="scale-balance"
-      />
+      <View style={styles.progressHeaderCard}>
+        <View style={styles.progressTopRow}>
+          <Text allowFontScaling style={styles.progressCounter}>
+            {`Coluna ${currentStep} de ${totalColumns}`}
+          </Text>
+          <Text allowFontScaling style={styles.progressOrigin}>
+            {room.stopTriggeredBy
+              ? `${room.stopTriggeredBy} pediu ADEDONHA!`
+              : 'Tempo esgotado'}
+          </Text>
+        </View>
+        <Text allowFontScaling style={styles.columnTitle}>
+          {currentTallyColumnName ?? ''}
+        </Text>
+        <View style={styles.progressTrack}>
+          <View
+            style={[styles.progressFill, { width: `${progressPercent}%` }]}
+          />
+        </View>
+      </View>
 
       <View style={styles.submissionList}>
         {submissions.map((sub) => {
           const badge = getStatusTagMeta(sub.status, sub.points);
+          const isOwnSubmission = Boolean(
+            currentPlayerId && sub.playerId === currentPlayerId
+          );
+          const hasAlreadyDoubted = Boolean(
+            currentPlayerId && (sub.doubtPlayerIds ?? []).includes(currentPlayerId)
+          );
 
           return (
             <View key={sub.id} style={styles.submissionCard}>
               <View style={styles.submissionHeader}>
                 <View style={styles.submissionPlayerInfo}>
-                  <MaterialCommunityIcons
-                    name="account-circle-outline"
-                    size={activeTokens.semantic.icon.md}
-                    color={activeTokens.semantic.color.action}
-                  />
-                  <Text allowFontScaling style={styles.submissionPlayerName}>
-                    {sub.playerNickname}
+                  <Text
+                    allowFontScaling
+                    numberOfLines={1}
+                    style={styles.submissionPlayerName}
+                  >
+                    {isOwnSubmission
+                      ? `${sub.playerNickname} (Você)`
+                      : sub.playerNickname}
+                  </Text>
+                  <Text allowFontScaling style={styles.answerText}>
+                    {sub.answerText.trim() ? sub.answerText : '(Em branco)'}
                   </Text>
                 </View>
 
-                <ExpressiveTag
-                  label={badge.label}
-                  icon={badge.icon}
-                  tone={badge.tone}
-                  accessibilityLabel={`Status: ${badge.label}`}
+                <View style={styles.submissionBadges}>
+                  {sub.doubtCount > 0 && (
+                    <ExpressiveTag
+                      label={`${sub.doubtCount}`}
+                      icon="hand-pointing-up"
+                      tone="error"
+                      accessibilityLabel={`${sub.doubtCount} dúvida(s) levantada(s)`}
+                    />
+                  )}
+                  <ExpressiveTag
+                    label={badge.label}
+                    icon={badge.icon}
+                    tone={badge.tone}
+                    accessibilityLabel={`Status: ${badge.label}`}
+                  />
+                </View>
+              </View>
+
+              {!isOwnSubmission && (
+                <ExpressiveChip
+                  label={
+                    hasAlreadyDoubted
+                      ? `Dúvida registrada (${sub.doubtCount})`
+                      : sub.doubtCount > 0
+                        ? `Levantar Dúvida (${sub.doubtCount})`
+                        : 'Levantar Dúvida'
+                  }
+                  icon={hasAlreadyDoubted ? 'check' : 'hand-pointing-up'}
+                  tone={
+                    hasAlreadyDoubted
+                      ? 'neutral'
+                      : sub.doubtCount > 0
+                        ? 'error'
+                        : 'action'
+                  }
+                  disabled={hasAlreadyDoubted || pendingAction === 'doubt'}
+                  fullWidth
+                  accessibilityLabel={
+                    hasAlreadyDoubted
+                      ? `Dúvida registrada · ${sub.playerNickname}`
+                      : `Levantar Dúvida · ${sub.playerNickname}`
+                  }
+                  onPress={() => {
+                    void onRaiseDoubt(sub.id);
+                  }}
                 />
-              </View>
-
-              <View style={styles.answerBox}>
-                <Text allowFontScaling style={styles.answerLabel}>
-                  Resposta enviada:
-                </Text>
-                <Text allowFontScaling style={styles.answerText}>
-                  {sub.answerText.trim() ? sub.answerText : '(Em branco)'}
-                </Text>
-              </View>
-
-              {sub.doubtCount > 0 && (
-                <View
-                  style={styles.doubtBanner}
-                  accessibilityLiveRegion="polite"
-                >
-                  <MaterialCommunityIcons
-                    name="hand-pointing-up"
-                    size={activeTokens.semantic.icon.sm}
-                    color={activeTokens.component.banner.error.text}
-                  />
-                  <Text allowFontScaling style={styles.doubtBannerText}>
-                    {`${sub.doubtCount} jogador(es) levantaram dúvida sobre esta resposta`}
-                  </Text>
-                </View>
               )}
-
-              <View style={styles.submissionDivider} />
-
-              <ExpressiveChip
-                label="Levantar Dúvida"
-                icon="hand-pointing-up"
-                tone="action"
-                fullWidth
-                accessibilityLabel={`Levantar Dúvida · ${sub.playerNickname}`}
-                onPress={() => {
-                  void onRaiseDoubt(sub.id);
-                }}
-              />
 
               {isCurrentPlayerHost && (
                 <View style={styles.verdictSection}>
-                  <Text allowFontScaling style={styles.verdictSectionLabel}>
-                    Veredito do Moderador
-                  </Text>
                   <View style={styles.verdictRow}>
                     {VERDICT_OPTIONS.map((opt) => (
                       <ExpressiveChip
@@ -204,9 +240,10 @@ export const AdedonhaTallySection = ({
       {isCurrentPlayerHost ? (
         <View style={styles.tallyFooter}>
           <ExpressiveButton
-            label="Confirmar e Próxima Coluna"
+            label={advanceButtonLabel}
             variant="primaryJumbo"
-            icon="check-all"
+            icon={isLastColumn ? 'trophy-outline' : 'check-all'}
+            disabled={isAdvancing}
             onPress={() => {
               void onAdvanceTallyColumn();
             }}
@@ -229,22 +266,71 @@ export const AdedonhaTallySection = ({
 };
 
 const createStyles = (activeTokens: AppTokens) => {
-  const { color, font, radius, space, border, elevation } = activeTokens.semantic;
+  const { color, font, radius, space, border, elevation } =
+    activeTokens.semantic;
   const { card, banner } = activeTokens.component;
   return StyleSheet.create({
     container: {
-      gap: space.lg,
+      gap: space.md,
+    },
+    progressHeaderCard: {
+      backgroundColor: card.bg,
+      borderColor: card.border,
+      borderWidth: border.thin,
+      borderRadius: card.radius,
+      padding: space.md,
+      gap: space.sm,
+      elevation: elevation.card,
+    },
+    progressTopRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      gap: space.sm,
+      flexWrap: 'wrap',
+    },
+    progressCounter: {
+      fontFamily: font.tag.family,
+      fontSize: font.tag.size,
+      lineHeight: font.tag.lineHeight,
+      fontWeight: font.tag.weight,
+      color: color.action,
+    },
+    progressOrigin: {
+      fontFamily: font.caption.family,
+      fontSize: font.caption.size,
+      lineHeight: font.caption.lineHeight,
+      fontWeight: font.caption.weight,
+      color: color.onSurfaceMuted,
+    },
+    columnTitle: {
+      fontFamily: font.subtitle.family,
+      fontSize: font.subtitle.size,
+      lineHeight: font.subtitle.lineHeight,
+      fontWeight: font.subtitle.weight,
+      color: color.onSurface,
+    },
+    progressTrack: {
+      height: space.xs,
+      borderRadius: radius.full,
+      backgroundColor: color.surfaceVariant,
+      overflow: 'hidden',
+    },
+    progressFill: {
+      height: space.xs,
+      borderRadius: radius.full,
+      backgroundColor: color.action,
     },
     submissionList: {
-      gap: space.lg,
+      gap: space.md,
     },
     submissionCard: {
       backgroundColor: card.bg,
       borderColor: card.border,
       borderWidth: border.thin,
       borderRadius: card.radius,
-      padding: card.padding,
-      gap: space.md,
+      padding: space.md,
+      gap: space.sm,
       elevation: elevation.card,
     },
     submissionHeader: {
@@ -255,29 +341,14 @@ const createStyles = (activeTokens: AppTokens) => {
       gap: space.sm,
     },
     submissionPlayerInfo: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.sm,
-      flexShrink: 1,
-    },
-    submissionPlayerName: {
-      fontFamily: font.subtitle.family,
-      fontSize: font.subtitle.size,
-      lineHeight: font.subtitle.lineHeight,
-      fontWeight: font.subtitle.weight,
-      color: color.onSurface,
-    },
-    answerBox: {
-      backgroundColor: color.surfaceVariant,
-      borderRadius: radius.md,
-      padding: space.md,
+      flex: 1,
       gap: space.xs,
     },
-    answerLabel: {
-      fontFamily: font.caption.family,
-      fontSize: font.caption.size,
-      lineHeight: font.caption.lineHeight,
-      fontWeight: font.caption.weight,
+    submissionPlayerName: {
+      fontFamily: font.tag.family,
+      fontSize: font.tag.size,
+      lineHeight: font.tag.lineHeight,
+      fontWeight: font.tag.weight,
       color: color.onSurfaceMuted,
     },
     answerText: {
@@ -287,37 +358,14 @@ const createStyles = (activeTokens: AppTokens) => {
       fontWeight: font.subtitle.weight,
       color: color.onSurface,
     },
-    doubtBanner: {
+    submissionBadges: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: space.sm,
-      padding: space.sm,
-      borderRadius: radius.md,
-      backgroundColor: banner.error.bg,
-      borderWidth: border.thin,
-      borderColor: banner.error.border,
-    },
-    doubtBannerText: {
-      flex: 1,
-      fontFamily: font.caption.family,
-      fontSize: font.caption.size,
-      lineHeight: font.caption.lineHeight,
-      fontWeight: font.caption.weight,
-      color: banner.error.text,
-    },
-    submissionDivider: {
-      height: border.thin,
-      backgroundColor: color.surfaceVariant,
+      gap: space.xs,
+      flexWrap: 'wrap',
     },
     verdictSection: {
-      gap: space.sm,
-    },
-    verdictSectionLabel: {
-      fontFamily: font.caption.family,
-      fontSize: font.caption.size,
-      lineHeight: font.caption.lineHeight,
-      fontWeight: font.caption.weight,
-      color: color.onSurfaceMuted,
+      paddingTop: space.xs,
     },
     verdictRow: {
       flexDirection: 'row',
@@ -325,7 +373,7 @@ const createStyles = (activeTokens: AppTokens) => {
       gap: space.sm,
     },
     tallyFooter: {
-      paddingTop: space.sm,
+      paddingTop: space.xs,
     },
     waitingBanner: {
       flexDirection: 'row',
@@ -333,6 +381,8 @@ const createStyles = (activeTokens: AppTokens) => {
       gap: space.sm,
       padding: space.md,
       borderRadius: banner.radius,
+      borderWidth: border.thin,
+      borderColor: banner.info.border,
       backgroundColor: banner.info.bg,
     },
     waitingBannerText: {

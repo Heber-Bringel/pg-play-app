@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
 import {
   KeyboardAvoidingView,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -18,11 +17,23 @@ import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { MultiplayerEntrySection } from '@/view/components/multiplayerEntrySection';
+import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { useTheme, type AppTokens } from '@/view/theme';
 import { useAdedonhaViewModel } from '@/viewmodel/useAdedonhaViewModel';
 
+const PHASE_DOT_INDEX = new Map<string, number>([
+  ['lobby', 0],
+  ['roulette', 0],
+  ['filling', 1],
+  ['stop_countdown', 1],
+  ['tally', 2],
+  ['round_summary', 3],
+  ['finished', 3],
+]);
+
 export const AdedonhaScreen = () => {
   const [state, actions] = useAdedonhaViewModel();
+  useReduceMotion(actions.setReduceMotion);
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
 
@@ -54,7 +65,7 @@ export const AdedonhaScreen = () => {
       <FadeThroughView>
         <KeyboardAvoidingView
           style={styles.scroll}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          behavior="padding"
         >
           <ScrollView
             style={styles.scroll}
@@ -86,12 +97,34 @@ export const AdedonhaScreen = () => {
   }
 
   const { room } = state;
+  const isSettingsOpen = room.phase === 'lobby' && state.isLobbySettingsOpen;
+  const isFinished = room.phase === 'finished';
+  const showPhaseDots =
+    room.phase === 'filling' ||
+    room.phase === 'stop_countdown' ||
+    room.phase === 'tally' ||
+    room.phase === 'round_summary';
+  const activeDotIndex = PHASE_DOT_INDEX.get(room.phase) ?? 0;
+
+  const answeredCount = room.config.columns.filter(
+    (col) => (state.answers[col] ?? '').trim().length >= 2 && !state.fieldErrors[col]
+  ).length;
+
+  const resolveCenterTitle = (): string => {
+    if (isSettingsOpen) return 'Parâmetros';
+    if (room.phase === 'lobby') return 'Lobby';
+    if (room.phase === 'stop_countdown') return 'ADEDONHA!';
+    if (room.phase === 'tally') return 'Apuração';
+    if (room.phase === 'round_summary') return 'Resumo';
+    if (isFinished) return 'Fim de Jogo';
+    return `Rodada ${room.currentRound}/${room.config.totalRounds}`;
+  };
 
   return (
     <FadeThroughView>
       <KeyboardAvoidingView
         style={styles.scroll}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior="padding"
       >
         <ScrollView
           style={styles.scroll}
@@ -100,15 +133,78 @@ export const AdedonhaScreen = () => {
           automaticallyAdjustKeyboardInsets
         >
           <ArenaTopBar
-            exitLabel="Sair"
-            onExit={actions.handleRequestExit}
+            exitLabel={isSettingsOpen ? 'Voltar' : isFinished ? 'Hub' : 'Sair'}
+            onExit={
+              isSettingsOpen
+                ? actions.handleCloseLobbySettings
+                : isFinished
+                  ? actions.handleExitArena
+                  : actions.handleRequestExit
+            }
+            title={resolveCenterTitle()}
+            subtitle={
+              room.phase === 'lobby' && !isSettingsOpen
+                ? `Rodada ${room.currentRound}/${room.config.totalRounds}`
+                : undefined
+            }
+            centerAccessory={
+              showPhaseDots ? (
+                <View
+                  style={styles.dotsRow}
+                  accessible
+                  accessibilityLabel={`Etapa ${activeDotIndex + 1} de 4`}
+                >
+                  {[0, 1, 2, 3].map((idx) => (
+                    <View
+                      key={idx}
+                      style={[
+                        styles.dot,
+                        idx === activeDotIndex && styles.dotActive,
+                      ]}
+                    />
+                  ))}
+                </View>
+              ) : undefined
+            }
             rightSlot={
-              <ExpressiveTag
-                label={`PIN ${room.code} · Rodada ${room.currentRound}/${room.config.totalRounds}`}
-                icon="access-point"
-                tone="action"
-                accessibilityLabel={`Sala ${room.code}, Rodada ${room.currentRound} de ${room.config.totalRounds}`}
-              />
+              room.phase === 'lobby' && !isSettingsOpen ? (
+                <ExpressiveButton
+                  variant="icon"
+                  icon="cog-outline"
+                  accessibilityLabel="Configurar parâmetros da partida"
+                  onPress={actions.handleOpenLobbySettings}
+                />
+              ) : room.phase === 'filling' ||
+                room.phase === 'roulette' ||
+                room.phase === 'stop_countdown' ? (
+                <ExpressiveTag
+                  label={`${answeredCount}/${room.config.columns.length}`}
+                  icon="check"
+                  tone={
+                    answeredCount === room.config.columns.length
+                      ? 'success'
+                      : 'action'
+                  }
+                  accessibilityLabel={`${answeredCount} de ${room.config.columns.length} colunas preenchidas`}
+                />
+              ) : room.phase === 'tally' ? (
+                <ExpressiveTag
+                  label={`Letra ${room.currentLetter ?? ''}`}
+                  tone="action"
+                  accessibilityLabel={`Sala ${room.code}, Letra ${room.currentLetter ?? ''}`}
+                />
+              ) : room.phase === 'round_summary' ? (
+                <ExpressiveTag
+                  label={`Rodada ${room.currentRound}/${room.config.totalRounds}`}
+                  tone="action"
+                />
+              ) : isFinished ? (
+                <ExpressiveTag
+                  label={`${room.config.totalRounds} Rodadas`}
+                  icon="account-group-outline"
+                  tone="neutral"
+                />
+              ) : undefined
             }
           />
 
@@ -138,11 +234,18 @@ export const AdedonhaScreen = () => {
               room={room}
               currentPlayerId={state.currentPlayerId}
               isCurrentPlayerHost={state.isCurrentPlayerHost}
+              isSettingsOpen={state.isLobbySettingsOpen}
+              pinCopied={state.pinCopied}
+              pendingAction={state.pendingAction}
               suggestedColumns={state.suggestedColumns}
+              availableLetters={state.availableLetters}
               onSpinRoulette={actions.handleSpinRoulette}
               onAddColumn={actions.handleAddColumn}
               onRemoveColumn={actions.handleRemoveColumn}
+              onRemovePlayer={actions.handleRemovePlayer}
               onUpdateConfig={actions.handleUpdateConfig}
+              onCopyPin={actions.handleCopyPin}
+              onCloseSettings={actions.handleCloseLobbySettings}
             />
           )}
 
@@ -151,11 +254,14 @@ export const AdedonhaScreen = () => {
             room.phase === 'stop_countdown') && (
             <AdedonhaFillingSection
               room={room}
+              currentPlayerId={state.currentPlayerId}
               answers={state.answers}
               fieldErrors={state.fieldErrors}
               canTriggerAdedonha={state.canTriggerAdedonha}
               secondsRemaining={state.secondsRemaining}
               isCurrentPlayerHost={state.isCurrentPlayerHost}
+              reduceMotion={state.reduceMotion}
+              pendingAction={state.pendingAction}
               onChangeAnswer={actions.handleChangeAnswer}
               onTriggerAdedonha={actions.handleTriggerAdedonha}
               onFinalizeStopNow={actions.handleFinalizeStopNow}
@@ -166,9 +272,11 @@ export const AdedonhaScreen = () => {
           {room.phase === 'tally' && (
             <AdedonhaTallySection
               room={room}
+              currentPlayerId={state.currentPlayerId}
               currentTallyColumnName={state.currentTallyColumnName}
               submissions={state.currentColumnSubmissions}
               isCurrentPlayerHost={state.isCurrentPlayerHost}
+              pendingAction={state.pendingAction}
               onRaiseDoubt={actions.handleRaiseDoubt}
               onJudgeSubmission={actions.handleJudgeSubmission}
               onAdvanceTallyColumn={actions.handleAdvanceTallyColumn}
@@ -178,11 +286,15 @@ export const AdedonhaScreen = () => {
           {(room.phase === 'round_summary' || room.phase === 'finished') && (
             <AdedonhaSummarySection
               room={room}
+              currentPlayerId={state.currentPlayerId}
               awards={state.awards}
               rankedPlayers={state.rankedPlayers}
               isCurrentPlayerHost={state.isCurrentPlayerHost}
+              pendingAction={state.pendingAction}
               onAdvanceToNextRound={actions.handleAdvanceToNextRound}
+              onRestartMatch={actions.handleRestartMatch}
               onGoToScoreboard={actions.handleGoToScoreboard}
+              onExitArena={actions.handleExitArena}
             />
           )}
         </ScrollView>
@@ -202,7 +314,7 @@ const createStyles = (activeTokens: AppTokens) => {
     screenContent: {
       padding: space.md,
       paddingBottom: space['3xl'],
-      gap: space.lg,
+      gap: space.md,
     },
     centerScreen: {
       flex: 1,
@@ -210,6 +322,21 @@ const createStyles = (activeTokens: AppTokens) => {
       alignItems: 'center',
       backgroundColor: color.surface,
       padding: space.lg,
+    },
+    dotsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.xs,
+    },
+    dot: {
+      width: space.xs,
+      height: space.xs,
+      borderRadius: radius.full,
+      backgroundColor: color.outline,
+    },
+    dotActive: {
+      width: space.md,
+      backgroundColor: color.action,
     },
     errorBanner: {
       flexDirection: 'row',

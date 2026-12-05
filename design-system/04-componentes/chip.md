@@ -13,7 +13,9 @@ Origem no sistema base: Material 3 Expressive, Filter / Choice Chip com *Shape M
 - Para rótulos puramente informativos sem ação (use [Tag](tag.md) — `ExpressiveTag`).
 - Para ação principal da tela (use [Botão](botao.md)).
 
-## Variantes (Tons)
+## Variantes (Tons e Tamanhos)
+
+- **Tamanhos (`size`):** `'default'` (`48 dp × 64 dp` mínimos) e `'compact'` (`40 dp × 48 dp` visuais com `chip.compact.hitSlop` de `4 dp` e `numberOfLines={1}`, reservado a indicadores clicáveis em `TopBar` como `"5 vivos"`).
 
 | Tom (`tone`) | Uso | Tokens de borda e cor |
 | --- | --- | --- |
@@ -35,5 +37,5 @@ Origem no sistema base: Material 3 Expressive, Filter / Choice Chip com *Shape M
 
 ## Acessibilidade
 
-- **Alvo mínimo:** `48 dp` de altura (`space['2xl']`) e `64 dp` de largura mínima (`space['3xl']`).
+- **Alvo mínimo:** `48 dp` de altura (`space['2xl']`) e `64 dp` de largura mínima (`space['3xl']`) no tamanho padrão; no tamanho `compact`, a altura visual de `40 dp` recebe `hitSlop` de `4 dp` (`chip.compact.hitSlop`) garantindo alvo efetivo de `48 dp` sem quebra de linha (`numberOfLines={1}`).
 - **Independência de cor:** combine o estado selecionado com ícone (ex.: `check-circle`) sempre que possível.

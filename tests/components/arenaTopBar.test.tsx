@@ -118,4 +118,29 @@ describe('ArenaTopBar (Padrão 5 · Issue #138)', () => {
     expect(rightStyle.flexShrink).toBe(1);
     expect(rightStyle.minWidth).toBe(0);
   });
+
+  it('suporta exitSize="compact", exitLabel="Hub" e centerAccessory', async () => {
+    const onExit = jest.fn();
+
+    await render(
+      <ArenaTopBar
+        testID="arena-top"
+        exitLabel="Hub"
+        exitSize="compact"
+        onExit={onExit}
+        title="Noite 1 · Assassino"
+        centerAccessory={<ExpressiveTag label="Etapa 2/4" tone="neutral" />}
+      />
+    );
+
+    const hubBtn = screen.getByLabelText('Hub');
+    expect(hubBtn).toBeTruthy();
+    const titleNode = screen.getByText('Noite 1 · Assassino');
+    const titleStyle = StyleSheet.flatten(titleNode.props.style);
+    expect(titleStyle.fontSize).toBe(tokens.semantic.font.tag.size);
+    expect(screen.getByText('Etapa 2/4')).toBeTruthy();
+
+    await fireEvent.press(hubBtn);
+    expect(onExit).toHaveBeenCalledTimes(1);
+  });
 });

@@ -20,9 +20,9 @@ Origem no sistema base: Material 3 Expressive, Filled / Tonal / Outlined / Text 
 
 ## Anatomia
 
-1. **Container interativo:** altura mínima `button.minHeight` (`48 dp`), `button.jumbo.height` (`64 dp`) nas variantes Jumbo ou `button.iconSize` (`48 dp × 48 dp`) na variante `icon`. Raio `button.radius` (`9999 dp`) em repouso transformando para `button.radiusPressed` (`16 dp`) no toque.
-2. **Ícone (`icon.md` = `24 dp`):** opcional à esquerda nas variantes com rótulo; obrigatório na variante `icon`.
-3. **Rótulo (`font.label` = `16 dp`, `PlusJakartaSans_700Bold`):** exibido em todas as variantes exceto `icon`.
+1. **Container interativo:** altura mínima `button.minHeight` (`48 dp`), `button.jumbo.height` (`64 dp`) nas variantes Jumbo, `button.iconSize` (`48 dp × 48 dp`) na variante `icon` ou `button.compact.minHeight` (`40 dp` + `hitSlop` `4 dp` = `48 dp` de alvo acessível) quando `size="compact"` (uso exclusivo em barras superiores compactas como a `TopBar`). Raio `button.radius` (`9999 dp`) em repouso transformando para `button.radiusPressed` (`16 dp`) no toque.
+2. **Ícone (`icon.md` = `24 dp`, ou `icon.sm` = `16 dp` em `size="compact"`):** opcional à esquerda nas variantes com rótulo; obrigatório na variante `icon`.
+3. **Rótulo (`font.label` = `16 dp`, ou `font.tag` = `14 dp` em `size="compact"`, `PlusJakartaSans_700Bold`):** exibido em todas as variantes exceto `icon`, com `numberOfLines={1}` quando `size="compact"`.
 
 ## Variantes
 
@@ -48,7 +48,7 @@ Origem no sistema base: Material 3 Expressive, Filled / Tonal / Outlined / Text 
 
 ## Acessibilidade
 
-- **Alvo mínimo:** `48 dp × 48 dp` em todas as variantes (inclusive `text` e `icon`), e `64 dp` de altura nas Jumbo.
+- **Alvo mínimo:** `48 dp × 48 dp` em todas as variantes (inclusive `text` e `icon`), e `64 dp` de altura nas Jumbo. Em `size="compact"` (ex.: `← Sair` na `TopBar`), a altura visual de `40 dp` é expandida com `hitSlop` de `4 dp` (`button.compact.hitSlop`), preservando o alvo efetivo mínimo de `48 dp`.
 - **Foco sem erro falso:** clicar ou tocar não aciona borda nem altera a cor do contorno.
 - **Variante `icon`:** `accessibilityLabel` obrigatório (ou derivado de `label`) descrevendo exatamente a ação (ex.: `"Remover equipe Tribo de Judá"`).
 

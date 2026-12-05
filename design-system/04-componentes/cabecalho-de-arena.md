@@ -18,8 +18,8 @@
 | Parte | Token / Regra | Valor / Comportamento |
 | :--- | :--- | :--- |
 | Container horizontal | `space.sm`, `space['2xl']` | `flexDirection: 'row'`, `alignItems: 'center'`, `justifyContent: 'space-between'`, `gap: space.sm`, `minHeight: 48 dp` |
-| Slot esquerdo (`leftSlot`) | `ExpressiveButton` (`outlined`, `arrow-left`) | `flexShrink: 0`, alvo mínimo `48 dp × 48 dp` (`button.minHeight`), rótulo `"Sair"` ou `"Voltar"` |
-| Slot central (`centerSlot`, opcional) | `font.subtitle`, `font.caption`, `color.onSurface`, `color.onSurfaceMuted` | `flex: 1`, `flexShrink: 1`, `minWidth: 0`, `numberOfLines={1}`, `ellipsizeMode="tail"`, sem `position: 'absolute'` |
+| Slot esquerdo (`leftSlot`) | `ExpressiveButton` (`outlined`, `arrow-left`) | `flexShrink: 0`, alvo mínimo `48 dp × 48 dp`, rótulo `"Sair"`, `"Voltar"` ou `"Hub"`, `exitSize`: `'default' \| 'compact'` |
+| Slot central (`centerSlot`, opcional) | `font.subtitle` (ou `font.tag` quando `compact`), `font.caption`, `color.onSurface`, `color.onSurfaceMuted` | `flex: 1`, `flexShrink: 1`, `minWidth: 0`, `overflow: 'hidden'`, `numberOfLines={1}`, `ellipsizeMode="tail"`, sem `position: 'absolute'`, suporta `centerAccessory` (*dots*) |
 | Espaçador simétrico | `space['2xl']` | Renderizado com `accessible={false}` quando há `centerSlot` sem `rightSlot` |
 | Slot direito (`rightSlot`, opcional) | `space.xs` | `flexShrink: 0` quando há `centerSlot`; `flexShrink: 1, minWidth: 0` quando não há `centerSlot` |
 
@@ -27,10 +27,11 @@
 
 ## 4. Props e Variantes
 
-- `exitLabel?: 'Sair' | 'Voltar'` (padrão `'Sair'`).
+- `exitLabel?: 'Sair' | 'Voltar' | 'Hub'` (padrão `'Sair'`).
+- `exitSize?: 'default' | 'compact'` (padrão `'default'`).
 - `onExit: () => void` (obrigatório).
 - `exitAccessibilityLabel?: string`.
-- `title?: string` e `subtitle?: string`.
+- `title?: string`, `subtitle?: string` e `centerAccessory?: React.ReactNode`.
 - `rightSlot?: React.ReactNode`.
 - `themeMode?: ThemeMode` e `testID?: string`.
 

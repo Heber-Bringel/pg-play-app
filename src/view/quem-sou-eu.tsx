@@ -86,15 +86,15 @@ const QuemSouEuScreen = () => {
               onExit={actions.requestExit}
               rightSlot={
                 <View style={styles.playingRightGroup}>
-                  <View style={styles.playingMetaRow}>
-                    <View style={styles.tagSlot}>
-                      <ExpressiveTag
-                        label={state.currentTeam?.name ?? 'Equipe'}
-                        icon="account-group"
-                        tone="secondary"
-                      />
-                    </View>
-                    {isLandscape ? (
+                  {isLandscape ? (
+                    <View style={styles.playingMetaRow}>
+                      <View style={styles.tagSlot}>
+                        <ExpressiveTag
+                          label={state.currentTeam?.name ?? 'Equipe'}
+                          icon="account-group"
+                          tone="secondary"
+                        />
+                      </View>
                       <View style={styles.tagSlot}>
                         <ExpressiveTag
                           label={state.currentCard.pack}
@@ -102,8 +102,8 @@ const QuemSouEuScreen = () => {
                           tone="action"
                         />
                       </View>
-                    ) : null}
-                  </View>
+                    </View>
+                  ) : null}
                   <ExpressiveTimer
                     secondsRemaining={state.secondsRemaining}
                     reduceMotion={state.reduceMotion}
@@ -111,6 +111,16 @@ const QuemSouEuScreen = () => {
                 </View>
               }
             />
+
+            {!isLandscape ? (
+              <View style={styles.playingTeamRow}>
+                <ExpressiveTag
+                  label={state.currentTeam?.name ?? 'Equipe'}
+                  icon="account-group"
+                  tone="secondary"
+                />
+              </View>
+            ) : null}
 
             <View
               style={[
@@ -692,9 +702,17 @@ const createStyles = (activeTokens: AppTokens) =>
     },
     playingMetaRow: {
       flexShrink: 1,
+      minWidth: 0,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'flex-end',
+      flexWrap: 'wrap',
+      gap: activeTokens.semantic.space.sm,
+    },
+    playingTeamRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
       flexWrap: 'wrap',
       gap: activeTokens.semantic.space.sm,
     },
@@ -728,11 +746,11 @@ const createStyles = (activeTokens: AppTokens) =>
       color: activeTokens.semantic.color.onSurface,
     },
     sectionLabel: {
-      fontFamily: activeTokens.semantic.font.subtitle.family,
-      fontSize: activeTokens.semantic.font.subtitle.size,
-      fontWeight: activeTokens.semantic.font.subtitle.weight,
-      lineHeight: activeTokens.semantic.font.subtitle.lineHeight,
-      color: activeTokens.semantic.color.onSurface,
+      fontFamily: activeTokens.semantic.font.label.family,
+      fontSize: activeTokens.semantic.font.label.size,
+      fontWeight: activeTokens.semantic.font.label.weight,
+      lineHeight: activeTokens.semantic.font.label.lineHeight,
+      color: activeTokens.semantic.color.onSurfaceMuted,
     },
     bodyText: {
       fontFamily: activeTokens.semantic.font.body.family,
@@ -784,7 +802,7 @@ const createStyles = (activeTokens: AppTokens) =>
       flex: 1,
       fontFamily: activeTokens.semantic.font.body.family,
       fontSize: activeTokens.semantic.font.body.size,
-      fontWeight: activeTokens.semantic.font.subtitle.weight,
+      fontWeight: activeTokens.semantic.font.body.weight,
       lineHeight: activeTokens.semantic.font.body.lineHeight,
       color: activeTokens.component.banner.error.text,
     },
@@ -800,7 +818,7 @@ const createStyles = (activeTokens: AppTokens) =>
     warningText: {
       fontFamily: activeTokens.semantic.font.body.family,
       fontSize: activeTokens.semantic.font.body.size,
-      fontWeight: activeTokens.semantic.font.subtitle.weight,
+      fontWeight: activeTokens.semantic.font.body.weight,
       lineHeight: activeTokens.semantic.font.body.lineHeight,
       color: activeTokens.component.banner.error.text,
     },
@@ -882,10 +900,10 @@ const createStyles = (activeTokens: AppTokens) =>
       textAlign: 'center',
     },
     turnScoreLine: {
-      fontFamily: activeTokens.semantic.font.body.family,
-      fontSize: activeTokens.semantic.font.body.size,
-      fontWeight: activeTokens.semantic.font.subtitle.weight,
-      lineHeight: activeTokens.semantic.font.body.lineHeight,
+      fontFamily: activeTokens.semantic.font.label.family,
+      fontSize: activeTokens.semantic.font.label.size,
+      fontWeight: activeTokens.semantic.font.label.weight,
+      lineHeight: activeTokens.semantic.font.label.lineHeight,
       color: activeTokens.semantic.color.onSurfaceMuted,
     },
     jumboActions: {

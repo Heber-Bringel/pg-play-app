@@ -199,7 +199,7 @@ const createStyles = (activeTokens: AppTokens) => {
       borderColor: card.border,
       borderWidth: border.thin,
       borderRadius: card.radius,
-      padding: space.md,
+      padding: card.padding,
       gap: space.md,
     },
     emptyInnerBox: {

@@ -1,5 +1,9 @@
 import type { IVerseDataSource } from '@/model/datasources/iVerseDataSource';
-import type { VersePack, VersePassage } from '@/model/entities/versePassage';
+import type {
+  VersePack,
+  VersePassage,
+  VerseTranslationId,
+} from '@/model/entities/versePassage';
 import { DataSourceError } from '@/model/errors';
 
 const DEFAULT_PASSAGES: VersePassage[] = [
@@ -70,6 +74,71 @@ const DEFAULT_PASSAGES: VersePassage[] = [
     reference: 'Mateus 11:28',
     translation: 'Bíblia Livre',
   },
+  {
+    id: 'verse-mat-6-33',
+    pack: 'Evangelhos',
+    textWithBlanks:
+      'Mas buscai primeiro o ______ (1) de Deus, e a sua ______ (2), e todas estas coisas vos serão acrescentadas.',
+    fullText:
+      'Mas buscai primeiro o reino de Deus, e a sua justiça, e todas estas coisas vos serão acrescentadas.',
+    blanks: [
+      {
+        index: 1,
+        answer: 'reino',
+        options: ['caminho', 'reino', 'altar', 'tempo'],
+      },
+      {
+        index: 2,
+        answer: 'justiça',
+        options: ['força', 'justiça', 'sabedoria', 'glória'],
+      },
+    ],
+    reference: 'Mateus 6:33',
+    translation: 'Bíblia Livre',
+  },
+  {
+    id: 'verse-mat-5-14',
+    pack: 'Evangelhos',
+    textWithBlanks:
+      'Vós sois a ______ (1) do mundo; não se pode esconder uma cidade edificada sobre um ______ (2).',
+    fullText:
+      'Vós sois a luz do mundo; não se pode esconder uma cidade edificada sobre um monte.',
+    blanks: [
+      {
+        index: 1,
+        answer: 'luz',
+        options: ['luz', 'força', 'voz', 'esperança'],
+      },
+      {
+        index: 2,
+        answer: 'monte',
+        options: ['vale', 'monte', 'rochedo', 'campo'],
+      },
+    ],
+    reference: 'Mateus 5:14',
+    translation: 'Bíblia Livre',
+  },
+  {
+    id: 'verse-jhn-8-32',
+    pack: 'Evangelhos',
+    textWithBlanks:
+      'E conhecereis a ______ (1), e a verdade vos ______ (2).',
+    fullText: 'E conhecereis a verdade, e a verdade vos libertará.',
+    blanks: [
+      {
+        index: 1,
+        answer: 'verdade',
+        options: ['promessa', 'verdade', 'justiça', 'aliança'],
+      },
+      {
+        index: 2,
+        answer: 'libertará',
+        options: ['guiará', 'fortalecerá', 'libertará', 'sustentará'],
+      },
+    ],
+    reference: 'João 8:32',
+    translation: 'Bíblia Livre',
+  },
   // Salmos e Provérbios
   {
     id: 'verse-psa-23-1',
@@ -136,6 +205,71 @@ const DEFAULT_PASSAGES: VersePassage[] = [
     reference: 'Provérbios 3:5',
     translation: 'Bíblia Livre',
   },
+  {
+    id: 'verse-psa-46-1',
+    pack: 'Salmos e Provérbios',
+    textWithBlanks:
+      'Deus é o nosso ______ (1) e fortaleza, socorro bem ______ (2) na angústia.',
+    fullText:
+      'Deus é o nosso refúgio e fortaleza, socorro bem presente na angústia.',
+    blanks: [
+      {
+        index: 1,
+        answer: 'refúgio',
+        options: ['abrigo', 'refúgio', 'escudo', 'castelo'],
+      },
+      {
+        index: 2,
+        answer: 'presente',
+        options: ['constante', 'fiel', 'presente', 'seguro'],
+      },
+    ],
+    reference: 'Salmos 46:1',
+    translation: 'Bíblia Livre',
+  },
+  {
+    id: 'verse-psa-27-1',
+    pack: 'Salmos e Provérbios',
+    textWithBlanks:
+      'O SENHOR é a minha ______ (1) e a minha ______ (2); a quem temerei?',
+    fullText:
+      'O SENHOR é a minha luz e a minha salvação; a quem temerei?',
+    blanks: [
+      {
+        index: 1,
+        answer: 'luz',
+        options: ['força', 'luz', 'rocha', 'esperança'],
+      },
+      {
+        index: 2,
+        answer: 'salvação',
+        options: ['salvação', 'alegria', 'sabedoria', 'defesa'],
+      },
+    ],
+    reference: 'Salmos 27:1',
+    translation: 'Bíblia Livre',
+  },
+  {
+    id: 'verse-psa-37-5',
+    pack: 'Salmos e Provérbios',
+    textWithBlanks:
+      'Entrega o teu ______ (1) ao SENHOR; confia nele, e ele o ______ (2).',
+    fullText: 'Entrega o teu caminho ao SENHOR; confia nele, e ele o fará.',
+    blanks: [
+      {
+        index: 1,
+        answer: 'caminho',
+        options: ['coração', 'caminho', 'futuro', 'trabalho'],
+      },
+      {
+        index: 2,
+        answer: 'fará',
+        options: ['guiará', 'fará', 'guardará', 'honrará'],
+      },
+    ],
+    reference: 'Salmos 37:5',
+    translation: 'Bíblia Livre',
+  },
   // Cartas de Paulo
   {
     id: 'verse-php-4-13',
@@ -194,6 +328,72 @@ const DEFAULT_PASSAGES: VersePassage[] = [
       },
     ],
     reference: 'Efésios 2:8',
+    translation: 'Bíblia Livre',
+  },
+  {
+    id: 'verse-php-4-6',
+    pack: 'Cartas de Paulo',
+    textWithBlanks:
+      'Não estejais ______ (1) por coisa alguma; antes as vossas petições sejam em tudo conhecidas diante de Deus pela ______ (2) e súplica.',
+    fullText:
+      'Não estejais inquietos por coisa alguma; antes as vossas petições sejam em tudo conhecidas diante de Deus pela oração e súplica.',
+    blanks: [
+      {
+        index: 1,
+        answer: 'inquietos',
+        options: ['temerosos', 'inquietos', 'abatidos', 'cansados'],
+      },
+      {
+        index: 2,
+        answer: 'oração',
+        options: ['fé', 'gratidão', 'oração', 'adoração'],
+      },
+    ],
+    reference: 'Filipenses 4:6',
+    translation: 'Bíblia Livre',
+  },
+  {
+    id: 'verse-rom-12-2',
+    pack: 'Cartas de Paulo',
+    textWithBlanks:
+      'E não vos conformeis com este mundo, mas ______ (1) pela renovação da vossa ______ (2).',
+    fullText:
+      'E não vos conformeis com este mundo, mas transformai-vos pela renovação da vossa mente.',
+    blanks: [
+      {
+        index: 1,
+        answer: 'transformai-vos',
+        options: ['fortalecei-vos', 'transformai-vos', 'alegrai-vos', 'firmai-vos'],
+      },
+      {
+        index: 2,
+        answer: 'mente',
+        options: ['alma', 'vida', 'mente', 'força'],
+      },
+    ],
+    reference: 'Romanos 12:2',
+    translation: 'Bíblia Livre',
+  },
+  {
+    id: 'verse-gal-5-22',
+    pack: 'Cartas de Paulo',
+    textWithBlanks:
+      'Mas o fruto do Espírito é: ______ (1), alegria, paz, longanimidade, benignidade, bondade, ______ (2), mansidão, temperança.',
+    fullText:
+      'Mas o fruto do Espírito é: amor, alegria, paz, longanimidade, benignidade, bondade, fé, mansidão, temperança.',
+    blanks: [
+      {
+        index: 1,
+        answer: 'amor',
+        options: ['amor', 'justiça', 'esperança', 'piedade'],
+      },
+      {
+        index: 2,
+        answer: 'fé',
+        options: ['verdade', 'humildade', 'fé', 'sabedoria'],
+      },
+    ],
+    reference: 'Gálatas 5:22',
     translation: 'Bíblia Livre',
   },
   // Antigo Testamento
@@ -263,6 +463,72 @@ const DEFAULT_PASSAGES: VersePassage[] = [
     reference: 'Jeremias 29:11',
     translation: 'Bíblia Livre',
   },
+  {
+    id: 'verse-isa-40-31',
+    pack: 'Antigo Testamento',
+    textWithBlanks:
+      'Mas os que esperam no SENHOR renovarão as suas ______ (1); subirão com asas como ______ (2).',
+    fullText:
+      'Mas os que esperam no SENHOR renovarão as suas forças; subirão com asas como águias.',
+    blanks: [
+      {
+        index: 1,
+        answer: 'forças',
+        options: ['promessas', 'forças', 'bênçãos', 'esperanças'],
+      },
+      {
+        index: 2,
+        answer: 'águias',
+        options: ['pombas', 'águias', 'ventos', 'nuvens'],
+      },
+    ],
+    reference: 'Isaías 40:31',
+    translation: 'Bíblia Livre',
+  },
+  {
+    id: 'verse-mic-6-8',
+    pack: 'Antigo Testamento',
+    textWithBlanks:
+      'Ele te declarou, ó homem, o que é bom; e que é o que o SENHOR pede de ti, senão que pratiques a ______ (1), e ames a ______ (2), e andes humildemente com o teu Deus?',
+    fullText:
+      'Ele te declarou, ó homem, o que é bom; e que é o que o SENHOR pede de ti, senão que pratiques a justiça, e ames a beneficência, e andes humildemente com o teu Deus?',
+    blanks: [
+      {
+        index: 1,
+        answer: 'justiça',
+        options: ['justiça', 'verdade', 'oração', 'paciência'],
+      },
+      {
+        index: 2,
+        answer: 'beneficência',
+        options: ['sabedoria', 'beneficência', 'aliança', 'obediência'],
+      },
+    ],
+    reference: 'Miqueias 6:8',
+    translation: 'Bíblia Livre',
+  },
+  {
+    id: 'verse-isa-26-3',
+    pack: 'Antigo Testamento',
+    textWithBlanks:
+      'Tu conservarás em ______ (1) aquele cuja mente está firme em ti; porque ele ______ (2) em ti.',
+    fullText:
+      'Tu conservarás em paz aquele cuja mente está firme em ti; porque ele confia em ti.',
+    blanks: [
+      {
+        index: 1,
+        answer: 'paz',
+        options: ['alegria', 'paz', 'segurança', 'esperança'],
+      },
+      {
+        index: 2,
+        answer: 'confia',
+        options: ['espera', 'confia', 'descansa', 'habita'],
+      },
+    ],
+    reference: 'Isaías 26:3',
+    translation: 'Bíblia Livre',
+  },
 ];
 
 export class MemoryVerseDataSource implements IVerseDataSource {
@@ -278,7 +544,10 @@ export class MemoryVerseDataSource implements IVerseDataSource {
     }));
   }
 
-  async listPassages(packs?: VersePack[]): Promise<VersePassage[]> {
+  async listPassages(
+    packs?: VersePack[],
+    _translationId?: VerseTranslationId
+  ): Promise<VersePassage[]> {
     if (!packs) {
       return this.passages.map((passage) => ({
         ...passage,
@@ -305,7 +574,7 @@ export class MemoryVerseDataSource implements IVerseDataSource {
           })),
         }));
     } catch {
-      throw new DataSourceError('Erro ao carregar passagens bíblicas em memória.');
+      throw new DataSourceError('Erro ao carregar passagens bíblicas.');
     }
   }
 }

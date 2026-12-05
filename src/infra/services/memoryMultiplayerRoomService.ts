@@ -15,6 +15,7 @@ import type {
   CidadeDormeConfig,
   CidadeDormeDawnReport,
   CidadeDormeDetectiveVerdict,
+  CidadeDormePhase,
   CidadeDormePlayer,
   CidadeDormeRole,
   CidadeDormeRoom,
@@ -144,7 +145,10 @@ function cloneRoom(room: AdedonhaRoom): AdedonhaRoom {
     },
     usedLetters: [...room.usedLetters],
     players: room.players.map((p) => ({ ...p })),
-    submissions: room.submissions.map((s) => ({ ...s })),
+    submissions: room.submissions.map((s) => ({
+      ...s,
+      doubtPlayerIds: s.doubtPlayerIds ? [...s.doubtPlayerIds] : [],
+    })),
   };
 }
 
@@ -671,6 +675,26 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
     }
   }
 
+  async removeAdedonhaPlayer(
+    roomId: string,
+    playerId: string
+  ): Promise<AdedonhaRoom> {
+    const room = this.resolveRoom(roomId);
+    if (playerId === room.hostId) {
+      throw new ValidationError(
+        'O Moderador anfitrião não pode ser removido da sala.'
+      );
+    }
+    if (!room.players.some((p) => p.id === playerId)) {
+      throw new DataSourceError('Participante não encontrado na sala.');
+    }
+    const updated: AdedonhaRoom = {
+      ...room,
+      players: room.players.filter((p) => p.id !== playerId),
+    };
+    return this.saveAndNotify(updated);
+  }
+
   async updateAdedonhaColumns(
     roomId: string,
     columns: string[]
@@ -770,6 +794,7 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
         answerText: (answers[columnName] ?? '').trim(),
         status: 'pending',
         doubtCount: 0,
+        doubtPlayerIds: [],
         points: 0,
       })
     );
@@ -806,6 +831,7 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
                 answerText: chosenWord,
                 status: 'pending',
                 doubtCount: 0,
+                doubtPlayerIds: [],
                 points: 0,
               };
             }
@@ -877,15 +903,36 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
     return this.saveAndNotify(updated);
   }
 
-  async raiseDoubt(roomId: string, submissionId: string): Promise<AdedonhaRoom> {
+  async raiseDoubt(
+    roomId: string,
+    submissionId: string,
+    playerId: string
+  ): Promise<AdedonhaRoom> {
     const room = this.resolveRoom(roomId);
     const target = room.submissions.find((s) => s.id === submissionId);
     if (!target) {
       throw new DataSourceError('Submissão não encontrada para levantar dúvida.');
     }
+    if (target.playerId === playerId) {
+      throw new ValidationError(
+        'Você não pode levantar dúvida sobre a própria resposta.'
+      );
+    }
+    const existingDoubters = target.doubtPlayerIds ?? [];
+    if (existingDoubters.includes(playerId)) {
+      throw new ValidationError(
+        'Você já levantou dúvida sobre esta resposta.'
+      );
+    }
 
     const updatedSubmissions = room.submissions.map((s) =>
-      s.id === submissionId ? { ...s, doubtCount: s.doubtCount + 1 } : s
+      s.id === submissionId
+        ? {
+            ...s,
+            doubtCount: s.doubtCount + 1,
+            doubtPlayerIds: [...(s.doubtPlayerIds ?? []), playerId],
+          }
+        : s
     );
 
     const updated: AdedonhaRoom = {
@@ -966,8 +1013,31 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
       phase: 'lobby',
       currentRound: room.currentRound + 1,
       currentLetter: null,
+      phaseEndsAt: null,
       currentTallyColumnIndex: 0,
       stopTriggeredBy: null,
+    };
+    return this.saveAndNotify(updated);
+  }
+
+  async restartAdedonhaMatch(roomId: string): Promise<AdedonhaRoom> {
+    const room = this.resolveRoom(roomId);
+    const updated: AdedonhaRoom = {
+      ...room,
+      phase: 'lobby',
+      currentRound: 1,
+      currentLetter: null,
+      phaseEndsAt: null,
+      usedLetters: [],
+      currentTallyColumnIndex: 0,
+      stopTriggeredBy: null,
+      submissions: [],
+      players: room.players.map((player) => ({
+        ...player,
+        score: 0,
+        stopCount: 0,
+        uniqueAnswersCount: 0,
+      })),
     };
     return this.saveAndNotify(updated);
   }
@@ -1046,6 +1116,57 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
       return 'infiltrados';
     }
     return null;
+  }
+
+  private isNightRoleRevealedDead(
+    room: CidadeDormeRoom,
+    role: 'assassino' | 'anjo' | 'detetive',
+    roleMap: Map<string, CidadeDormeRole>
+  ): boolean {
+    if (!room.config.revealRoleOnDeath) {
+      return false;
+    }
+    return !room.players.some(
+      (p) => p.isAlive && (roleMap.get(p.id) ?? p.role) === role
+    );
+  }
+
+  private resolveNextActiveNightPhase(
+    room: CidadeDormeRoom,
+    currentPhase: 'night_assassin' | 'night_angel' | 'night_detective',
+    roleMap: Map<string, CidadeDormeRole>
+  ): 'night_angel' | 'night_detective' | 'dawn' {
+    if (currentPhase === 'night_assassin') {
+      if (!this.isNightRoleRevealedDead(room, 'anjo', roleMap)) {
+        return 'night_angel';
+      }
+      if (!this.isNightRoleRevealedDead(room, 'detetive', roleMap)) {
+        return 'night_detective';
+      }
+      return 'dawn';
+    }
+    if (currentPhase === 'night_angel') {
+      if (!this.isNightRoleRevealedDead(room, 'detetive', roleMap)) {
+        return 'night_detective';
+      }
+      return 'dawn';
+    }
+    return 'dawn';
+  }
+
+  private buildNightTransitionCaption(
+    fromPhase: 'night_assassin' | 'night_angel',
+    nextPhase: 'night_angel' | 'night_detective'
+  ): string {
+    const sleepPart =
+      fromPhase === 'night_assassin'
+        ? 'Assassino, volte a dormir e feche os olhos.'
+        : 'Anjo, volte a dormir e feche os olhos.';
+    const wakePart =
+      nextPhase === 'night_angel'
+        ? 'Anjo, acorde e escolha quem você deseja proteger esta noite.'
+        : 'Detetive, acorde e aponte um suspeito para investigar.';
+    return `${sleepPart} ${wakePart}`;
   }
 
   private recordCidadeDormeAction(
@@ -1546,6 +1667,110 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
     });
   }
 
+  private resolveCidadeDormeDawnLocked(
+    room: CidadeDormeRoom,
+    debateEndsAt?: string | null
+  ): CidadeDormeRoom {
+    if (
+      room.phase !== 'night_assassin' &&
+      room.phase !== 'night_angel' &&
+      room.phase !== 'night_detective'
+    ) {
+      throw new ValidationError(
+        'O amanhecer só ocorre após a conclusão dos turnos da noite.'
+      );
+    }
+
+    const roleMap = this.getSecretRoleMap(room);
+    if (this.resolveNextActiveNightPhase(room, room.phase, roleMap) !== 'dawn') {
+      throw new ValidationError(
+        'O amanhecer só ocorre após a conclusão dos turnos da noite.'
+      );
+    }
+
+    const actions = Array.from(
+      this.cidadeDormeActionsByRoom.get(room.id)?.values() ?? []
+    ).filter((a) => a.roundNumber === room.currentRound);
+
+    const assassinActions = actions.filter((a) => a.kind === 'night_assassin');
+    const angelActions = actions.filter((a) => a.kind === 'night_angel');
+
+    const nightTargetId =
+      assassinActions.length > 0
+        ? assassinActions[assassinActions.length - 1].targetId
+        : room.nightTargetId;
+    const nightProtectedId =
+      angelActions.length > 0
+        ? angelActions[angelActions.length - 1].targetId
+        : room.nightProtectedId;
+
+    const attacked = nightTargetId
+      ? room.players.find((p) => p.id === nightTargetId) ?? null
+      : null;
+    const savedByAngel = Boolean(
+      attacked && nightProtectedId && attacked.id === nightProtectedId
+    );
+
+    const updatedPlayers = room.players.map((p) => {
+      if (!savedByAngel && attacked && p.id === attacked.id) {
+        return { ...p, isAlive: false, hasVoted: false };
+      }
+      return { ...p, hasVoted: false };
+    });
+
+    const attackedRole = attacked
+      ? roleMap.get(attacked.id) ?? attacked.role ?? null
+      : null;
+
+    const dawnReport: CidadeDormeDawnReport = {
+      roundNumber: room.currentRound,
+      attackedPlayerId: attacked?.id ?? null,
+      attackedNickname: attacked?.nickname ?? null,
+      savedByAngel,
+      eliminatedPlayerId: savedByAngel ? null : (attacked?.id ?? null),
+      eliminatedNickname: savedByAngel ? null : (attacked?.nickname ?? null),
+      eliminatedRole:
+        !savedByAngel && attacked && room.config.revealRoleOnDeath
+          ? attackedRole
+          : null,
+    };
+
+    const winner = this.evaluateWinnerFromSecretRoles(updatedPlayers, roleMap);
+    let caption: string;
+
+    if (winner === 'infiltrados') {
+      caption = attacked
+        ? `A cidade acorda! Triste notícia na cidade: ${attacked.nickname} foi eliminado durante a noite. Os Assassinos atingiram a paridade e venceram a partida!`
+        : 'A cidade acorda! Os Assassinos atingiram a paridade numérica e venceram a partida!';
+    } else if (winner === 'cidade') {
+      caption =
+        'A cidade acorda! Todos os Assassinos foram neutralizados. Vitória da Cidade!';
+    } else if (savedByAngel) {
+      caption =
+        'A cidade acorda! Todos podem abrir os olhos. A madrugada foi tensa, mas o Anjo protegeu a vítima a tempo! Ninguém foi eliminado!';
+    } else if (attacked) {
+      caption = `A cidade acorda! Todos podem abrir os olhos. Triste notícia na cidade: ${attacked.nickname} foi eliminado durante a noite.`;
+    } else {
+      caption =
+        'A cidade acorda! Todos podem abrir os olhos. Ninguém foi eliminado durante a noite.';
+    }
+
+    const updated: CidadeDormeRoom = {
+      ...room,
+      phase: winner ? 'finished' : 'day_debate',
+      phaseEndsAt: winner ? null : (debateEndsAt ?? null),
+      narratorCaption: caption,
+      players: updatedPlayers,
+      nightTargetId: null,
+      nightProtectedId: null,
+      dawnReport,
+      voteReport: null,
+      votesByPlayerId: {},
+      winner,
+    };
+    return this.saveAndNotifyCidadeDorme(updated);
+  }
+
   async resolveCidadeDormeDawn(
     roomId: string,
     options?: {
@@ -1554,95 +1779,77 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
   ): Promise<CidadeDormeRoom> {
     return this.withCidadeDormeLock(roomId, () => {
       const room = this.resolveCidadeDormeRoom(roomId);
-      if (room.phase !== 'night_detective') {
+      return this.resolveCidadeDormeDawnLocked(
+        room,
+        options?.debateEndsAt ?? null
+      );
+    });
+  }
+
+  async advanceCidadeDormeNightTurn(
+    roomId: string,
+    options?: {
+      expectedPhase?: CidadeDormePhase;
+      expectedRound?: number;
+      nowMs?: number;
+    }
+  ): Promise<CidadeDormeRoom> {
+    return this.withCidadeDormeLock(roomId, () => {
+      const room = this.resolveCidadeDormeRoom(roomId);
+      if (
+        options?.expectedPhase !== undefined &&
+        room.phase !== options.expectedPhase
+      ) {
+        return this.buildFilteredCidadeDormeSnapshot(room);
+      }
+      if (
+        options?.expectedRound !== undefined &&
+        room.currentRound !== options.expectedRound
+      ) {
+        return this.buildFilteredCidadeDormeSnapshot(room);
+      }
+
+      if (
+        room.phase !== 'night_assassin' &&
+        room.phase !== 'night_angel' &&
+        room.phase !== 'night_detective'
+      ) {
+        if (options?.expectedPhase !== undefined) {
+          return this.buildFilteredCidadeDormeSnapshot(room);
+        }
         throw new ValidationError(
-          'O amanhecer só ocorre após a conclusão dos turnos da noite.'
+          'O avanço automático só está disponível durante os turnos da noite.'
         );
       }
 
       const roleMap = this.getSecretRoleMap(room);
-      const actions = Array.from(
-        this.cidadeDormeActionsByRoom.get(room.id)?.values() ?? []
-      ).filter((a) => a.roundNumber === room.currentRound);
-
-      const assassinActions = actions.filter((a) => a.kind === 'night_assassin');
-      const angelActions = actions.filter((a) => a.kind === 'night_angel');
-
-      const nightTargetId =
-        assassinActions.length > 0
-          ? assassinActions[assassinActions.length - 1].targetId
-          : room.nightTargetId;
-      const nightProtectedId =
-        angelActions.length > 0
-          ? angelActions[angelActions.length - 1].targetId
-          : room.nightProtectedId;
-
-      const attacked = nightTargetId
-        ? room.players.find((p) => p.id === nightTargetId) ?? null
-        : null;
-      const savedByAngel = Boolean(
-        attacked && nightProtectedId && attacked.id === nightProtectedId
-      );
-
-      const updatedPlayers = room.players.map((p) => {
-        if (!savedByAngel && attacked && p.id === attacked.id) {
-          return { ...p, isAlive: false, hasVoted: false };
-        }
-        return { ...p, hasVoted: false };
-      });
-
-      const attackedRole = attacked
-        ? roleMap.get(attacked.id) ?? attacked.role ?? null
-        : null;
-
-      const dawnReport: CidadeDormeDawnReport = {
-        roundNumber: room.currentRound,
-        attackedPlayerId: attacked?.id ?? null,
-        attackedNickname: attacked?.nickname ?? null,
-        savedByAngel,
-        eliminatedPlayerId: savedByAngel ? null : (attacked?.id ?? null),
-        eliminatedNickname: savedByAngel ? null : (attacked?.nickname ?? null),
-        eliminatedRole:
-          !savedByAngel && attacked && room.config.revealRoleOnDeath
-            ? attackedRole
-            : null,
-      };
-
-      const winner = this.evaluateWinnerFromSecretRoles(
-        updatedPlayers,
+      const nextPhase = this.resolveNextActiveNightPhase(
+        room,
+        room.phase,
         roleMap
       );
-      let caption: string;
+      const nowMs = options?.nowMs ?? Date.now();
 
-      if (winner === 'infiltrados') {
-        caption = attacked
-          ? `A cidade acorda! Triste notícia na cidade: ${attacked.nickname} foi eliminado durante a noite. Os Assassinos atingiram a paridade e venceram a partida!`
-          : 'A cidade acorda! Os Assassinos atingiram a paridade numérica e venceram a partida!';
-      } else if (winner === 'cidade') {
-        caption =
-          'A cidade acorda! Todos os Assassinos foram neutralizados. Vitória da Cidade!';
-      } else if (savedByAngel) {
-        caption =
-          'A cidade acorda! Todos podem abrir os olhos. A madrugada foi tensa, mas o Anjo protegeu a vítima a tempo! Ninguém foi eliminado!';
-      } else if (attacked) {
-        caption = `A cidade acorda! Todos podem abrir os olhos. Triste notícia na cidade: ${attacked.nickname} foi eliminado durante a noite.`;
-      } else {
-        caption =
-          'A cidade acorda! Todos podem abrir os olhos. Ninguém foi eliminado durante a noite.';
+      if (nextPhase === 'dawn') {
+        const debateEndsAt = new Date(
+          nowMs + room.config.dayDebateSeconds * 1000
+        ).toISOString();
+        return this.resolveCidadeDormeDawnLocked(room, debateEndsAt);
       }
 
+      const currentNightPhase = room.phase as 'night_assassin' | 'night_angel';
+      const caption = this.buildNightTransitionCaption(
+        currentNightPhase,
+        nextPhase
+      );
+      const nextEndsAt = new Date(
+        nowMs + room.config.nightTurnSeconds * 1000
+      ).toISOString();
       const updated: CidadeDormeRoom = {
         ...room,
-        phase: winner ? 'finished' : 'day_debate',
-        phaseEndsAt: winner ? null : (options?.debateEndsAt ?? null),
+        phase: nextPhase,
+        phaseEndsAt: nextEndsAt,
         narratorCaption: caption,
-        players: updatedPlayers,
-        nightTargetId: null,
-        nightProtectedId: null,
-        dawnReport,
-        voteReport: null,
-        votesByPlayerId: {},
-        winner,
       };
       return this.saveAndNotifyCidadeDorme(updated);
     });
@@ -1965,10 +2172,17 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
 
     const drawerLeft =
       room.phase === 'drawing' && room.currentDrawerId === playerId;
+    const remainingGuessers = updatedPlayers.filter(
+      (p) => p.id !== room.currentDrawerId
+    );
+    const allRemainingGuessed =
+      room.phase === 'drawing' &&
+      remainingGuessers.length > 0 &&
+      remainingGuessers.every((p) => p.hasGuessedCurrentTurn);
     const nextPhase =
       room.phase !== 'lobby' && updatedPlayers.length < 2
         ? 'finished'
-        : drawerLeft
+        : drawerLeft || allRemainingGuessed
           ? 'turn_summary'
           : room.phase;
 
@@ -2007,6 +2221,9 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
     input: StartDesenhoTurnInput
   ): Promise<DesenhoRoom> {
     const room = this.resolveDesenhoRoom(roomId);
+    if (input.expectedPhase && room.phase !== input.expectedPhase) {
+      throw new ConflictError('A sala já avançou para outra fase.');
+    }
     this.desenhoSecretsByRoom.set(room.id, input.secretWord);
 
     const updated: DesenhoRoom = {

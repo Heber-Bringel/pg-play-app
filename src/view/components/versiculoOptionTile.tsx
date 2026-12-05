@@ -15,9 +15,6 @@ export type VersiculoOptionTileProps = {
   onPress: () => void;
 };
 
-/**
- * Alternativa selecionável para preenchimento de lacuna em Complete o Versículo.
- */
 export const VersiculoOptionTile = ({
   letter,
   option,
@@ -53,7 +50,7 @@ export const VersiculoOptionTile = ({
         disabled: isEliminated,
       }}
       accessibilityLabel={`Opção ${letter}: ${option}`}
-      onPress={onPress}
+      onPress={isEliminated ? undefined : onPress}
     >
       <View
         style={[
@@ -75,7 +72,6 @@ export const VersiculoOptionTile = ({
       <Text
         allowFontScaling
         maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
-        numberOfLines={2}
         style={[
           styles.optionText,
           isEliminated ? styles.optionTextEliminated : null,
@@ -90,10 +86,10 @@ export const VersiculoOptionTile = ({
 const createStyles = (activeTokens: AppTokens) => {
   const { color, font, radius, space, border } = activeTokens.semantic;
   const { option } = activeTokens.component;
+
   return StyleSheet.create({
     optionTile: {
-      width: '48%',
-      flexGrow: 1,
+      width: '100%',
       minHeight: option.minHeight,
       flexDirection: 'row',
       alignItems: 'center',
@@ -101,13 +97,14 @@ const createStyles = (activeTokens: AppTokens) => {
       backgroundColor: option.bg.default,
       borderWidth: border.thin,
       borderColor: option.border.default,
-      borderRadius: radius.md,
-      paddingHorizontal: space.sm,
+      borderRadius: option.radius,
+      paddingHorizontal: space.md,
       paddingVertical: space.sm,
     },
     optionTileSelected: {
       backgroundColor: option.bg.selected,
       borderColor: option.border.selected,
+      borderRadius: option.radiusPressed,
     },
     optionTileEliminated: {
       backgroundColor: option.bg.disabled,
@@ -136,6 +133,7 @@ const createStyles = (activeTokens: AppTokens) => {
     },
     optionText: {
       flex: 1,
+      flexShrink: 1,
       fontFamily: font.label.family,
       fontSize: font.label.size,
       lineHeight: font.label.lineHeight,

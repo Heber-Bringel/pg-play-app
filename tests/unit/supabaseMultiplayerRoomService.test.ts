@@ -384,6 +384,16 @@ function createFakeSupabaseClient(
           return { data: { roomId }, error: null };
         }
 
+        if (fnName.startsWith('adedonha_')) {
+          return {
+            data: null,
+            error: {
+              code: '42883',
+              message: `function public.${fnName} does not exist`,
+            },
+          };
+        }
+
         return { data: null, error: null };
       }
     ),
@@ -619,7 +629,7 @@ describe('SupabaseMultiplayerRoomService — Integração Postgres, Auth Anônim
     expect(fake.rawClient.channel).toHaveBeenCalledWith(
       'adedonha-room-room-uuid-1'
     );
-    expect(fake.mockChannel.on).toHaveBeenCalledTimes(3);
+    expect(fake.mockChannel.on).toHaveBeenCalledTimes(4);
     expect(fake.mockChannel.subscribe).toHaveBeenCalledTimes(1);
 
     unsubscribe();
@@ -1268,5 +1278,396 @@ describe('SupabaseMultiplayerRoomService — Integração Postgres, Auth Anônim
         }),
       ])
     );
+  });
+
+  it('deve usar RPCs da Migration 010 para snapshot único, batch tally, broadcast e version-gating na Adedonha', async () => {
+    const fake = createFakeSupabaseClient({
+      authUserId: 'host-10',
+      rooms: [
+        {
+          id: 'room-10',
+          code: 'AD1010',
+          game_type: 'adedonha',
+          host_id: 'host-10',
+          status: 'playing',
+          phase: 'stop_countdown',
+          version: 3,
+          phase_ends_at: null,
+          current_round: 1,
+          current_letter: 'M',
+          config: {
+            columns: ['Personagem Bíblico'],
+            roundDurationSeconds: 90,
+            totalRounds: 5,
+            excludeHardLetters: true,
+            usedLetters: ['M'],
+            currentTallyColumnIndex: 0,
+            stopTriggeredBy: 'Heber',
+            stopCountsByUserId: { 'host-10': 1 },
+          },
+        },
+      ],
+      room_players: [
+        {
+          id: 'rp-10',
+          room_id: 'room-10',
+          user_id: 'host-10',
+          nickname: 'Heber',
+          is_host: true,
+          score: 0,
+        },
+      ],
+      adedonha_submissions: [
+        {
+          id: 'sub-10',
+          room_id: 'room-10',
+          round_number: 1,
+          user_id: 'host-10',
+          column_name: 'Personagem Bíblico',
+          answer_text: 'Moisés',
+          status: 'pending',
+          doubt_count: 0,
+          points: 0,
+        },
+      ],
+    });
+
+    const buildSnapshot = () => ({
+      room: fake.db.rooms[0],
+      players: fake.db.room_players,
+      submissions: fake.db.adedonha_submissions,
+    });
+
+    fake.rawClient.rpc = jest.fn(async (fnName: string, params: Record<string, unknown>) => {
+      const room = fake.db.rooms[0];
+      if (fnName === 'adedonha_get_snapshot') {
+        return { data: buildSnapshot(), error: null };
+      }
+      if (fnName === 'adedonha_start_tally') {
+        const list = (params.p_classified ?? []) as Array<{
+          id: string;
+          status: string;
+          points: number;
+        }>;
+        for (const item of list) {
+          const target = fake.db.adedonha_submissions.find(
+            (s) => s.id === item.id
+          );
+          if (target) {
+            target.status = item.status;
+            target.points = item.points;
+          }
+        }
+        fake.db.room_players[0].score = 10;
+        room.phase = 'tally';
+        room.version = Number(room.version ?? 0) + 1;
+        return { data: buildSnapshot(), error: null };
+      }
+      if (fnName === 'adedonha_restart_match') {
+        fake.db.adedonha_submissions.splice(0, fake.db.adedonha_submissions.length);
+        fake.db.room_players[0].score = 0;
+        room.phase = 'lobby';
+        room.current_round = 1;
+        room.current_letter = null;
+        room.version = Number(room.version ?? 0) + 1;
+        return { data: buildSnapshot(), error: null };
+      }
+      return {
+        data: null,
+        error: { code: '42883', message: 'function does not exist' },
+      };
+    });
+
+    const service = new SupabaseMultiplayerRoomService(
+      {
+        supabaseUrl: 'https://proj.supabase.co',
+        supabaseAnonKey: 'anon-key',
+      },
+      undefined,
+      fake.client
+    );
+
+    const onUpdated = jest.fn();
+    const unsubscribe = service.subscribeToRoom('room-10', onUpdated);
+
+    const fetched = await service.getAdedonhaRoom('room-10');
+    expect(fetched.version).toBe(3);
+    expect(fake.rawClient.rpc).toHaveBeenCalledWith('adedonha_get_snapshot', {
+      p_room_id: 'room-10',
+    });
+
+    const tallyRoom = await service.startTallyPhase('room-10', [
+      {
+        id: 'sub-10',
+        roomId: 'room-10',
+        roundNumber: 1,
+        playerId: 'host-10',
+        playerNickname: 'Heber',
+        columnName: 'Personagem Bíblico',
+        answerText: 'Moisés',
+        status: 'unique',
+        doubtCount: 0,
+        points: 10,
+      },
+    ]);
+    expect(tallyRoom.phase).toBe('tally');
+    expect(tallyRoom.version).toBe(4);
+    expect(tallyRoom.players[0].score).toBe(10);
+    expect(fake.mockChannel.send).toHaveBeenCalledWith({
+      type: 'broadcast',
+      event: 'room_updated',
+      payload: { roomId: 'room-10', version: 4, phase: 'tally' },
+    });
+
+    // Version-gating: broadcast obsoleto (version <= 4) não dispara novo fetch
+    const callsBeforeStale = (fake.rawClient.rpc as jest.Mock).mock.calls.length;
+    const broadcastCall = fake.mockChannel.on.mock.calls.find(
+      (c) => c[0] === 'broadcast'
+    );
+    const broadcastCb = broadcastCall?.[2] as
+      | ((msg?: { payload?: { version?: number } }) => void)
+      | undefined;
+    broadcastCb?.({ payload: { version: 4 } });
+    expect((fake.rawClient.rpc as jest.Mock).mock.calls.length).toBe(
+      callsBeforeStale
+    );
+
+    const restarted = await service.restartAdedonhaMatch('room-10');
+    expect(restarted.phase).toBe('lobby');
+    expect(restarted.players[0].score).toBe(0);
+    expect(restarted.submissions).toEqual([]);
+
+    unsubscribe();
+  });
+
+  it('deve usar RPC cidade_dorme_get_snapshot em 1 roundtrip e coalescer eventos Realtime com debounce/version-gating (Issue #134)', async () => {
+    const fake = createFakeSupabaseClient({
+      authUserId: 'host-perf-1',
+      rooms: [
+        {
+          id: 'room-perf-1',
+          code: 'PERF01',
+          game_type: 'cidade-dorme',
+          host_id: 'host-perf-1',
+          status: 'playing',
+          phase: 'night_assassin',
+          version: 3,
+          current_round: 1,
+          phase_ends_at: null,
+          narrator_caption: 'Noite 1',
+          config: {
+            config: {
+              narratorVoice: 'masculina',
+              assassinCount: 1,
+              dayDebateSeconds: 120,
+              nightTurnSeconds: 15,
+              revealRoleOnDeath: true,
+            },
+          },
+        },
+      ],
+      room_players: [
+        {
+          id: 'rp-1',
+          room_id: 'room-perf-1',
+          user_id: 'host-perf-1',
+          nickname: 'Héber',
+          is_host: true,
+          is_alive: true,
+          is_ready: true,
+          has_voted: false,
+          score: 0,
+        },
+      ],
+      cidade_dorme_secrets: [
+        {
+          room_id: 'room-perf-1',
+          user_id: 'host-perf-1',
+          secret_role: 'assassino',
+          detective_verdict: null,
+        },
+      ],
+      cidade_dorme_actions: [],
+    });
+
+    const baseRpc = fake.rawClient.rpc;
+    fake.rawClient.rpc = jest.fn(async (fnName: string, params: Record<string, unknown>) => {
+      if (fnName === 'cidade_dorme_get_snapshot') {
+        return {
+          data: {
+            room: fake.db.rooms[0],
+            players: fake.db.room_players,
+            secrets: fake.db.cidade_dorme_secrets,
+            actions: fake.db.cidade_dorme_actions,
+            allyAssassins: [],
+          },
+          error: null,
+        };
+      }
+      return baseRpc(fnName, params);
+    });
+
+    const service = new SupabaseMultiplayerRoomService(
+      {
+        supabaseUrl: 'https://proj.supabase.co',
+        supabaseAnonKey: 'anon-key',
+      },
+      undefined,
+      fake.client
+    );
+
+    const snapshot = await service.getCidadeDormeRoom('room-perf-1');
+    expect(snapshot.version).toBe(3);
+    expect(fake.rawClient.rpc).toHaveBeenCalledWith('cidade_dorme_get_snapshot', {
+      p_room_id: 'room-perf-1',
+    });
+
+    // Coalescing + version-gating na assinatura Realtime
+    jest.useFakeTimers();
+    const onUpdated = jest.fn();
+    const unsubscribe = service.subscribeToCidadeDormeRoom('room-perf-1', onUpdated);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const callsBeforeBurst = (fake.rawClient.rpc as jest.Mock).mock.calls.length;
+    // Dispara 4 eventos seguidos dentro de < 150 ms (version antigo ignorado + rajada coalescida)
+    for (const cb of fake.channelOnHandlers) {
+      cb();
+    }
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const callsDuringBurst = (fake.rawClient.rpc as jest.Mock).mock.calls.length;
+    expect(callsDuringBurst - callsBeforeBurst).toBeLessThanOrEqual(2);
+
+    jest.advanceTimersByTime(200);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    unsubscribe();
+    jest.useRealTimers();
+  });
+
+  it('deve invocar a RPC cidade_dorme_advance_night_turn e publicar broadcast com snapshot (Issue #145)', async () => {
+    const fake = createFakeSupabaseClient({
+      authUserId: 'host-adv-1',
+      rooms: [
+        {
+          id: 'room-adv-1',
+          code: 'ADV001',
+          game_type: 'cidade-dorme',
+          host_id: 'host-adv-1',
+          status: 'playing',
+          phase: 'night_assassin',
+          version: 4,
+          current_round: 2,
+          phase_ends_at: null,
+          narrator_caption: 'Noite 2',
+          config: {
+            config: {
+              narratorVoice: 'masculina',
+              assassinCount: 1,
+              dayDebateSeconds: 120,
+              nightTurnSeconds: 15,
+              revealRoleOnDeath: true,
+            },
+          },
+        },
+      ],
+      room_players: [
+        {
+          id: 'rp-adv-1',
+          room_id: 'room-adv-1',
+          user_id: 'host-adv-1',
+          nickname: 'Héber',
+          is_host: true,
+          is_alive: true,
+          is_ready: true,
+          has_voted: false,
+          score: 0,
+        },
+      ],
+      cidade_dorme_secrets: [
+        {
+          room_id: 'room-adv-1',
+          user_id: 'host-adv-1',
+          secret_role: 'detetive',
+          detective_verdict: null,
+        },
+      ],
+      cidade_dorme_actions: [],
+    });
+
+    const baseRpc = fake.rawClient.rpc;
+    fake.rawClient.rpc = jest.fn(async (fnName: string, params: Record<string, unknown>) => {
+      if (fnName === 'cidade_dorme_advance_night_turn') {
+        fake.db.rooms[0].phase = 'night_detective';
+        fake.db.rooms[0].version = 5;
+        fake.db.rooms[0].narrator_caption =
+          'Assassino, volte a dormir e feche os olhos. Detetive, acorde e aponte um suspeito para investigar.';
+        return {
+          data: { roomId: 'room-adv-1', phase: 'night_detective', currentRound: 2 },
+          error: null,
+        };
+      }
+      if (fnName === 'cidade_dorme_get_snapshot') {
+        return {
+          data: {
+            room: fake.db.rooms[0],
+            players: fake.db.room_players,
+            secrets: fake.db.cidade_dorme_secrets,
+            actions: fake.db.cidade_dorme_actions,
+            allyAssassins: [],
+          },
+          error: null,
+        };
+      }
+      return baseRpc(fnName, params);
+    });
+
+    const service = new SupabaseMultiplayerRoomService(
+      {
+        supabaseUrl: 'https://proj.supabase.co',
+        supabaseAnonKey: 'anon-key',
+      },
+      undefined,
+      fake.client
+    );
+
+    const unsubscribe = service.subscribeToCidadeDormeRoom('room-adv-1', jest.fn());
+    const channel = fake.rawClient.channel.mock.results[0].value as {
+      send: jest.Mock;
+    };
+
+    const nextRoom = await service.advanceCidadeDormeNightTurn('room-adv-1', {
+      expectedPhase: 'night_assassin',
+      expectedRound: 2,
+      nowMs: 1_700_000_000_000,
+    });
+
+    expect(fake.rawClient.rpc).toHaveBeenCalledWith(
+      'cidade_dorme_advance_night_turn',
+      {
+        p_room_id: 'room-adv-1',
+        p_expected_phase: 'night_assassin',
+        p_expected_round: 2,
+        p_now_ms: 1_700_000_000_000,
+      }
+    );
+    expect(nextRoom.phase).toBe('night_detective');
+    expect(nextRoom.version).toBe(5);
+    expect(channel.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'broadcast',
+        event: 'room_updated',
+        payload: expect.objectContaining({
+          roomId: 'room-adv-1',
+          version: 5,
+          phase: 'night_detective',
+        }),
+      })
+    );
+
+    unsubscribe();
   });
 });

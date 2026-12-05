@@ -74,6 +74,7 @@ describe('Integração Quem Sou Eu? (UC09)', () => {
     await waitFor(() => {
       expect(screen.getByText('Acertou! (+10 pts)')).toBeTruthy();
       expect(screen.getByText('Passar')).toBeTruthy();
+      expect(screen.getByLabelText('Tribo de Judá')).toBeTruthy();
     });
 
     await fireEvent.press(screen.getByText('Acertou! (+10 pts)'));

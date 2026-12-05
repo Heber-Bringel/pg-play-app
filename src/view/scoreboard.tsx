@@ -19,7 +19,7 @@ export const ScoreboardScreen = () => {
   // fica montada e o texto só aparece se a leitura passar de 300 ms (#114).
   const loadingFallback = (
     <View
-      style={styles.screen}
+      style={styles.centerScreen}
       accessibilityRole="progressbar"
       accessibilityLabel="Carregando Placar e Ranking do Encontro"
     >
@@ -31,7 +31,7 @@ export const ScoreboardScreen = () => {
 
   if (state.error) {
     return (
-      <View style={styles.screen} accessibilityLiveRegion="assertive">
+      <View style={styles.centerScreen} accessibilityLiveRegion="assertive">
         <GameCard
           title="Erro no Placar"
           description={state.error}
@@ -197,6 +197,13 @@ const createStyles = (activeTokens: AppTokens) => {
     screen: {
       flex: 1,
       backgroundColor: color.surface,
+    },
+    centerScreen: {
+      flex: 1,
+      backgroundColor: color.surface,
+      padding: space.md,
+      justifyContent: 'center',
+      gap: space.md,
     },
     scrollContent: {
       flexGrow: 1,

@@ -20,6 +20,7 @@ const createMockActions = (): VersiculoActions => ({
   setReduceMotion: jest.fn(),
   reloadTeams: jest.fn(async () => {}),
   togglePack: jest.fn(),
+  selectTranslation: jest.fn(),
   selectDuration: jest.fn(),
   selectPassagesPerTeam: jest.fn(),
   startMatch: jest.fn(async () => {}),
@@ -48,6 +49,7 @@ const baseState = (): VersiculoState => ({
     { id: 't2', name: 'Beta', score: 0 },
   ],
   selectedPacks: ['Evangelhos'],
+  translationId: 'por_onbv',
   durationSeconds: 45,
   passagesPerTeam: 3,
   passages: [],
@@ -97,9 +99,18 @@ describe('VersiculoScreen (Mocks)', () => {
 
     const texts = tree.root.findAllByType('Text' as any).map((n) => n.props.children);
     expect(texts).toContain('Preparar Partida');
+    expect(
+      texts.some(
+        (text) =>
+          typeof text === 'string' &&
+          text.includes('escolhe a palavra correta entre as opções (A–D)')
+      )
+    ).toBe(true);
     expect(texts).toContain(
       'Selecione pelo menos 1 pacote de passagens bíblicas.'
     );
+    expect(texts).toContain('Nova Bíblia Viva (NBV)');
+    expect(texts).toContain('Bíblia Livre');
   });
 
   it('renderiza fase de jogo com opções A-D, dica 50/50 e botão Conferir', () => {
@@ -228,5 +239,65 @@ describe('VersiculoScreen (Mocks)', () => {
     expect(
       tree.root.findAllByProps({ accessibilityLabel: 'Aceitar mesmo assim' } as any)
     ).toHaveLength(0);
+  });
+
+  it('destaca a palavra selecionada dentro da passagem e ordena placar na conclusão', () => {
+    const actions = createMockActions();
+    mockUseVersiculoViewModel.mockReturnValue([
+      {
+        ...baseState(),
+        phase: 'playing',
+        currentTeam: { id: 't1', name: 'Equipe com Nome Muito Longo no PG', score: 0 },
+        currentPassage: {
+          id: 'verse-php-4-13',
+          pack: 'Cartas de Paulo',
+          textWithBlanks: 'Tudo posso naquele que me ______ (1).',
+          fullText: 'Tudo posso naquele que me fortalece.',
+          blanks: [
+            {
+              index: 1,
+              answer: 'fortalece',
+              options: ['sustenta', 'fortalece', 'ilumina', 'acompanha'],
+            },
+          ],
+          reference: 'Filipenses 4:13',
+          translation: 'Nova Bíblia Viva (NBV)',
+        },
+        answersByIndex: { 1: 'fortalece' },
+      },
+      actions,
+    ]);
+
+    let playingTree!: renderer.ReactTestRenderer;
+    act(() => {
+      playingTree = renderer.create(<VersiculoScreen />);
+    });
+    const playingTexts = playingTree.root
+      .findAllByType('Text' as any)
+      .map((n) => n.props.children);
+    expect(playingTexts).toContain('fortalece (1)');
+
+    mockUseVersiculoViewModel.mockReturnValue([
+      {
+        ...baseState(),
+        phase: 'finished',
+        teams: [
+          { id: 't1', name: 'Alfa', score: 10 },
+          { id: 't2', name: 'Beta Campeã', score: 25 },
+        ],
+        sessionScoresByTeamId: { t1: 10, t2: 25 },
+      },
+      actions,
+    ]);
+
+    let finishedTree!: renderer.ReactTestRenderer;
+    act(() => {
+      finishedTree = renderer.create(<VersiculoScreen />);
+    });
+    const finishedTexts = finishedTree.root
+      .findAllByType('Text' as any)
+      .map((n) => n.props.children);
+    expect(finishedTexts).toContain('1º · Beta Campeã');
+    expect(finishedTexts).toContain('2º · Alfa');
   });
 });

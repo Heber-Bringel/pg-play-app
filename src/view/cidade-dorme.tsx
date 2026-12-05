@@ -3,7 +3,6 @@ import {
   AccessibilityInfo,
   Animated,
   KeyboardAvoidingView,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,14 +11,14 @@ import {
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { CidadeDormeRoom } from '@/model/entities/multiplayerSession';
 import { ArenaTopBar } from '@/view/components/arenaTopBar';
-import { CidadeDormeCityPanel } from '@/view/components/cidadeDormeCityPanel';
 import { CidadeDormeDaySection } from '@/view/components/cidadeDormeDaySection';
 import { CidadeDormeLobbySection } from '@/view/components/cidadeDormeLobbySection';
 import { CidadeDormeNightSection } from '@/view/components/cidadeDormeNightSection';
-import { CidadeDormePhaseTimeline } from '@/view/components/cidadeDormePhaseTimeline';
+import { CidadeDormePlayersModal } from '@/view/components/cidadeDormePlayersModal';
 import { CidadeDormeRoleSection } from '@/view/components/cidadeDormeRoleSection';
 import { ConfirmModal } from '@/view/components/confirmModal';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
+import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { MultiplayerEntrySection } from '@/view/components/multiplayerEntrySection';
@@ -40,50 +39,35 @@ import {
   type CidadeDormeState,
 } from '@/viewmodel/useCidadeDormeViewModel';
 
-const resolvePhaseBadge = (
-  room: CidadeDormeRoom
-): {
-  label: string;
-  accessibilityLabel: string;
-  icon: keyof typeof MaterialCommunityIcons.glyphMap;
-} => {
+const resolveTopTitle = (
+  room: CidadeDormeRoom,
+  isLobbySettingsOpen: boolean
+): string => {
   if (room.phase === 'lobby') {
-    return {
-      label: `PIN ${room.code} · Lobby`,
-      accessibilityLabel: `Sala ${room.code}, Lobby`,
-      icon: 'account-group-outline',
-    };
+    return isLobbySettingsOpen ? 'Parâmetros' : 'Lobby';
   }
   if (room.phase === 'role_reveal') {
-    return {
-      label: `PIN ${room.code} · Revelação`,
-      accessibilityLabel: `Sala ${room.code}, Revelação de Papéis`,
-      icon: 'cards-playing-outline',
-    };
+    return 'Seu Papel';
   }
-  if (
-    room.phase === 'night_assassin' ||
-    room.phase === 'night_angel' ||
-    room.phase === 'night_detective'
-  ) {
-    return {
-      label: `PIN ${room.code} · A Noite ${room.currentRound}`,
-      accessibilityLabel: `Sala ${room.code}, Ciclo ${room.currentRound}, A Noite`,
-      icon: 'weather-night',
-    };
+  if (room.phase === 'night_assassin') {
+    return `Noite ${room.currentRound} · Assassino`;
   }
-  if (room.phase === 'finished') {
-    return {
-      label: `PIN ${room.code} · Fim de Jogo`,
-      accessibilityLabel: `Sala ${room.code}, Fim de Jogo`,
-      icon: 'trophy-outline',
-    };
+  if (room.phase === 'night_angel') {
+    return `Noite ${room.currentRound} · Anjo`;
   }
-  return {
-    label: `PIN ${room.code} · O Dia ${room.currentRound}`,
-    accessibilityLabel: `Sala ${room.code}, Ciclo ${room.currentRound}, O Dia`,
-    icon: 'weather-sunny',
-  };
+  if (room.phase === 'night_detective') {
+    return `Noite ${room.currentRound} · Detetive`;
+  }
+  if (room.phase === 'day_debate') {
+    return `Dia ${room.currentRound} · Debate`;
+  }
+  if (room.phase === 'day_voting') {
+    return `Dia ${room.currentRound} · Votação`;
+  }
+  if (room.phase === 'vote_result') {
+    return `Dia ${room.currentRound} · Apuração`;
+  }
+  return 'Fim de Jogo';
 };
 
 type CidadeDormeRoomContentProps = {
@@ -131,28 +115,41 @@ const CidadeDormeRoomContent = ({
     ],
   });
 
-  const phaseBadge = resolvePhaseBadge(room);
-  const showTimeline =
+  const showPhaseDots =
     room.phase !== 'lobby' &&
     room.phase !== 'role_reveal' &&
     room.phase !== 'finished';
-  const showCityPanel = room.phase !== 'lobby' && room.phase !== 'finished';
 
   const readyCount = room.players.filter((p) => p.isReady).length;
   const totalVotesCast = Math.max(
     room.players.filter((p) => p.hasVoted).length,
     Object.keys(room.votesByPlayerId).length
   );
-  const panelProgress =
-    room.phase === 'role_reveal'
-      ? { label: 'Prontos', current: readyCount, total: room.players.length }
-      : room.phase === 'day_voting'
-        ? {
-            label: 'Votos',
-            current: totalVotesCast,
-            total: Math.max(1, state.aliveCount),
-          }
-        : null;
+  const aliveTotal = Math.max(1, state.aliveCount);
+  const votingProgressPct = Math.min(
+    100,
+    Math.round((totalVotesCast / aliveTotal) * 100)
+  );
+
+  const topTitle = resolveTopTitle(room, state.isLobbySettingsOpen);
+  const leftLabel =
+    room.phase === 'lobby' && state.isLobbySettingsOpen
+      ? 'Voltar'
+      : room.phase === 'finished'
+        ? 'Hub'
+        : 'Sair';
+
+  const handleLeftAction = () => {
+    if (room.phase === 'lobby' && state.isLobbySettingsOpen) {
+      actions.handleCloseLobbySettings();
+      return;
+    }
+    if (room.phase === 'finished') {
+      actions.handleExitArena();
+      return;
+    }
+    actions.handleRequestExit();
+  };
 
   return (
     <Animated.View
@@ -163,7 +160,7 @@ const CidadeDormeRoomContent = ({
     >
       <KeyboardAvoidingView
         style={styles.flexFill}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior="padding"
       >
         <ScrollView
           style={styles.flexFill}
@@ -172,17 +169,89 @@ const CidadeDormeRoomContent = ({
           automaticallyAdjustKeyboardInsets
         >
           <ArenaTopBar
-            exitLabel="Sair"
-            onExit={actions.handleRequestExit}
+            exitLabel={leftLabel}
+            exitSize="compact"
+            onExit={handleLeftAction}
+            title={topTitle}
+            centerAccessory={
+              showPhaseDots ? (
+                <View
+                  style={styles.dotsRow}
+                  accessibilityRole="text"
+                  accessibilityLabel={`Etapa do ciclo ${room.currentRound}`}
+                >
+                  {state.phaseTimeline.map((step) => (
+                    <View
+                      key={step.id}
+                      style={[
+                        styles.phaseDot,
+                        step.isActive
+                          ? styles.phaseDotActive
+                          : step.isCompleted
+                            ? styles.phaseDotCompleted
+                            : styles.phaseDotPending,
+                      ]}
+                    />
+                  ))}
+                </View>
+              ) : undefined
+            }
             rightSlot={
-              <ExpressiveTag
-                label={phaseBadge.label}
-                icon={phaseBadge.icon}
-                tone="action"
-                accessibilityLabel={phaseBadge.accessibilityLabel}
-              />
+              room.phase === 'lobby' ? (
+                state.isLobbySettingsOpen ? undefined : (
+                  <ExpressiveButton
+                    variant="icon"
+                    icon="cog-outline"
+                    accessibilityLabel="Configurar parâmetros da partida"
+                    onPress={actions.handleOpenLobbySettings}
+                  />
+                )
+              ) : room.phase === 'role_reveal' ? (
+                <ExpressiveTag
+                  label={`Prontos ${readyCount}/${room.players.length}`}
+                  tone="action"
+                />
+              ) : room.phase === 'finished' ? (
+                <ExpressiveTag
+                  label={`${room.currentRound} Ciclo(s)`}
+                  icon="account-group-outline"
+                  tone="neutral"
+                />
+              ) : (
+                <ExpressiveChip
+                  label={
+                    room.phase === 'day_voting'
+                      ? `Votos ${totalVotesCast}/${state.aliveCount}`
+                      : `${state.aliveCount} vivos`
+                  }
+                  size="compact"
+                  icon={
+                    room.phase === 'day_voting'
+                      ? 'vote-outline'
+                      : 'account-group-outline'
+                  }
+                  selected={false}
+                  accessibilityLabel={`Ver jogadores na roda (${state.aliveCount} vivos)`}
+                  onPress={actions.handleOpenPlayersModal}
+                />
+              )
             }
           />
+
+          {room.phase === 'day_voting' && (
+            <View
+              style={styles.votingProgressTrack}
+              accessibilityRole="progressbar"
+              accessibilityLabel={`Votos registrados: ${totalVotesCast} de ${state.aliveCount}`}
+            >
+              <View
+                style={[
+                  styles.votingProgressFill,
+                  { width: `${votingProgressPct}%` },
+                ]}
+              />
+            </View>
+          )}
 
           <ConfirmModal
             visible={state.confirmingExit}
@@ -190,6 +259,15 @@ const CidadeDormeRoomContent = ({
             description="A sessão continua para os demais jogadores da roda."
             onCancel={actions.handleCancelExit}
             onConfirm={actions.handleExitArena}
+          />
+
+          <CidadeDormePlayersModal
+            visible={state.isPlayersModalVisible}
+            players={room.players}
+            aliveCount={state.aliveCount}
+            eliminatedCount={state.eliminatedCount}
+            themeMode={state.isNightPhase ? 'dark' : 'light'}
+            onClose={actions.handleClosePlayersModal}
           />
 
           {state.error && (
@@ -205,32 +283,19 @@ const CidadeDormeRoomContent = ({
             </View>
           )}
 
-          {showTimeline && (
-            <CidadeDormePhaseTimeline
-              steps={state.phaseTimeline}
-              currentRound={room.currentRound}
-              isNightPhase={state.isNightPhase}
-            />
-          )}
-
-          {showCityPanel && (
-            <CidadeDormeCityPanel
-              players={room.players}
-              aliveCount={state.aliveCount}
-              eliminatedCount={state.eliminatedCount}
-              reduceMotion={state.reduceMotion}
-              progress={panelProgress}
-            />
-          )}
-
           {room.phase === 'lobby' && (
             <CidadeDormeLobbySection
               room={room}
               currentPlayerId={state.currentPlayerId}
               isCurrentPlayerHost={state.isCurrentPlayerHost}
+              isSettingsOpen={state.isLobbySettingsOpen}
+              pinCopied={state.pinCopied}
+              pendingAction={state.pendingAction}
               onStartMatch={actions.handleStartMatch}
               onRemovePlayer={actions.handleRemovePlayer}
               onUpdateConfig={actions.handleUpdateConfig}
+              onCopyPin={actions.handleCopyPin}
+              onCloseSettings={actions.handleCloseLobbySettings}
             />
           )}
 
@@ -241,6 +306,7 @@ const CidadeDormeRoomContent = ({
               roleInfo={state.currentRoleMeta}
               isRoleVisible={state.isRoleVisible}
               reduceMotion={state.reduceMotion}
+              pendingAction={state.pendingAction}
               onToggleRoleVisibility={actions.handleToggleRoleVisibility}
               onConfirmRoleReady={actions.handleConfirmRoleReady}
             />
@@ -255,6 +321,7 @@ const CidadeDormeRoomContent = ({
               isNightCardRevealed={state.isNightCardRevealed}
               secondsRemaining={state.secondsRemaining}
               reduceMotion={state.reduceMotion}
+              pendingAction={state.pendingAction}
               onToggleNightCardVisibility={actions.handleToggleNightCardVisibility}
               onHideNightCard={actions.handleHideNightCard}
               onSelectNightTarget={actions.handleSelectNightTarget}
@@ -277,6 +344,7 @@ const CidadeDormeRoomContent = ({
               selectedVoteTargetId={state.selectedVoteTargetId}
               secondsRemaining={state.secondsRemaining}
               reduceMotion={state.reduceMotion}
+              pendingAction={state.pendingAction}
               onStartVotingPhase={actions.handleStartVotingPhase}
               onSelectVoteTarget={actions.handleSelectVoteTarget}
               onCastVote={actions.handleCastVote}
@@ -360,7 +428,7 @@ export const CidadeDormeScreen = () => {
       <FadeThroughView>
         <KeyboardAvoidingView
           style={styles.scroll}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          behavior="padding"
         >
           <ScrollView
             style={styles.scroll}
@@ -419,7 +487,7 @@ const createStyles = (activeTokens: AppTokens) => {
     screenContent: {
       padding: space.md,
       paddingBottom: space['3xl'],
-      gap: space.lg,
+      gap: space.md,
     },
     centerScreen: {
       flex: 1,
@@ -427,6 +495,38 @@ const createStyles = (activeTokens: AppTokens) => {
       alignItems: 'center',
       backgroundColor: color.surface,
       padding: space.lg,
+    },
+    dotsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.xs,
+    },
+    phaseDot: {
+      height: space.xs,
+      borderRadius: radius.full,
+    },
+    phaseDotActive: {
+      width: space.md,
+      backgroundColor: color.action,
+    },
+    phaseDotCompleted: {
+      width: space.xs,
+      backgroundColor: color.success,
+    },
+    phaseDotPending: {
+      width: space.xs,
+      backgroundColor: color.outline,
+    },
+    votingProgressTrack: {
+      height: space.xs,
+      borderRadius: radius.full,
+      backgroundColor: color.surfaceVariant,
+      overflow: 'hidden',
+    },
+    votingProgressFill: {
+      height: space.xs,
+      borderRadius: radius.full,
+      backgroundColor: color.action,
     },
     errorBanner: {
       flexDirection: 'row',

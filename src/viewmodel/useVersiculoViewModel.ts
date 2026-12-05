@@ -12,6 +12,7 @@ import type {
   VerseHint,
   VersePack,
   VersePassage,
+  VerseTranslationId,
 } from '@/model/entities/versePassage';
 import { DomainError } from '@/model/errors';
 import type { IVersiculoUseCases } from '@/usecase/iVersiculoUseCases';
@@ -28,6 +29,14 @@ export const VERSE_DURATION_OPTIONS: VerseDurationOption[] = [30, 45, 60];
 
 export const VERSE_ROUNDS_OPTIONS: number[] = [1, 2, 3, 4, 5];
 
+export const VERSE_TRANSLATION_OPTIONS: Array<{
+  id: VerseTranslationId;
+  label: string;
+}> = [
+  { id: 'por_onbv', label: 'Nova Bíblia Viva (NBV)' },
+  { id: 'por_blj', label: 'Bíblia Livre' },
+];
+
 export type VersiculoPhase =
   | 'setup'
   | 'handoff'
@@ -43,6 +52,7 @@ export type VersiculoState = {
   phase: VersiculoPhase;
   teams: Team[];
   selectedPacks: VersePack[];
+  translationId: VerseTranslationId;
   durationSeconds: VerseDurationOption;
   passagesPerTeam: number;
   passages: VersePassage[];
@@ -64,6 +74,7 @@ export type VersiculoActions = {
   setReduceMotion: (enabled: boolean) => void;
   reloadTeams: () => Promise<void>;
   togglePack: (pack: VersePack) => void;
+  selectTranslation: (translationId: VerseTranslationId) => void;
   selectDuration: (seconds: VerseDurationOption) => void;
   selectPassagesPerTeam: (count: number) => void;
   startMatch: () => Promise<void>;
@@ -97,6 +108,8 @@ export function useVersiculoViewModel(
   const [teams, setTeams] = useState<Team[]>([]);
   const [selectedPacks, setSelectedPacks] =
     useState<VersePack[]>(ALL_VERSE_PACKS);
+  const [translationId, setTranslationId] =
+    useState<VerseTranslationId>('por_onbv');
   const [durationSeconds, setDurationSeconds] =
     useState<VerseDurationOption>(45);
   const [passagesPerTeam, setPassagesPerTeam] = useState<number>(3);
@@ -203,6 +216,11 @@ export function useVersiculoViewModel(
     );
   }, []);
 
+  const selectTranslation = useCallback((nextTranslationId: VerseTranslationId) => {
+    setError(null);
+    setTranslationId(nextTranslationId);
+  }, []);
+
   const selectDuration = useCallback((seconds: VerseDurationOption) => {
     setError(null);
     setDurationSeconds(seconds);
@@ -222,6 +240,7 @@ export function useVersiculoViewModel(
         packs: selectedPacks,
         durationSeconds,
         passagesPerTeam,
+        translationId,
       });
 
       const initialScores: Record<string, number> = {};
@@ -248,7 +267,7 @@ export function useVersiculoViewModel(
     } finally {
       setLoading(false);
     }
-  }, [durationSeconds, passagesPerTeam, selectedPacks, useCase]);
+  }, [durationSeconds, passagesPerTeam, selectedPacks, translationId, useCase]);
 
   // Contagem pré-jogo "3, 2, 1, VAI!" (issue #99): a passagem só abre no fim.
   const [preGameStep, setPreGameStep] = useState<PreGameCountdownStep | null>(null);
@@ -429,6 +448,7 @@ export function useVersiculoViewModel(
       phase,
       teams,
       selectedPacks,
+      translationId,
       durationSeconds,
       passagesPerTeam,
       passages,
@@ -449,6 +469,7 @@ export function useVersiculoViewModel(
       setReduceMotion: setReduceMotionValue,
       reloadTeams,
       togglePack,
+      selectTranslation,
       selectDuration,
       selectPassagesPerTeam,
       startMatch,

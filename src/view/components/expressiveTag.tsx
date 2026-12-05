@@ -67,6 +67,7 @@ const createStyles = (activeTokens: AppTokens) =>
     container: {
       flexDirection: 'row',
       alignItems: 'center',
+      alignSelf: 'flex-start',
       flexShrink: 1,
       maxWidth: '100%',
       gap: activeTokens.semantic.space.xs,

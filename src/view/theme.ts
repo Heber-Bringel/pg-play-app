@@ -6,7 +6,7 @@ import React, {
   useMemo,
   useState,
 } from 'react';
-import { useColorScheme } from 'react-native';
+import { Platform, useColorScheme } from 'react-native';
 import type { ThemePreference } from '@/model/entities/themePreference';
 
 export type { ThemePreference };
@@ -70,8 +70,12 @@ const primitive = {
   },
 } as const;
 
-export function createTokens(mode: ThemeMode = 'light') {
+export function createTokens(
+  mode: ThemeMode = 'light',
+  platformOs: string = Platform.OS
+) {
   const isDark = mode === 'dark';
+  const isWeb = platformOs === 'web';
 
   const semanticColor = {
     action: isDark ? primitive.color.purple300 : primitive.color.purple600,
@@ -145,19 +149,19 @@ export function createTokens(mode: ThemeMode = 'light') {
     display: {
       family: 'PlusJakartaSans_800ExtraBold',
       size: 30,
-      weight: '800' as const,
+      weight: isWeb ? ('400' as const) : ('800' as const),
       lineHeight: 36,
     },
     title: {
       family: 'PlusJakartaSans_800ExtraBold',
       size: 24,
-      weight: '800' as const,
+      weight: isWeb ? ('400' as const) : ('800' as const),
       lineHeight: 32,
     },
     subtitle: {
       family: 'PlusJakartaSans_700Bold',
       size: 18,
-      weight: '700' as const,
+      weight: isWeb ? ('400' as const) : ('700' as const),
       lineHeight: 24,
     },
     body: {
@@ -169,19 +173,19 @@ export function createTokens(mode: ThemeMode = 'light') {
     label: {
       family: 'PlusJakartaSans_700Bold',
       size: 16,
-      weight: '700' as const,
+      weight: isWeb ? ('400' as const) : ('700' as const),
       lineHeight: 20,
     },
     tag: {
       family: 'PlusJakartaSans_700Bold',
       size: 14,
-      weight: '700' as const,
+      weight: isWeb ? ('400' as const) : ('700' as const),
       lineHeight: 18,
     },
     caption: {
       family: 'PlusJakartaSans_700Bold',
       size: 12,
-      weight: '700' as const,
+      weight: isWeb ? ('400' as const) : ('700' as const),
       lineHeight: 16,
     },
   };
@@ -240,6 +244,11 @@ export function createTokens(mode: ThemeMode = 'light') {
       jumbo: {
         height: semantic.space['3xl'],
       },
+      compact: {
+        minHeight: semantic.space.xl + semantic.space.sm,
+        paddingHorizontal: semantic.space.sm + semantic.space.xs,
+        hitSlop: semantic.space.xs,
+      },
     },
     input: {
       bg: semantic.color.surfaceContainer,
@@ -253,7 +262,11 @@ export function createTokens(mode: ThemeMode = 'light') {
     },
     card: {
       bg: semantic.color.surfaceContainer,
+      bgSuccess: semantic.color.successContainer,
+      bgHighlight: semantic.color.highlightContainer,
       border: semantic.color.outline,
+      borderSuccess: semantic.color.success,
+      borderHighlight: semantic.color.highlightBorder,
       borderLeader: semantic.color.highlightBorder,
       borderPressed: semantic.color.action,
       borderFocus: semantic.color.focus,
@@ -281,6 +294,13 @@ export function createTokens(mode: ThemeMode = 'light') {
       radiusPressed: semantic.radius.md,
       minHeight: semantic.space['2xl'],
       minWidth: semantic.space['3xl'],
+      compact: {
+        minHeight: semantic.space.xl + semantic.space.sm,
+        minWidth: semantic.space['2xl'],
+        paddingHorizontal: semantic.space.sm + semantic.space.xs,
+        paddingVertical: semantic.space.xs,
+        hitSlop: semantic.space.xs,
+      },
     },
     option: {
       bg: {
