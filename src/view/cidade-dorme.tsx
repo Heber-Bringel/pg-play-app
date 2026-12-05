@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import {
-  AccessibilityInfo,
   Animated,
   KeyboardAvoidingView,
   ScrollView,
@@ -22,6 +21,8 @@ import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { MultiplayerEntrySection } from '@/view/components/multiplayerEntrySection';
+import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
+import { useReduceMotion } from '@/view/components/useReduceMotion';
 import {
   // ds-ignore-next-line DS-USE-THEME: a transição dia/noite interpola a superfície clara e a escura ao mesmo tempo
   darkTokens,
@@ -362,7 +363,11 @@ const CidadeDormeRoomContent = ({
 
 export const CidadeDormeScreen = () => {
   const [state, actions] = useCidadeDormeViewModel();
-  const { handleSetReduceMotion } = actions;
+  useReduceMotion(actions.handleSetReduceMotion);
+  useHardwareBackGuard(
+    Boolean(state.room) && !state.confirmingExit,
+    actions.handleRequestExit
+  );
   const roomThemeMode: ThemeMode | null = state.room
     ? state.isNightPhase
       ? 'dark'
@@ -371,34 +376,6 @@ export const CidadeDormeScreen = () => {
   useThemeOverride(roomThemeMode);
   const activeTokens = useTheme(roomThemeMode ?? undefined);
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
-
-  useEffect(() => {
-    let active = true;
-    if (AccessibilityInfo?.isReduceMotionEnabled) {
-      void AccessibilityInfo.isReduceMotionEnabled().then(
-        (enabled) => {
-          if (active) {
-            handleSetReduceMotion(Boolean(enabled));
-          }
-        },
-        () => {
-          // Ignora falha de leitura de acessibilidade em ambientes sem suporte.
-        }
-      );
-    }
-
-    const subscription = AccessibilityInfo?.addEventListener?.(
-      'reduceMotionChanged',
-      (enabled: boolean) => {
-        handleSetReduceMotion(Boolean(enabled));
-      }
-    );
-
-    return () => {
-      active = false;
-      subscription?.remove?.();
-    };
-  }, [handleSetReduceMotion]);
 
   if (state.loading && state.room) {
     return (

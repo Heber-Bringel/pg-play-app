@@ -11,6 +11,8 @@ import { GameCard } from '@/view/components/gameCard';
 import { QuizAnswerModal } from '@/view/components/quizAnswerModal';
 import { TurnCountdownOverlay } from '@/view/components/turnCountdownOverlay';
 import { QuizOption } from '@/view/components/quizOption';
+import { useAppBackgroundPause } from '@/view/components/useAppBackgroundPause';
+import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { useTheme, type AppTokens } from '@/view/theme';
@@ -28,6 +30,17 @@ const QUIZ_QUESTION_COUNTS: QuizQuestionCountOption[] = [5, 10, 15];
 export const QuizScreen = () => {
   const [state, actions] = useQuizViewModel();
   useReduceMotion(actions.handleSetReduceMotion);
+  useHardwareBackGuard(
+    !state.loading &&
+      state.teams.length >= 2 &&
+      state.phase !== 'finished' &&
+      !state.confirmingExit,
+    actions.handleRequestExit
+  );
+  useAppBackgroundPause(
+    !state.loading && state.phase === 'playing' && !state.confirmingExit,
+    actions.handleRequestExit
+  );
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
 

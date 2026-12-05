@@ -9,6 +9,8 @@ import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { TurnCountdownOverlay } from '@/view/components/turnCountdownOverlay';
+import { useAppBackgroundPause } from '@/view/components/useAppBackgroundPause';
+import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { VersiculoOptionTile } from '@/view/components/versiculoOptionTile';
 import { useTheme, type AppTokens } from '@/view/theme';
@@ -27,6 +29,17 @@ const BLANK_INDEX_REGEX = /^______ \((\d+)\)$/;
 const VersiculoScreen = () => {
   const [state, actions] = useVersiculoViewModel();
   useReduceMotion(actions.setReduceMotion);
+  useHardwareBackGuard(
+    !state.loading &&
+      state.phase !== 'setup' &&
+      state.phase !== 'finished' &&
+      !state.exitConfirmVisible,
+    actions.requestExit
+  );
+  useAppBackgroundPause(
+    !state.loading && state.phase === 'playing' && !state.exitConfirmVisible,
+    actions.requestExit
+  );
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
 

@@ -17,6 +17,7 @@ import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { MultiplayerEntrySection } from '@/view/components/multiplayerEntrySection';
+import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { useTheme, type AppTokens } from '@/view/theme';
 import { useAdedonhaViewModel } from '@/viewmodel/useAdedonhaViewModel';
@@ -34,6 +35,10 @@ const PHASE_DOT_INDEX = new Map<string, number>([
 export const AdedonhaScreen = () => {
   const [state, actions] = useAdedonhaViewModel();
   useReduceMotion(actions.setReduceMotion);
+  useHardwareBackGuard(
+    Boolean(state.room) && !state.confirmingExit,
+    actions.handleRequestExit
+  );
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
 

@@ -182,14 +182,15 @@ export function useVersiculoViewModel(
     [useCase]
   );
 
-  useEffect(() => {
-    if (phase !== 'playing' || exitConfirmVisible || !currentPassage) {
-      return;
-    }
+  const hasCurrentPassage = currentPassage !== null;
+  const answersByIndexRef = useRef(answersByIndex);
+  answersByIndexRef.current = answersByIndex;
+  const usedHintRef = useRef(usedHint);
+  usedHintRef.current = usedHint;
 
-    if (secondsRemaining <= 0) {
-      evaluateCurrentTurn(currentPassage, answersByIndex, usedHint);
-      return;
+  useEffect(() => {
+    if (phase !== 'playing' || exitConfirmVisible || !hasCurrentPassage) {
+      return undefined;
     }
 
     const timer = setInterval(() => {
@@ -197,14 +198,29 @@ export function useVersiculoViewModel(
     }, 1000);
 
     return () => clearInterval(timer);
+  }, [exitConfirmVisible, hasCurrentPassage, phase]);
+
+  useEffect(() => {
+    if (
+      phase !== 'playing' ||
+      exitConfirmVisible ||
+      !currentPassage ||
+      secondsRemaining > 0
+    ) {
+      return;
+    }
+
+    evaluateCurrentTurn(
+      currentPassage,
+      answersByIndexRef.current,
+      usedHintRef.current
+    );
   }, [
-    answersByIndex,
     currentPassage,
     evaluateCurrentTurn,
     exitConfirmVisible,
     phase,
     secondsRemaining,
-    usedHint,
   ]);
 
   const togglePack = useCallback((pack: VersePack) => {

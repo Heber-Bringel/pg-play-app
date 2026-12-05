@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { memo, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import {
@@ -26,7 +26,7 @@ export type ExpressiveChipProps = {
   onPress: () => void;
 };
 
-export const ExpressiveChip = ({
+export const ExpressiveChip = memo(({
   label,
   icon,
   tone = 'neutral',
@@ -159,7 +159,7 @@ export const ExpressiveChip = ({
       </Text>
     </Pressable>
   );
-};
+});
 
 const createStyles = (activeTokens: AppTokens) =>
   StyleSheet.create({

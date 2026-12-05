@@ -15,6 +15,7 @@ import { GameCard } from '@/view/components/gameCard';
 import { HangmanFigure } from '@/view/components/hangmanFigure';
 import { LetterKey } from '@/view/components/letterKey';
 import { TurnCountdownOverlay } from '@/view/components/turnCountdownOverlay';
+import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { useTheme, type AppTokens } from '@/view/theme';
@@ -51,6 +52,13 @@ const getTeamInitial = (name: string): string => {
 export const ForcaScreen = () => {
   const [state, actions] = useForcaViewModel();
   useReduceMotion(actions.handleSetReduceMotion);
+  useHardwareBackGuard(
+    !state.loading &&
+      state.phase !== 'setup' &&
+      state.phase !== 'finished' &&
+      !state.confirmingExit,
+    actions.handleRequestExit
+  );
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
   const { width } = useWindowDimensions();

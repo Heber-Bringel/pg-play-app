@@ -20,6 +20,9 @@ import { ExpressiveTextField } from '@/view/components/expressiveTextField';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
 import { GameCard } from '@/view/components/gameCard';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
+import { useAppBackgroundPause } from '@/view/components/useAppBackgroundPause';
+import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
+import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { useTheme, type AppTokens } from '@/view/theme';
 import { useTermometroViewModel } from '@/viewmodel/useTermometroViewModel';
 
@@ -41,6 +44,21 @@ const ORDER_OPTIONS: { value: TermometroOrderMode; label: string }[] = [
 
 export const TermometroScreen = () => {
   const [state, actions] = useTermometroViewModel();
+  const reduceMotion = useReduceMotion();
+  useHardwareBackGuard(
+    !state.loading && state.stage === 'turn' && !state.confirmingExit,
+    actions.handleRequestExit
+  );
+  useAppBackgroundPause(
+    !state.loading &&
+      state.stage === 'turn' &&
+      state.hasStartedSpeaking &&
+      !state.isPaused &&
+      !state.confirmingExit,
+    () => {
+      void actions.handleTogglePause();
+    }
+  );
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
   const [participantInput, setParticipantInput] = useState<string>('');
@@ -332,6 +350,7 @@ export const TermometroScreen = () => {
                 totalSeconds={state.durationSeconds}
                 secondsRemaining={state.secondsRemaining}
                 paused={state.isPaused}
+                reduceMotion={reduceMotion}
                 onTogglePause={
                   state.hasStartedSpeaking && state.secondsRemaining > 0
                     ? () => {

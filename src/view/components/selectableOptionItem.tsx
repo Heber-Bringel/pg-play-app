@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import {
@@ -20,7 +20,7 @@ export type SelectableOptionItemProps = {
   onPress: () => void;
 };
 
-export const SelectableOptionItem = ({
+export const SelectableOptionItem = memo(({
   label,
   index,
   icon,
@@ -169,7 +169,7 @@ export const SelectableOptionItem = ({
       </Pressable>
     </Animated.View>
   );
-};
+});
 
 const createStyles = (activeTokens: AppTokens) =>
   StyleSheet.create({
