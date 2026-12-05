@@ -53,7 +53,7 @@ export const CidadeDormeCityPanel = ({
     Animated.timing(progressAnim, {
       toValue: targetRatio,
       duration: activeTokens.semantic.motion.duration.medium,
-      useNativeDriver: false,
+      useNativeDriver: true,
     }).start();
   }, [
     activeTokens.semantic.motion.duration.medium,
@@ -61,11 +61,6 @@ export const CidadeDormeCityPanel = ({
     reduceMotion,
     targetRatio,
   ]);
-
-  const progressWidth = progressAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0%', '100%'],
-  });
 
   return (
     <View
@@ -125,7 +120,9 @@ export const CidadeDormeCityPanel = ({
                 styles.progressFill,
                 {
                   backgroundColor: activeTokens.semantic.color.action,
-                  width: progressWidth,
+                  width: '100%',
+                  transformOrigin: 'left',
+                  transform: [{ scaleX: progressAnim }],
                 },
               ]}
             />

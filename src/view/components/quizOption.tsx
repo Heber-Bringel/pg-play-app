@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { memo, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import {
@@ -18,7 +18,7 @@ export type QuizOptionProps = {
   onPress: () => void;
 };
 
-export const QuizOption = ({
+export const QuizOption = memo(({
   letter,
   text,
   status = 'default',
@@ -121,7 +121,7 @@ export const QuizOption = ({
       )}
     </Pressable>
   );
-};
+});
 
 const createStyles = (activeTokens: AppTokens) =>
   StyleSheet.create({

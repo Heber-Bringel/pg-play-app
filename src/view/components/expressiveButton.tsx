@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { memo, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import {
@@ -35,7 +35,7 @@ export type ExpressiveButtonProps = {
   onPress: () => void;
 };
 
-export const ExpressiveButton = ({
+export const ExpressiveButton = memo(({
   label = '',
   icon,
   variant = 'primary',
@@ -209,7 +209,7 @@ export const ExpressiveButton = ({
       </View>
     </Pressable>
   );
-};
+});
 
 const createStyles = (activeTokens: AppTokens) =>
   StyleSheet.create({

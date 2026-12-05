@@ -109,7 +109,7 @@ export const CidadeDormeDaySection = ({
     Animated.timing(voteBarAnim, {
       toValue: 1,
       duration: activeTokens.semantic.motion.duration.medium,
-      useNativeDriver: false,
+      useNativeDriver: true,
     }).start();
   }, [
     activeTokens.semantic.motion.duration.medium,
@@ -431,10 +431,6 @@ export const CidadeDormeDaySection = ({
                       ...Object.values(room.voteReport?.voteCounts ?? {})
                     );
                     const pct = Math.round((count / maxCount) * 100);
-                    const barWidth = voteBarAnim.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: ['0%', `${pct}%`],
-                    });
                     return (
                       <View
                         key={playerId}
@@ -452,7 +448,14 @@ export const CidadeDormeDaySection = ({
                         </View>
                         <View style={styles.tallyTrack}>
                           <Animated.View
-                            style={[styles.tallyFill, { width: barWidth }]}
+                            style={[
+                              styles.tallyFill,
+                              {
+                                width: `${pct}%`,
+                                transformOrigin: 'left',
+                                transform: [{ scaleX: voteBarAnim }],
+                              },
+                            ]}
                           />
                         </View>
                       </View>
@@ -477,21 +480,17 @@ export const CidadeDormeDaySection = ({
                       style={[
                         styles.tallyFillSkip,
                         {
-                          width: voteBarAnim.interpolate({
-                            inputRange: [0, 1],
-                            outputRange: [
-                              '0%',
-                              `${Math.round(
-                                (room.voteReport.skipCount /
-                                  Math.max(
-                                    1,
-                                    room.voteReport.skipCount,
-                                    ...Object.values(room.voteReport.voteCounts)
-                                  )) *
-                                  100
-                              )}%`,
-                            ],
-                          }),
+                          width: `${Math.round(
+                            (room.voteReport.skipCount /
+                              Math.max(
+                                1,
+                                room.voteReport.skipCount,
+                                ...Object.values(room.voteReport.voteCounts)
+                              )) *
+                              100
+                          )}%`,
+                          transformOrigin: 'left',
+                          transform: [{ scaleX: voteBarAnim }],
                         },
                       ]}
                     />

@@ -8,6 +8,8 @@ import { ExpressiveTimer } from '@/view/components/expressiveTimer';
 import { FeedbackBurst } from '@/view/components/feedbackBurst';
 import { GameCard } from '@/view/components/gameCard';
 import { TurnCountdownOverlay } from '@/view/components/turnCountdownOverlay';
+import { useAppBackgroundPause } from '@/view/components/useAppBackgroundPause';
+import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { useTheme, type AppTokens } from '@/view/theme';
@@ -53,6 +55,17 @@ const MIMICA_ROUNDS = [1, 2, 3, 4, 5];
 export const MimicaScreen = () => {
   const [state, actions] = useMimicaViewModel();
   useReduceMotion(actions.handleSetReduceMotion);
+  useHardwareBackGuard(
+    !state.loading &&
+      state.teams.length >= 2 &&
+      state.phase !== 'finished' &&
+      !state.confirmingExit,
+    actions.handleRequestExit
+  );
+  useAppBackgroundPause(
+    !state.loading && state.phase === 'playing' && !state.confirmingExit,
+    actions.handleRequestExit
+  );
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
 

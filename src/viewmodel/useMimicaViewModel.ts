@@ -239,13 +239,7 @@ export function useMimicaViewModel(
     (currentTeamIndex + 1 >= teams.length && currentRound >= totalRounds);
 
   const handleTick = useCallback(() => {
-    setSecondsRemaining((prev) => {
-      if (prev <= 1) {
-        setPhase('turn-summary');
-        return 0;
-      }
-      return prev - 1;
-    });
+    setSecondsRemaining((prev) => Math.max(0, prev - 1));
   }, []);
 
   useEffect(() => {
@@ -258,6 +252,12 @@ export function useMimicaViewModel(
     }, 1000);
     return () => clearInterval(timerId);
   }, [phase, confirmingExit, handleTick]);
+
+  useEffect(() => {
+    if (phase === 'playing' && !confirmingExit && secondsRemaining <= 0) {
+      setPhase('turn-summary');
+    }
+  }, [phase, confirmingExit, secondsRemaining]);
 
   // Contagem pré-jogo "3, 2, 1, VAI!" (issue #99): o turno só começa no fim.
   const [preGameStep, setPreGameStep] = useState<PreGameCountdownStep | null>(null);
