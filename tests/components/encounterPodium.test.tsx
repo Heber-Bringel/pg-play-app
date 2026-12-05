@@ -25,7 +25,7 @@ describe('EncounterPodium', () => {
       />
     );
 
-    expect(screen.getByText('Pódio do Encontro')).toBeTruthy();
+    expect(screen.getByText('Ranking do Encontro')).toBeTruthy();
     expect(screen.getByText('1º')).toBeTruthy();
     expect(screen.getByText('2º')).toBeTruthy();
     expect(screen.getByText('3º')).toBeTruthy();

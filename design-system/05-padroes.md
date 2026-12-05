@@ -101,14 +101,15 @@ Este documento descreve os fluxos completos de interação do **PG PLAY**, conec
 
 ---
 
-## Padrão 5: Barra Superior de Arena e Telas Secundárias (`TopBar` Centralizada)
+## Padrão 5: Cabeçalho Padrão de Arena e Telas Secundárias (`ArenaTopBar` / `TopBar` Centralizada)
 
-- **Objetivo do usuário:** identificar imediatamente a tela ou fase atual (ex.: *"Cidade Dorme"*, *"Lobby"*, *"Parâmetros"*, *"Noite 1 · Assassino"*) com o título alinhado no eixo central da tela, sem ser empurrado ou comprimido pela largura de botões textuais à esquerda (`← Voltar` / `← Sair`) ou de chips/tags à direita (`5 vivos`).
-- **Componentes usados:** [Botão](04-componentes/botao.md) (`Delineado` com `size="compact"` à esquerda e variante `Ícone` opcional à direita), [Chip](04-componentes/chip.md) (`size="compact"`) ou [Tag](04-componentes/tag.md).
-- **Anatomia obrigatória (3 slots):**
-  - `topBar`: `flexDirection: 'row'`, `alignItems: 'center'`, `gap: space.xs`.
-  - `topLeft`: `flexShrink: 0`, `alignItems: 'flex-start'` — contém o botão `← Voltar` ou `← Sair` (`size="compact"`).
-  - `topCenter`: `flex: 1`, `alignItems: 'center'`, `overflow: 'hidden'`, `gap: space.xs` — contém o título (`font.tag`, `numberOfLines={1}`, `ellipsizeMode="tail"`, `adjustsFontSizeToFit`, `textAlign: 'center'`) e, quando aplicável, indicadores compactos de etapa (*dots*).
-  - `topRight`: `flexShrink: 0`, `alignItems: 'flex-end'` — contém ação secundária, chip compacto (`size="compact"` com `numberOfLines={1}`) / tag de status ou espaçador equivalente.
-- **Faça:** use controles compactos (`size="compact"`, altura visual `40 dp` com `hitSlop` de `4 dp` mantendo `48 dp` de toque) nas laterais (`flexShrink: 0`) e `flex: 1` no centro (`allowFontScaling`, `numberOfLines={1}`) para impedir quebra de linha em `5 vivos` e evitar sobreposição com títulos de fase em telas estreitas.
-- **Evite:** usar `flex: 1` nas laterais quando os rótulos centrais variam (ex.: `"Noite 1 · Assassino"`), pois isso espreme o centro em celulares estreitos (`~360 dp`), ou permitir quebra em 2 linhas dentro de chips/botões da barra superior.
+- **Objetivo do usuário:** sair com segurança de qualquer arena ou pré-sala e identificar imediatamente a tela, equipe ativa, rodada ou fase atual (ex.: *"Cidade Dorme"*, *"Lobby"*, *"Parâmetros"*, *"Noite 1 · Assassino"*) com o título alinhado no eixo central, sem sobreposição com botões à esquerda (`← Voltar` / `← Sair` / `← Hub`) ou chips/tags à direita (`5 vivos`).
+- **Componentes usados:** [Cabeçalho de Arena (`ArenaTopBar`)](04-componentes/cabecalho-de-arena.md), [Botão](04-componentes/botao.md) (`Delineado`, `default` ou `size="compact"` à esquerda e variante `Ícone` opcional à direita), [Chip](04-componentes/chip.md) (`size="compact"`), [Tag](04-componentes/tag.md), [Cronômetro Expressivo](04-componentes/cronometro-expressivo.md), [Modal de Confirmação](04-componentes/modal-confirmacao.md).
+- **Anatomia e comportamento único (3 slots):**
+  - **Posição:** primeiro elemento dentro do fluxo rolável (`ScrollView`) em todas as arenas roláveis; ancorado no topo do container apenas em palcos sem rolagem (como `Quem Sou Eu?` em turno ativo/paisagem).
+  - **Rótulo de saída (`exitLabel`):** `"Voltar"` na pré-sala sem partida ativa (`MultiplayerEntrySection`) ou em subtelas de parâmetros; `"Hub"` ao concluir partidas multiplayer; `"Sair"` dentro de arenas e salas ativas (acionando `ConfirmModal` quando há partida em andamento).
+  - `leftSlot` (`flexShrink: 0`): contém o botão `← Sair`, `← Voltar` ou `← Hub` (`size="default"` ou `size="compact"` com altura visual `40 dp` + `hitSlop` de `4 dp`, mantendo `48 dp` de toque).
+  - `centerSlot` (`flex: 1`, `flexShrink: 1`, `minWidth: 0`, `overflow: 'hidden'`, `alignItems: 'center'`, `gap: space.xs`, sem `position: 'absolute'`): contém título (`font.subtitle` ou `font.tag` quando `exitSize="compact"`, `numberOfLines={1}`, `ellipsizeMode="tail"`), subtítulo opcional (`font.caption`) e `centerAccessory` opcional (ex.: indicadores compactos *dots*). Quando há conteúdo central sem `rightSlot`, renderiza um espaçador simétrico não-acessível (`width: space['2xl']`, `flexShrink: 0`) à direita.
+  - `rightSlot`: `flexShrink: 0` quando há conteúdo central (preservando botões/chips compactos) e `flexShrink: 1, minWidth: 0` quando não há conteúdo central (evitando overflow horizontal de tags longas).
+- **Faça:** use `ArenaTopBar` em todas as arenas e pré-salas multiplayer, com `exitSize="compact"` nas barras densas (`Cidade Dorme`) e `allowFontScaling` + `maxFontSizeMultiplier={typography.maxScale}`.
+- **Evite:** posicionar o título central com `position: 'absolute'`, usar `flex: 1` nas laterais quando os rótulos centrais variam, ou permitir quebra em 2 linhas dentro de tags/chips/botões da barra superior.

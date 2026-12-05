@@ -6,6 +6,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { ArenaTopBar } from '@/view/components/arenaTopBar';
 import { ConfirmModal } from '@/view/components/confirmModal';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
@@ -223,37 +224,13 @@ export const ForcaScreen = () => {
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.topBar}>
-          <View style={styles.topBarLeft}>
-            <ExpressiveButton
-              label="Sair"
-              variant="outlined"
-              icon="arrow-left"
-              onPress={actions.handleRequestExit}
-            />
-          </View>
-          <View style={styles.topBarTitleBlock}>
-            <Text
-              allowFontScaling
-              maxFontSizeMultiplier={maxScale}
-              numberOfLines={1}
-              style={styles.topBarTitle}
-            >
-              {topBarTitle}
-            </Text>
-            {topBarSubtitle && (
-              <Text
-                allowFontScaling
-                maxFontSizeMultiplier={maxScale}
-                numberOfLines={1}
-                style={styles.topBarSubtitle}
-              >
-                {topBarSubtitle}
-              </Text>
-            )}
-          </View>
-          <View style={styles.topBarRight}>
-            {state.phase === 'playing' ? (
+        <ArenaTopBar
+          exitLabel="Sair"
+          onExit={actions.handleRequestExit}
+          title={topBarTitle}
+          subtitle={topBarSubtitle ?? undefined}
+          rightSlot={
+            state.phase === 'playing' ? (
               <ExpressiveButton
                 variant="outlined"
                 icon="refresh"
@@ -265,9 +242,9 @@ export const ForcaScreen = () => {
                 }
                 onPress={actions.handleRequestSwapWord}
               />
-            ) : null}
-          </View>
-        </View>
+            ) : undefined
+          }
+        />
 
         <ConfirmModal
           visible={state.confirmingExit}
@@ -781,41 +758,6 @@ const createStyles = (activeTokens: AppTokens) => {
       padding: space.md,
       gap: space.md,
       paddingBottom: space.xl,
-    },
-    topBar: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.sm,
-      minHeight: space['2xl'],
-    },
-    topBarLeft: {
-      flex: 1,
-      alignItems: 'flex-start',
-    },
-    topBarTitleBlock: {
-      flexShrink: 1,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    topBarRight: {
-      flex: 1,
-      alignItems: 'flex-end',
-    },
-    topBarTitle: {
-      fontFamily: font.subtitle.family,
-      fontSize: font.subtitle.size,
-      fontWeight: font.subtitle.weight,
-      lineHeight: font.subtitle.lineHeight,
-      color: color.onSurface,
-      textAlign: 'center',
-    },
-    topBarSubtitle: {
-      fontFamily: font.caption.family,
-      fontSize: font.caption.size,
-      fontWeight: font.caption.weight,
-      lineHeight: font.caption.lineHeight,
-      color: color.onSurfaceMuted,
-      textAlign: 'center',
     },
     phaseGrowSection: {
       flex: 1,

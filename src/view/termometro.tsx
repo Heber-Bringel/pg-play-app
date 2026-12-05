@@ -11,6 +11,7 @@ import type {
   TermometroOrderMode,
   TermometroParticipantMode,
 } from '@/model/entities/termometro';
+import { ArenaTopBar } from '@/view/components/arenaTopBar';
 import { ConfirmModal } from '@/view/components/confirmModal';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
@@ -120,15 +121,13 @@ export const TermometroScreen = () => {
           automaticallyAdjustKeyboardInsets
         >
           {state.stage !== 'closed' && (
-            <View style={styles.topBar}>
-              <ExpressiveButton
-                label="Sair"
-                variant="outlined"
-                icon="arrow-left"
-                onPress={actions.handleRequestExit}
-              />
-              <ExpressiveTag label="1 Celular · Encerramento" tone="neutral" />
-            </View>
+            <ArenaTopBar
+              exitLabel="Sair"
+              onExit={actions.handleRequestExit}
+              rightSlot={
+                <ExpressiveTag label="1 Celular · Encerramento" tone="neutral" />
+              }
+            />
           )}
 
           <ConfirmModal
@@ -476,12 +475,6 @@ const createStyles = (activeTokens: AppTokens) => {
       backgroundColor: color.surface,
       padding: space.md,
       gap: space.md,
-    },
-    topBar: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      gap: space.sm,
     },
     sectionStack: {
       flex: 1,

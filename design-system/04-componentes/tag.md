@@ -12,9 +12,9 @@ Origem no sistema base: Material 3 Assist / Status Badge. Situação: **Novo** (
 
 ## Anatomia
 
-1. **Container pílula (`radius.full`):** preenchimento e borda (`border.thin` = `2 dp`) definidos pelos tokens `component.tag.<tone>.{bg, border}`, padding horizontal `space.sm`/`space.md` e vertical `space.xs`.
+1. **Container pílula (`radius.full`):** preenchimento e borda (`border.thin` = `2 dp`) definidos pelos tokens `component.tag.<tone>.{bg, border}`, `flexShrink: 1`, `maxWidth: '100%'`, padding horizontal `space.sm`/`space.md` e vertical `space.xs`.
 2. **Ícone opcional (`icon.sm` = `16 dp`):** à esquerda do texto, na cor `component.tag.<tone>.text`.
-3. **Texto (`font.tag` = `14 dp`, `PlusJakartaSans_700Bold`, altura de linha `18 dp`):** legível à distância com `allowFontScaling` e `maxFontSizeMultiplier={typography.maxScale}`.
+3. **Texto (`font.tag` = `14 dp`, `PlusJakartaSans_700Bold`, altura de linha `18 dp`):** legível à distância com `allowFontScaling`, `maxFontSizeMultiplier={typography.maxScale}`, `numberOfLines={1}`, `ellipsizeMode="tail"` e `flexShrink: 1` para evitar overflow em cabeçalhos compactos (`ArenaTopBar`).
 
 ## Variantes (Tons)
 

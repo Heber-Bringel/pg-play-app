@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ArenaTopBar } from '@/view/components/arenaTopBar';
 import { ConfirmModal } from '@/view/components/confirmModal';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
@@ -136,18 +137,16 @@ export const MimicaScreen = () => {
         contentContainerStyle={styles.screen}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.topBar}>
-          <ExpressiveButton
-            label="Sair"
-            variant="outlined"
-            icon="arrow-left"
-            onPress={actions.handleRequestExit}
-          />
-          <ExpressiveTag
-            label={`Rodada ${state.currentRound}/${state.totalRounds}`}
-            tone="neutral"
-          />
-        </View>
+        <ArenaTopBar
+          exitLabel="Sair"
+          onExit={actions.handleRequestExit}
+          rightSlot={
+            <ExpressiveTag
+              label={`Rodada ${state.currentRound}/${state.totalRounds}`}
+              tone="neutral"
+            />
+          }
+        />
 
         <ConfirmModal
           visible={state.confirmingExit}
@@ -401,12 +400,6 @@ const createStyles = (activeTokens: AppTokens) => {
       backgroundColor: color.surface,
       padding: space.md,
       gap: space.md,
-    },
-    topBar: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      gap: space.sm,
     },
     teamHeader: {
       flexDirection: 'row',

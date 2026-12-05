@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { CidadeDormeRoom } from '@/model/entities/multiplayerSession';
+import { ArenaTopBar } from '@/view/components/arenaTopBar';
 import { CidadeDormeDaySection } from '@/view/components/cidadeDormeDaySection';
 import { CidadeDormeLobbySection } from '@/view/components/cidadeDormeLobbySection';
 import { CidadeDormeNightSection } from '@/view/components/cidadeDormeNightSection';
@@ -167,29 +168,13 @@ const CidadeDormeRoomContent = ({
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
         >
-          <View style={styles.topBar}>
-            <View style={styles.topLeft}>
-              <ExpressiveButton
-                label={leftLabel}
-                variant="outlined"
-                size="compact"
-                icon="arrow-left"
-                onPress={handleLeftAction}
-              />
-            </View>
-
-            <View style={styles.topCenter}>
-              <Text
-                allowFontScaling
-                numberOfLines={1}
-                ellipsizeMode="tail"
-                adjustsFontSizeToFit
-                maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
-                style={styles.topTitle}
-              >
-                {topTitle}
-              </Text>
-              {showPhaseDots && (
+          <ArenaTopBar
+            exitLabel={leftLabel}
+            exitSize="compact"
+            onExit={handleLeftAction}
+            title={topTitle}
+            centerAccessory={
+              showPhaseDots ? (
                 <View
                   style={styles.dotsRow}
                   accessibilityRole="text"
@@ -209,12 +194,11 @@ const CidadeDormeRoomContent = ({
                     />
                   ))}
                 </View>
-              )}
-            </View>
-
-            <View style={styles.topRight}>
-              {room.phase === 'lobby' ? (
-                state.isLobbySettingsOpen ? null : (
+              ) : undefined
+            }
+            rightSlot={
+              room.phase === 'lobby' ? (
+                state.isLobbySettingsOpen ? undefined : (
                   <ExpressiveButton
                     variant="icon"
                     icon="cog-outline"
@@ -250,9 +234,9 @@ const CidadeDormeRoomContent = ({
                   accessibilityLabel={`Ver jogadores na roda (${state.aliveCount} vivos)`}
                   onPress={actions.handleOpenPlayersModal}
                 />
-              )}
-            </View>
-          </View>
+              )
+            }
+          />
 
           {room.phase === 'day_voting' && (
             <View
@@ -511,33 +495,6 @@ const createStyles = (activeTokens: AppTokens) => {
       alignItems: 'center',
       backgroundColor: color.surface,
       padding: space.lg,
-    },
-    topBar: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.xs,
-    },
-    topLeft: {
-      flexShrink: 0,
-      alignItems: 'flex-start',
-    },
-    topCenter: {
-      flex: 1,
-      alignItems: 'center',
-      overflow: 'hidden',
-      gap: space.xs,
-    },
-    topRight: {
-      flexShrink: 0,
-      alignItems: 'flex-end',
-    },
-    topTitle: {
-      fontFamily: font.tag.family,
-      fontSize: font.tag.size,
-      lineHeight: font.tag.lineHeight,
-      fontWeight: font.tag.weight,
-      color: color.onSurface,
-      textAlign: 'center',
     },
     dotsRow: {
       flexDirection: 'row',
