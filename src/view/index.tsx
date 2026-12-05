@@ -161,7 +161,7 @@ const createStyles = (activeTokens: AppTokens) => {
       backgroundColor: color.surface,
     },
     scrollContent: {
-      paddingHorizontal: space.lg,
+      paddingHorizontal: space.md,
       paddingTop: space.md,
       paddingBottom: space.xl,
       gap: space.md,

@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { ArenaTopBar } from '@/view/components/arenaTopBar';
 import { ConfirmModal } from '@/view/components/confirmModal';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
@@ -147,16 +148,16 @@ export const QuizScreen = () => {
       <FadeThroughView>
         <View style={styles.screen}>
           <ScrollView contentContainerStyle={styles.passTurnScroll}>
-            <View style={styles.topBar}>
-              <ExpressiveButton
-                label="Sair"
-                variant="outlined"
-                icon="arrow-left"
-                onPress={actions.handleRequestExit}
-              />
-              <ExpressiveTag
-                label={`Pergunta ${state.currentQuestionIndex + 1} de ${state.totalQuestions}`}
-                tone="neutral"
+            <View style={styles.topBarWrap}>
+              <ArenaTopBar
+                exitLabel="Sair"
+                onExit={actions.handleRequestExit}
+                rightSlot={
+                  <ExpressiveTag
+                    label={`Pergunta ${state.currentQuestionIndex + 1} de ${state.totalQuestions}`}
+                    tone="neutral"
+                  />
+                }
               />
             </View>
 
@@ -326,21 +327,19 @@ export const QuizScreen = () => {
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={styles.topBar}>
-            <ExpressiveButton
-              label="Sair"
-              variant="outlined"
-              icon="arrow-left"
-              onPress={actions.handleRequestExit}
+          <View style={styles.topBarWrap}>
+            <ArenaTopBar
+              exitLabel="Sair"
+              onExit={actions.handleRequestExit}
+              rightSlot={
+                state.currentTeam?.name ? (
+                  <ExpressiveTag
+                    label={state.currentTeam.name}
+                    tone="action"
+                  />
+                ) : undefined
+              }
             />
-            <View style={styles.headerInfo}>
-              {Boolean(state.currentTeam?.name) && (
-                <ExpressiveTag
-                  label={state.currentTeam?.name ?? ''}
-                  tone="action"
-                />
-              )}
-            </View>
           </View>
 
           <ConfirmModal
@@ -434,20 +433,8 @@ const createStyles = (activeTokens: AppTokens) => {
       paddingBottom: space.md,
       backgroundColor: color.surface,
     },
-    topBar: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      gap: space.sm,
+    topBarWrap: {
       marginBottom: space.sm,
-    },
-    headerInfo: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      justifyContent: 'flex-end',
-      alignItems: 'center',
-      gap: space.xs,
-      flexShrink: 1,
     },
     title: {
       fontSize: font.title.size,

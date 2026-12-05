@@ -200,7 +200,7 @@ const createStyles = (activeTokens: AppTokens) => {
     },
     scrollContent: {
       flexGrow: 1,
-      paddingHorizontal: space.lg,
+      paddingHorizontal: space.md,
       paddingTop: space.md,
       paddingBottom: space['3xl'],
       gap: space.xl,

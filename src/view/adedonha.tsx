@@ -12,6 +12,7 @@ import { AdedonhaFillingSection } from '@/view/components/adedonhaFillingSection
 import { AdedonhaLobbySection } from '@/view/components/adedonhaLobbySection';
 import { AdedonhaSummarySection } from '@/view/components/adedonhaSummarySection';
 import { AdedonhaTallySection } from '@/view/components/adedonhaTallySection';
+import { ArenaTopBar } from '@/view/components/arenaTopBar';
 import { ConfirmModal } from '@/view/components/confirmModal';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
@@ -98,20 +99,18 @@ export const AdedonhaScreen = () => {
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
         >
-          <View style={styles.topBar}>
-            <ExpressiveButton
-              label="Sair"
-              variant="outlined"
-              icon="arrow-left"
-              onPress={actions.handleRequestExit}
-            />
-            <ExpressiveTag
-              label={`PIN ${room.code} · Rodada ${room.currentRound}/${room.config.totalRounds}`}
-              icon="access-point"
-              tone="action"
-              accessibilityLabel={`Sala ${room.code}, Rodada ${room.currentRound} de ${room.config.totalRounds}`}
-            />
-          </View>
+          <ArenaTopBar
+            exitLabel="Sair"
+            onExit={actions.handleRequestExit}
+            rightSlot={
+              <ExpressiveTag
+                label={`PIN ${room.code} · Rodada ${room.currentRound}/${room.config.totalRounds}`}
+                icon="access-point"
+                tone="action"
+                accessibilityLabel={`Sala ${room.code}, Rodada ${room.currentRound} de ${room.config.totalRounds}`}
+              />
+            }
+          />
 
           <ConfirmModal
             visible={state.confirmingExit}
@@ -211,13 +210,6 @@ const createStyles = (activeTokens: AppTokens) => {
       alignItems: 'center',
       backgroundColor: color.surface,
       padding: space.lg,
-    },
-    topBar: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      gap: space.sm,
-      flexWrap: 'wrap',
     },
     errorBanner: {
       flexDirection: 'row',

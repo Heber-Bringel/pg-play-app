@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { ArenaTopBar } from '@/view/components/arenaTopBar';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
@@ -53,24 +54,22 @@ export const MultiplayerEntrySection = ({
 
   return (
     <View style={styles.container}>
-      <View style={styles.topBar}>
-        <ExpressiveButton
-          label="Voltar"
-          variant="outlined"
-          icon="arrow-left"
-          onPress={onExitArena}
-        />
-        <ExpressiveTag
-          label={isRealtimeEnabled ? 'Realtime Ativo' : 'Modo Offline'}
-          icon={isRealtimeEnabled ? 'cloud-check-outline' : 'lan'}
-          tone="action"
-          accessibilityLabel={
-            isRealtimeEnabled
-              ? 'Modo Multiplayer Supabase Realtime'
-              : 'Modo Local Offline'
-          }
-        />
-      </View>
+      <ArenaTopBar
+        exitLabel="Voltar"
+        onExit={onExitArena}
+        rightSlot={
+          <ExpressiveTag
+            label={isRealtimeEnabled ? 'Realtime Ativo' : 'Modo Offline'}
+            icon={isRealtimeEnabled ? 'cloud-check-outline' : 'lan'}
+            tone="action"
+            accessibilityLabel={
+              isRealtimeEnabled
+                ? 'Modo Multiplayer Supabase Realtime'
+                : 'Modo Local Offline'
+            }
+          />
+        }
+      />
 
       <GameCard
         title={gameTitle}
@@ -188,13 +187,6 @@ const createStyles = (activeTokens: AppTokens) => {
   return StyleSheet.create({
     container: {
       gap: space.lg,
-    },
-    topBar: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      gap: space.sm,
-      flexWrap: 'wrap',
     },
     errorBanner: {
       flexDirection: 'row',

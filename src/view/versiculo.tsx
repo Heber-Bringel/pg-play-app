@@ -1,24 +1,21 @@
 import React, { useMemo } from 'react';
 import {
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { ArenaTopBar } from '@/view/components/arenaTopBar';
 import { ConfirmModal } from '@/view/components/confirmModal';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
-import {
-  getFocusRingStyle,
-  useKeyboardFocus,
-} from '@/view/components/useKeyboardFocus';
 import { TurnCountdownOverlay } from '@/view/components/turnCountdownOverlay';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
+import { VersiculoOptionTile } from '@/view/components/versiculoOptionTile';
 import { useTheme, type AppTokens } from '@/view/theme';
 import {
   ALL_VERSE_PACKS,
@@ -28,82 +25,6 @@ import {
 } from '@/viewmodel/useVersiculoViewModel';
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
-
-type VersiculoOptionTileProps = {
-  letter: string;
-  option: string;
-  isSelected: boolean;
-  isEliminated: boolean;
-  activeTokens: AppTokens;
-  styles: ReturnType<typeof createStyles>;
-  onPress: () => void;
-};
-
-const VersiculoOptionTile = ({
-  letter,
-  option,
-  isSelected,
-  isEliminated,
-  activeTokens,
-  styles,
-  onPress,
-}: VersiculoOptionTileProps) => {
-  const keyboardFocus = useKeyboardFocus();
-  const focusRingStyle = getFocusRingStyle(
-    activeTokens,
-    keyboardFocus.focusVisible
-  );
-
-  return (
-    <Pressable
-      style={[
-        styles.optionTile,
-        isSelected ? styles.optionTileSelected : null,
-        isEliminated ? styles.optionTileEliminated : null,
-        focusRingStyle,
-      ]}
-      disabled={isEliminated}
-      onPressIn={keyboardFocus.onPressIn}
-      onPressOut={keyboardFocus.onPressOut}
-      onFocus={keyboardFocus.onFocus}
-      onBlur={keyboardFocus.onBlur}
-      accessibilityRole="button"
-      accessibilityState={{
-        selected: isSelected,
-        disabled: isEliminated,
-      }}
-      accessibilityLabel={`Opção ${letter}: ${option}`}
-      onPress={onPress}
-    >
-      <View
-        style={[
-          styles.optionBadge,
-          isSelected ? styles.optionBadgeSelected : null,
-        ]}
-      >
-        <Text
-          allowFontScaling
-          style={[
-            styles.optionLetter,
-            isSelected ? styles.optionLetterSelected : null,
-          ]}
-        >
-          {letter}
-        </Text>
-      </View>
-      <Text
-        allowFontScaling
-        numberOfLines={2}
-        style={[
-          styles.optionText,
-          isEliminated ? styles.optionTextEliminated : null,
-        ]}
-      >
-        {option}
-      </Text>
-    </Pressable>
-  );
-};
 
 const VersiculoScreen = () => {
   const [state, actions] = useVersiculoViewModel();
@@ -124,17 +45,17 @@ const VersiculoScreen = () => {
   return (
     <FadeThroughView>
       <View style={styles.root}>
-        <View style={styles.topBar}>
-          <ExpressiveButton
-            label="Sair"
-            icon="arrow-left"
-            variant="outlined"
-            onPress={actions.requestExit}
-          />
-          <ExpressiveTag
-            label="Complete o Versículo"
-            icon="book-open-variant"
-            tone="action"
+        <View style={styles.topBarWrap}>
+          <ArenaTopBar
+            exitLabel="Sair"
+            onExit={actions.requestExit}
+            rightSlot={
+              <ExpressiveTag
+                label="Complete o Versículo"
+                icon="book-open-variant"
+                tone="action"
+              />
+            }
           />
         </View>
 
@@ -372,8 +293,6 @@ const VersiculoScreen = () => {
                           option={option}
                           isSelected={isSelected}
                           isEliminated={isEliminated}
-                          activeTokens={activeTokens}
-                          styles={styles}
                           onPress={() =>
                             actions.setAnswer(activeBlank.index, option)
                           }
@@ -541,19 +460,15 @@ const VersiculoScreen = () => {
 
 const createStyles = (activeTokens: AppTokens) => {
   const { color, font, radius, space, border, elevation } = activeTokens.semantic;
-  const { card, option, banner } = activeTokens.component;
+  const { card, banner } = activeTokens.component;
   return StyleSheet.create({
     root: {
       flex: 1,
       backgroundColor: color.surface,
-      paddingHorizontal: space.lg,
+      paddingHorizontal: space.md,
       paddingTop: space.md,
     },
-    topBar: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: space.md,
+    topBarWrap: {
       marginBottom: space.md,
     },
     scrollContent: {
@@ -676,60 +591,6 @@ const createStyles = (activeTokens: AppTokens) => {
       flexDirection: 'row',
       flexWrap: 'wrap',
       gap: space.sm,
-    },
-    optionTile: {
-      width: '48%',
-      flexGrow: 1,
-      minHeight: space['2xl'],
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.sm,
-      backgroundColor: option.bg.default,
-      borderWidth: border.thin,
-      borderColor: option.border.default,
-      borderRadius: radius.md,
-      paddingHorizontal: space.sm,
-      paddingVertical: space.sm,
-    },
-    optionTileSelected: {
-      backgroundColor: option.bg.selected,
-      borderColor: option.border.selected,
-    },
-    optionTileEliminated: {
-      backgroundColor: option.bg.disabled,
-      borderColor: option.border.disabled,
-    },
-    optionBadge: {
-      width: space.lg,
-      height: space.lg,
-      borderRadius: radius.full,
-      backgroundColor: color.surfaceVariant,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    optionBadgeSelected: {
-      backgroundColor: color.action,
-    },
-    optionLetter: {
-      fontFamily: font.label.family,
-      fontSize: font.label.size,
-      lineHeight: font.label.lineHeight,
-      fontWeight: font.label.weight,
-      color: color.onSurface,
-    },
-    optionLetterSelected: {
-      color: color.onAction,
-    },
-    optionText: {
-      flex: 1,
-      fontFamily: font.label.family,
-      fontSize: font.label.size,
-      lineHeight: font.label.lineHeight,
-      fontWeight: font.label.weight,
-      color: color.onSurface,
-    },
-    optionTextEliminated: {
-      color: color.disabledText,
     },
     compactActionsRow: {
       flexDirection: 'row',

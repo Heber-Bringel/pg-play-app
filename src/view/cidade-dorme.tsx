@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { CidadeDormeRoom } from '@/model/entities/multiplayerSession';
+import { ArenaTopBar } from '@/view/components/arenaTopBar';
 import { CidadeDormeCityPanel } from '@/view/components/cidadeDormeCityPanel';
 import { CidadeDormeDaySection } from '@/view/components/cidadeDormeDaySection';
 import { CidadeDormeLobbySection } from '@/view/components/cidadeDormeLobbySection';
@@ -170,20 +171,18 @@ const CidadeDormeRoomContent = ({
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
         >
-          <View style={styles.topBar}>
-            <ExpressiveButton
-              label="Sair"
-              variant="outlined"
-              icon="arrow-left"
-              onPress={actions.handleRequestExit}
-            />
-            <ExpressiveTag
-              label={phaseBadge.label}
-              icon={phaseBadge.icon}
-              tone="action"
-              accessibilityLabel={phaseBadge.accessibilityLabel}
-            />
-          </View>
+          <ArenaTopBar
+            exitLabel="Sair"
+            onExit={actions.handleRequestExit}
+            rightSlot={
+              <ExpressiveTag
+                label={phaseBadge.label}
+                icon={phaseBadge.icon}
+                tone="action"
+                accessibilityLabel={phaseBadge.accessibilityLabel}
+              />
+            }
+          />
 
           <ConfirmModal
             visible={state.confirmingExit}
@@ -428,13 +427,6 @@ const createStyles = (activeTokens: AppTokens) => {
       alignItems: 'center',
       backgroundColor: color.surface,
       padding: space.lg,
-    },
-    topBar: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      gap: space.sm,
-      flexWrap: 'wrap',
     },
     errorBanner: {
       flexDirection: 'row',
