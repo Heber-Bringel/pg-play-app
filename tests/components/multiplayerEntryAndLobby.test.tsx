@@ -170,7 +170,7 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
         gameIcon="palette"
         isRealtimeEnabled={false}
         error="Informe um apelido válido."
-        demoButtonLabel="Entrar na Sala Demo Offline (DR2026)"
+        demoButtonLabel="Jogar Partida de Exemplo"
         onExitArena={onExitArena}
         onCreateRoom={onCreateRoom}
         onJoinRoom={onJoinRoom}
@@ -178,9 +178,11 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
       />
     );
 
-    expect(screen.getByText('Modo Offline')).toBeTruthy();
+    expect(screen.getByText('Prática Local')).toBeTruthy();
     expect(screen.getByText('Identificação na Sala')).toBeTruthy();
     expect(screen.getByText('Informe um apelido válido.')).toBeTruthy();
+    expect(screen.getByText('Criar Sala').props.numberOfLines).toBe(1);
+    expect(screen.getByText('Entrar com PIN').props.numberOfLines).toBe(1);
 
     await fireEvent.changeText(screen.getByLabelText('Seu Apelido'), 'Roger');
     await fireEvent.press(screen.getByLabelText('Criar Sala (Moderador)'));
@@ -197,7 +199,7 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
 
     // Rodapé demo visível quando offline + callback fornecido
     await fireEvent.press(
-      screen.getByLabelText('Entrar na Sala Demo Offline (DR2026)')
+      screen.getByLabelText('Jogar Partida de Exemplo')
     );
     expect(onJoinDemoRoom).toHaveBeenCalledTimes(1);
 
@@ -211,7 +213,7 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
         isRealtimeEnabled
         loading
         error={null}
-        demoButtonLabel="Entrar na Sala Demo Offline (DR2026)"
+        demoButtonLabel="Jogar Partida de Exemplo"
         onExitArena={onExitArena}
         onCreateRoom={onCreateRoom}
         onJoinRoom={onJoinRoom}
@@ -219,12 +221,12 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
       />
     );
 
-    expect(screen.getByText('Realtime Ativo')).toBeTruthy();
+    expect(screen.getByText('Online')).toBeTruthy();
     expect(screen.getByLabelText('Seu Apelido').props.value).toBe('Roger');
     const loadingBtn = screen.getByLabelText('Entrando...');
     expect(loadingBtn.props.accessibilityState?.disabled).toBe(true);
     expect(
-      screen.queryByLabelText('Entrar na Sala Demo Offline (DR2026)')
+      screen.queryByLabelText('Jogar Partida de Exemplo')
     ).toBeNull();
   });
 
@@ -248,7 +250,7 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
       />
     );
 
-    expect(screen.getByText('Sala DR2026 · Lobby Multiplayer')).toBeTruthy();
+    expect(screen.getByText('Sala DR2026 · Sala de Espera')).toBeTruthy();
     expect(screen.getByText('Participantes na Sala')).toBeTruthy();
     expect(screen.getByText('Roger (Você)')).toBeTruthy();
     expect(screen.getByText('Ana')).toBeTruthy();
@@ -286,7 +288,7 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
     );
 
     expect(
-      screen.getByText('Somente o moderador altera os parâmetros da sala.')
+      screen.getByText('Somente o moderador altera as configurações da sala.')
     ).toBeTruthy();
     expect(
       screen.getByLabelText('Pacote Transportes').props.accessibilityState
@@ -335,13 +337,18 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
         onSpinRoulette={jest.fn()}
         onAddColumn={jest.fn()}
         onRemoveColumn={jest.fn()}
+        onTogglePack={jest.fn()}
         onUpdateConfig={jest.fn()}
       />
     );
 
+    expect(adedonhaGuestSettings.getByText('Pacotes Temáticos')).toBeTruthy();
+    expect(adedonhaGuestSettings.getByText('2 / 15')).toBeTruthy();
+    expect(adedonhaGuestSettings.getByLabelText('Tempo de 45 segundos')).toBeTruthy();
+    expect(adedonhaGuestSettings.getByLabelText('3 rodadas')).toBeTruthy();
     expect(
       adedonhaGuestSettings.getByText(
-        'Somente o moderador altera os parâmetros da sala.'
+        'Somente o moderador altera as configurações da sala.'
       )
     ).toBeTruthy();
     expect(

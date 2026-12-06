@@ -81,7 +81,7 @@ describe('HubScreen — Testes de Tela com Mocks de ViewModel (UC01)', () => {
     const hasLoadingText = () =>
       tree.root
         .findAllByType('Text' as any)
-        .some((t) => t.props.children === 'Carregando Hub de Jogos do PG...');
+        .some((t) => t.props.children === 'Carregando Jogos do PG...');
 
     expect(tree.root.findAllByType(ShortNavigationBar)).toHaveLength(1);
     expect(tree.root.findByProps({ testID: 'fade-through-view-pending' })).toBeTruthy();

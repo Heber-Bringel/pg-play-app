@@ -373,7 +373,7 @@ describe('TermometroScreen — Testes de Tela com Mocks de ViewModel (UC11)', ()
     });
 
     const backHubBtn = tree.root.findByProps({
-      accessibilityLabel: 'Voltar ao Hub',
+      accessibilityLabel: 'Voltar ao Início',
     } as any);
     act(() => {
       backHubBtn.props.onPress();
