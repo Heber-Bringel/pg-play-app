@@ -263,7 +263,7 @@ export const DesenhoPodiumSection = ({
       )}
 
       <ExpressiveButton
-        label="Voltar ao Hub"
+        label="Voltar ao Início"
         variant="outlined"
         icon="home-outline"
         onPress={onExitRoom}

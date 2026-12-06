@@ -20,6 +20,7 @@ export type ExpressiveChipProps = {
   disabled?: boolean;
   fullWidth?: boolean;
   flexGrow?: boolean;
+  singleLine?: boolean;
   role?: 'button' | 'tab';
   themeMode?: ThemeMode;
   accessibilityLabel?: string;
@@ -35,6 +36,7 @@ export const ExpressiveChip = memo(({
   disabled = false,
   fullWidth = false,
   flexGrow = false,
+  singleLine = false,
   role = 'button',
   themeMode,
   accessibilityLabel,
@@ -151,7 +153,7 @@ export const ExpressiveChip = memo(({
       )}
       <Text
         allowFontScaling
-        numberOfLines={isCompact ? 1 : undefined}
+        numberOfLines={isCompact || singleLine ? 1 : undefined}
         maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
         style={[styles.label, { color: palette.text }]}
       >
@@ -187,7 +189,7 @@ const createStyles = (activeTokens: AppTokens) =>
       flex: 1,
     },
     flexGrowPadding: {
-      paddingHorizontal: activeTokens.semantic.space.sm,
+      paddingHorizontal: activeTokens.semantic.space.xs,
     },
     label: {
       flexShrink: 1,

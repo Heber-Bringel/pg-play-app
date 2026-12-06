@@ -166,7 +166,7 @@ export const AdedonhaSummarySection = ({
 
           {onExitArena ? (
             <ExpressiveButton
-              label="Voltar ao Hub de Jogos"
+              label="Voltar aos Jogos"
               variant="outlined"
               icon="view-grid-outline"
               onPress={onExitArena}

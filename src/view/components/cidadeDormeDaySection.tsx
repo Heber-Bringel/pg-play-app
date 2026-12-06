@@ -649,13 +649,13 @@ export const CidadeDormeDaySection = ({
                   color={activeTokens.component.banner.info.text}
                 />
                 <Text allowFontScaling style={styles.waitingText}>
-                  Aguardando o Moderador iniciar uma revanche ou toque em Voltar ao Hub abaixo.
+                  Aguardando o Moderador iniciar uma revanche ou toque em Voltar aos Jogos abaixo.
                 </Text>
               </View>
             )}
 
             <ExpressiveButton
-              label="Voltar ao Hub de Jogos"
+              label="Voltar aos Jogos"
               variant="outlined"
               icon="view-grid-outline"
               onPress={onExitArena}

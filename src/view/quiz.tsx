@@ -72,19 +72,27 @@ export const QuizScreen = () => {
           accessibilityLiveRegion="assertive"
         >
           <GameCard
-            title="Atenção"
+            title={state.teams.length < 2 ? 'Equipes Insuficientes' : 'Atenção'}
             description={state.error}
-            playersTag="Aviso"
+            playersTag={state.teams.length < 2 ? 'Mínimo 2 equipes' : 'Aviso'}
             playersTagTone="error"
-            icon="alert-circle"
+            icon={state.teams.length < 2 ? 'account-multiple-plus' : 'alert-circle'}
           />
           {state.teams.length < 2 ? (
-            <ExpressiveButton
-              label="Configurar Equipes"
-              variant="primaryJumbo"
-              icon="account-group"
-              onPress={actions.handleGoToTeams}
-            />
+            <>
+              <ExpressiveButton
+                label="Configurar Equipes"
+                variant="primaryJumbo"
+                icon="account-group"
+                onPress={actions.handleGoToTeams}
+              />
+              <ExpressiveButton
+                label="Voltar aos Jogos"
+                variant="outlined"
+                icon="arrow-left"
+                onPress={actions.handleConfirmExit}
+              />
+            </>
           ) : (
             <ExpressiveButton
               label="Tentar Novamente"
@@ -240,7 +248,7 @@ export const QuizScreen = () => {
               {state.currentQuestionIndex === 0 ? (
                 <View style={styles.settingsCard}>
                   <Text allowFontScaling style={styles.settingsTitle}>
-                    Parâmetros da Partida
+                    Regras da Partida
                   </Text>
                   <Text allowFontScaling style={styles.settingsLabel}>
                     Nível de dificuldade
@@ -266,15 +274,19 @@ export const QuizScreen = () => {
                     Tempo por pergunta
                   </Text>
                   <View style={styles.chipRow}>
-                    {QUIZ_DURATIONS.map((seconds) => (
-                      <ExpressiveChip
-                        key={seconds}
-                        label={`${seconds}s`}
-                        accessibilityLabel={`${seconds} segundos por pergunta`}
-                        selected={state.turnDurationSeconds === seconds}
-                        onPress={() => actions.handleSelectDuration(seconds)}
-                      />
-                    ))}
+                    {QUIZ_DURATIONS.map((seconds) => {
+                      const selected = state.turnDurationSeconds === seconds;
+                      return (
+                        <ExpressiveChip
+                          key={seconds}
+                          label={`${seconds}s`}
+                          icon={selected ? 'check' : undefined}
+                          accessibilityLabel={`${seconds} segundos por pergunta`}
+                          selected={selected}
+                          onPress={() => actions.handleSelectDuration(seconds)}
+                        />
+                      );
+                    })}
                   </View>
                   <Text allowFontScaling style={styles.settingsLabel}>
                     Quantidade de perguntas
@@ -287,6 +299,7 @@ export const QuizScreen = () => {
                         <ExpressiveChip
                           key={count}
                           label={`${count}`}
+                          icon={selected ? 'check' : undefined}
                           accessibilityLabel={
                             unavailable
                               ? `${count} perguntas, indisponível no pacote atual`
@@ -314,17 +327,14 @@ export const QuizScreen = () => {
               <Text allowFontScaling style={styles.instructionNotice}>
                 {`A equipe terá ${state.turnDurationSeconds} segundos para responder após tocar no botão abaixo.`}
               </Text>
+              <ExpressiveButton
+                label="Estou Pronto!"
+                variant="primaryJumbo"
+                icon="play"
+                onPress={actions.handleStartTurn}
+              />
             </View>
           </ScrollView>
-
-          <View style={styles.fixedFooter}>
-            <ExpressiveButton
-              label="Estou Pronto!"
-              variant="primaryJumbo"
-              icon="play"
-              onPress={actions.handleStartTurn}
-            />
-          </View>
         </View>
       </FadeThroughView>
     );

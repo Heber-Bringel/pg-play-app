@@ -37,10 +37,10 @@ export const MultiplayerEntrySection = ({
   isRealtimeEnabled,
   loading = false,
   error,
-  nicknamePlaceholder = 'Ex.: Heber ou Ana',
+  nicknamePlaceholder = 'Ex.: Ana ou Lucas',
   nicknameHelperText = 'Mínimo de 2 letras para aparecer no placar',
-  pinPlaceholder = 'Ex.: PG2026',
-  demoButtonLabel = 'Entrar na Sala Demo Offline (PG2026)',
+  pinPlaceholder = 'Ex.: A1B2C3',
+  demoButtonLabel = 'Jogar Partida de Exemplo',
   onExitArena,
   onCreateRoom,
   onJoinRoom,
@@ -59,13 +59,13 @@ export const MultiplayerEntrySection = ({
         onExit={onExitArena}
         rightSlot={
           <ExpressiveTag
-            label={isRealtimeEnabled ? 'Realtime Ativo' : 'Modo Offline'}
+            label={isRealtimeEnabled ? 'Online' : 'Prática Local'}
             icon={isRealtimeEnabled ? 'cloud-check-outline' : 'lan'}
             tone="action"
             accessibilityLabel={
               isRealtimeEnabled
-                ? 'Modo Multiplayer Supabase Realtime'
-                : 'Modo Local Offline'
+                ? 'Modo Multiplayer Online'
+                : 'Modo Prática Local'
             }
           />
         }
@@ -114,6 +114,7 @@ export const MultiplayerEntrySection = ({
             accessibilityLabel="Modo Criar Sala"
             selected={entryMode === 'create'}
             flexGrow
+            singleLine
             onPress={() => setEntryMode('create')}
           />
           <ExpressiveChip
@@ -123,6 +124,7 @@ export const MultiplayerEntrySection = ({
             accessibilityLabel="Modo Entrar com Código PIN"
             selected={entryMode === 'join'}
             flexGrow
+            singleLine
             onPress={() => setEntryMode('join')}
           />
         </View>
@@ -164,7 +166,7 @@ export const MultiplayerEntrySection = ({
       {!isRealtimeEnabled && onJoinDemoRoom && (
         <View style={styles.demoFooter}>
           <Text allowFontScaling style={styles.demoHint}>
-            Quer testar a partida rapidamente sem criar sala?
+            Quer experimentar uma partida rápida?
           </Text>
           <ExpressiveButton
             label={demoButtonLabel}
