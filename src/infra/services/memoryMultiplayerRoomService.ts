@@ -97,6 +97,7 @@ function createDefaultRoom(): AdedonhaRoom {
     phaseEndsAt: null,
     config: {
       columns: [...DEFAULT_ADEDONHA_COLUMNS],
+      selectedPacks: ['Bíblico'],
       roundDurationSeconds: 90,
       totalRounds: 5,
       excludeHardLetters: true,
@@ -142,6 +143,9 @@ function cloneRoom(room: AdedonhaRoom): AdedonhaRoom {
     config: {
       ...room.config,
       columns: [...room.config.columns],
+      selectedPacks: room.config.selectedPacks
+        ? [...room.config.selectedPacks]
+        : ['Bíblico'],
     },
     usedLetters: [...room.usedLetters],
     players: room.players.map((p) => ({ ...p })),
@@ -231,7 +235,7 @@ function createDefaultCidadeDormeRoom(): CidadeDormeRoom {
     currentRound: 1,
     phaseEndsAt: null,
     narratorCaption:
-      'Sala pronta no Lobby. Configure a voz do Narrador e inicie quando todos estiverem na roda.',
+      'Sala pronta na Sala de Espera. Configure a voz do Narrador e inicie quando todos estiverem na roda.',
     players: createDefaultCidadeDormePlayers(),
     allyAssassinIds: [],
     nightTargetId: null,
@@ -570,6 +574,7 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
         phaseEndsAt: null,
         config: {
           columns: [...initialColumns],
+          selectedPacks: ['Bíblico'],
           roundDurationSeconds: 90,
           totalRounds: 5,
           excludeHardLetters: true,
@@ -637,7 +642,7 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
 
     if (found.phase !== 'lobby') {
       throw new ValidationError(
-        'A partida já começou. Novos jogadores só podem entrar no Lobby.'
+        'A partida já começou. Novos jogadores só podem entrar na Sala de Espera.'
       );
     }
 
@@ -720,6 +725,11 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
       config: {
         ...room.config,
         ...partialConfig,
+        selectedPacks: partialConfig.selectedPacks
+          ? [...partialConfig.selectedPacks]
+          : room.config.selectedPacks
+            ? [...room.config.selectedPacks]
+            : ['Bíblico'],
       },
     };
     return this.saveAndNotify(updated);
@@ -911,7 +921,7 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
     const room = this.resolveRoom(roomId);
     const target = room.submissions.find((s) => s.id === submissionId);
     if (!target) {
-      throw new DataSourceError('Submissão não encontrada para levantar dúvida.');
+      throw new DataSourceError('Resposta não encontrada para levantar dúvida.');
     }
     if (target.playerId === playerId) {
       throw new ValidationError(
@@ -951,7 +961,7 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
     const room = this.resolveRoom(roomId);
     const target = room.submissions.find((s) => s.id === submissionId);
     if (!target) {
-      throw new DataSourceError('Submissão não encontrada para julgamento.');
+      throw new DataSourceError('Resposta não encontrada para julgamento.');
     }
 
     const updatedSubmissions = room.submissions.map((s) =>
@@ -1354,7 +1364,7 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
 
     if (found.phase !== 'lobby') {
       throw new ValidationError(
-        'A partida já começou. Novos jogadores só podem entrar no Lobby.'
+        'A partida já começou. Novos jogadores só podem entrar na Sala de Espera.'
       );
     }
 
@@ -2111,7 +2121,7 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
     }
     if (room.phase !== 'lobby') {
       throw new ValidationError(
-        'Esta sala já iniciou a partida. Aguarde a próxima rodada no Lobby.'
+        'Esta sala já iniciou a partida. Aguarde a próxima rodada na Sala de Espera.'
       );
     }
     if (room.players.length >= 16) {
