@@ -1,12 +1,13 @@
 import type {
   AdedonhaAwards,
   AdedonhaConfig,
+  AdedonhaPack,
   AdedonhaRoom,
   AdedonhaTallyVerdict,
 } from '@/model/entities/multiplayerSession';
 
 export interface IAdedonhaUseCases {
-  getSuggestedColumns(): string[];
+  getSuggestedColumns(selectedPacks?: AdedonhaPack[]): string[];
   getLocalPlayerId(roomId?: string): Promise<string | null>;
   getRoom(roomId?: string): Promise<AdedonhaRoom>;
   createRoom(
@@ -22,6 +23,7 @@ export interface IAdedonhaUseCases {
   ): () => void;
   addColumn(roomId: string, columnName: string): Promise<AdedonhaRoom>;
   removeColumn(roomId: string, columnName: string): Promise<AdedonhaRoom>;
+  togglePack(roomId: string, pack: AdedonhaPack): Promise<AdedonhaRoom>;
   updateConfig(
     roomId: string,
     partialConfig: Partial<Omit<AdedonhaConfig, 'columns'>>

@@ -1,6 +1,7 @@
 import type {
   AdedonhaAwards,
   AdedonhaConfig,
+  AdedonhaPack,
   AdedonhaPlayer,
   AdedonhaRoom,
   AdedonhaSubmission,
@@ -13,16 +14,48 @@ import type { IAdedonhaUseCases } from '@/usecase/iAdedonhaUseCases';
 export const ADEDONHA_UNIQUE_POINTS = 10;
 export const ADEDONHA_REPEATED_POINTS = 5;
 export const ADEDONHA_INVALID_POINTS = 0;
+export const ADEDONHA_MAX_COLUMNS = 15;
+const DEFAULT_COLUMNS_PER_PACK = 3;
 
-export const SUGGESTED_BIBLICAL_COLUMNS: string[] = [
-  'Personagem Bíblico',
-  'Livro da Bíblia',
-  'Cidade, Monte ou Rio Bíblico',
-  'Rei, Profeta ou Apóstolo',
-  'Objeto, Alimento ou Animal na Bíblia',
-  'Atributo de Deus / Palavra de Fé',
-  'Milagre ou Parábola',
+export const ALL_ADEDONHA_PACKS: AdedonhaPack[] = [
+  'Bíblico',
+  'Adedonha Clássica',
+  'Entretenimento & Cultura',
 ];
+
+export const ADEDONHA_COLUMNS_BY_PACK: Record<AdedonhaPack, string[]> = {
+  Bíblico: [
+    'Personagem Bíblico',
+    'Livro da Bíblia',
+    'Cidade, Monte ou Rio Bíblico',
+    'Rei, Profeta ou Apóstolo',
+    'Objeto, Alimento ou Animal na Bíblia',
+    'Milagre ou Parábola',
+    'Atributo de Deus / Palavra de Fé',
+  ],
+  'Adedonha Clássica': [
+    'Nome',
+    'CEP / Lugar',
+    'Animal',
+    'Fruta ou Comida',
+    'Objeto',
+    'Profissão',
+    'Cor',
+    'Verbo',
+  ],
+  'Entretenimento & Cultura': [
+    'Filme ou Série',
+    'Música ou Banda',
+    'Esporte ou Jogo',
+    'Marca Famosa',
+    'Adjetivo',
+    'Parte do Corpo',
+    'Meio de Transporte',
+  ],
+};
+
+export const SUGGESTED_BIBLICAL_COLUMNS: string[] =
+  ADEDONHA_COLUMNS_BY_PACK['Bíblico'];
 
 const FULL_ALPHABET: string[] = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 const HARD_LETTERS: Set<string> = new Set(['K', 'W', 'Y']);
@@ -39,8 +72,24 @@ export function normalizeBiblicalText(text: string): string {
 export class AdedonhaUseCases implements IAdedonhaUseCases {
   constructor(private readonly roomService: IMultiplayerRoomService) {}
 
-  getSuggestedColumns(): string[] {
-    return [...SUGGESTED_BIBLICAL_COLUMNS];
+  getSuggestedColumns(selectedPacks?: AdedonhaPack[]): string[] {
+    const activePacks =
+      selectedPacks && selectedPacks.length > 0 ? selectedPacks : ['Bíblico'];
+    const seen = new Set<string>();
+    const combined: string[] = [];
+
+    for (const pack of activePacks) {
+      const packColumns = ADEDONHA_COLUMNS_BY_PACK[pack as AdedonhaPack];
+      if (!packColumns) continue;
+      for (const column of packColumns) {
+        const key = normalizeBiblicalText(column);
+        if (!seen.has(key)) {
+          seen.add(key);
+          combined.push(column);
+        }
+      }
+    }
+    return combined;
   }
 
   async getLocalPlayerId(roomId?: string): Promise<string | null> {
@@ -118,9 +167,9 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
     }
 
     const room = await this.roomService.getAdedonhaRoom(roomId);
-    if (room.config.columns.length >= 8) {
+    if (room.config.columns.length >= ADEDONHA_MAX_COLUMNS) {
       throw new ValidationError(
-        'A partida permite no máximo 8 colunas por rodada.'
+        `A partida permite no máximo ${ADEDONHA_MAX_COLUMNS} colunas por rodada.`
       );
     }
 
@@ -157,6 +206,91 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
     }
 
     return this.roomService.updateAdedonhaColumns(room.id, updatedColumns);
+  }
+
+  async togglePack(roomId: string, pack: AdedonhaPack): Promise<AdedonhaRoom> {
+    const room = await this.roomService.getAdedonhaRoom(roomId);
+    const currentPacks: AdedonhaPack[] =
+      room.config.selectedPacks && room.config.selectedPacks.length > 0
+        ? [...room.config.selectedPacks]
+        : ['Bíblico'];
+
+    const isActive = currentPacks.includes(pack);
+    if (isActive && currentPacks.length <= 1) {
+      throw new ValidationError(
+        'Mantenha pelo menos 1 pacote temático selecionado.'
+      );
+    }
+
+    const nextSet = new Set<AdedonhaPack>(currentPacks);
+    if (isActive) {
+      nextSet.delete(pack);
+    } else {
+      nextSet.add(pack);
+    }
+    const nextPacks = ALL_ADEDONHA_PACKS.filter((item) => nextSet.has(item));
+
+    let nextColumns = [...room.config.columns];
+    if (isActive) {
+      const removedPackSet = new Set(
+        (ADEDONHA_COLUMNS_BY_PACK[pack] ?? []).map((col) =>
+          normalizeBiblicalText(col)
+        )
+      );
+      const remainingPacksSet = new Set(
+        nextPacks.flatMap((activePack) =>
+          (ADEDONHA_COLUMNS_BY_PACK[activePack] ?? []).map((col) =>
+            normalizeBiblicalText(col)
+          )
+        )
+      );
+      nextColumns = nextColumns.filter((col) => {
+        const key = normalizeBiblicalText(col);
+        return !removedPackSet.has(key) || remainingPacksSet.has(key);
+      });
+      if (nextColumns.length === 0) {
+        const fallbackPack = nextPacks[0];
+        const fallbackColumns = ADEDONHA_COLUMNS_BY_PACK[fallbackPack] ?? [];
+        nextColumns = fallbackColumns.slice(0, DEFAULT_COLUMNS_PER_PACK);
+      }
+    } else {
+      const existingKeys = new Set(
+        nextColumns.map((col) => normalizeBiblicalText(col))
+      );
+      const packAdditions = (ADEDONHA_COLUMNS_BY_PACK[pack] ?? []).slice(
+        0,
+        DEFAULT_COLUMNS_PER_PACK
+      );
+      for (const candidate of packAdditions) {
+        if (nextColumns.length >= ADEDONHA_MAX_COLUMNS) {
+          break;
+        }
+        const key = normalizeBiblicalText(candidate);
+        if (!existingKeys.has(key)) {
+          existingKeys.add(key);
+          nextColumns.push(candidate);
+        }
+      }
+    }
+
+    const updatedConfigRoom = await this.roomService.updateAdedonhaConfig(
+      room.id,
+      {
+        selectedPacks: nextPacks,
+      }
+    );
+
+    const columnsChanged =
+      nextColumns.length !== updatedConfigRoom.config.columns.length ||
+      nextColumns.some(
+        (col, idx) => col !== updatedConfigRoom.config.columns[idx]
+      );
+
+    if (columnsChanged) {
+      return this.roomService.updateAdedonhaColumns(room.id, nextColumns);
+    }
+
+    return updatedConfigRoom;
   }
 
   async updateConfig(
