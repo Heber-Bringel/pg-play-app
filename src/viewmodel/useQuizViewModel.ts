@@ -187,7 +187,7 @@ export function useQuizViewModel(
         }
 
         if (loadedQuestions.length === 0) {
-          setError('Nenhuma pergunta encontrada no banco de Quiz.');
+          setError('Nenhuma pergunta encontrada para os temas selecionados.');
           return;
         }
 
@@ -379,7 +379,7 @@ export function useQuizViewModel(
         if (err instanceof DomainError) {
           setError(err.message);
         } else {
-          setError('Não foi possível salvar os parâmetros da partida.');
+          setError('Não foi possível salvar as configurações da partida.');
         }
         try {
           const stored = await useCase.getMatchSettings();

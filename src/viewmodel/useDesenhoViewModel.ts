@@ -473,7 +473,7 @@ export function useDesenhoViewModel(
       if (err instanceof DomainError) {
         setError(err.message);
       } else {
-        setError('Não foi possível abrir a sala de demonstração.');
+        setError('Não foi possível abrir a partida de exemplo.');
       }
       return false;
     } finally {

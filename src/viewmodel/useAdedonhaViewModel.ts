@@ -7,6 +7,7 @@ import {
 import type {
   AdedonhaAwards,
   AdedonhaConfig,
+  AdedonhaPack,
   AdedonhaPlayer,
   AdedonhaRoom,
   AdedonhaSubmission,
@@ -43,6 +44,7 @@ export type AdedonhaState = {
   isLobbySettingsOpen: boolean;
   pinCopied: boolean;
   error: string | null;
+  selectedPacks: AdedonhaPack[];
   suggestedColumns: string[];
   availableLetters: string[];
   answers: Record<string, string>;
@@ -67,6 +69,7 @@ export type AdedonhaActions = {
   handleRemovePlayer: (playerId: string) => Promise<void>;
   handleAddColumn: (columnName: string) => Promise<boolean>;
   handleRemoveColumn: (columnName: string) => Promise<void>;
+  handleTogglePack: (pack: AdedonhaPack) => Promise<void>;
   handleUpdateConfig: (
     partialConfig: Partial<Omit<AdedonhaConfig, 'columns'>>
   ) => Promise<void>;
@@ -212,7 +215,7 @@ export function useAdedonhaViewModel(
       if (err instanceof DomainError) {
         setError(err.message);
       } else {
-        setError('Não foi possível carregar a sala de demonstração.');
+        setError('Não foi possível carregar a partida de exemplo.');
       }
       return false;
     } finally {
@@ -519,7 +522,7 @@ export function useAdedonhaViewModel(
       const prevRoom = currentRoom;
       setPending('columns');
       setError(null);
-      if (clean.length >= 2 && clean.length <= 40 && currentRoom.config.columns.length < 8) {
+      if (clean.length >= 2 && clean.length <= 40 && currentRoom.config.columns.length < 15) {
         setRoom({
           ...currentRoom,
           config: {
@@ -588,6 +591,52 @@ export function useAdedonhaViewModel(
     [setPending, useCase]
   );
 
+  const handleTogglePack = useCallback(
+    async (pack: AdedonhaPack): Promise<void> => {
+      const currentRoom = roomRef.current;
+      if (!currentRoom || pendingActionRef.current) return;
+      const prevRoom = currentRoom;
+      const currentPacks: AdedonhaPack[] =
+        currentRoom.config.selectedPacks &&
+        currentRoom.config.selectedPacks.length > 0
+          ? currentRoom.config.selectedPacks
+          : ['Bíblico'];
+      const isSelected = currentPacks.includes(pack);
+      if (!isSelected || currentPacks.length > 1) {
+        const nextPacks = isSelected
+          ? currentPacks.filter((p) => p !== pack)
+          : [...currentPacks, pack];
+        setRoom({
+          ...currentRoom,
+          config: {
+            ...currentRoom.config,
+            selectedPacks: nextPacks,
+          },
+        });
+      }
+      setPending('config');
+      setError(null);
+      try {
+        const updated = await useCase.togglePack(currentRoom.id, pack);
+        lastVersionRef.current = Math.max(
+          lastVersionRef.current,
+          updated.version
+        );
+        setRoom(updated);
+      } catch (err: unknown) {
+        setRoom(prevRoom);
+        if (err instanceof DomainError) {
+          setError(err.message);
+        } else {
+          setError('Não foi possível atualizar os pacotes da sala.');
+        }
+      } finally {
+        setPending(null);
+      }
+    },
+    [setPending, useCase]
+  );
+
   const handleUpdateConfig = useCallback(
     async (
       partialConfig: Partial<Omit<AdedonhaConfig, 'columns'>>
@@ -626,7 +675,7 @@ export function useAdedonhaViewModel(
         if (err instanceof DomainError) {
           setError(err.message);
         } else {
-          setError('Não foi possível atualizar os parâmetros da sala.');
+          setError('Não foi possível atualizar as configurações da sala.');
         }
       } finally {
         setPending(null);
@@ -947,7 +996,11 @@ export function useAdedonhaViewModel(
     }
   }, [applyRoomState, room, useCase]);
 
-  const suggestedColumns = useCase.getSuggestedColumns();
+  const selectedPacks: AdedonhaPack[] =
+    room?.config.selectedPacks && room.config.selectedPacks.length > 0
+      ? room.config.selectedPacks
+      : ['Bíblico'];
+  const suggestedColumns = useCase.getSuggestedColumns(selectedPacks);
   const availableLetters = room ? useCase.getAvailableLetters(room) : [];
   const isCurrentPlayerHost = Boolean(
     room && (!currentPlayerId || room.hostId === currentPlayerId)
@@ -1007,6 +1060,7 @@ export function useAdedonhaViewModel(
     isLobbySettingsOpen,
     pinCopied,
     error,
+    selectedPacks,
     suggestedColumns,
     availableLetters,
     answers,
@@ -1031,6 +1085,7 @@ export function useAdedonhaViewModel(
     handleRemovePlayer,
     handleAddColumn,
     handleRemoveColumn,
+    handleTogglePack,
     handleUpdateConfig,
     handleSpinRoulette,
     handleChangeAnswer,
