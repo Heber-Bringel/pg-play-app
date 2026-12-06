@@ -1029,7 +1029,7 @@ export class MemoryGameCatalogDataSource implements IGameCatalogDataSource {
       const merged = mergeUnique([this.mimicaCards, openCards], (card) => card.word);
       return filterByCategory(merged, categories).map((card) => ({ ...card }));
     } catch {
-      throw new DataSourceError('Não foi possível carregar o banco de palavras da Mímica.');
+      throw new DataSourceError('Não foi possível carregar as palavras da Mímica.');
     }
   }
 
@@ -1047,7 +1047,7 @@ export class MemoryGameCatalogDataSource implements IGameCatalogDataSource {
       );
       return filterByCategory(merged, categories).map((puzzle) => ({ ...puzzle }));
     } catch {
-      throw new DataSourceError('Não foi possível carregar o banco de palavras do Jogo da Forca.');
+      throw new DataSourceError('Não foi possível carregar as palavras do Jogo da Forca.');
     }
   }
 
@@ -1062,7 +1062,7 @@ export class MemoryGameCatalogDataSource implements IGameCatalogDataSource {
       );
       return filterByCategory(merged, categories).map(copyQuestion);
     } catch {
-      throw new DataSourceError('Não foi possível carregar o banco de perguntas do Quiz.');
+      throw new DataSourceError('Não foi possível carregar as perguntas do Quiz.');
     }
   }
 
@@ -1074,7 +1074,7 @@ export class MemoryGameCatalogDataSource implements IGameCatalogDataSource {
       const merged = mergeUnique([this.desenhoCards, openCards], (card) => card.word);
       return filterByCategory(merged, categories).map((card) => ({ ...card }));
     } catch {
-      throw new DataSourceError('Não foi possível carregar o banco de palavras do Desenho Relâmpago.');
+      throw new DataSourceError('Não foi possível carregar as palavras do Desenho Relâmpago.');
     }
   }
 }

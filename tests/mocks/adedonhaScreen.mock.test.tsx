@@ -21,6 +21,7 @@ const createMockActions = (): AdedonhaActions => ({
   handleRemovePlayer: jest.fn(async () => {}),
   handleAddColumn: jest.fn(async () => true),
   handleRemoveColumn: jest.fn(async () => {}),
+  handleTogglePack: jest.fn(async () => {}),
   handleUpdateConfig: jest.fn(async () => {}),
   handleSpinRoulette: jest.fn(async () => {}),
   handleChangeAnswer: jest.fn(),
@@ -117,6 +118,7 @@ const baseState: AdedonhaState = {
   isLobbySettingsOpen: false,
   pinCopied: false,
   error: null,
+  selectedPacks: ['Bíblico'],
   suggestedColumns: ['Personagem Bíblico', 'Livro da Bíblia', 'Milagre ou Parábola'],
   availableLetters: ['B', 'C', 'D'],
   answers: {
@@ -224,7 +226,7 @@ describe('AdedonhaScreen — Testes de Tela com Mocks de ViewModel (UC08)', () =
     expect(actions.handleJoinRoom).toHaveBeenCalledWith('PG2026', 'Heber');
 
     const demoBtn = entryTree.root.findByProps({
-      accessibilityLabel: 'Entrar na Sala Demo Offline (PG2026)',
+      accessibilityLabel: 'Jogar Partida de Exemplo',
     } as any);
     await act(async () => {
       demoBtn.props.onPress();
@@ -266,7 +268,7 @@ describe('AdedonhaScreen — Testes de Tela com Mocks de ViewModel (UC08)', () =
       accessibilityLabel: 'Copiar código da sala PG2026',
     } as any);
     const settingsBtn = tree.root.findByProps({
-      accessibilityLabel: 'Configurar parâmetros da partida',
+      accessibilityLabel: 'Configurar regras da partida',
     } as any);
     const removePlayerBtn = tree.root.findByProps({
       accessibilityLabel: 'Remover participante Ana',
@@ -300,7 +302,7 @@ describe('AdedonhaScreen — Testes de Tela com Mocks de ViewModel (UC08)', () =
       accessibilityLabel: 'Remover coluna Personagem Bíblico',
     } as any);
     const backLobbyBtn = settingsTree.root.findByProps({
-      accessibilityLabel: 'Voltar ao Lobby',
+      accessibilityLabel: 'Voltar à Sala',
     } as any);
 
     await act(async () => {
@@ -518,7 +520,7 @@ describe('AdedonhaScreen — Testes de Tela com Mocks de ViewModel (UC08)', () =
       accessibilityLabel: 'Jogar Novamente (Revanche)',
     } as any);
     const hubBtn = finishedTree.root.findByProps({
-      accessibilityLabel: 'Voltar ao Hub de Jogos',
+      accessibilityLabel: 'Voltar aos Jogos',
     } as any);
 
     await act(async () => {

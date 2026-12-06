@@ -86,10 +86,10 @@ export const AdedonhaScreen = () => {
               isRealtimeEnabled={state.isRealtimeEnabled}
               loading={state.loading}
               error={state.error}
-              nicknamePlaceholder="Ex.: Heber ou Ana"
+              nicknamePlaceholder="Ex.: Ana ou Lucas"
               nicknameHelperText="Mínimo de 2 letras para aparecer no placar"
-              pinPlaceholder="Ex.: PG2026"
-              demoButtonLabel="Entrar na Sala Demo Offline (PG2026)"
+              pinPlaceholder="Ex.: A1B2C3"
+              demoButtonLabel="Jogar Partida de Exemplo"
               onExitArena={actions.handleExitArena}
               onCreateRoom={actions.handleCreateRoom}
               onJoinRoom={actions.handleJoinRoom}
@@ -116,8 +116,8 @@ export const AdedonhaScreen = () => {
   ).length;
 
   const resolveCenterTitle = (): string => {
-    if (isSettingsOpen) return 'Parâmetros';
-    if (room.phase === 'lobby') return 'Lobby';
+    if (isSettingsOpen) return 'Configurações';
+    if (room.phase === 'lobby') return 'Sala de Espera';
     if (room.phase === 'stop_countdown') return 'ADEDONHA!';
     if (room.phase === 'tally') return 'Apuração';
     if (room.phase === 'round_summary') return 'Resumo';
@@ -138,7 +138,7 @@ export const AdedonhaScreen = () => {
           automaticallyAdjustKeyboardInsets
         >
           <ArenaTopBar
-            exitLabel={isSettingsOpen ? 'Voltar' : isFinished ? 'Hub' : 'Sair'}
+            exitLabel={isSettingsOpen ? 'Voltar' : isFinished ? 'Início' : 'Sair'}
             onExit={
               isSettingsOpen
                 ? actions.handleCloseLobbySettings
@@ -176,7 +176,7 @@ export const AdedonhaScreen = () => {
                 <ExpressiveButton
                   variant="icon"
                   icon="cog-outline"
-                  accessibilityLabel="Configurar parâmetros da partida"
+                  accessibilityLabel="Configurar regras da partida"
                   onPress={actions.handleOpenLobbySettings}
                 />
               ) : room.phase === 'filling' ||
@@ -243,10 +243,12 @@ export const AdedonhaScreen = () => {
               pinCopied={state.pinCopied}
               pendingAction={state.pendingAction}
               suggestedColumns={state.suggestedColumns}
+              selectedPacks={state.selectedPacks}
               availableLetters={state.availableLetters}
               onSpinRoulette={actions.handleSpinRoulette}
               onAddColumn={actions.handleAddColumn}
               onRemoveColumn={actions.handleRemoveColumn}
+              onTogglePack={actions.handleTogglePack}
               onRemovePlayer={actions.handleRemovePlayer}
               onUpdateConfig={actions.handleUpdateConfig}
               onCopyPin={actions.handleCopyPin}

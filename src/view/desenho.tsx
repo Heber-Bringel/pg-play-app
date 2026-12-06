@@ -94,10 +94,10 @@ export const DesenhoScreen = () => {
               isRealtimeEnabled={state.isRealtimeEnabled}
               loading={state.loading}
               error={state.error}
-              nicknamePlaceholder="Ex.: Roger ou Ana"
+              nicknamePlaceholder="Ex.: Ana ou Lucas"
               nicknameHelperText="Mínimo de 2 letras para aparecer no placar"
-              pinPlaceholder="Ex.: DR2026"
-              demoButtonLabel="Entrar na Sala Demo Offline (DR2026)"
+              pinPlaceholder="Ex.: A1B2C3"
+              demoButtonLabel="Jogar Partida de Exemplo"
               onExitArena={() => {
                 void actions.handleConfirmExit();
               }}
@@ -151,14 +151,14 @@ export const DesenhoScreen = () => {
             <ExpressiveTag
               label={
                 room.phase === 'lobby'
-                  ? `PIN ${room.code} · Lobby`
+                  ? `PIN ${room.code} · Sala`
                   : `PIN ${room.code} · Rodada ${room.currentRound}/${room.config.totalRounds}`
               }
               icon="access-point"
               tone="action"
               accessibilityLabel={
                 room.phase === 'lobby'
-                  ? `Sala ${room.code}, Lobby`
+                  ? `Sala ${room.code}, Sala de Espera`
                   : `Sala ${room.code}, Rodada ${room.currentRound} de ${room.config.totalRounds}`
               }
             />
@@ -375,7 +375,7 @@ export const DesenhoScreen = () => {
             ) : (
               <View style={styles.infoBanner}>
                 <Text allowFontScaling style={styles.infoText}>
-                  Aguardando o Anfitrião iniciar o próximo turno...
+                  Aguardando o Moderador iniciar o próximo turno...
                 </Text>
               </View>
             )}

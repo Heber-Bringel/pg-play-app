@@ -125,10 +125,17 @@ describe('QuizScreen — Testes de Tela com Mocks de ViewModel (UC04)', () => {
     });
     expect(configBtn).toBeDefined();
 
+    const backBtn = tree.root.findByProps({
+      accessibilityLabel: 'Voltar aos Jogos',
+    });
+    expect(backBtn).toBeDefined();
+
     act(() => {
       configBtn.props.onPress();
+      backBtn.props.onPress();
     });
     expect(actions.handleGoToTeams).toHaveBeenCalled();
+    expect(actions.handleConfirmExit).toHaveBeenCalled();
   });
 
   it('deve renderizar a fase de confirmação de saída (confirmingExit)', () => {

@@ -15,25 +15,21 @@ A **Adedonha Bíblica** (também conhecida como *Stop! Bíblico*) é um jogo rá
 
 ---
 
-## 2. Configuração da Sala (Moderador/Anfitrião)
+## 2. Configuração da Sala (Moderador)
 
-No Lobby da partida, o **Moderador** configura a estrutura do jogo:
+Na Sala de Espera da partida, o **Moderador** configura a estrutura do jogo:
 
-### 2.1. Criação das Colunas (Categorias Bíblicas)
-- Utilizando o componente [`ExpressiveTextField`](../../src/components/ExpressiveTextField.tsx) e botões tonais ([`ExpressiveButton`](../../src/components/ExpressiveButton.tsx)), o Moderador cria as colunas que todos deverão preencher (recomendado de **3 a 6 colunas** por rodada).
-- **Exemplos de colunas que o Moderador pode criar (ou adicionar com 1 toque via chips de sugestão):**
-  - *Personagem Bíblico*
-  - *Livro da Bíblia*
-  - *Cidade, Monte ou Rio Bíblico*
-  - *Rei, Profeta ou Apóstolo*
-  - *Objeto, Alimento ou Animal na Bíblia*
-  - *Atributo de Deus / Palavra de Fé*
-  - *Milagre ou Parábola*
-- O Moderador pode adicionar, reordenar ou remover colunas entre uma rodada e outra.
+### 2.1. Pacotes Temáticos e Colunas da Partida
+- O Moderador pode ativar e combinar **3 pacotes temáticos** via `ExpressiveChip` (mantendo pelo menos `1` pacote ativo, com **Bíblico** selecionado por padrão):
+  - **Bíblico:** *Personagem Bíblico*, *Livro da Bíblia*, *Cidade, Monte ou Rio Bíblico*, *Rei, Profeta ou Apóstolo*, *Objeto, Alimento ou Animal na Bíblia*, *Milagre ou Parábola*, *Atributo de Deus / Palavra de Fé*.
+  - **Adedonha Clássica:** *Nome*, *CEP / Lugar*, *Animal*, *Fruta ou Comida*, *Objeto*, *Profissão*, *Cor*, *Verbo*.
+  - **Entretenimento & Cultura:** *Filme ou Série*, *Música ou Banda*, *Esporte ou Jogo*, *Marca Famosa*, *Adjetivo*, *Parte do Corpo*, *Meio de Transporte*.
+- Utilizando o componente [`ExpressiveTextField`](../../src/components/ExpressiveTextField.tsx), botões tonais ([`ExpressiveButton`](../../src/components/ExpressiveButton.tsx)) e chips de sugestão dos pacotes selecionados, o Moderador pode adicionar colunas personalizadas ou incluir sugestões com 1 toque, até o limite máximo de **15 colunas** por rodada.
+- O Moderador pode adicionar ou remover colunas entre uma rodada e outra (mantendo pelo menos `1` coluna ativa).
 
-### 2.2. Parâmetros da Rodada
-- **Tempo Máximo por Rodada:** `60s`, `90s` (padrão) ou `120s`.
-- **Quantidade de Rodadas (Letras):** `5` (padrão), `7` ou `10` rodadas.
+### 2.2. Regras da Rodada
+- **Tempo Máximo por Rodada:** `45s`, `60s`, `90s` (padrão) ou `120s`.
+- **Quantidade de Rodadas (Letras):** `3`, `5` (padrão), `7` ou `10` rodadas.
 - **Filtro de Letras Difíceis:** Por padrão, as letras `K`, `W` e `Y` (e opcionalmente `X` e `Z`) vêm desativadas do sorteio para evitar rodadas sem palavras bíblicas em português, podendo ser ativadas pelo Moderador.
 - **Regra do Botão "ADEDONHA!":** Exigir `100%` das colunas preenchidas pelo jogador para liberar o botão de parar a rodada.
 

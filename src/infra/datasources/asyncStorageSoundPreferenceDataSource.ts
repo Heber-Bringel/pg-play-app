@@ -37,9 +37,8 @@ export class AsyncStorageSoundPreferenceDataSource
       raw = await AsyncStorage.getItem(SOUND_PREFERENCE_STORAGE_KEY);
     } catch (err: unknown) {
       throw new DataSourceError(
-        err instanceof Error
-          ? err.message
-          : 'Não foi possível carregar a preferência de som do armazenamento.'
+        'Não foi possível carregar a preferência de som.',
+        { code: 'STORAGE', cause: err }
       );
     }
     return parseStoredSoundPreference(raw);
@@ -53,9 +52,8 @@ export class AsyncStorageSoundPreferenceDataSource
       );
     } catch (err: unknown) {
       throw new DataSourceError(
-        err instanceof Error
-          ? err.message
-          : 'Não foi possível salvar a preferência de som no armazenamento.'
+        'Não foi possível salvar a preferência de som.',
+        { code: 'STORAGE', cause: err }
       );
     }
   }

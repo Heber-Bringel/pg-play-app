@@ -300,4 +300,39 @@ describe('VersiculoScreen (Mocks)', () => {
     expect(finishedTexts).toContain('1º · Beta Campeã');
     expect(finishedTexts).toContain('2º · Alfa');
   });
+
+  it('renderiza estado padronizado de equipes insuficientes com Voltar aos Jogos', () => {
+    const actions = createMockActions();
+    mockUseVersiculoViewModel.mockReturnValue([
+      {
+        ...baseState(),
+        teams: [{ id: 't1', name: 'Alfa', score: 0 }],
+      },
+      actions,
+    ]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<VersiculoScreen />);
+    });
+
+    const texts = tree.root
+      .findAllByType('Text' as any)
+      .map((n) => n.props.children);
+    expect(texts).toContain('Equipes Insuficientes');
+
+    const teamsBtn = tree.root.findByProps({
+      accessibilityLabel: 'Cadastrar Equipes',
+    });
+    const backBtn = tree.root.findByProps({
+      accessibilityLabel: 'Voltar aos Jogos',
+    });
+
+    act(() => {
+      teamsBtn.props.onPress();
+      backBtn.props.onPress();
+    });
+    expect(actions.goToTeams).toHaveBeenCalled();
+    expect(actions.confirmExit).toHaveBeenCalled();
+  });
 });

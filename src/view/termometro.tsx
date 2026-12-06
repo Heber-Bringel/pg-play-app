@@ -466,7 +466,7 @@ export const TermometroScreen = () => {
               />
 
               <ExpressiveButton
-                label="Voltar ao Hub"
+                label="Voltar ao Início"
                 variant="primaryJumbo"
                 icon="home"
                 onPress={() => {

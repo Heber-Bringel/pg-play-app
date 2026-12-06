@@ -74,7 +74,7 @@ describe('DesenhoPodiumSection — Pódio em degraus e prêmios (Issue #154)', (
     await fireEvent.press(screen.getByText('Jogar Novamente'));
     expect(onRestartLobby).toHaveBeenCalledTimes(1);
 
-    await fireEvent.press(screen.getByText('Voltar ao Hub'));
+    await fireEvent.press(screen.getByText('Voltar ao Início'));
     expect(onExitRoom).toHaveBeenCalledTimes(1);
   });
 

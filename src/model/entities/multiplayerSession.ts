@@ -20,12 +20,18 @@ export type AdedonhaSubmissionStatus =
 
 export type AdedonhaTallyVerdict = 'unique' | 'repeated' | 'invalid';
 
-export type AdedonhaRoundDuration = 60 | 90 | 120;
+export type AdedonhaPack =
+  | 'Bíblico'
+  | 'Adedonha Clássica'
+  | 'Entretenimento & Cultura';
 
-export type AdedonhaTotalRounds = 5 | 7 | 10;
+export type AdedonhaRoundDuration = 45 | 60 | 90 | 120;
+
+export type AdedonhaTotalRounds = 3 | 5 | 7 | 10;
 
 export type AdedonhaConfig = {
   columns: string[];
+  selectedPacks?: AdedonhaPack[];
   roundDurationSeconds: AdedonhaRoundDuration;
   totalRounds: AdedonhaTotalRounds;
   excludeHardLetters: boolean;

@@ -41,7 +41,7 @@ export const HubScreen = () => {
       accessibilityLabel="Carregando Catálogo de Jogos do PG"
     >
       <Text allowFontScaling style={styles.loadingTitle}>
-        Carregando Hub de Jogos do PG...
+        Carregando Jogos do PG...
       </Text>
     </View>
   );
@@ -50,7 +50,7 @@ export const HubScreen = () => {
     return (
       <View style={styles.centerScreen} accessibilityLiveRegion="assertive">
         <GameCard
-          title="Erro ao Carregar Hub"
+          title="Erro ao Carregar Jogos"
           description={state.error}
           playersTag="Erro"
           playersTagTone="error"

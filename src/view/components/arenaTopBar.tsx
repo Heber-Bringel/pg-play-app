@@ -4,7 +4,7 @@ import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { useTheme, type AppTokens, type ThemeMode } from '@/view/theme';
 
 export type ArenaTopBarProps = {
-  exitLabel?: 'Sair' | 'Voltar' | 'Hub';
+  exitLabel?: 'Sair' | 'Voltar' | 'Início';
   exitSize?: 'default' | 'compact';
   onExit: () => void;
   exitAccessibilityLabel?: string;

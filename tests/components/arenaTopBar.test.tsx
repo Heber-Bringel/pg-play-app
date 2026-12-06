@@ -119,13 +119,13 @@ describe('ArenaTopBar (Padrão 5 · Issue #138)', () => {
     expect(rightStyle.minWidth).toBe(0);
   });
 
-  it('suporta exitSize="compact", exitLabel="Hub" e centerAccessory', async () => {
+  it('suporta exitSize="compact", exitLabel="Início" e centerAccessory', async () => {
     const onExit = jest.fn();
 
     await render(
       <ArenaTopBar
         testID="arena-top"
-        exitLabel="Hub"
+        exitLabel="Início"
         exitSize="compact"
         onExit={onExit}
         title="Noite 1 · Assassino"
@@ -133,7 +133,7 @@ describe('ArenaTopBar (Padrão 5 · Issue #138)', () => {
       />
     );
 
-    const hubBtn = screen.getByLabelText('Hub');
+    const hubBtn = screen.getByLabelText('Início');
     expect(hubBtn).toBeTruthy();
     const titleNode = screen.getByText('Noite 1 · Assassino');
     const titleStyle = StyleSheet.flatten(titleNode.props.style);

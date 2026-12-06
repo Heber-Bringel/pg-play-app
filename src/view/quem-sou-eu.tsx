@@ -15,6 +15,7 @@ import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
 import { TurnCountdownOverlay } from '@/view/components/turnCountdownOverlay';
 import { FeedbackBurst } from '@/view/components/feedbackBurst';
+import { GameCard } from '@/view/components/gameCard';
 import { useAppBackgroundPause } from '@/view/components/useAppBackgroundPause';
 import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
@@ -343,7 +344,34 @@ const QuemSouEuScreen = () => {
                   </View>
                 ) : null}
 
-                {!state.loading && state.phase === 'setup' ? (
+                {!state.loading &&
+                state.phase === 'setup' &&
+                !hasEnoughTeams ? (
+                  <View style={styles.sectionStack}>
+                    <GameCard
+                      title="Equipes Insuficientes"
+                      description="Cadastre pelo menos 2 equipes para jogar Quem Sou Eu?."
+                      playersTag="Mínimo 2 equipes"
+                      icon="account-multiple-plus"
+                    />
+                    <ExpressiveButton
+                      label="Cadastrar Equipes"
+                      variant="primaryJumbo"
+                      icon="account-group"
+                      onPress={actions.goToTeams}
+                    />
+                    <ExpressiveButton
+                      label="Voltar aos Jogos"
+                      variant="outlined"
+                      icon="arrow-left"
+                      onPress={actions.confirmExit}
+                    />
+                  </View>
+                ) : null}
+
+                {!state.loading &&
+                state.phase === 'setup' &&
+                hasEnoughTeams ? (
                   <View style={styles.sectionStack}>
                     <View style={styles.card}>
                       <Text allowFontScaling style={styles.cardTitle}>
@@ -355,25 +383,6 @@ const QuemSouEuScreen = () => {
                         controle: Inclinação (para baixo acerta +10 pts, para cima
                         passa) ou Botões na tela.
                       </Text>
-
-                      {!hasEnoughTeams ? (
-                        <View style={styles.warningBox}>
-                          <MaterialCommunityIcons
-                            name="account-group"
-                            size={activeTokens.semantic.icon.md}
-                            color={activeTokens.component.banner.error.text}
-                          />
-                          <Text allowFontScaling style={styles.warningText}>
-                            Cadastre pelo menos 2 equipes para jogar Quem Sou Eu?.
-                          </Text>
-                          <ExpressiveButton
-                            label="Gerenciar Equipes"
-                            icon="account-multiple-plus"
-                            variant="secondary"
-                            onPress={actions.goToTeams}
-                          />
-                        </View>
-                      ) : null}
                     </View>
 
                     <View style={styles.card}>
@@ -381,42 +390,54 @@ const QuemSouEuScreen = () => {
                         Pacotes de Temas
                       </Text>
                       <View style={styles.chipWrap}>
-                        {ALL_QUEM_SOU_EU_PACKS.map((pack) => (
-                          <ExpressiveChip
-                            key={pack}
-                            label={pack}
-                            selected={state.selectedPacks.includes(pack)}
-                            onPress={() => actions.togglePack(pack)}
-                          />
-                        ))}
+                        {ALL_QUEM_SOU_EU_PACKS.map((pack) => {
+                          const isSelected = state.selectedPacks.includes(pack);
+                          return (
+                            <ExpressiveChip
+                              key={pack}
+                              label={pack}
+                              icon={isSelected ? 'check' : undefined}
+                              selected={isSelected}
+                              onPress={() => actions.togglePack(pack)}
+                            />
+                          );
+                        })}
                       </View>
 
                       <Text allowFontScaling style={styles.sectionLabel}>
                         Tempo por Turno
                       </Text>
                       <View style={styles.chipWrap}>
-                        {QUEM_SOU_EU_DURATION_OPTIONS.map((seconds) => (
-                          <ExpressiveChip
-                            key={seconds}
-                            label={`${seconds}s`}
-                            selected={state.durationSeconds === seconds}
-                            onPress={() => actions.selectDuration(seconds)}
-                          />
-                        ))}
+                        {QUEM_SOU_EU_DURATION_OPTIONS.map((seconds) => {
+                          const isSelected = state.durationSeconds === seconds;
+                          return (
+                            <ExpressiveChip
+                              key={seconds}
+                              label={`${seconds}s`}
+                              icon={isSelected ? 'check' : undefined}
+                              selected={isSelected}
+                              onPress={() => actions.selectDuration(seconds)}
+                            />
+                          );
+                        })}
                       </View>
 
                       <Text allowFontScaling style={styles.sectionLabel}>
                         Rodadas por Equipe
                       </Text>
                       <View style={styles.chipWrap}>
-                        {QUEM_SOU_EU_ROUNDS_OPTIONS.map((count) => (
-                          <ExpressiveChip
-                            key={count}
-                            label={`${count}`}
-                            selected={state.roundsPerTeam === count}
-                            onPress={() => actions.selectRoundsPerTeam(count)}
-                          />
-                        ))}
+                        {QUEM_SOU_EU_ROUNDS_OPTIONS.map((count) => {
+                          const isSelected = state.roundsPerTeam === count;
+                          return (
+                            <ExpressiveChip
+                              key={count}
+                              label={`${count}`}
+                              icon={isSelected ? 'check' : undefined}
+                              selected={isSelected}
+                              onPress={() => actions.selectRoundsPerTeam(count)}
+                            />
+                          );
+                        })}
                       </View>
 
                       <Text allowFontScaling style={styles.sectionLabel}>
@@ -445,19 +466,19 @@ const QuemSouEuScreen = () => {
                           modo Botões.
                         </Text>
                       ) : null}
-
-                      <ExpressiveButton
-                        label="Iniciar Partida"
-                        icon="play"
-                        variant="primaryJumbo"
-                        disabled={
-                          !hasEnoughTeams || state.selectedPacks.length === 0
-                        }
-                        onPress={() => {
-                          void actions.startMatch();
-                        }}
-                      />
                     </View>
+
+                    <ExpressiveButton
+                      label="Iniciar Partida"
+                      icon="play"
+                      variant="primaryJumbo"
+                      disabled={
+                        !hasEnoughTeams || state.selectedPacks.length === 0
+                      }
+                      onPress={() => {
+                        void actions.startMatch();
+                      }}
+                    />
                   </View>
                 ) : null}
 
@@ -624,7 +645,7 @@ const QuemSouEuScreen = () => {
                       </Text>
                       <Text allowFontScaling style={styles.bodyText}>
                         {state.deckExhausted
-                          ? 'O banco de cartas dos pacotes selecionados chegou ao fim. Os pontos foram somados ao placar geral!'
+                          ? 'Todas as cartas dos pacotes selecionados foram usadas. Os pontos foram somados ao placar geral!'
                           : 'Todas as rodadas foram concluídas e os pontos foram somados ao placar geral!'}
                       </Text>
 
@@ -670,7 +691,7 @@ const QuemSouEuScreen = () => {
           visible={state.exitConfirmVisible}
           title="Sair de Quem Sou Eu?"
           description="O cronômetro está pausado. Se sair agora, o turno em andamento será encerrado."
-          confirmLabel="Sair para o Hub"
+          confirmLabel="Sair para o Início"
           cancelLabel="Continuar Jogando"
           onConfirm={actions.confirmExit}
           onCancel={actions.cancelExit}
