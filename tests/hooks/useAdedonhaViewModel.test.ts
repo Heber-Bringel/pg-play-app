@@ -343,6 +343,9 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
       removeColumn: async () => {
         throw new ValidationError('Erro');
       },
+      togglePack: async () => {
+        throw new ValidationError('Erro');
+      },
       updateConfig: async () => {
         throw new ValidationError('Erro');
       },
@@ -486,6 +489,18 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
     expect(harness.getState().room?.phase).toBe('lobby');
     expect(harness.getState().room?.currentRound).toBe(1);
     expect(harness.getState().pendingAction).toBeNull();
+
+    // Pacotes temáticos na ViewModel atualizam suggestedColumns dinamicamente (Spec 059)
+    expect(harness.getState().selectedPacks).toEqual(['Bíblico']);
+    await act(async () => {
+      await harness.getActions().handleTogglePack('Adedonha Clássica');
+    });
+    expect(harness.getState().selectedPacks).toEqual([
+      'Bíblico',
+      'Adedonha Clássica',
+    ]);
+    expect(harness.getState().suggestedColumns).toContain('CEP / Lugar');
+    expect(harness.getState().room?.config.columns).toContain('CEP / Lugar');
 
     harness.unmount();
   });

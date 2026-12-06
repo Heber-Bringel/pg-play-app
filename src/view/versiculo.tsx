@@ -8,6 +8,7 @@ import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
+import { GameCard } from '@/view/components/gameCard';
 import { TurnCountdownOverlay } from '@/view/components/turnCountdownOverlay';
 import { useAppBackgroundPause } from '@/view/components/useAppBackgroundPause';
 import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
@@ -164,7 +165,30 @@ const VersiculoScreen = () => {
             </View>
           ) : null}
 
-          {!state.loading && state.phase === 'setup' ? (
+          {!state.loading && state.phase === 'setup' && !hasEnoughTeams ? (
+            <View style={styles.sectionStack}>
+              <GameCard
+                title="Equipes Insuficientes"
+                description="Cadastre pelo menos 2 equipes para jogar Complete o Versículo."
+                playersTag="Mínimo 2 equipes"
+                icon="account-multiple-plus"
+              />
+              <ExpressiveButton
+                label="Cadastrar Equipes"
+                variant="primaryJumbo"
+                icon="account-group"
+                onPress={actions.goToTeams}
+              />
+              <ExpressiveButton
+                label="Voltar aos Jogos"
+                variant="outlined"
+                icon="arrow-left"
+                onPress={actions.confirmExit}
+              />
+            </View>
+          ) : null}
+
+          {!state.loading && state.phase === 'setup' && hasEnoughTeams ? (
             <View style={styles.sectionStack}>
               <View style={styles.card}>
                 <Text allowFontScaling style={styles.cardTitle}>
@@ -175,28 +199,6 @@ const VersiculoScreen = () => {
                   correta entre as opções (A–D) antes do tempo zerar. (+10 pts
                   por lacuna, +5 pts com dica)
                 </Text>
-
-                {!hasEnoughTeams ? (
-                  <View style={styles.warningBox}>
-                    <View style={styles.warningHeader}>
-                      <MaterialCommunityIcons
-                        name="account-group"
-                        size={activeTokens.semantic.icon.md}
-                        color={activeTokens.component.banner.error.text}
-                      />
-                      <Text allowFontScaling style={styles.warningText}>
-                        Cadastre pelo menos 2 equipes para jogar Complete o
-                        Versículo.
-                      </Text>
-                    </View>
-                    <ExpressiveButton
-                      label="Gerenciar Equipes"
-                      icon="account-multiple-plus"
-                      variant="secondary"
-                      onPress={actions.goToTeams}
-                    />
-                  </View>
-                ) : null}
               </View>
 
               <View style={styles.card}>
@@ -575,7 +577,7 @@ const VersiculoScreen = () => {
           visible={state.exitConfirmVisible}
           title="Sair de Complete o Versículo?"
           description="O cronômetro está pausado. Se sair agora, a partida atual será encerrada."
-          confirmLabel="Sair para o Hub"
+          confirmLabel="Sair para o Início"
           cancelLabel="Continuar Jogando"
           confirmIcon="exit-to-app"
           icon="alert-circle-outline"

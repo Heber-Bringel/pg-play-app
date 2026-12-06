@@ -21,9 +21,8 @@ export class AsyncStorageThemePreferenceDataSource
       return 'auto';
     } catch (err: unknown) {
       throw new DataSourceError(
-        err instanceof Error
-          ? err.message
-          : 'Não foi possível carregar a preferência de tema do armazenamento.'
+        'Não foi possível carregar a preferência de tema.',
+        { code: 'STORAGE', cause: err }
       );
     }
   }
@@ -33,9 +32,8 @@ export class AsyncStorageThemePreferenceDataSource
       await AsyncStorage.setItem(THEME_PREFERENCE_STORAGE_KEY, preference);
     } catch (err: unknown) {
       throw new DataSourceError(
-        err instanceof Error
-          ? err.message
-          : 'Não foi possível salvar a preferência de tema no armazenamento.'
+        'Não foi possível salvar a preferência de tema.',
+        { code: 'STORAGE', cause: err }
       );
     }
   }

@@ -51,7 +51,7 @@ export const DesenhoLobbySection = ({
   return (
     <View style={styles.container}>
       <GameCard
-        title={`Sala ${room.code} · Lobby Multiplayer`}
+        title={`Sala ${room.code} · Sala de Espera`}
         description={
           isCurrentPlayerHost
             ? 'Você é o Moderador. Compartilhe o PIN acima, ajuste os pacotes desenháveis e inicie a partida.'
@@ -140,7 +140,7 @@ export const DesenhoLobbySection = ({
             <View
               style={styles.guestNoticeBanner}
               accessibilityRole="text"
-              accessibilityLabel="Somente o moderador altera os parâmetros da sala."
+              accessibilityLabel="Somente o moderador altera as configurações da sala."
             >
               <MaterialCommunityIcons
                 name="information-outline"
@@ -149,7 +149,7 @@ export const DesenhoLobbySection = ({
               />
               <View style={styles.guestNoticeContent}>
                 <Text allowFontScaling style={styles.guestNoticeTitle}>
-                  Somente o moderador altera os parâmetros da sala.
+                  Somente o moderador altera as configurações da sala.
                 </Text>
                 <Text allowFontScaling style={styles.guestNoticeSummary}>
                   {`Configuração atual: ${room.config.categories.length} pacote(s) · ${room.config.turnDurationSeconds}s por turno · ${room.config.totalRounds} rodada(s)`}
@@ -160,7 +160,7 @@ export const DesenhoLobbySection = ({
 
           <View style={styles.cardBox}>
             <Text allowFontScaling style={styles.sectionTitle}>
-              Parâmetros da Partida
+              Regras da Partida
             </Text>
 
             <Text allowFontScaling style={styles.sectionSubtitle}>

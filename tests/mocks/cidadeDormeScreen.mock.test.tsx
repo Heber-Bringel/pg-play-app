@@ -527,7 +527,7 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
     ).toHaveLength(0);
     expect(
       guestFinishedTree.root.findAllByProps({
-        accessibilityLabel: 'Voltar ao Hub de Jogos',
+        accessibilityLabel: 'Voltar aos Jogos',
       } as any).length
     ).toBeGreaterThan(0);
   });
@@ -540,7 +540,7 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
       phase: CidadeDormeRoom['phase'];
       expectedText: string;
     }> = [
-      { phase: 'lobby', expectedText: 'Lobby' },
+      { phase: 'lobby', expectedText: 'Sala de Espera' },
       { phase: 'role_reveal', expectedText: 'Seu Papel' },
       { phase: 'night_assassin', expectedText: 'Noite 1 · Assassino' },
       { phase: 'day_debate', expectedText: 'Dia 1 · Debate' },
@@ -594,7 +594,7 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
       guestLobbyTexts.some(
         (t) =>
           t.props.children ===
-          'Somente o moderador altera os parâmetros da sala.'
+          'Somente o moderador altera as configurações da sala.'
       )
     ).toBe(true);
 
@@ -1306,7 +1306,7 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
       lobbyTree = renderer.create(<CidadeDormeScreen />);
     });
     const cogBtn = lobbyTree.root.findByProps({
-      accessibilityLabel: 'Configurar parâmetros da partida',
+      accessibilityLabel: 'Configurar regras da partida',
     } as any);
     act(() => {
       cogBtn.props.onPress();
@@ -1335,7 +1335,7 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
     const settingsTexts = settingsTree.root
       .findAllByType('Text' as any)
       .map((t) => String(t.props.children));
-    expect(settingsTexts).toContain('Parâmetros');
+    expect(settingsTexts).toContain('Configurações');
   });
 
   it('deve renderizar TopBar compacta sem quebra de linha em Sair, título da fase e 5 vivos (#145)', () => {

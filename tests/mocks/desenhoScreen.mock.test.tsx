@@ -163,12 +163,12 @@ describe('DesenhoScreen — Testes de Tela com Mock (UC12 Multiplayer)', () => {
     expect(entryScreen.getByText('Identificação na Sala')).toBeTruthy();
     expect(entryScreen.getByText('Criar Sala (Moderador)')).toBeTruthy();
     await fireEvent.press(
-      entryScreen.getByText('Entrar na Sala Demo Offline (DR2026)')
+      entryScreen.getByText('Jogar Partida de Exemplo')
     );
     expect(actions.handleJoinDemoRoom).toHaveBeenCalledTimes(1);
   });
 
-  it('deve renderizar o Lobby do Anfitrião em 2 abas e iniciar a partida', async () => {
+  it('deve renderizar a Sala de Espera do Moderador em 2 abas e iniciar a partida', async () => {
     const actions = createMockActions();
     const room = createMockRoom({ phase: 'lobby' });
     mockUseDesenhoViewModel.mockReturnValue([
@@ -181,7 +181,7 @@ describe('DesenhoScreen — Testes de Tela com Mock (UC12 Multiplayer)', () => {
     ]);
 
     const screen = await render(<DesenhoScreen />);
-    expect(screen.getByText('Sala DR2026 · Lobby Multiplayer')).toBeTruthy();
+    expect(screen.getByText('Sala DR2026 · Sala de Espera')).toBeTruthy();
     expect(screen.getByText('Roger (Você)')).toBeTruthy();
     await fireEvent.press(screen.getByText('Começar Partida!'));
     expect(actions.handleStartMatch).toHaveBeenCalledTimes(1);

@@ -45,7 +45,7 @@ const resolveTopTitle = (
   isLobbySettingsOpen: boolean
 ): string => {
   if (room.phase === 'lobby') {
-    return isLobbySettingsOpen ? 'Parâmetros' : 'Lobby';
+    return isLobbySettingsOpen ? 'Configurações' : 'Sala de Espera';
   }
   if (room.phase === 'role_reveal') {
     return 'Seu Papel';
@@ -137,7 +137,7 @@ const CidadeDormeRoomContent = ({
     room.phase === 'lobby' && state.isLobbySettingsOpen
       ? 'Voltar'
       : room.phase === 'finished'
-        ? 'Hub'
+        ? 'Início'
         : 'Sair';
 
   const handleLeftAction = () => {
@@ -203,7 +203,7 @@ const CidadeDormeRoomContent = ({
                   <ExpressiveButton
                     variant="icon"
                     icon="cog-outline"
-                    accessibilityLabel="Configurar parâmetros da partida"
+                    accessibilityLabel="Configurar regras da partida"
                     onPress={actions.handleOpenLobbySettings}
                   />
                 )
@@ -421,9 +421,9 @@ export const CidadeDormeScreen = () => {
               isRealtimeEnabled={state.isRealtimeEnabled}
               loading={state.loading}
               error={state.error}
-              nicknamePlaceholder="Ex.: Héber ou Ana"
+              nicknamePlaceholder="Ex.: Ana ou Lucas"
               nicknameHelperText="Mínimo de 2 letras para entrar na roda"
-              pinPlaceholder="Ex.: CD2026"
+              pinPlaceholder="Ex.: A1B2C3"
               onExitArena={actions.handleExitArena}
               onCreateRoom={actions.handleCreateRoom}
               onJoinRoom={actions.handleJoinRoom}

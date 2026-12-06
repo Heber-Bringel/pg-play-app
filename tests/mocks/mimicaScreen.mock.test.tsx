@@ -217,7 +217,7 @@ describe('MimicaScreen — Testes de Tela com Mocks de ViewModel (UC03)', () => 
       tree.update(<MimicaScreen />);
     });
     const texts = tree.root.findAllByType('Text' as any);
-    expect(texts.some((t) => t.props.children === 'Parâmetros da Partida')).toBe(false);
+    expect(texts.some((t) => t.props.children === 'Regras da Partida')).toBe(false);
   });
 
   it('deve mostrar "Ver Resultado" no resumo do último turno', () => {

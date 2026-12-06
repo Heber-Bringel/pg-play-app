@@ -432,7 +432,7 @@ export function useMimicaViewModel(
         if (err instanceof DomainError) {
           setError(err.message);
         } else {
-          setError('Não foi possível salvar os parâmetros da partida.');
+          setError('Não foi possível salvar as configurações da partida.');
         }
         try {
           const stored = await useCases.getMatchSettings();

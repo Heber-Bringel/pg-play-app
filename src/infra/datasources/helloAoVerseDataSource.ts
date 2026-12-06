@@ -332,7 +332,7 @@ export class HelloAoVerseDataSource implements IVerseDataSource {
       );
       if (!response.ok) {
         throw new DataSourceError(
-          `Falha ao consultar API da Bíblia (${response.status}).`
+          'Não foi possível carregar as passagens bíblicas agora. Verifique sua conexão e tente novamente.'
         );
       }
       const data = (await response.json()) as HelloAoChapterResponse;

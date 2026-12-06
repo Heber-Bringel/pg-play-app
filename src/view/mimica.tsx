@@ -243,35 +243,43 @@ export const MimicaScreen = () => {
             {state.currentRound === 1 && state.currentTeamIndex === 0 ? (
               <View style={styles.settingsCard}>
                 <Text allowFontScaling style={styles.settingsTitle}>
-                  Parâmetros da Partida
+                  Regras da Partida
                 </Text>
                 <Text allowFontScaling style={styles.settingsLabel}>
                   Tempo por turno
                 </Text>
                 <View style={styles.chipRow}>
-                  {MIMICA_DURATIONS.map((seconds) => (
-                    <ExpressiveChip
-                      key={seconds}
-                      label={`${seconds}s`}
-                      accessibilityLabel={`${seconds} segundos por turno`}
-                      selected={state.turnDurationSeconds === seconds}
-                      onPress={() => actions.handleSelectDuration(seconds)}
-                    />
-                  ))}
+                  {MIMICA_DURATIONS.map((seconds) => {
+                    const isSelected = state.turnDurationSeconds === seconds;
+                    return (
+                      <ExpressiveChip
+                        key={seconds}
+                        label={`${seconds}s`}
+                        icon={isSelected ? 'check' : undefined}
+                        accessibilityLabel={`${seconds} segundos por turno`}
+                        selected={isSelected}
+                        onPress={() => actions.handleSelectDuration(seconds)}
+                      />
+                    );
+                  })}
                 </View>
                 <Text allowFontScaling style={styles.settingsLabel}>
                   Rodadas
                 </Text>
                 <View style={styles.chipRow}>
-                  {MIMICA_ROUNDS.map((rounds) => (
-                    <ExpressiveChip
-                      key={rounds}
-                      label={`${rounds}`}
-                      accessibilityLabel={`${rounds} ${rounds === 1 ? 'rodada' : 'rodadas'}`}
-                      selected={state.totalRounds === rounds}
-                      onPress={() => actions.handleSelectRounds(rounds)}
-                    />
-                  ))}
+                  {MIMICA_ROUNDS.map((rounds) => {
+                    const isSelected = state.totalRounds === rounds;
+                    return (
+                      <ExpressiveChip
+                        key={rounds}
+                        label={`${rounds}`}
+                        icon={isSelected ? 'check' : undefined}
+                        accessibilityLabel={`${rounds} ${rounds === 1 ? 'rodada' : 'rodadas'}`}
+                        selected={isSelected}
+                        onPress={() => actions.handleSelectRounds(rounds)}
+                      />
+                    );
+                  })}
                 </View>
               </View>
             ) : null}

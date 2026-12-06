@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type {
   AdedonhaConfig,
+  AdedonhaPack,
   AdedonhaRoom,
   AdedonhaRoundDuration,
   AdedonhaTotalRounds,
@@ -17,8 +18,13 @@ import { useTheme, type AppTokens } from '@/view/theme';
 const FULL_ALPHABET_LETTERS: string[] = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 const HARD_LETTERS_SET = new Set(['K', 'W', 'Y']);
 
-const DURATION_OPTIONS: AdedonhaRoundDuration[] = [60, 90, 120];
-const ROUNDS_OPTIONS: AdedonhaTotalRounds[] = [5, 7, 10];
+const DURATION_OPTIONS: AdedonhaRoundDuration[] = [45, 60, 90, 120];
+const ROUNDS_OPTIONS: AdedonhaTotalRounds[] = [3, 5, 7, 10];
+const ADEDONHA_PACK_OPTIONS: AdedonhaPack[] = [
+  'Bíblico',
+  'Adedonha Clássica',
+  'Entretenimento & Cultura',
+];
 
 export type AdedonhaLobbySectionProps = {
   room: AdedonhaRoom;
@@ -28,10 +34,12 @@ export type AdedonhaLobbySectionProps = {
   pinCopied?: boolean;
   pendingAction?: string | null;
   suggestedColumns: string[];
+  selectedPacks?: AdedonhaPack[];
   availableLetters?: string[];
   onSpinRoulette: (preferredLetter?: string) => Promise<void>;
   onAddColumn: (columnName: string) => Promise<boolean>;
   onRemoveColumn: (columnName: string) => Promise<void>;
+  onTogglePack?: (pack: AdedonhaPack) => Promise<void>;
   onRemovePlayer?: (playerId: string) => Promise<void>;
   onUpdateConfig: (
     partialConfig: Partial<Omit<AdedonhaConfig, 'columns'>>
@@ -48,10 +56,12 @@ export const AdedonhaLobbySection = ({
   pinCopied = false,
   pendingAction = null,
   suggestedColumns,
+  selectedPacks,
   availableLetters,
   onSpinRoulette,
   onAddColumn,
   onRemoveColumn,
+  onTogglePack,
   onRemovePlayer,
   onUpdateConfig,
   onCopyPin,
@@ -77,6 +87,13 @@ export const AdedonhaLobbySection = ({
   }, [availableLetters, room.config.excludeHardLetters]);
   const isSpinning = pendingAction === 'spin';
   const isMutatingColumns = pendingAction === 'columns';
+  const isUpdatingConfig = pendingAction === 'config';
+  const activePacks: AdedonhaPack[] =
+    selectedPacks && selectedPacks.length > 0
+      ? selectedPacks
+      : room.config.selectedPacks && room.config.selectedPacks.length > 0
+        ? room.config.selectedPacks
+        : ['Bíblico'];
 
   const onAddCustomColumn = async () => {
     const added = await onAddColumn(newColumnInput);
@@ -92,7 +109,7 @@ export const AdedonhaLobbySection = ({
           <View
             style={styles.guestNoticeBanner}
             accessibilityRole="text"
-            accessibilityLabel="Somente o moderador altera os parâmetros da sala."
+            accessibilityLabel="Somente o moderador altera as configurações da sala."
           >
             <MaterialCommunityIcons
               name="information-outline"
@@ -101,7 +118,7 @@ export const AdedonhaLobbySection = ({
             />
             <View style={styles.guestNoticeContent}>
               <Text allowFontScaling style={styles.guestNoticeTitle}>
-                Somente o moderador altera os parâmetros da sala.
+                Somente o moderador altera as configurações da sala.
               </Text>
               <Text allowFontScaling style={styles.guestNoticeSummary}>
                 {`Atual: ${room.config.columns.length} coluna(s) · ${room.config.roundDurationSeconds}s · ${room.config.totalRounds} rodadas`}
@@ -117,21 +134,51 @@ export const AdedonhaLobbySection = ({
 
           <View style={styles.paramGroup}>
             <Text allowFontScaling style={styles.paramLabel}>
+              Pacotes Temáticos
+            </Text>
+            <View style={styles.chipsWrap}>
+              {ADEDONHA_PACK_OPTIONS.map((pack) => {
+                const isSelected = activePacks.includes(pack);
+                return (
+                  <ExpressiveChip
+                    key={pack}
+                    label={pack}
+                    icon={isSelected ? 'check' : undefined}
+                    accessibilityLabel={`Pacote ${pack}`}
+                    selected={isSelected}
+                    disabled={!isCurrentPlayerHost || isUpdatingConfig || !onTogglePack}
+                    onPress={() => {
+                      if (onTogglePack) {
+                        void onTogglePack(pack);
+                      }
+                    }}
+                  />
+                );
+              })}
+            </View>
+          </View>
+
+          <View style={styles.paramGroup}>
+            <Text allowFontScaling style={styles.paramLabel}>
               Tempo por rodada
             </Text>
             <View style={styles.chipsWrap}>
-              {DURATION_OPTIONS.map((sec) => (
-                <ExpressiveChip
-                  key={sec}
-                  label={`${sec}s`}
-                  accessibilityLabel={`Tempo de ${sec} segundos`}
-                  selected={room.config.roundDurationSeconds === sec}
-                  disabled={!isCurrentPlayerHost}
-                  onPress={() => {
-                    void onUpdateConfig({ roundDurationSeconds: sec });
-                  }}
-                />
-              ))}
+              {DURATION_OPTIONS.map((sec) => {
+                const isSelected = room.config.roundDurationSeconds === sec;
+                return (
+                  <ExpressiveChip
+                    key={sec}
+                    label={`${sec}s`}
+                    icon={isSelected ? 'check' : undefined}
+                    accessibilityLabel={`Tempo de ${sec} segundos`}
+                    selected={isSelected}
+                    disabled={!isCurrentPlayerHost}
+                    onPress={() => {
+                      void onUpdateConfig({ roundDurationSeconds: sec });
+                    }}
+                  />
+                );
+              })}
             </View>
           </View>
 
@@ -140,18 +187,22 @@ export const AdedonhaLobbySection = ({
               Quantidade de rodadas
             </Text>
             <View style={styles.chipsWrap}>
-              {ROUNDS_OPTIONS.map((total) => (
-                <ExpressiveChip
-                  key={total}
-                  label={`${total} rodadas`}
-                  accessibilityLabel={`${total} rodadas`}
-                  selected={room.config.totalRounds === total}
-                  disabled={!isCurrentPlayerHost}
-                  onPress={() => {
-                    void onUpdateConfig({ totalRounds: total });
-                  }}
-                />
-              ))}
+              {ROUNDS_OPTIONS.map((total) => {
+                const isSelected = room.config.totalRounds === total;
+                return (
+                  <ExpressiveChip
+                    key={total}
+                    label={`${total} rodadas`}
+                    icon={isSelected ? 'check' : undefined}
+                    accessibilityLabel={`${total} rodadas`}
+                    selected={isSelected}
+                    disabled={!isCurrentPlayerHost}
+                    onPress={() => {
+                      void onUpdateConfig({ totalRounds: total });
+                    }}
+                  />
+                );
+              })}
             </View>
           </View>
         </View>
@@ -159,10 +210,10 @@ export const AdedonhaLobbySection = ({
         <View style={styles.cardBox}>
           <View style={styles.cardHeaderRow}>
             <Text allowFontScaling style={styles.sectionTitle}>
-              Colunas Bíblicas
+              Colunas da Partida
             </Text>
             <ExpressiveTag
-              label={`${room.config.columns.length} / 8`}
+              label={`${room.config.columns.length} / 15`}
               tone="action"
             />
           </View>
@@ -170,7 +221,7 @@ export const AdedonhaLobbySection = ({
           {isCurrentPlayerHost && (
             <>
               <ExpressiveTextField
-                label="Nova Coluna Bíblica"
+                label="Nova Coluna"
                 value={newColumnInput}
                 placeholder="Ex.: Milagre ou Parábola"
                 helperText="Mínimo de 2 caracteres"
@@ -244,7 +295,7 @@ export const AdedonhaLobbySection = ({
 
         {onCloseSettings && (
           <ExpressiveButton
-            label="Voltar ao Lobby"
+            label="Voltar à Sala"
             variant="primaryJumbo"
             icon="check"
             onPress={onCloseSettings}
@@ -320,7 +371,7 @@ export const AdedonhaLobbySection = ({
                 </View>
 
                 {player.isHost ? (
-                  <ExpressiveTag label="Anfitrião" tone="action" />
+                  <ExpressiveTag label="Moderador" tone="action" />
                 ) : isCurrentPlayerHost && onRemovePlayer ? (
                   <ExpressiveButton
                     variant="icon"

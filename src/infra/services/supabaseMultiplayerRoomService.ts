@@ -6,6 +6,7 @@ import type {
 } from '@/model/entities/drawingChallenge';
 import type {
   AdedonhaConfig,
+  AdedonhaPack,
   AdedonhaPhase,
   AdedonhaPlayer,
   AdedonhaRoom,
@@ -42,6 +43,7 @@ export type SupabaseServiceConfig = {
 
 type StoredRoomConfig = {
   columns?: string[];
+  selectedPacks?: AdedonhaPack[];
   roundDurationSeconds?: AdedonhaRoundDuration;
   totalRounds?: AdedonhaTotalRounds;
   excludeHardLetters?: boolean;
@@ -206,7 +208,8 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
   private ensureCredentials(): void {
     if (!this.supabaseUrl || !this.supabaseAnonKey) {
       throw new AuthError(
-        'Credenciais do Supabase não configuradas para a sala multiplayer.'
+        'O modo multiplayer online não está disponível no momento. Tente novamente ou jogue em prática local.',
+        { code: 'AUTH' }
       );
     }
   }
@@ -235,7 +238,10 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
     const { data: sessionData, error: sessionError } =
       await client.auth.getSession();
     if (sessionError) {
-      throw new AuthError('Não foi possível verificar a sessão do jogador.');
+      throw new AuthError(
+        'Não foi possível conectar ao modo online. Verifique sua internet e tente novamente.',
+        { code: 'AUTH', cause: sessionError }
+      );
     }
     if (sessionData.session?.user?.id) {
       const userId = sessionData.session.user.id;
@@ -247,7 +253,8 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       await client.auth.signInAnonymously();
     if (anonError || !anonData.user?.id) {
       throw new AuthError(
-        'Não foi possível iniciar sessão anônima no Supabase.'
+        'Não foi possível iniciar sua participação online. Verifique sua conexão e tente novamente.',
+        { code: 'AUTH', cause: anonError }
       );
     }
 
@@ -262,7 +269,8 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       await client.auth.signInAnonymously();
     if (anonError || !anonData.user?.id) {
       throw new AuthError(
-        'Não foi possível iniciar nova sessão anônima para este participante.'
+        'Não foi possível conectar este participante à sala. Tente novamente.',
+        { code: 'AUTH', cause: anonError }
       );
     }
     this.cachedUserId = anonData.user.id;
@@ -339,6 +347,10 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       phaseEndsAt: row.phase_ends_at ?? null,
       config: {
         columns: rawConfig.columns ?? [...DEFAULT_COLUMNS],
+        selectedPacks:
+          rawConfig.selectedPacks && rawConfig.selectedPacks.length > 0
+            ? rawConfig.selectedPacks
+            : ['Bíblico'],
         roundDurationSeconds: rawConfig.roundDurationSeconds ?? 90,
         totalRounds: rawConfig.totalRounds ?? 5,
         excludeHardLetters: rawConfig.excludeHardLetters ?? true,
@@ -385,7 +397,10 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
     ]);
 
     if (roomError || !roomData) {
-      throw new DataSourceError('Sala multiplayer não encontrada no Supabase.');
+      throw new DataSourceError(
+        'Sala não encontrada. Confira o código com quem criou a partida.',
+        { code: 'NOT_FOUND', cause: roomError }
+      );
     }
 
     if (playersError) {
@@ -502,12 +517,16 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
         return null;
       }
       if (error.code === 'P0001') {
+        const cleanMsg = (error.message ?? '').replace(
+          /^(CONFLICT_PHASE|VALIDATION_[A-Z_]+):\s*/,
+          ''
+        );
         if (error.message?.includes('CONFLICT_PHASE')) {
-          throw new ConflictError(error.message);
+          throw new ConflictError(cleanMsg || fallbackMessage, { cause: error });
         }
-        throw new ValidationError(error.message || fallbackMessage);
+        throw new ValidationError(cleanMsg || fallbackMessage, { cause: error });
       }
-      throw new DataSourceError(error.message || fallbackMessage);
+      throw new DataSourceError(fallbackMessage, { cause: error });
     }
     return this.parseAdedonhaSnapshotPayload(data);
   }
@@ -516,7 +535,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
     const rpcRoom = await this.tryAdedonhaSnapshotRpc(
       'adedonha_get_snapshot',
       { p_room_id: roomId },
-      'Sala multiplayer não encontrada no Supabase.'
+      'Sala não encontrada. Confira o código com quem criou a partida.'
     );
     if (rpcRoom) {
       return rpcRoom;
@@ -712,7 +731,10 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       try {
         return await this.delegateService.getAdedonhaRoom(roomId);
       } catch (err: unknown) {
-        return this.wrapError(err, 'Falha ao sincronizar sala no Supabase.');
+        return this.wrapError(
+          err,
+          'Não foi possível conectar à sala agora. Verifique sua internet e tente novamente.'
+        );
       }
     }
 
@@ -728,7 +750,10 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       this.activeRoomId = targetId;
       return await this.loadRoomSnapshot(targetId);
     } catch (err: unknown) {
-      return this.wrapError(err, 'Falha ao sincronizar sala no Supabase.');
+      return this.wrapError(
+        err,
+        'Não foi possível conectar à sala agora. Verifique sua internet e tente novamente.'
+      );
     }
   }
 
@@ -744,7 +769,10 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
           initialColumns
         );
       } catch (err: unknown) {
-        return this.wrapError(err, 'Não foi possível criar sala no Supabase.');
+        return this.wrapError(
+          err,
+          'Não foi possível criar a sala agora. Verifique sua internet e tente novamente.'
+        );
       }
     }
 
@@ -754,6 +782,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       const code = generatePinCode();
       const storedConfig: StoredRoomConfig = {
         columns: [...initialColumns],
+        selectedPacks: ['Bíblico'],
         roundDurationSeconds: 90,
         totalRounds: 5,
         excludeHardLetters: true,
@@ -779,7 +808,10 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
         .single();
 
       if (roomError || !createdRoom) {
-        throw new DataSourceError('Não foi possível criar a sala no Supabase.');
+        throw new DataSourceError(
+          'Não foi possível criar a sala agora. Verifique sua internet e tente novamente.',
+          { cause: roomError }
+        );
       }
 
       const roomId = (createdRoom as { id: string }).id;
@@ -794,14 +826,18 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
 
       if (playerError) {
         throw new DataSourceError(
-          'Sala criada, mas falhou ao registrar o Moderador.'
+          'Sala criada, mas não foi possível registrar o Moderador. Tente novamente.',
+          { cause: playerError }
         );
       }
 
       this.activeRoomId = roomId;
       return await this.loadRoomSnapshot(roomId);
     } catch (err: unknown) {
-      return this.wrapError(err, 'Não foi possível criar sala no Supabase.');
+      return this.wrapError(
+        err,
+        'Não foi possível criar a sala agora. Verifique sua internet e tente novamente.'
+      );
     }
   }
 
@@ -813,7 +849,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       } catch (err: unknown) {
         return this.wrapError(
           err,
-          'Não foi possível entrar na sala via Supabase.'
+          'Não foi possível entrar na sala agora. Confira o código e tente novamente.'
         );
       }
     }
@@ -894,7 +930,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       } else {
         if (targetRoom.phase !== 'lobby') {
           throw new ValidationError(
-            'A partida já começou. Novos jogadores só podem entrar no Lobby.'
+            'A partida já começou. Novos jogadores só podem entrar na Sala de Espera.'
           );
         }
         const { error: insertError } = await client.from('room_players').insert({
@@ -907,7 +943,9 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
         });
 
         if (insertError) {
-          throw new DataSourceError('Não foi possível entrar na sala.');
+          throw new DataSourceError(
+            'Não foi possível entrar na sala agora. Tente novamente.'
+          );
         }
       }
 
@@ -916,7 +954,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
     } catch (err: unknown) {
       return this.wrapError(
         err,
-        'Não foi possível entrar na sala via Supabase.'
+        'Não foi possível entrar na sala agora. Confira o código e tente novamente.'
       );
     }
   }
@@ -979,7 +1017,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       const { roomRow } = await this.fetchRawRoomState(roomId);
       if (roomRow.host_id === playerId) {
         throw new ValidationError(
-          'O Moderador anfitrião não pode ser removido da sala.'
+          'O Moderador não pode ser removido da sala.'
         );
       }
       const { error } = await client
@@ -1205,10 +1243,14 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
         }
         if (!this.isMissingRpcError(rpcError)) {
           if (rpcError.code === 'P0001') {
-            throw new ConflictError(rpcError.message);
+            throw new ConflictError(
+              rpcError.message || 'Envio de respostas encerrado para esta rodada.',
+              { cause: rpcError }
+            );
           }
           throw new DataSourceError(
-            rpcError.message || 'Falha ao enviar respostas da rodada.'
+            'Não foi possível enviar suas respostas. Verifique sua conexão e tente novamente.',
+            { cause: rpcError }
           );
         }
       }
@@ -1279,10 +1321,14 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
         }
         if (rpcError && !this.isMissingRpcError(rpcError)) {
           if (rpcError.code === 'P0001') {
-            throw new ConflictError(rpcError.message);
+            throw new ConflictError(
+              rpcError.message || 'Outro jogador já encerrou esta rodada.',
+              { cause: rpcError }
+            );
           }
           throw new DataSourceError(
-            rpcError.message || 'Falha ao registrar pedido de ADEDONHA.'
+            'Não foi possível encerrar a rodada agora. Tente novamente.',
+            { cause: rpcError }
           );
         }
       }
@@ -1428,10 +1474,14 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
                 rpcError.message.replace(/^VALIDATION_[A-Z_]+:\s*/, '')
               );
             }
-            throw new ConflictError(rpcError.message);
+            throw new ConflictError(
+              rpcError.message || 'Não foi possível levantar dúvida nesta resposta.',
+              { cause: rpcError }
+            );
           }
           throw new DataSourceError(
-            rpcError.message || 'Falha ao registrar dúvida na resposta.'
+            'Não foi possível registrar a dúvida agora. Tente novamente.',
+            { cause: rpcError }
           );
         }
       }
@@ -1440,7 +1490,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       const target = submissionRows.find((s) => s.id === submissionId);
       if (!target) {
         throw new DataSourceError(
-          'Submissão não encontrada para levantar dúvida.'
+          'Resposta não encontrada para levantar dúvida.'
         );
       }
       if (target.user_id === playerId) {
@@ -1891,7 +1941,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       narratorCaption:
         row.narrator_caption ??
         raw.narratorCaption ??
-        'Sala pronta no Lobby.',
+        'Sala pronta na Sala de Espera.',
       players: mergedPlayers,
       allyAssassinIds: Array.from(allyAssassinSet),
       nightTargetId: null,
@@ -1962,15 +2012,17 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
     const client = this.getClient();
     if (typeof client.rpc !== 'function') {
       throw new DataSourceError(
-        `Função RPC ${fnName} não configurada no cliente Supabase.`
+        'O modo multiplayer online não está disponível no momento. Tente novamente.'
       );
     }
     const { error } = await client.rpc(fnName, params);
     if (error) {
       if (error.code === 'P0001') {
-        throw new ValidationError(error.message || fallbackMessage);
+        throw new ValidationError(error.message || fallbackMessage, {
+          cause: error,
+        });
       }
-      throw new DataSourceError(error.message || fallbackMessage);
+      throw new DataSourceError(fallbackMessage, { cause: error });
     }
   }
 
@@ -1988,7 +2040,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       } catch (err: unknown) {
         return this.wrapError(
           err,
-          'Falha ao sincronizar sala de Cidade Dorme no Supabase.'
+          'Não foi possível conectar à sala agora. Verifique sua internet e tente novamente.'
         );
       }
     }
@@ -2077,7 +2129,8 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
 
       if (error || !data) {
         throw new DataSourceError(
-          'Sala de Cidade Dorme não encontrada no Supabase.'
+          'Sala não encontrada. Confira o código com quem criou a partida.',
+          { code: 'NOT_FOUND', cause: error }
         );
       }
 
@@ -2130,7 +2183,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
     } catch (err: unknown) {
       return this.wrapError(
         err,
-        'Falha ao sincronizar sala de Cidade Dorme no Supabase.'
+        'Não foi possível conectar à sala agora. Verifique sua internet e tente novamente.'
       );
     }
   }
@@ -2143,7 +2196,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       } catch (err: unknown) {
         return this.wrapError(
           err,
-          'Não foi possível criar sala de Cidade Dorme no Supabase.'
+          'Não foi possível criar a sala agora. Verifique sua internet e tente novamente.'
         );
       }
     }
@@ -2188,7 +2241,8 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
 
       if (error || !created) {
         throw new DataSourceError(
-          'Não foi possível criar a sala de Cidade Dorme no Supabase.'
+          'Não foi possível criar a sala agora. Verifique sua internet e tente novamente.',
+          { cause: error }
         );
       }
 
@@ -2206,7 +2260,8 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
 
       if (playerError) {
         throw new DataSourceError(
-          'Sala criada, mas falhou ao registrar o Moderador.'
+          'Sala criada, mas não foi possível registrar o Moderador. Tente novamente.',
+          { cause: playerError }
         );
       }
 
@@ -2215,7 +2270,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
     } catch (err: unknown) {
       return this.wrapError(
         err,
-        'Não foi possível criar sala de Cidade Dorme no Supabase.'
+        'Não foi possível criar a sala agora. Verifique sua internet e tente novamente.'
       );
     }
   }
@@ -2315,7 +2370,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       if (sameUserRow) {
         if (removedIdSet.has(userId) && targetRoom.phase !== 'lobby') {
           throw new ValidationError(
-            'A partida já começou. Novos jogadores só podem entrar no Lobby.'
+            'A partida já começou. Novos jogadores só podem entrar na Sala de Espera.'
           );
         }
         if (
@@ -2337,7 +2392,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       } else {
         if (targetRoom.phase !== 'lobby') {
           throw new ValidationError(
-            'A partida já começou. Novos jogadores só podem entrar no Lobby.'
+            'A partida já começou. Novos jogadores só podem entrar na Sala de Espera.'
           );
         }
         const { error: insertError } = await client.from('room_players').insert({
@@ -3227,12 +3282,16 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
 
   private mapDesenhoRpcError(message: string, fallbackMessage: string): never {
     if (message.includes('CONFLICT_PHASE')) {
-      throw new ConflictError(message.replace(/^CONFLICT_PHASE:\s*/, ''));
+      throw new ConflictError(
+        message.replace(/^CONFLICT_PHASE:\s*/, '') || fallbackMessage
+      );
     }
     if (message.includes('VALIDATION_ERROR')) {
-      throw new ValidationError(message.replace(/^VALIDATION_ERROR:\s*/, ''));
+      throw new ValidationError(
+        message.replace(/^VALIDATION_ERROR:\s*/, '') || fallbackMessage
+      );
     }
-    throw new DataSourceError(message || fallbackMessage);
+    throw new DataSourceError(fallbackMessage, { cause: message });
   }
 
   private applyDesenhoCanvasDelta(
@@ -3514,7 +3573,8 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
 
       if (roomError || !roomRow) {
         throw new DataSourceError(
-          'Não foi possível criar a sala de Desenho Relâmpago no Supabase.'
+          'Não foi possível criar a sala agora. Verifique sua internet e tente novamente.',
+          { cause: roomError }
         );
       }
 
@@ -3528,7 +3588,8 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
 
       if (playerError) {
         throw new DataSourceError(
-          'Não foi possível registrar o anfitrião na sala.'
+          'Sala criada, mas não foi possível registrar o Moderador. Tente novamente.',
+          { cause: playerError }
         );
       }
 
@@ -3566,7 +3627,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
       }
       if (roomRow.phase !== 'lobby') {
         throw new ValidationError(
-          'Esta sala já iniciou a partida. Aguarde a próxima rodada no Lobby.'
+          'Esta sala já iniciou a partida. Aguarde a próxima rodada na Sala de Espera.'
         );
       }
 
@@ -3656,7 +3717,7 @@ export class SupabaseMultiplayerRoomService implements IMultiplayerRoomService {
         .eq('id', roomId);
       if (updateError) {
         throw new DataSourceError(
-          'Não foi possível salvar os parâmetros da sala.'
+          'Não foi possível salvar as configurações da sala.'
         );
       }
       void this.broadcastDesenhoUpdate(roomId);

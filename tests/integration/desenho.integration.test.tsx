@@ -38,9 +38,9 @@ describe('Integração Real — Desenho Relâmpago Multiplayer (UC12)', () => {
     const screen = await render(<DesenhoScreen />);
 
     await fireEvent.press(
-      screen.getByText('Entrar na Sala Demo Offline (DR2026)')
+      screen.getByText('Jogar Partida de Exemplo')
     );
-    expect(screen.getByText('Sala DR2026 · Lobby Multiplayer')).toBeTruthy();
+    expect(screen.getByText('Sala DR2026 · Sala de Espera')).toBeTruthy();
 
     await fireEvent.press(screen.getByText('Começar Partida!'));
     expect(screen.getByTestId('desenho-initial-theme-card')).toBeTruthy();

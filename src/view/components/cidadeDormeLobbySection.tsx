@@ -80,14 +80,14 @@ export const CidadeDormeLobbySection = ({
       <View style={styles.container}>
         <View style={styles.cardBox}>
           <Text allowFontScaling style={styles.sectionTitle}>
-            Parâmetros da Partida
+            Regras da Partida
           </Text>
 
           {!isCurrentPlayerHost && (
             <View
               style={styles.guestNoticeBanner}
               accessibilityRole="text"
-              accessibilityLabel="Somente o moderador altera os parâmetros da sala."
+              accessibilityLabel="Somente o moderador altera as configurações da sala."
             >
               <MaterialCommunityIcons
                 name="information-outline"
@@ -96,7 +96,7 @@ export const CidadeDormeLobbySection = ({
               />
               <View style={styles.guestNoticeContent}>
                 <Text allowFontScaling style={styles.guestNoticeTitle}>
-                  Somente o moderador altera os parâmetros da sala.
+                  Somente o moderador altera as configurações da sala.
                 </Text>
                 <Text allowFontScaling style={styles.guestNoticeSummary}>
                   {`Atual: ${room.config.assassinCount} Assassino(s) · Debate ${room.config.dayDebateSeconds}s · Noite ${room.config.nightTurnSeconds}s`}
@@ -194,7 +194,7 @@ export const CidadeDormeLobbySection = ({
 
         {onCloseSettings && (
           <ExpressiveButton
-            label="Voltar ao Lobby"
+            label="Voltar à Sala"
             variant="primaryJumbo"
             icon="check"
             onPress={onCloseSettings}
@@ -290,7 +290,7 @@ export const CidadeDormeLobbySection = ({
                 </View>
 
                 {player.isHost ? (
-                  <ExpressiveTag label="Anfitrião" tone="action" />
+                  <ExpressiveTag label="Moderador" tone="action" />
                 ) : isCurrentPlayerHost ? (
                   <ExpressiveButton
                     variant="icon"

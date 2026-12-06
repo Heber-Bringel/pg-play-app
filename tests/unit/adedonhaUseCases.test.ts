@@ -308,4 +308,68 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha Bíblica (UC08)', 
     expect(fastSpin.phase).toBe('filling');
     expect(openSpy).not.toHaveBeenCalled();
   });
+
+  it('deve combinar pacotes temáticos, impedir desmarcar o último, aceitar até 15 colunas e novas durações/rodadas (Spec 059)', async () => {
+    const roomService = new MemoryMultiplayerRoomService();
+    const useCases = new AdedonhaUseCases(roomService);
+    const room = await useCases.createRoom('Ana');
+
+    // Padrão inicia apenas com Bíblico
+    expect(room.config.selectedPacks).toEqual(['Bíblico']);
+
+    // Não permite desmarcar o último pacote ativo
+    await expect(useCases.togglePack(room.id, 'Bíblico')).rejects.toThrow(
+      ValidationError
+    );
+
+    // Combina com Adedonha Clássica e Entretenimento & Cultura
+    const withClassica = await useCases.togglePack(room.id, 'Adedonha Clássica');
+    expect(withClassica.config.selectedPacks).toEqual([
+      'Bíblico',
+      'Adedonha Clássica',
+    ]);
+    expect(withClassica.config.columns).toContain('Nome');
+    expect(withClassica.config.columns).toContain('CEP / Lugar');
+    expect(withClassica.config.columns).toContain('Animal');
+    const suggested = useCases.getSuggestedColumns(withClassica.config.selectedPacks);
+    expect(suggested).toContain('Personagem Bíblico');
+    expect(suggested).toContain('Animal');
+    expect(suggested).toContain('CEP / Lugar');
+
+    // Coluna personalizada é preservada quando desmarca o pacote Bíblico
+    const withCustom = await useCases.addColumn(room.id, 'Versículo Favorito');
+    expect(withCustom.config.columns).toContain('Versículo Favorito');
+    const onlyClassica = await useCases.togglePack(room.id, 'Bíblico');
+    expect(onlyClassica.config.selectedPacks).toEqual(['Adedonha Clássica']);
+    expect(onlyClassica.config.columns).not.toContain('Personagem Bíblico');
+    expect(onlyClassica.config.columns).toContain('Nome');
+    expect(onlyClassica.config.columns).toContain('Versículo Favorito');
+
+    const withCulture = await useCases.togglePack(
+      room.id,
+      'Entretenimento & Cultura'
+    );
+    expect(withCulture.config.columns).toContain('Filme ou Série');
+    const allSuggested = useCases.getSuggestedColumns(
+      withCulture.config.selectedPacks
+    );
+    expect(allSuggested).toContain('Filme ou Série');
+
+    // Permite adicionar até 15 colunas e bloqueia a 16ª
+    for (let idx = withCulture.config.columns.length + 1; idx <= 15; idx += 1) {
+      const updated = await useCases.addColumn(room.id, `Coluna Extra ${idx}`);
+      expect(updated.config.columns).toHaveLength(idx);
+    }
+    await expect(useCases.addColumn(room.id, 'Coluna 16')).rejects.toThrow(
+      ValidationError
+    );
+
+    // Aceita novas opções de duração (45s) e rodadas (3)
+    const reconfigured = await useCases.updateConfig(room.id, {
+      roundDurationSeconds: 45,
+      totalRounds: 3,
+    });
+    expect(reconfigured.config.roundDurationSeconds).toBe(45);
+    expect(reconfigured.config.totalRounds).toBe(3);
+  });
 });

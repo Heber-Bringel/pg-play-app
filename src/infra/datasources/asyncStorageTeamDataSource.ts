@@ -21,7 +21,8 @@ export class AsyncStorageTeamDataSource implements ITeamDataSource {
       return JSON.parse(raw) as Team[];
     } catch (err: unknown) {
       throw new DataSourceError(
-        err instanceof Error ? err.message : 'Não foi possível carregar as equipes do armazenamento.'
+        'Não foi possível carregar as equipes salvas.',
+        { code: 'STORAGE', cause: err }
       );
     }
   }
@@ -39,9 +40,10 @@ export class AsyncStorageTeamDataSource implements ITeamDataSource {
       return created;
     } catch (err: unknown) {
       if (err instanceof DataSourceError) throw err;
-      throw new DataSourceError(
-        err instanceof Error ? err.message : 'Não foi possível salvar a equipe no armazenamento.'
-      );
+      throw new DataSourceError('Não foi possível salvar a equipe.', {
+        code: 'STORAGE',
+        cause: err,
+      });
     }
   }
 
@@ -52,9 +54,10 @@ export class AsyncStorageTeamDataSource implements ITeamDataSource {
       await AsyncStorage.setItem(TEAMS_STORAGE_KEY, JSON.stringify(updated));
     } catch (err: unknown) {
       if (err instanceof DataSourceError) throw err;
-      throw new DataSourceError(
-        err instanceof Error ? err.message : 'Não foi possível remover a equipe do armazenamento.'
-      );
+      throw new DataSourceError('Não foi possível remover a equipe.', {
+        code: 'STORAGE',
+        cause: err,
+      });
     }
   }
 
@@ -69,9 +72,10 @@ export class AsyncStorageTeamDataSource implements ITeamDataSource {
       await AsyncStorage.setItem(TEAMS_STORAGE_KEY, JSON.stringify(updated));
     } catch (err: unknown) {
       if (err instanceof DataSourceError) throw err;
-      throw new DataSourceError(
-        err instanceof Error ? err.message : 'Não foi possível atualizar a pontuação no armazenamento.'
-      );
+      throw new DataSourceError('Não foi possível atualizar a pontuação.', {
+        code: 'STORAGE',
+        cause: err,
+      });
     }
   }
 
@@ -82,9 +86,10 @@ export class AsyncStorageTeamDataSource implements ITeamDataSource {
       await AsyncStorage.setItem(TEAMS_STORAGE_KEY, JSON.stringify(updated));
     } catch (err: unknown) {
       if (err instanceof DataSourceError) throw err;
-      throw new DataSourceError(
-        err instanceof Error ? err.message : 'Não foi possível zerar o placar no armazenamento.'
-      );
+      throw new DataSourceError('Não foi possível zerar o placar.', {
+        code: 'STORAGE',
+        cause: err,
+      });
     }
   }
 }
