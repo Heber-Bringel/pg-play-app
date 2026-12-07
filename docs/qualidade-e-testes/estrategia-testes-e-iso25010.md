@@ -52,7 +52,7 @@ Para cada característica abaixo, respondemos aos **4 tópicos obrigatórios** d
 ### 1.3. Manutenibilidade e Testabilidade (*Maintainability* — Modularidade, Reusabilidade e Testabilidade)
 
 1. **Por que ela é importante para o aplicativo?**
-   - Um aplicativo com 5 jogos distintos (3 offline em 1 celular e 2 multiplayer em tempo real com áudio) torna-se impossível de testar e evoluir se regras de negócio, chamadas de banco/Supabase, navegação (`expo-router`) e componentes visuais estiverem misturados no mesmo arquivo.
+   - Um aplicativo com 5 jogos distintos (3 offline em 1 celular e 2 multiplayer em tempo real com áudio) torna-se impossível de testar e evoluir se regras de negócio, chamadas de rede ao servidor das salas, navegação (`expo-router`) e componentes visuais estiverem misturados no mesmo arquivo.
 2. **Qual funcionalidade, tela ou fluxo está relacionado a ela?**
    - **Toda a arquitetura em 7 camadas (`src/app`, `src/view`, `src/viewmodel`, `src/usecase`, `src/model`, `src/infra`, `src/di`)** e o container de injeção de dependências (`src/di/container.ts`).
 3. **Como a equipe buscou atendê-la?**
@@ -76,7 +76,7 @@ Para cada característica abaixo, respondemos aos **4 tópicos obrigatórios** d
    - **Camada de Infraestrutura (`src/infra/`)**, **Erros de Domínio (`src/model/errors.ts`)**, **Arena de Cidade Dorme (`UC07`)** e **Persistência de Equipes (`UC01`/`UC02`)**.
 3. **Como a equipe buscou atendê-la?**
    - Toda classe em `src/infra/` captura erros técnicos com `catch (err: unknown)` e os converte em subclasses de `DomainError` (`ValidationError`, `AuthError`, `DataSourceError`), que a ViewModel transforma em `state.error` legível para o usuário.
-   - No **Cidade Dorme**, a revelação de papel e a passagem de turno (**RF18**, **RF24**) exigem confirmação explícita (*"Revelar Meu Papel"* / *"Esconder e Estou Pronto"*), e no Supabase a tabela `cidade_dorme_secrets` aplica política **Row Level Security (`auth.uid() = user_id`)**.
+   - No **Cidade Dorme**, a revelação de papel e a passagem de turno (**RF18**, **RF24**) exigem confirmação explícita (*"Revelar Meu Papel"* / *"Esconder e Estou Pronto"*), e no servidor (Durable Object na Cloudflare) cada jogador recebe apenas a própria projeção da sala, identificada pelo `playerToken`.
 4. **Qual teste, evidência ou demonstração comprova essa preocupação?**
    - **Testes de Hooks e Mocks com Simulação de Falha (`tests/hooks/` e `tests/mocks/`)**: simulam rejeição de `DataSourceError` / `AuthError` nos contratos `ITeamDataSource` e `IMultiplayerRoomService`, verificando que a ViewModel captura o erro, desativa `state.loading` e popula `state.error` sem quebrar a aplicação.
 
@@ -166,7 +166,7 @@ Abaixo estão as respostas diretas, fundamentadas na arquitetura do **PG PLAY**,
 #### 3. Por que você criou este mock? O que aconteceria se ele fosse removido?
 - **Resposta:** Nos testes de `tests/mocks/`, criamos mocks para:
   1. `expo-router` (`router.push`, `router.back`), pois nos testes de componente/hook não há árvore nativa do navegador aberta; sem o mock, a chamada de navegação falharia por falta de contexto de rota.
-  2. `useTeamsViewModel` / `IMultiplayerRoomService` / `INarratorAudioService`, para forçar estados específicos e determinísticos (como `loading: true`, falha de rede no Supabase `DataSourceError` ou reprodução de áudio `expo-av`). Se o mock fosse removido, o teste dependeria de rede externa, hardware de áudio ou não conseguiria simular de forma determinística uma falha de infraestrutura.
+  2. `useTeamsViewModel` / `IMultiplayerRoomService` / `INarratorAudioService`, para forçar estados específicos e determinísticos (como `loading: true`, falha de rede no servidor das salas `DataSourceError` ou fala do Narrador). Se o mock fosse removido, o teste dependeria de rede externa, hardware de áudio ou não conseguiria simular de forma determinística uma falha de infraestrutura.
 
 #### 4. Como você garante que o teste de hook cobre uma mudança de estado importante?
 - **Resposta:** Em `tests/hooks/`, usamos `renderHook(() => useTeamsViewModel(useCases))` do `@testing-library/react-native`. Primeiro verificamos o estado inicial (`result.current[0].teams` e `loading`), depois executamos uma ação assíncrona dentro de `await act(async () => { await result.current[1].handleAddTeam("Nova Tribo"); })` e em seguida fazemos a asserção sobre a transição observável do estado (`expect(result.current[0].teams).toHaveLength(3)` e `expect(result.current[0].error).toBeNull()`).
@@ -219,10 +219,10 @@ Abaixo estão as respostas diretas, fundamentadas na arquitetura do **PG PLAY**,
   3. **Iniciar partida sem equipes suficientes ou parar Adedonha incompleta**: prevenido desabilitando (`disabled: true`) o botão *"Começar Rodada!"* quando há `< 2` equipes (**RF08**) e o botão *"ADEDONHA!"* quando há colunas vazias ou com inicial inválida (**RF22**).
 
 #### 17. Que dado sensível o aplicativo protege e como essa proteção foi validada?
-- **Resposta:** Protege o **conteúdo secreto das rodadas** (palavra da Mímica com botão *"Esconder do Grupo"*, palavra oculta da Forca) e, no modo Multiplayer (**Cidade Dorme**), o **papel secreto de cada jogador** (`Assassino`, `Anjo`, `Detetive`, `Cidadão`) e o **veredito do Detetive** (**RNF11**). Na interface, isso é validado pelos testes que verificam que o papel e a palavra secreta ficam ocultos no estado `hidden` (`queryByText` retorna `null` até o toque de revelação) e, no backend Supabase, pela política RLS `auth.uid() = user_id` na tabela `cidade_dorme_secrets`.
+- **Resposta:** Protege o **conteúdo secreto das rodadas** (palavra da Mímica com botão *"Esconder do Grupo"*, palavra oculta da Forca) e, no modo Multiplayer (**Cidade Dorme**), o **papel secreto de cada jogador** (`Assassino`, `Anjo`, `Detetive`, `Cidadão`) e o **veredito do Detetive** (**RNF11**). Na interface, isso é validado pelos testes que verificam que o papel e a palavra secreta ficam ocultos no estado `hidden` (`queryByText` retorna `null` até o toque de revelação) e, no backend Cloudflare, pelas projeções por jogador do Durable Object (identidade só pelo `playerToken`), cobertas por `tests/unit/cloudflareRoomSecurity.test.ts`.
 
 #### 18. Que alteração futura seria mais simples de implementar por causa da organização atual do código?
-- **Resposta:** Trocar a persistência em memória (`MemoryTeamDataSource` / `MemoryMultiplayerRoomService`) por `AsyncStorage`, `SQLite` ou `SupabaseMultiplayerRoomService`, ou alterar toda a paleta de cores do aplicativo. Graças ao `src/di/container.ts` e ao `src/view/theme.ts`, a troca de banco de dados exige alterar **apenas 1 linha no `container.ts`** sem tocar em nenhuma `View`, `ViewModel` ou `UseCase`, e mudanças visuais são feitas apenas em `theme.ts`.
+- **Resposta:** Trocar a persistência em memória (`MemoryTeamDataSource` / `MemoryMultiplayerRoomService`) por `AsyncStorage`, `SQLite` ou `CloudflareMultiplayerRoomService`, ou alterar toda a paleta de cores do aplicativo. Graças ao `src/di/container.ts` e ao `src/view/theme.ts`, a troca de banco de dados exige alterar **apenas 1 linha no `container.ts`** sem tocar em nenhuma `View`, `ViewModel` ou `UseCase`, e mudanças visuais são feitas apenas em `theme.ts`.
 
 ---
 
