@@ -42,7 +42,7 @@ Origem no sistema base: Material 3 Expressive, Filled / Tonal / Outlined / Text 
 | Estado | Aparência (tokens) | Comportamento | Acessibilidade |
 | --- | --- | --- | --- |
 | Padrão | Fundo/texto da variante, raio `button.radius` (`9999 dp`) | Aguarda interação | `accessibilityRole="button"`, `accessibilityLabel` |
-| Pressionado | Fundo `button.bgPressed` (ou `surfaceVariant` / `errorContainer`), raio `button.radiusPressed` (`16 dp`) | *Shape Morphing* imediato | Feedback tátil |
+| Pressionado | Fundo `button.bgPressed` (ou `surfaceVariant` / `errorContainer`), escala `0.96` (`motion.scale.pressed`), raio `button.radiusPressed` (`16 dp`) | Física de mola `Animated.spring` (`motion.spring.spatial`: `damping: 14, stiffness: 280`) e *shape morphing* contínuo em `motion.duration.short` (`150 ms`) | Feedback tátil; instantâneo (`0 ms`) com *"Reduzir movimento"* (`RNF09`) |
 | Foco (`:focus-visible`) | **Anel duplo externo** de `3 dp` (`border.focus`) em `button.border.focus` (`color.focus` = `onSurface`) com `outlineOffset` sobre `surface` | Visível **apenas** por teclado/switch (`useKeyboardFocus`); nunca no clique/toque | Contraste `16,30:1` (claro) e `14,35:1` (escuro) |
 | Desabilitado | Fundo `button.bgDisabled`, texto `button.labelDisabled` (≥ 4,53:1 no escuro), `elevation.none` | Ignora eventos (`disabled={true}`) | `accessibilityState={{ disabled: true }}` |
 
@@ -51,6 +51,7 @@ Origem no sistema base: Material 3 Expressive, Filled / Tonal / Outlined / Text 
 - **Alvo mínimo:** `48 dp × 48 dp` em todas as variantes (inclusive `text` e `icon`), e `64 dp` de altura nas Jumbo. Em `size="compact"` (ex.: `← Sair` na `TopBar`), a altura visual de `40 dp` é expandida com `hitSlop` de `4 dp` (`button.compact.hitSlop`), preservando o alvo efetivo mínimo de `48 dp`.
 - **Foco sem erro falso:** clicar ou tocar não aciona borda nem altera a cor do contorno.
 - **Variante `icon`:** `accessibilityLabel` obrigatório (ou derivado de `label`) descrevendo exatamente a ação (ex.: `"Remover equipe Tribo de Judá"`).
+- **Redução de movimento (`RNF09`):** integra `useReduceMotion` (e prop opcional `reduceMotion`); quando ativo, suprime `Animated.spring` e `Animated.timing` e aplica as trocas de estado instantaneamente (`0 ms`).
 
 ## Faça e evite
 
