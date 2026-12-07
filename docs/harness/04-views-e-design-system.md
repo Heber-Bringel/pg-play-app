@@ -68,6 +68,7 @@ Lê os `.tsx` de `src/view/` com o parser do TypeScript e confere o checklist ac
 | `DS-ALVO-TOQUE` | Erro | `Pressable`/`Touchable*` declaram `minHeight` ou `height` por token (direto ou via `styles.chave`). Fundo que cobre o pai (`absolute` + `top/right/bottom/left: 0`) e estilo recebido por prop são aceitos. |
 | `DS-ACESSIBILIDADE` | Erro | `Pressable`/`Touchable*` têm `accessibilityRole` **e** `accessibilityLabel` (ou `role`/`aria-label`). |
 | `DS-NUMERO-MAGICO` | Erro | Nenhum número literal (exceto `0`) em `padding*`, `margin*`, `gap`, `borderRadius*`, `borderWidth*`, `fontSize`, `lineHeight`, `letterSpacing`, `width`, `height`, `minWidth`, `minHeight`. Expressões com token (`space['3xl'] * 4`) são aceitas. |
+| `DS-BORDA-ESTADO` | Erro | Telas fora de `src/view/components/` não definem `borderColor` diretamente com `color.{success,error,secondary,focus,highlight}`; usam tokens de componente (`card.border*`, `banner.*.border`, `option.border.*`, `chip.border.*`). |
 | `DS-COMPONENTE-PADRAO` | Aviso | `Pressable`/`Touchable*` em tela fora de `src/view/components/`: prefira um componente do DS. Não bloqueia o commit. |
 
 **Exceção justificada:** na linha anterior ao trecho, `// ds-ignore-next-line DS-REGRA: motivo`. Sem motivo, a exceção não vale. Exemplo real: `src/view/cidade-dorme.tsx` importa `tokens` e `darkTokens` porque a transição dia/noite interpola as duas superfícies.
