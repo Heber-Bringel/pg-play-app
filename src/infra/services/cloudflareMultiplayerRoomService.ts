@@ -139,7 +139,6 @@ export class CloudflareMultiplayerRoomService
   implements IMultiplayerRoomService
 {
   private readonly baseUrl: string;
-  private readonly fallbackTransport?: IMultiplayerRoomService;
   private readonly fetchFn: typeof fetch;
   private readonly webSocketFactory: WebSocketFactory;
   private readonly requestTimeoutMs: number;
@@ -154,14 +153,12 @@ export class CloudflareMultiplayerRoomService
         process.env.EXPO_PUBLIC_CLOUDFLARE_SIGNALING_URL ??
         '',
     },
-    fallbackTransport?: IMultiplayerRoomService,
     fetchFn: typeof fetch = (...args) => fetch(...args),
     webSocketFactory: WebSocketFactory = defaultWebSocketFactory,
     requestTimeoutMs: number = DEFAULT_TIMEOUT_MS,
     sessionStore: MultiplayerSessionStore | null = AsyncStorage
   ) {
     this.baseUrl = config.baseUrl.trim().replace(/\/+$/, '');
-    this.fallbackTransport = fallbackTransport;
     this.fetchFn = fetchFn;
     this.webSocketFactory = webSocketFactory;
     this.requestTimeoutMs = requestTimeoutMs;
@@ -422,9 +419,6 @@ export class CloudflareMultiplayerRoomService
   }
 
   async getLocalPlayerId(roomId?: string): Promise<string | null> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.getLocalPlayerId(roomId);
-    }
     const key = roomId ?? this.lastRoomId;
     if (!key) return null;
     return (await this.getSession(key))?.playerId ?? null;
@@ -435,9 +429,6 @@ export class CloudflareMultiplayerRoomService
   // ---------------------------------------------------------------------------
 
   async getAdedonhaRoom(roomId?: string): Promise<AdedonhaRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.getAdedonhaRoom(roomId);
-    }
     const targetRoomId = this.resolveRoomId(roomId);
     const res = await this.requestJson<{ room: AdedonhaRoom }>(
       `/api/rooms/adedonha/${encodeURIComponent(targetRoomId)}`,
@@ -450,12 +441,6 @@ export class CloudflareMultiplayerRoomService
     hostNickname: string,
     initialColumns?: string[]
   ): Promise<AdedonhaRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.createAdedonhaRoom(
-        hostNickname,
-        initialColumns
-      );
-    }
     const res = await this.requestJson<{
       room: AdedonhaRoom;
       playerId: string;
@@ -472,9 +457,6 @@ export class CloudflareMultiplayerRoomService
     code: string,
     nickname: string
   ): Promise<AdedonhaRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.joinAdedonhaRoom(code, nickname);
-    }
     const normalizedCode = code.trim().toUpperCase();
     if (!normalizedCode) {
       throw new ValidationError('Informe o código PIN da sala.');
@@ -492,9 +474,6 @@ export class CloudflareMultiplayerRoomService
   }
 
   async leaveAdedonhaRoom(roomId: string, playerId: string): Promise<void> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.leaveAdedonhaRoom(roomId, playerId);
-    }
     await this.requestJson(
       `/api/rooms/adedonha/${encodeURIComponent(roomId)}/actions/leave`,
       {
@@ -510,9 +489,6 @@ export class CloudflareMultiplayerRoomService
     roomId: string,
     playerId: string
   ): Promise<AdedonhaRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.removeAdedonhaPlayer(roomId, playerId);
-    }
     const res = await this.requestJson<{ room: AdedonhaRoom }>(
       `/api/rooms/adedonha/${encodeURIComponent(roomId)}/actions/removePlayer`,
       { method: 'POST', roomId, body: { playerId } }
@@ -524,9 +500,6 @@ export class CloudflareMultiplayerRoomService
     roomId: string,
     columns: string[]
   ): Promise<AdedonhaRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.updateAdedonhaColumns(roomId, columns);
-    }
     const res = await this.requestJson<{ room: AdedonhaRoom }>(
       `/api/rooms/adedonha/${encodeURIComponent(roomId)}/actions/updateColumns`,
       { method: 'POST', roomId, body: { columns } }
@@ -538,9 +511,6 @@ export class CloudflareMultiplayerRoomService
     roomId: string,
     partialConfig: Partial<Omit<AdedonhaConfig, 'columns'>>
   ): Promise<AdedonhaRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.updateAdedonhaConfig(roomId, partialConfig);
-    }
     const res = await this.requestJson<{ room: AdedonhaRoom }>(
       `/api/rooms/adedonha/${encodeURIComponent(roomId)}/actions/updateConfig`,
       { method: 'POST', roomId, body: { partialConfig } }
@@ -552,9 +522,6 @@ export class CloudflareMultiplayerRoomService
     roomId: string,
     drawnLetter: string
   ): Promise<AdedonhaRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.spinAlphabetRoulette(roomId, drawnLetter);
-    }
     const res = await this.requestJson<{ room: AdedonhaRoom }>(
       `/api/rooms/adedonha/${encodeURIComponent(roomId)}/actions/spinRoulette`,
       { method: 'POST', roomId, body: { drawnLetter } }
@@ -566,9 +533,6 @@ export class CloudflareMultiplayerRoomService
     roomId: string,
     expectedPhase?: AdedonhaPhase
   ): Promise<AdedonhaRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.openRoundFilling(roomId, expectedPhase);
-    }
     const res = await this.requestJson<{ room: AdedonhaRoom }>(
       `/api/rooms/adedonha/${encodeURIComponent(roomId)}/actions/openFilling`,
       { method: 'POST', roomId, body: { expectedPhase } }
@@ -581,13 +545,6 @@ export class CloudflareMultiplayerRoomService
     playerId: string,
     answers: Record<string, string>
   ): Promise<AdedonhaRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.submitPlayerAnswers(
-        roomId,
-        playerId,
-        answers
-      );
-    }
     const res = await this.requestJson<{ room: AdedonhaRoom }>(
       `/api/rooms/adedonha/${encodeURIComponent(roomId)}/actions/submitAnswers`,
       { method: 'POST', roomId, body: { playerId, answers } }
@@ -599,9 +556,6 @@ export class CloudflareMultiplayerRoomService
     roomId: string,
     playerId: string
   ): Promise<AdedonhaRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.triggerAdedonhaStop(roomId, playerId);
-    }
     const res = await this.requestJson<{ room: AdedonhaRoom }>(
       `/api/rooms/adedonha/${encodeURIComponent(roomId)}/actions/triggerStop`,
       { method: 'POST', roomId, body: { playerId } }
@@ -614,13 +568,6 @@ export class CloudflareMultiplayerRoomService
     classifiedSubmissions: AdedonhaSubmission[],
     expectedPhase?: AdedonhaPhase
   ): Promise<AdedonhaRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.startTallyPhase(
-        roomId,
-        classifiedSubmissions,
-        expectedPhase
-      );
-    }
     const res = await this.requestJson<{ room: AdedonhaRoom }>(
       `/api/rooms/adedonha/${encodeURIComponent(roomId)}/actions/startTally`,
       {
@@ -637,9 +584,6 @@ export class CloudflareMultiplayerRoomService
     submissionId: string,
     playerId: string
   ): Promise<AdedonhaRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.raiseDoubt(roomId, submissionId, playerId);
-    }
     const res = await this.requestJson<{ room: AdedonhaRoom }>(
       `/api/rooms/adedonha/${encodeURIComponent(roomId)}/actions/raiseDoubt`,
       { method: 'POST', roomId, body: { submissionId, playerId } }
@@ -653,14 +597,6 @@ export class CloudflareMultiplayerRoomService
     verdict: AdedonhaTallyVerdict,
     points: number
   ): Promise<AdedonhaRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.judgeSubmission(
-        roomId,
-        submissionId,
-        verdict,
-        points
-      );
-    }
     const res = await this.requestJson<{ room: AdedonhaRoom }>(
       `/api/rooms/adedonha/${encodeURIComponent(roomId)}/actions/judgeSubmission`,
       { method: 'POST', roomId, body: { submissionId, verdict, points } }
@@ -669,9 +605,6 @@ export class CloudflareMultiplayerRoomService
   }
 
   async advanceTallyColumn(roomId: string): Promise<AdedonhaRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.advanceTallyColumn(roomId);
-    }
     const res = await this.requestJson<{ room: AdedonhaRoom }>(
       `/api/rooms/adedonha/${encodeURIComponent(roomId)}/actions/advanceTallyColumn`,
       { method: 'POST', roomId, body: {} }
@@ -683,9 +616,6 @@ export class CloudflareMultiplayerRoomService
     roomId: string,
     expectedPhase?: AdedonhaPhase
   ): Promise<AdedonhaRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.advanceToNextRound(roomId, expectedPhase);
-    }
     const res = await this.requestJson<{ room: AdedonhaRoom }>(
       `/api/rooms/adedonha/${encodeURIComponent(roomId)}/actions/advanceNextRound`,
       { method: 'POST', roomId, body: { expectedPhase } }
@@ -694,9 +624,6 @@ export class CloudflareMultiplayerRoomService
   }
 
   async restartAdedonhaMatch(roomId: string): Promise<AdedonhaRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.restartAdedonhaMatch(roomId);
-    }
     const res = await this.requestJson<{ room: AdedonhaRoom }>(
       `/api/rooms/adedonha/${encodeURIComponent(roomId)}/actions/restartMatch`,
       { method: 'POST', roomId, body: {} }
@@ -708,9 +635,6 @@ export class CloudflareMultiplayerRoomService
     roomId: string,
     onRoomUpdated: (room: AdedonhaRoom) => void
   ): () => void {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.subscribeToRoom(roomId, onRoomUpdated);
-    }
     return this.subscribeRoomGeneric('adedonha', roomId, onRoomUpdated);
   }
 
@@ -722,11 +646,8 @@ export class CloudflareMultiplayerRoomService
     roomId?: string,
     viewerPlayerId?: string
   ): Promise<CidadeDormeRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.getCidadeDormeRoom(roomId, viewerPlayerId);
-    }
     // A projeção sigilosa é definida no servidor pelo X-Player-Token (RNF11);
-    // `viewerPlayerId` só é usado pelo transporte alternativo.
+    // por isso `viewerPlayerId` não é enviado.
     const targetRoomId = this.resolveRoomId(roomId);
     const res = await this.requestJson<{ room: CidadeDormeRoom }>(
       `/api/rooms/cidade_dorme/${encodeURIComponent(targetRoomId)}`,
@@ -736,9 +657,6 @@ export class CloudflareMultiplayerRoomService
   }
 
   async createCidadeDormeRoom(hostNickname: string): Promise<CidadeDormeRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.createCidadeDormeRoom(hostNickname);
-    }
     const res = await this.requestJson<{
       room: CidadeDormeRoom;
       playerId: string;
@@ -755,9 +673,6 @@ export class CloudflareMultiplayerRoomService
     code: string,
     nickname: string
   ): Promise<CidadeDormeRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.joinCidadeDormeRoom(code, nickname);
-    }
     const normalizedCode = code.trim().toUpperCase();
     if (!normalizedCode) {
       throw new ValidationError('Informe o código PIN da sala.');
@@ -775,9 +690,6 @@ export class CloudflareMultiplayerRoomService
   }
 
   async leaveCidadeDormeRoom(roomId: string, playerId: string): Promise<void> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.leaveCidadeDormeRoom(roomId, playerId);
-    }
     await this.requestJson(
       `/api/rooms/cidade_dorme/${encodeURIComponent(roomId)}/actions/leave`,
       { method: 'POST', roomId, body: { playerId } }
@@ -789,12 +701,6 @@ export class CloudflareMultiplayerRoomService
     roomId: string,
     partialConfig: Partial<CidadeDormeConfig>
   ): Promise<CidadeDormeRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.updateCidadeDormeConfig(
-        roomId,
-        partialConfig
-      );
-    }
     const res = await this.requestJson<{ room: CidadeDormeRoom }>(
       `/api/rooms/cidade_dorme/${encodeURIComponent(roomId)}/actions/updateConfig`,
       { method: 'POST', roomId, body: { partialConfig } }
@@ -803,9 +709,6 @@ export class CloudflareMultiplayerRoomService
   }
 
   async saveCidadeDormeRoom(room: CidadeDormeRoom): Promise<CidadeDormeRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.saveCidadeDormeRoom(room);
-    }
     const res = await this.requestJson<{ room: CidadeDormeRoom }>(
       `/api/rooms/cidade_dorme/${encodeURIComponent(room.id)}/actions/saveRoom`,
       { method: 'POST', roomId: room.id, body: { room } }
@@ -818,13 +721,6 @@ export class CloudflareMultiplayerRoomService
     assignedRolesByPlayerId: Record<string, CidadeDormeRole>,
     narratorCaption: string
   ): Promise<CidadeDormeRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.startCidadeDormeMatch(
-        roomId,
-        assignedRolesByPlayerId,
-        narratorCaption
-      );
-    }
     const res = await this.requestJson<{ room: CidadeDormeRoom }>(
       `/api/rooms/cidade_dorme/${encodeURIComponent(roomId)}/actions/startMatch`,
       {
@@ -845,13 +741,6 @@ export class CloudflareMultiplayerRoomService
       nightCaption?: string;
     }
   ): Promise<CidadeDormeRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.markCidadeDormePlayerReady(
-        roomId,
-        playerId,
-        options
-      );
-    }
     const res = await this.requestJson<{ room: CidadeDormeRoom }>(
       `/api/rooms/cidade_dorme/${encodeURIComponent(roomId)}/actions/markReady`,
       { method: 'POST', roomId, body: { playerId, options } }
@@ -865,14 +754,6 @@ export class CloudflareMultiplayerRoomService
     kind: 'night_assassin' | 'night_angel' | 'night_detective',
     targetPlayerId: string | null
   ): Promise<CidadeDormeRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.submitCidadeDormeNightAction(
-        roomId,
-        actorPlayerId,
-        kind,
-        targetPlayerId
-      );
-    }
     const res = await this.requestJson<{ room: CidadeDormeRoom }>(
       `/api/rooms/cidade_dorme/${encodeURIComponent(roomId)}/actions/submitNightAction`,
       {
@@ -889,13 +770,6 @@ export class CloudflareMultiplayerRoomService
     voterPlayerId: string,
     targetPlayerIdOrSkip: string
   ): Promise<CidadeDormeRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.submitCidadeDormeVote(
-        roomId,
-        voterPlayerId,
-        targetPlayerIdOrSkip
-      );
-    }
     const res = await this.requestJson<{ room: CidadeDormeRoom }>(
       `/api/rooms/cidade_dorme/${encodeURIComponent(roomId)}/actions/submitVote`,
       {
@@ -911,9 +785,6 @@ export class CloudflareMultiplayerRoomService
     roomId: string,
     options?: { debateEndsAt?: string | null }
   ): Promise<CidadeDormeRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.resolveCidadeDormeDawn(roomId, options);
-    }
     const res = await this.requestJson<{ room: CidadeDormeRoom }>(
       `/api/rooms/cidade_dorme/${encodeURIComponent(roomId)}/actions/resolveDawn`,
       {
@@ -933,12 +804,6 @@ export class CloudflareMultiplayerRoomService
       nowMs?: number;
     }
   ): Promise<CidadeDormeRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.advanceCidadeDormeNightTurn(
-        roomId,
-        options
-      );
-    }
     const res = await this.requestJson<{ room: CidadeDormeRoom }>(
       `/api/rooms/cidade_dorme/${encodeURIComponent(roomId)}/actions/advanceNightTurn`,
       { method: 'POST', roomId, body: { options } }
@@ -947,9 +812,6 @@ export class CloudflareMultiplayerRoomService
   }
 
   async tallyCidadeDormeVotes(roomId: string): Promise<CidadeDormeRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.tallyCidadeDormeVotes(roomId);
-    }
     const res = await this.requestJson<{ room: CidadeDormeRoom }>(
       `/api/rooms/cidade_dorme/${encodeURIComponent(roomId)}/actions/tallyVotes`,
       { method: 'POST', roomId, body: {} }
@@ -961,12 +823,6 @@ export class CloudflareMultiplayerRoomService
     roomId: string,
     onRoomUpdated: (room: CidadeDormeRoom) => void
   ): () => void {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.subscribeToCidadeDormeRoom(
-        roomId,
-        onRoomUpdated
-      );
-    }
     return this.subscribeRoomGeneric('cidade_dorme', roomId, onRoomUpdated);
   }
 
@@ -978,11 +834,8 @@ export class CloudflareMultiplayerRoomService
     roomId?: string,
     viewerPlayerId?: string
   ): Promise<DesenhoRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.getDesenhoRoom(roomId, viewerPlayerId);
-    }
     // A projeção sigilosa é definida no servidor pelo X-Player-Token (RNF11);
-    // `viewerPlayerId` só é usado pelo transporte alternativo.
+    // por isso `viewerPlayerId` não é enviado.
     const targetRoomId = this.resolveRoomId(roomId);
     const res = await this.requestJson<{ room: DesenhoRoom }>(
       `/api/rooms/desenho/${encodeURIComponent(targetRoomId)}`,
@@ -995,12 +848,6 @@ export class CloudflareMultiplayerRoomService
     hostNickname: string,
     initialCategories?: DesenhoCategory[]
   ): Promise<DesenhoRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.createDesenhoRoom(
-        hostNickname,
-        initialCategories
-      );
-    }
     const res = await this.requestJson<{
       room: DesenhoRoom;
       playerId: string;
@@ -1017,9 +864,6 @@ export class CloudflareMultiplayerRoomService
     code: string,
     nickname: string
   ): Promise<DesenhoRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.joinDesenhoRoom(code, nickname);
-    }
     const normalizedCode = code.trim().toUpperCase();
     if (!normalizedCode) {
       throw new ValidationError('Informe o código PIN da sala.');
@@ -1037,9 +881,6 @@ export class CloudflareMultiplayerRoomService
   }
 
   async leaveDesenhoRoom(roomId: string, playerId: string): Promise<void> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.leaveDesenhoRoom(roomId, playerId);
-    }
     await this.requestJson(
       `/api/rooms/desenho/${encodeURIComponent(roomId)}/actions/leave`,
       { method: 'POST', roomId, body: { playerId } }
@@ -1051,9 +892,6 @@ export class CloudflareMultiplayerRoomService
     roomId: string,
     partialConfig: Partial<DesenhoConfig>
   ): Promise<DesenhoRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.updateDesenhoConfig(roomId, partialConfig);
-    }
     const res = await this.requestJson<{ room: DesenhoRoom }>(
       `/api/rooms/desenho/${encodeURIComponent(roomId)}/actions/updateConfig`,
       { method: 'POST', roomId, body: { partialConfig } }
@@ -1065,9 +903,6 @@ export class CloudflareMultiplayerRoomService
     roomId: string,
     input: StartDesenhoTurnInput
   ): Promise<DesenhoRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.startDesenhoTurn(roomId, input);
-    }
     const res = await this.requestJson<{ room: DesenhoRoom }>(
       `/api/rooms/desenho/${encodeURIComponent(roomId)}/actions/startTurn`,
       { method: 'POST', roomId, body: { input } }
@@ -1080,13 +915,6 @@ export class CloudflareMultiplayerRoomService
     drawerId: string,
     element: DrawingElement
   ): Promise<DesenhoRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.addDesenhoElement(
-        roomId,
-        drawerId,
-        element
-      );
-    }
     const res = await this.requestJson<{ room: DesenhoRoom }>(
       `/api/rooms/desenho/${encodeURIComponent(roomId)}/actions/addElement`,
       { method: 'POST', roomId, body: { drawerId, element } }
@@ -1098,9 +926,6 @@ export class CloudflareMultiplayerRoomService
     roomId: string,
     drawerId: string
   ): Promise<DesenhoRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.undoDesenhoElement(roomId, drawerId);
-    }
     const res = await this.requestJson<{ room: DesenhoRoom }>(
       `/api/rooms/desenho/${encodeURIComponent(roomId)}/actions/undoElement`,
       { method: 'POST', roomId, body: { drawerId } }
@@ -1112,9 +937,6 @@ export class CloudflareMultiplayerRoomService
     roomId: string,
     drawerId: string
   ): Promise<DesenhoRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.clearDesenhoCanvas(roomId, drawerId);
-    }
     const res = await this.requestJson<{ room: DesenhoRoom }>(
       `/api/rooms/desenho/${encodeURIComponent(roomId)}/actions/clearCanvas`,
       { method: 'POST', roomId, body: { drawerId } }
@@ -1127,9 +949,6 @@ export class CloudflareMultiplayerRoomService
     playerId: string,
     text: string
   ): Promise<SubmitDesenhoGuessResult> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.submitDesenhoGuess(roomId, playerId, text);
-    }
     return this.requestJson<SubmitDesenhoGuessResult>(
       `/api/rooms/desenho/${encodeURIComponent(roomId)}/actions/submitGuess`,
       { method: 'POST', roomId, body: { playerId, text } }
@@ -1140,9 +959,6 @@ export class CloudflareMultiplayerRoomService
     roomId: string,
     reason?: 'timeout' | 'all_guessed' | 'drawer_left'
   ): Promise<DesenhoRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.finishDesenhoTurn(roomId, reason);
-    }
     const res = await this.requestJson<{ room: DesenhoRoom }>(
       `/api/rooms/desenho/${encodeURIComponent(roomId)}/actions/finishTurn`,
       { method: 'POST', roomId, body: { reason } }
@@ -1151,9 +967,6 @@ export class CloudflareMultiplayerRoomService
   }
 
   async finishDesenhoMatch(roomId: string): Promise<DesenhoRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.finishDesenhoMatch(roomId);
-    }
     const res = await this.requestJson<{ room: DesenhoRoom }>(
       `/api/rooms/desenho/${encodeURIComponent(roomId)}/actions/finishMatch`,
       { method: 'POST', roomId, body: {} }
@@ -1162,9 +975,6 @@ export class CloudflareMultiplayerRoomService
   }
 
   async restartDesenhoLobby(roomId: string): Promise<DesenhoRoom> {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.restartDesenhoLobby(roomId);
-    }
     const res = await this.requestJson<{ room: DesenhoRoom }>(
       `/api/rooms/desenho/${encodeURIComponent(roomId)}/actions/restartLobby`,
       { method: 'POST', roomId, body: {} }
@@ -1176,12 +986,6 @@ export class CloudflareMultiplayerRoomService
     roomId: string,
     onRoomUpdated: (room: DesenhoRoom) => void
   ): () => void {
-    if (this.fallbackTransport) {
-      return this.fallbackTransport.subscribeToDesenhoRoom(
-        roomId,
-        onRoomUpdated
-      );
-    }
     return this.subscribeRoomGeneric('desenho', roomId, onRoomUpdated);
   }
 }

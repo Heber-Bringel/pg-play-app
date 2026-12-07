@@ -81,7 +81,6 @@ describe('CloudflareMultiplayerRoomService — Desenho Relâmpago (UC12)', () =>
 
     const service = new CloudflareMultiplayerRoomService(
       { baseUrl: 'https://pg-play.example.workers.dev' },
-      undefined,
       fetchMock
     );
 

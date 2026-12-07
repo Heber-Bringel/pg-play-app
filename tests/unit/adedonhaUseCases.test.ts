@@ -217,7 +217,6 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha Bíblica (UC08)', 
 
     const configuredWithoutTransport = new CloudflareMultiplayerRoomService(
       { baseUrl: 'https://pg-play.example.workers.dev' },
-      undefined,
       (async () => {
         throw new Error('network failed');
       }) as unknown as typeof fetch
@@ -226,11 +225,19 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha Bíblica (UC08)', 
       configuredWithoutTransport.getAdedonhaRoom('PG2026')
     ).rejects.toThrow(DataSourceError);
 
-    const configuredWithTransport = new CloudflareMultiplayerRoomService(
+    const serverSnapshot = await roomService.getAdedonhaRoom(created.id);
+    const configuredWithServer = new CloudflareMultiplayerRoomService(
       { baseUrl: 'https://pg-play.example.workers.dev' },
-      roomService
+      (async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ room: serverSnapshot }),
+      })) as unknown as typeof fetch,
+      undefined,
+      undefined,
+      null
     );
-    const synced = await configuredWithTransport.getAdedonhaRoom(created.id);
+    const synced = await configuredWithServer.getAdedonhaRoom(created.id);
     expect(synced.id).toBe(created.id);
 
     const listener = jest.fn();

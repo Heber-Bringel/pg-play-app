@@ -62,7 +62,6 @@ describe('Mensagens de erro amigáveis e sem jargões técnicos (Spec 060 / #153
 
     const failNetwork = new CloudflareMultiplayerRoomService(
       { baseUrl: 'https://example.invalid' },
-      undefined,
       (async () => {
         throw new Error('Cloudflare Worker Durable Object stack error');
       }) as unknown as typeof fetch
@@ -74,7 +73,6 @@ describe('Mensagens de erro amigáveis e sem jargões técnicos (Spec 060 / #153
 
     const failHttp = new CloudflareMultiplayerRoomService(
       { baseUrl: 'https://example.invalid' },
-      undefined,
       (async () => ({
         ok: false,
         status: 500,

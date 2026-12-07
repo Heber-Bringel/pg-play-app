@@ -121,7 +121,6 @@ describe('CloudflareMultiplayerRoomService — HTTP + WebSocket (Adedonha e Cida
 
     const service = new CloudflareMultiplayerRoomService(
       { baseUrl: 'https://pg-play.example.workers.dev' },
-      undefined,
       fetchMock
     );
 
@@ -180,7 +179,6 @@ describe('CloudflareMultiplayerRoomService — HTTP + WebSocket (Adedonha e Cida
 
     const service = new CloudflareMultiplayerRoomService(
       { baseUrl: 'https://pg-play.example.workers.dev' },
-      undefined,
       fetchMock,
       wsFactory
     );
@@ -222,7 +220,6 @@ describe('CloudflareMultiplayerRoomService — HTTP + WebSocket (Adedonha e Cida
     const makeServiceWithResponse = (status: number, body: unknown) =>
       new CloudflareMultiplayerRoomService(
         { baseUrl: 'https://pg-play.example.workers.dev' },
-        undefined,
         (async () => ({
           ok: false,
           status,
@@ -252,7 +249,6 @@ describe('CloudflareMultiplayerRoomService — HTTP + WebSocket (Adedonha e Cida
 
     const abortErrService = new CloudflareMultiplayerRoomService(
       { baseUrl: 'https://pg-play.example.workers.dev' },
-      undefined,
       (async () => {
         const err = new Error('The user aborted a request.');
         err.name = 'AbortError';
@@ -330,7 +326,6 @@ describe('CloudflareMultiplayerRoomService — sessão persistida, RNF11 e encer
 
     const firstRun = new CloudflareMultiplayerRoomService(
       { baseUrl: BASE_URL },
-      undefined,
       fetchMock,
       undefined,
       undefined,
@@ -343,7 +338,6 @@ describe('CloudflareMultiplayerRoomService — sessão persistida, RNF11 e encer
     // Nova instância simula o app reaberto: memória vazia, armazenamento preservado
     const afterRestart = new CloudflareMultiplayerRoomService(
       { baseUrl: BASE_URL },
-      undefined,
       fetchMock,
       undefined,
       undefined,
@@ -380,7 +374,6 @@ describe('CloudflareMultiplayerRoomService — sessão persistida, RNF11 e encer
 
     const service = new CloudflareMultiplayerRoomService(
       { baseUrl: BASE_URL },
-      undefined,
       fetchMock,
       factory,
       undefined,
@@ -406,7 +399,6 @@ describe('CloudflareMultiplayerRoomService — sessão persistida, RNF11 e encer
 
     const service = new CloudflareMultiplayerRoomService(
       { baseUrl: BASE_URL },
-      undefined,
       fetchMock,
       factory,
       undefined,
@@ -450,7 +442,6 @@ describe('CloudflareMultiplayerRoomService — sessão persistida, RNF11 e encer
 
     const service = new CloudflareMultiplayerRoomService(
       { baseUrl: BASE_URL },
-      undefined,
       fetchMock,
       factory,
       undefined,
