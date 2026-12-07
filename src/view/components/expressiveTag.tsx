@@ -11,10 +11,13 @@ export type TagTone =
   | 'error'
   | 'highlight';
 
+export type TagAlign = 'start' | 'center' | 'end';
+
 export type ExpressiveTagProps = {
   label: string;
   icon?: keyof typeof MaterialCommunityIcons.glyphMap;
   tone?: TagTone;
+  align?: TagAlign;
   themeMode?: ThemeMode;
   accessibilityLabel?: string;
 };
@@ -23,12 +26,19 @@ export const ExpressiveTag = ({
   label,
   icon,
   tone = 'neutral',
+  align = 'start',
   themeMode,
   accessibilityLabel,
 }: ExpressiveTagProps) => {
   const activeTokens = useTheme(themeMode);
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
   const palette = activeTokens.component.tag[tone];
+  const alignSelf =
+    align === 'center'
+      ? 'center'
+      : align === 'end'
+        ? 'flex-end'
+        : 'flex-start';
 
   return (
     <View
@@ -37,6 +47,7 @@ export const ExpressiveTag = ({
       style={[
         styles.container,
         {
+          alignSelf,
           backgroundColor: palette.bg,
           borderColor: palette.border,
         },
@@ -67,7 +78,6 @@ const createStyles = (activeTokens: AppTokens) =>
     container: {
       flexDirection: 'row',
       alignItems: 'center',
-      alignSelf: 'flex-start',
       flexShrink: 1,
       maxWidth: '100%',
       gap: activeTokens.semantic.space.xs,

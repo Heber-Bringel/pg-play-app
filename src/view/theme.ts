@@ -271,6 +271,7 @@ export function createTokens(
       bgHighlight: semantic.color.highlightContainer,
       border: semantic.color.outline,
       borderSuccess: semantic.color.success,
+      borderError: semantic.color.error,
       borderHighlight: semantic.color.highlightBorder,
       borderLeader: semantic.color.highlightBorder,
       borderPressed: semantic.color.action,

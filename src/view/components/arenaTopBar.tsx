@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useMemo, useState } from 'react';
+import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { useTheme, type AppTokens, type ThemeMode } from '@/view/theme';
 
@@ -37,22 +37,58 @@ export const ArenaTopBar = ({
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
   const isCompact = exitSize === 'compact';
   const hasCenterContent = Boolean(title || subtitle || centerAccessory);
+  const [leftWidth, setLeftWidth] = useState(0);
+  const [rightWidth, setRightWidth] = useState(0);
+
+  const handleLeftLayout = useCallback((event: LayoutChangeEvent) => {
+    const next = Math.ceil(event.nativeEvent.layout.width);
+    setLeftWidth((prev) => (prev === next ? prev : next));
+  }, []);
+
+  const handleRightLayout = useCallback((event: LayoutChangeEvent) => {
+    const next = Math.ceil(event.nativeEvent.layout.width);
+    setRightWidth((prev) => (prev === next ? prev : next));
+  }, []);
+
+  const maxSymmetricSide = activeTokens.semantic.space['3xl'] * 2;
+  const effectiveRightWidth = rightSlot ? rightWidth : 0;
+  const rawBalancedWidth = Math.max(leftWidth, effectiveRightWidth);
+  const balancedSideWidth =
+    hasCenterContent &&
+    rawBalancedWidth > 0 &&
+    rawBalancedWidth <= maxSymmetricSide
+      ? rawBalancedWidth
+      : 0;
+  const spacerWidth =
+    leftWidth > 0 && leftWidth <= maxSymmetricSide
+      ? leftWidth
+      : activeTokens.semantic.space['2xl'];
 
   return (
     <View
       testID={testID}
       style={[styles.container, isCompact ? styles.containerCompact : null]}
     >
-      <View style={styles.leftSlot}>
-        <ExpressiveButton
-          label={exitLabel}
-          variant="outlined"
-          size={exitSize}
-          icon="arrow-left"
-          accessibilityLabel={exitAccessibilityLabel ?? exitLabel}
-          onPress={onExit}
-          themeMode={themeMode}
-        />
+      <View
+        style={[
+          styles.leftSlot,
+          balancedSideWidth > 0 ? { minWidth: balancedSideWidth } : null,
+        ]}
+      >
+        <View
+          testID={testID ? `${testID}-left-measure` : 'arena-top-bar-left-measure'}
+          onLayout={handleLeftLayout}
+        >
+          <ExpressiveButton
+            label={exitLabel}
+            variant="outlined"
+            size={exitSize}
+            icon="arrow-left"
+            accessibilityLabel={exitAccessibilityLabel ?? exitLabel}
+            onPress={onExit}
+            themeMode={themeMode}
+          />
+        </View>
       </View>
 
       {hasCenterContent ? (
@@ -92,9 +128,26 @@ export const ArenaTopBar = ({
           style={[
             styles.rightSlot,
             !hasCenterContent ? styles.rightSlotFlexible : null,
+            hasCenterContent && balancedSideWidth > 0
+              ? { minWidth: balancedSideWidth }
+              : null,
           ]}
         >
-          {rightSlot}
+          {hasCenterContent ? (
+            <View
+              testID={
+                testID
+                  ? `${testID}-right-measure`
+                  : 'arena-top-bar-right-measure'
+              }
+              style={styles.rightSlotInner}
+              onLayout={handleRightLayout}
+            >
+              {rightSlot}
+            </View>
+          ) : (
+            rightSlot
+          )}
         </View>
       ) : hasCenterContent ? (
         <View
@@ -103,7 +156,7 @@ export const ArenaTopBar = ({
           testID={
             testID ? `${testID}-right-spacer` : 'arena-top-bar-right-spacer'
           }
-          style={styles.rightSpacer}
+          style={[styles.rightSpacer, { width: spacerWidth }]}
         />
       ) : null}
     </View>
@@ -125,6 +178,7 @@ const createStyles = (activeTokens: AppTokens) => {
     },
     leftSlot: {
       flexShrink: 0,
+      alignItems: 'flex-start',
     },
     centerSlot: {
       flex: 1,
@@ -164,6 +218,11 @@ const createStyles = (activeTokens: AppTokens) => {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'flex-end',
+      gap: space.xs,
+    },
+    rightSlotInner: {
+      flexDirection: 'row',
+      alignItems: 'center',
       gap: space.xs,
     },
     rightSlotFlexible: {
