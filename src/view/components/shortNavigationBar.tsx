@@ -5,6 +5,7 @@ import {
   getFocusRingStyle,
   useKeyboardFocus,
 } from '@/view/components/useKeyboardFocus';
+import { useSafeAreaInsetsSafe } from '@/view/components/useSafeAreaInsetsSafe';
 import { useTheme, type AppTokens, type ThemeMode } from '@/view/theme';
 
 export type NavDestinationKey = 'games' | 'teams' | 'scoreboard';
@@ -111,38 +112,61 @@ export const ShortNavigationBar = ({
   themeMode,
 }: ShortNavigationBarProps) => {
   const activeTokens = useTheme(themeMode);
+  const insets = useSafeAreaInsetsSafe();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
+  const bottomPadding = Math.max(
+    insets.bottom + activeTokens.semantic.space.sm,
+    activeTokens.semantic.space.md
+  );
 
   return (
-    <View accessibilityRole="tablist" style={styles.bar}>
-      {NAV_DESTINATIONS.map((item) => (
-        <NavTabButton
-          key={item.key}
-          item={item}
-          isActive={activeKey === item.key}
-          activeTokens={activeTokens}
-          styles={styles}
-          onPress={() => onSelect(item.key)}
-        />
-      ))}
+    <View
+      accessibilityRole="tablist"
+      style={[
+        styles.bar,
+        {
+          paddingBottom: bottomPadding,
+          paddingLeft: activeTokens.semantic.space.sm + insets.left,
+          paddingRight: activeTokens.semantic.space.sm + insets.right,
+        },
+      ]}
+    >
+      <View style={styles.innerRow}>
+        {NAV_DESTINATIONS.map((item) => (
+          <NavTabButton
+            key={item.key}
+            item={item}
+            isActive={activeKey === item.key}
+            activeTokens={activeTokens}
+            styles={styles}
+            onPress={() => onSelect(item.key)}
+          />
+        ))}
+      </View>
     </View>
   );
 };
 
 const createStyles = (activeTokens: AppTokens) => {
-  const { font, space } = activeTokens.semantic;
+  const { font, space, layout } = activeTokens.semantic;
   const { navBar } = activeTokens.component;
   return StyleSheet.create({
     bar: {
-      flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
       backgroundColor: navBar.bg,
       borderTopWidth: navBar.borderWidth,
       borderTopColor: navBar.borderTop,
       paddingTop: space.sm,
       paddingBottom: space.md,
       paddingHorizontal: space.sm,
+    },
+    innerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      width: '100%',
+      maxWidth: layout.maxContentWidth,
+      alignSelf: 'center',
     },
     item: {
       flex: 1,

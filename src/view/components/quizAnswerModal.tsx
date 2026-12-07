@@ -4,6 +4,8 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { QuizOptionItem } from '@/model/entities/arenaChallenge';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
+import { SafeModalContainer } from '@/view/components/safeModalContainer';
+import { useSafeAreaInsetsSafe } from '@/view/components/useSafeAreaInsetsSafe';
 import { useTheme, type AppTokens, type ThemeMode } from '@/view/theme';
 
 export type QuizAnswerModalOutcome = 'correct' | 'wrong' | 'timeout';
@@ -32,7 +34,12 @@ export const QuizAnswerModal = ({
   onNext,
 }: QuizAnswerModalProps) => {
   const activeTokens = useTheme(themeMode);
+  const insets = useSafeAreaInsetsSafe();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
+  const sheetBottomPadding = Math.max(
+    activeTokens.component.card.padding,
+    insets.bottom + activeTokens.semantic.layout.safeBottomGap
+  );
 
   const resolvedOutcome: QuizAnswerModalOutcome = outcome ?? 'wrong';
   const isSuccess = resolvedOutcome === 'correct';
@@ -60,11 +67,20 @@ export const QuizAnswerModal = ({
       testID="quiz-answer-modal"
       visible={visible}
       transparent
+      statusBarTranslucent
       animationType={reduceMotion ? 'none' : 'slide'}
       onRequestClose={onNext}
     >
-      <View style={styles.backdrop} accessibilityViewIsModal>
-        <View style={styles.sheetCard} accessibilityLiveRegion="polite">
+      <SafeModalContainer
+        variant="sheet"
+        themeMode={themeMode}
+        testID="quiz-answer-modal-safe-container"
+      >
+        <View
+          testID="quiz-answer-modal-sheet"
+          style={[styles.sheetCard, { paddingBottom: sheetBottomPadding }]}
+          accessibilityLiveRegion="polite"
+        >
           <View style={styles.sheetHandle} />
 
           <View
@@ -128,21 +144,19 @@ export const QuizAnswerModal = ({
             />
           </View>
         </View>
-      </View>
+      </SafeModalContainer>
     </Modal>
   );
 };
 
 const createStyles = (activeTokens: AppTokens) => {
-  const { color, font, radius, space, border, elevation } = activeTokens.semantic;
+  const { color, font, radius, space, border, elevation, layout } =
+    activeTokens.semantic;
   return StyleSheet.create({
-    backdrop: {
-      flex: 1,
-      justifyContent: 'flex-end',
-      backgroundColor: color.scrim,
-    },
     sheetCard: {
       width: '100%',
+      maxWidth: layout.modalMaxWidth,
+      alignSelf: 'center',
       maxHeight: '85%',
       backgroundColor: activeTokens.component.card.bg,
       borderTopLeftRadius: radius.xl,

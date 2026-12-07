@@ -11,6 +11,7 @@ import type { CidadeDormePlayer } from '@/model/entities/multiplayerSession';
 import { getAvatarInitials } from '@/view/components/cidadeDormeCityPanel';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
+import { SafeModalContainer } from '@/view/components/safeModalContainer';
 import { useTheme, type AppTokens, type ThemeMode } from '@/view/theme';
 
 export type CidadeDormePlayersModalProps = {
@@ -37,18 +38,27 @@ export const CidadeDormePlayersModal = ({
     <Modal
       visible={visible}
       transparent
+      statusBarTranslucent
       animationType="fade"
       onRequestClose={onClose}
     >
-      <View style={styles.backdrop} accessibilityViewIsModal>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Fechar lista de jogadores na roda"
-          onPress={onClose}
-          style={styles.backdropDismiss}
-        />
-
-        <View style={styles.dialogCard}>
+      <SafeModalContainer
+        variant="dialog"
+        themeMode={themeMode}
+        testID="cidade-dorme-players-modal-safe-container"
+        backdropDismiss={
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Fechar lista de jogadores na roda"
+            onPress={onClose}
+            style={styles.backdropDismiss}
+          />
+        }
+      >
+        <View
+          testID="cidade-dorme-players-modal-dialog"
+          style={styles.dialogCard}
+        >
           <View style={styles.headerRow}>
             <Text
               allowFontScaling
@@ -134,22 +144,16 @@ export const CidadeDormePlayersModal = ({
             onPress={onClose}
           />
         </View>
-      </View>
+      </SafeModalContainer>
     </Modal>
   );
 };
 
 const createStyles = (activeTokens: AppTokens) => {
-  const { color, font, radius, space, border, elevation } = activeTokens.semantic;
+  const { color, font, radius, space, border, elevation, layout } =
+    activeTokens.semantic;
   const { card } = activeTokens.component;
   return StyleSheet.create({
-    backdrop: {
-      flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
-      padding: space.lg,
-      backgroundColor: color.scrim,
-    },
     backdropDismiss: {
       position: 'absolute',
       top: 0,
@@ -159,7 +163,7 @@ const createStyles = (activeTokens: AppTokens) => {
     },
     dialogCard: {
       width: '100%',
-      maxWidth: space['3xl'] * 6 + space['2xl'],
+      maxWidth: layout.modalMaxWidth,
       maxHeight: '80%',
       backgroundColor: card.bg,
       borderRadius: card.radius,

@@ -5,6 +5,7 @@ import {
   ExpressiveButton,
   type ButtonVariant,
 } from '@/view/components/expressiveButton';
+import { SafeModalContainer } from '@/view/components/safeModalContainer';
 import { useTheme, type AppTokens, type ThemeMode } from '@/view/theme';
 
 export type ConfirmModalProps = {
@@ -49,20 +50,27 @@ export const ConfirmModal = ({
     <Modal
       visible={visible}
       transparent
+      statusBarTranslucent
       animationType="fade"
       onRequestClose={canDismiss ? onCancel : onConfirm}
     >
-      <View style={styles.backdrop} accessibilityViewIsModal>
-        {canDismiss && onCancel && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Fechar janela de confirmação"
-            onPress={onCancel}
-            style={styles.backdropDismiss}
-          />
-        )}
-
+      <SafeModalContainer
+        variant="dialog"
+        themeMode={themeMode}
+        testID="confirm-modal-safe-container"
+        backdropDismiss={
+          canDismiss && onCancel ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Fechar janela de confirmação"
+              onPress={onCancel}
+              style={styles.backdropDismiss}
+            />
+          ) : undefined
+        }
+      >
         <View
+          testID="confirm-modal-dialog"
           style={styles.dialogCard}
           accessibilityLiveRegion="polite"
         >
@@ -111,20 +119,13 @@ export const ConfirmModal = ({
             />
           </View>
         </View>
-      </View>
+      </SafeModalContainer>
     </Modal>
   );
 };
 
 const createStyles = (activeTokens: AppTokens) =>
   StyleSheet.create({
-    backdrop: {
-      flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
-      padding: activeTokens.semantic.space.lg,
-      backgroundColor: activeTokens.semantic.color.scrim,
-    },
     backdropDismiss: {
       position: 'absolute',
       top: 0,
@@ -134,7 +135,7 @@ const createStyles = (activeTokens: AppTokens) =>
     },
     dialogCard: {
       width: '100%',
-      maxWidth: 420,
+      maxWidth: activeTokens.semantic.layout.modalMaxWidth,
       backgroundColor: activeTokens.component.card.bg,
       borderRadius: activeTokens.component.card.radius,
       borderWidth: activeTokens.semantic.border.thin,
