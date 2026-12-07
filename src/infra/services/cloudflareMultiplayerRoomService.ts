@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import type {
   DesenhoCategory,
   DrawingElement,
@@ -39,10 +40,17 @@ export type WebSocketLike = {
   onopen: (() => void) | null;
   onmessage: ((event: { data: unknown }) => void) | null;
   onerror: ((event: unknown) => void) | null;
-  onclose: (() => void) | null;
+  onclose: ((event?: { code?: number }) => void) | null;
 };
 
 export type WebSocketFactory = (url: string) => WebSocketLike | null;
+
+/** Armazenamento chave/valor usado para lembrar a sessão do jogador em cada sala. */
+export type MultiplayerSessionStore = {
+  getItem: (key: string) => Promise<string | null>;
+  setItem: (key: string, value: string) => Promise<void>;
+  removeItem: (key: string) => Promise<void>;
+};
 
 type GameType = 'adedonha' | 'cidade_dorme' | 'desenho';
 
@@ -58,6 +66,18 @@ type ApiErrorPayload = {
 
 const DEFAULT_TIMEOUT_MS = 12000;
 const RECONNECT_DELAYS_MS = [1000, 2000, 4000, 8000];
+/** Código de fechamento enviado pelo servidor quando a sala foi encerrada. */
+const ROOM_CLOSED_WS_CODE = 4404;
+const SESSION_STORAGE_KEY_PREFIX = '@pgplay:multiplayer-session:v1:';
+
+function isSessionEntry(value: unknown): value is SessionEntry {
+  if (typeof value !== 'object' || value === null) return false;
+  const candidate = value as Record<string, unknown>;
+  return (
+    typeof candidate.playerId === 'string' &&
+    typeof candidate.token === 'string'
+  );
+}
 
 const TECHNICAL_JARGON_REGEX =
   /supabase|cloudflare|durable\s*object|\brpc\b|\banon\b|sess[ãa]o\s+an[ôo]nima|\bapi\b|em\s+mem[óo]ria|armazenamento|submiss[ãa]o|banco\s+de|\bstack\b|http\s*\d+|network\s*request\s*failed|failed\s*to\s*fetch|econnrefused/i;
@@ -90,6 +110,9 @@ function buildDomainErrorFromResponse(
   payload: ApiErrorPayload | null
 ): DomainError {
   const message = toFriendlyErrorMessage(payload?.error, status);
+  if (status === 404 || payload?.code === 'not_found') {
+    return new DataSourceError(message, { code: 'NOT_FOUND' });
+  }
   if (status === 400 || payload?.code === 'validation') {
     return new ValidationError(message);
   }
@@ -120,6 +143,7 @@ export class CloudflareMultiplayerRoomService
   private readonly fetchFn: typeof fetch;
   private readonly webSocketFactory: WebSocketFactory;
   private readonly requestTimeoutMs: number;
+  private readonly sessionStore: MultiplayerSessionStore | null;
   private readonly sessionsByRoom = new Map<string, SessionEntry>();
   private lastRoomId: string | null = null;
 
@@ -133,13 +157,15 @@ export class CloudflareMultiplayerRoomService
     fallbackTransport?: IMultiplayerRoomService,
     fetchFn: typeof fetch = (...args) => fetch(...args),
     webSocketFactory: WebSocketFactory = defaultWebSocketFactory,
-    requestTimeoutMs: number = DEFAULT_TIMEOUT_MS
+    requestTimeoutMs: number = DEFAULT_TIMEOUT_MS,
+    sessionStore: MultiplayerSessionStore | null = AsyncStorage
   ) {
     this.baseUrl = config.baseUrl.trim().replace(/\/+$/, '');
     this.fallbackTransport = fallbackTransport;
     this.fetchFn = fetchFn;
     this.webSocketFactory = webSocketFactory;
     this.requestTimeoutMs = requestTimeoutMs;
+    this.sessionStore = sessionStore;
   }
 
   private ensureConfigured(): void {
@@ -151,8 +177,59 @@ export class CloudflareMultiplayerRoomService
   }
 
   private saveSession(roomId: string, playerId: string, token: string): void {
-    this.sessionsByRoom.set(roomId, { playerId, token });
+    const entry: SessionEntry = { playerId, token };
+    this.sessionsByRoom.set(roomId, entry);
     this.lastRoomId = roomId;
+    void this.persistSession(roomId, entry);
+  }
+
+  private clearSession(roomId: string): void {
+    this.sessionsByRoom.delete(roomId);
+    if (this.lastRoomId === roomId) this.lastRoomId = null;
+    void this.persistSession(roomId, null);
+  }
+
+  /**
+   * Grava (ou apaga) a sessão no armazenamento local para que o jogador
+   * continue reconhecido após reiniciar o app. Falhas são ignoradas: a
+   * sessão em memória continua válida.
+   */
+  private async persistSession(
+    roomId: string,
+    entry: SessionEntry | null
+  ): Promise<void> {
+    if (!this.sessionStore) return;
+    const key = `${SESSION_STORAGE_KEY_PREFIX}${roomId}`;
+    try {
+      if (entry) {
+        await this.sessionStore.setItem(key, JSON.stringify(entry));
+      } else {
+        await this.sessionStore.removeItem(key);
+      }
+    } catch {
+      // Armazenamento indisponível: mantém apenas a sessão em memória
+    }
+  }
+
+  /** Recupera a sessão da sala na memória ou, se necessário, do armazenamento local. */
+  private async getSession(roomId: string): Promise<SessionEntry | undefined> {
+    const cached = this.sessionsByRoom.get(roomId);
+    if (cached || !this.sessionStore) return cached;
+    try {
+      const raw = await this.sessionStore.getItem(
+        `${SESSION_STORAGE_KEY_PREFIX}${roomId}`
+      );
+      if (!raw) return undefined;
+      const parsed: unknown = JSON.parse(raw);
+      if (!isSessionEntry(parsed)) return undefined;
+      // Outra chamada pode ter salvo uma sessão mais nova enquanto líamos.
+      const current = this.sessionsByRoom.get(roomId);
+      if (current) return current;
+      this.sessionsByRoom.set(roomId, parsed);
+      return parsed;
+    } catch {
+      return undefined;
+    }
   }
 
   private resolveRoomId(roomId?: string): string {
@@ -178,7 +255,7 @@ export class CloudflareMultiplayerRoomService
       headers['Content-Type'] = 'application/json';
     }
     if (options.roomId) {
-      const session = this.sessionsByRoom.get(options.roomId);
+      const session = await this.getSession(options.roomId);
       if (session?.token) {
         headers['X-Player-Token'] = session.token;
       }
@@ -232,7 +309,6 @@ export class CloudflareMultiplayerRoomService
     onRoomUpdated: (room: TRoom) => void
   ): () => void {
     const targetRoomId = this.resolveRoomId(roomId);
-    const session = this.sessionsByRoom.get(targetRoomId);
 
     if (!this.baseUrl) {
       return () => {};
@@ -243,84 +319,7 @@ export class CloudflareMultiplayerRoomService
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     let activeSocket: WebSocketLike | null = null;
 
-    const buildWsUrl = () => {
-      const wsBase = this.baseUrl
-        .replace(/^https:\/\//i, 'wss://')
-        .replace(/^http:\/\//i, 'ws://');
-      const params = new URLSearchParams();
-      if (session?.token) {
-        params.set('token', session.token);
-      } else if (session?.playerId) {
-        params.set('viewerPlayerId', session.playerId);
-      }
-      const qs = params.toString();
-      return `${wsBase}/api/rooms/${gameType}/${encodeURIComponent(targetRoomId)}/ws${qs ? `?${qs}` : ''}`;
-    };
-
-    const reconcileState = async () => {
-      try {
-        const viewerQuery = session?.playerId
-          ? `?viewerPlayerId=${encodeURIComponent(session.playerId)}`
-          : '';
-        const res = await this.requestJson<{ room: TRoom }>(
-          `/api/rooms/${gameType}/${encodeURIComponent(targetRoomId)}${viewerQuery}`,
-          { method: 'GET', roomId: targetRoomId }
-        );
-        if (!closed) {
-          onRoomUpdated(res.room);
-        }
-      } catch {
-        // Reconciliação silenciosa em reconexão
-      }
-    };
-
-    const connect = () => {
-      if (closed) return;
-      const ws = this.webSocketFactory(buildWsUrl());
-      if (!ws) return;
-      activeSocket = ws;
-
-      ws.onopen = () => {
-        const wasReconnect = attempt > 0;
-        attempt = 0;
-        if (wasReconnect) {
-          void reconcileState();
-        }
-      };
-
-      ws.onmessage = (event) => {
-        if (closed || typeof event.data !== 'string') return;
-        try {
-          const parsed = JSON.parse(event.data) as {
-            type?: string;
-            room?: TRoom;
-          };
-          if (parsed.type === 'room_update' && parsed.room) {
-            onRoomUpdated(parsed.room);
-          }
-        } catch {
-          // Ignora payload malformado
-        }
-      };
-
-      ws.onerror = () => {
-        // O fechamento subsequente dispara a reconexão
-      };
-
-      ws.onclose = () => {
-        if (closed) return;
-        const delay =
-          RECONNECT_DELAYS_MS[
-            Math.min(attempt, RECONNECT_DELAYS_MS.length - 1)
-          ];
-        attempt += 1;
-        reconnectTimer = setTimeout(connect, delay);
-      };
-    };
-
-    connect();
-
-    return () => {
+    const stop = () => {
       closed = true;
       if (reconnectTimer) {
         clearTimeout(reconnectTimer);
@@ -335,6 +334,91 @@ export class CloudflareMultiplayerRoomService
         activeSocket = null;
       }
     };
+
+    const buildWsUrl = () => {
+      const wsBase = this.baseUrl
+        .replace(/^https:\/\//i, 'wss://')
+        .replace(/^http:\/\//i, 'ws://');
+      // A identidade no servidor vem só do token da sessão (RNF11).
+      const token = this.sessionsByRoom.get(targetRoomId)?.token;
+      const qs = token ? `?token=${encodeURIComponent(token)}` : '';
+      return `${wsBase}/api/rooms/${gameType}/${encodeURIComponent(targetRoomId)}/ws${qs}`;
+    };
+
+    const openSocket = () => {
+      if (closed) return;
+      const ws = this.webSocketFactory(buildWsUrl());
+      if (!ws) return;
+      activeSocket = ws;
+
+      ws.onopen = () => {
+        attempt = 0;
+      };
+
+      ws.onmessage = (event) => {
+        if (closed || typeof event.data !== 'string') return;
+        try {
+          const parsed = JSON.parse(event.data) as {
+            type?: string;
+            room?: TRoom;
+          };
+          if (parsed.type === 'room_update' && parsed.room) {
+            onRoomUpdated(parsed.room);
+          } else if (parsed.type === 'room_closed') {
+            // Sala encerrada no servidor: não há para onde reconectar
+            stop();
+          }
+        } catch {
+          // Ignora payload malformado
+        }
+      };
+
+      ws.onerror = () => {
+        // O fechamento subsequente dispara a reconexão
+      };
+
+      ws.onclose = (event) => {
+        if (closed) return;
+        if (event?.code === ROOM_CLOSED_WS_CODE) {
+          stop();
+          return;
+        }
+        const delay =
+          RECONNECT_DELAYS_MS[
+            Math.min(attempt, RECONNECT_DELAYS_MS.length - 1)
+          ];
+        attempt += 1;
+        reconnectTimer = setTimeout(() => {
+          void reconnect();
+        }, delay);
+      };
+    };
+
+    // Antes de reabrir o socket, reconcilia o estado por HTTP e confirma que
+    // a sala ainda existe; se ela foi encerrada, para de tentar.
+    const reconnect = async () => {
+      reconnectTimer = null;
+      if (closed) return;
+      try {
+        const res = await this.requestJson<{ room: TRoom }>(
+          `/api/rooms/${gameType}/${encodeURIComponent(targetRoomId)}`,
+          { method: 'GET', roomId: targetRoomId }
+        );
+        if (closed) return;
+        onRoomUpdated(res.room);
+      } catch (err: unknown) {
+        if (err instanceof DomainError && err.code === 'NOT_FOUND') {
+          stop();
+          return;
+        }
+        // Falha de rede: tenta abrir o socket mesmo assim; o onclose agenda nova tentativa
+      }
+      openSocket();
+    };
+
+    openSocket();
+
+    return stop;
   }
 
   async getLocalPlayerId(roomId?: string): Promise<string | null> {
@@ -343,7 +427,7 @@ export class CloudflareMultiplayerRoomService
     }
     const key = roomId ?? this.lastRoomId;
     if (!key) return null;
-    return this.sessionsByRoom.get(key)?.playerId ?? null;
+    return (await this.getSession(key))?.playerId ?? null;
   }
 
   // ---------------------------------------------------------------------------
@@ -419,8 +503,7 @@ export class CloudflareMultiplayerRoomService
         body: { playerId },
       }
     );
-    this.sessionsByRoom.delete(roomId);
-    if (this.lastRoomId === roomId) this.lastRoomId = null;
+    this.clearSession(roomId);
   }
 
   async removeAdedonhaPlayer(
@@ -642,14 +725,11 @@ export class CloudflareMultiplayerRoomService
     if (this.fallbackTransport) {
       return this.fallbackTransport.getCidadeDormeRoom(roomId, viewerPlayerId);
     }
+    // A projeção sigilosa é definida no servidor pelo X-Player-Token (RNF11);
+    // `viewerPlayerId` só é usado pelo transporte alternativo.
     const targetRoomId = this.resolveRoomId(roomId);
-    const effectiveViewer =
-      viewerPlayerId ?? this.sessionsByRoom.get(targetRoomId)?.playerId;
-    const qs = effectiveViewer
-      ? `?viewerPlayerId=${encodeURIComponent(effectiveViewer)}`
-      : '';
     const res = await this.requestJson<{ room: CidadeDormeRoom }>(
-      `/api/rooms/cidade_dorme/${encodeURIComponent(targetRoomId)}${qs}`,
+      `/api/rooms/cidade_dorme/${encodeURIComponent(targetRoomId)}`,
       { method: 'GET', roomId: targetRoomId }
     );
     return res.room;
@@ -702,8 +782,7 @@ export class CloudflareMultiplayerRoomService
       `/api/rooms/cidade_dorme/${encodeURIComponent(roomId)}/actions/leave`,
       { method: 'POST', roomId, body: { playerId } }
     );
-    this.sessionsByRoom.delete(roomId);
-    if (this.lastRoomId === roomId) this.lastRoomId = null;
+    this.clearSession(roomId);
   }
 
   async updateCidadeDormeConfig(
@@ -902,14 +981,11 @@ export class CloudflareMultiplayerRoomService
     if (this.fallbackTransport) {
       return this.fallbackTransport.getDesenhoRoom(roomId, viewerPlayerId);
     }
+    // A projeção sigilosa é definida no servidor pelo X-Player-Token (RNF11);
+    // `viewerPlayerId` só é usado pelo transporte alternativo.
     const targetRoomId = this.resolveRoomId(roomId);
-    const effectiveViewer =
-      viewerPlayerId ?? this.sessionsByRoom.get(targetRoomId)?.playerId;
-    const qs = effectiveViewer
-      ? `?viewerPlayerId=${encodeURIComponent(effectiveViewer)}`
-      : '';
     const res = await this.requestJson<{ room: DesenhoRoom }>(
-      `/api/rooms/desenho/${encodeURIComponent(targetRoomId)}${qs}`,
+      `/api/rooms/desenho/${encodeURIComponent(targetRoomId)}`,
       { method: 'GET', roomId: targetRoomId }
     );
     return res.room;
@@ -968,8 +1044,7 @@ export class CloudflareMultiplayerRoomService
       `/api/rooms/desenho/${encodeURIComponent(roomId)}/actions/leave`,
       { method: 'POST', roomId, body: { playerId } }
     );
-    this.sessionsByRoom.delete(roomId);
-    if (this.lastRoomId === roomId) this.lastRoomId = null;
+    this.clearSession(roomId);
   }
 
   async updateDesenhoConfig(
