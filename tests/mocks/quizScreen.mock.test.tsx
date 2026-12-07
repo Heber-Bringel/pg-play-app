@@ -4,6 +4,7 @@ import { tokens } from '@/view/theme';
 import QuizRoute from '@/app/quiz';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { GameCard } from '@/view/components/gameCard';
+import { QuizQuestionCard } from '@/view/components/quizQuestionCard';
 import QuizScreen from '@/view/quiz';
 import * as quizVmModule from '@/viewmodel/useQuizViewModel';
 import type { QuizActions, QuizState } from '@/viewmodel/useQuizViewModel';
@@ -231,8 +232,9 @@ describe('QuizScreen — Testes de Tela com Mocks de ViewModel (UC04)', () => {
       tree = renderer.create(<QuizScreen />);
     });
 
-    const card = tree.root.findByType(GameCard);
-    expect(card.props.playersTag).toBe('Pergunta 1/4');
+    expect(tree.root.findAllByType(GameCard)).toHaveLength(0);
+    const card = tree.root.findByType(QuizQuestionCard);
+    expect(card.props.progressLabel).toBe('Pergunta 1/4');
     const tags = tree.root
       .findAllByType(ExpressiveTag)
       .map((tag) => tag.props.label);
@@ -243,6 +245,9 @@ describe('QuizScreen — Testes de Tela com Mocks de ViewModel (UC04)', () => {
       .findAllByType('Text' as any)
       .map((text) => text.props.children);
     expect(texts).not.toContain('Bíblico · +10 pts');
+    expect(texts).not.toContain(
+      'Toque na alternativa correta antes que o tempo acabe.'
+    );
   });
 
   it('deve abrir o modal sobreposto na fase answered com resposta correta, explicação e botão Próxima Pergunta sem empurrar o layout (#91)', () => {
