@@ -1,5 +1,5 @@
 import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayerRoomService';
-import { SupabaseMultiplayerRoomService } from '@/infra/services/supabaseMultiplayerRoomService';
+import { CloudflareMultiplayerRoomService } from '@/infra/services/cloudflareMultiplayerRoomService';
 import { AuthError, DataSourceError, ValidationError } from '@/model/errors';
 import { AdedonhaUseCases } from '@/usecase/adedonhaUseCases';
 
@@ -179,7 +179,7 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha Bíblica (UC08)', 
     expect(nextRoundRoom.phase).toBe('lobby');
   });
 
-  it('deve criar/entrar em sala, encerrar por tempo esgotado e validar erros do SupabaseMultiplayerRoomService', async () => {
+  it('deve criar/entrar em sala, encerrar por tempo esgotado e validar erros do CloudflareMultiplayerRoomService', async () => {
     const roomService = new MemoryMultiplayerRoomService();
     const useCases = new AdedonhaUseCases(roomService);
 
@@ -201,27 +201,33 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha Bíblica (UC08)', 
     );
     expect(timedOut.phase).toBe('tally');
 
-    const unconfiguredSupabase = new SupabaseMultiplayerRoomService({
-      supabaseUrl: '',
-      supabaseAnonKey: '',
+    const unconfiguredCloudflare = new CloudflareMultiplayerRoomService({
+      baseUrl: '',
     });
-    await expect(unconfiguredSupabase.getAdedonhaRoom()).rejects.toThrow(
+    await expect(unconfiguredCloudflare.getAdedonhaRoom()).rejects.toThrow(
+      ValidationError
+    );
+
+    const unconfiguredCreate = new CloudflareMultiplayerRoomService({
+      baseUrl: '',
+    });
+    await expect(unconfiguredCreate.createAdedonhaRoom('Ana')).rejects.toThrow(
       AuthError
     );
 
-    const configuredWithoutTransport = new SupabaseMultiplayerRoomService({
-      supabaseUrl: 'https://example.supabase.co',
-      supabaseAnonKey: 'anon-key',
-    });
-    await expect(configuredWithoutTransport.getAdedonhaRoom()).rejects.toThrow(
-      DataSourceError
+    const configuredWithoutTransport = new CloudflareMultiplayerRoomService(
+      { baseUrl: 'https://pg-play.example.workers.dev' },
+      undefined,
+      (async () => {
+        throw new Error('network failed');
+      }) as unknown as typeof fetch
     );
+    await expect(
+      configuredWithoutTransport.getAdedonhaRoom('PG2026')
+    ).rejects.toThrow(DataSourceError);
 
-    const configuredWithTransport = new SupabaseMultiplayerRoomService(
-      {
-        supabaseUrl: 'https://example.supabase.co',
-        supabaseAnonKey: 'anon-key',
-      },
+    const configuredWithTransport = new CloudflareMultiplayerRoomService(
+      { baseUrl: 'https://pg-play.example.workers.dev' },
       roomService
     );
     const synced = await configuredWithTransport.getAdedonhaRoom(created.id);
