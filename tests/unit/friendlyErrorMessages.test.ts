@@ -4,9 +4,42 @@ import { AsyncStorageTeamDataSource } from '@/infra/datasources/asyncStorageTeam
 import { AsyncStorageThemePreferenceDataSource } from '@/infra/datasources/asyncStorageThemePreferenceDataSource';
 import { HelloAoVerseDataSource } from '@/infra/datasources/helloAoVerseDataSource';
 import { MemoryGameCatalogDataSource } from '@/infra/datasources/memoryGameCatalogDataSource';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayerRoomService';
-import { SupabaseMultiplayerRoomService } from '@/infra/services/supabaseMultiplayerRoomService';
+import { SupabaseAdedonhaRoomService } from '@/infra/services/supabaseAdedonhaRoomService';
+import { SupabaseCidadeDormeRoomService } from '@/infra/services/supabaseCidadeDormeRoomService';
+import { SupabaseDesenhoRoomService } from '@/infra/services/supabaseDesenhoRoomService';
+import {
+  SupabaseMultiplayerRoomService,
+  type SupabaseServiceConfig,
+} from '@/infra/services/supabaseMultiplayerRoomService';
+import { SupabaseMultiplayerSessionService } from '@/infra/services/supabaseMultiplayerSessionService';
+import type { IMultiplayerRoomService } from '@/model/services/iMultiplayerRoomService';
 import { DomainError } from '@/model/errors';
+
+function createSupabaseRoomService(
+  config: SupabaseServiceConfig,
+  delegateService?: IMultiplayerRoomService,
+  customClient?: SupabaseClient
+): SupabaseMultiplayerRoomService {
+  const sessionService = new SupabaseMultiplayerSessionService(
+    config,
+    customClient
+  );
+  const getClient = () => sessionService.getClient();
+  return new SupabaseMultiplayerRoomService(
+    {
+      sessionService,
+      adedonhaService: new SupabaseAdedonhaRoomService(sessionService, getClient),
+      cidadeDormeService: new SupabaseCidadeDormeRoomService(
+        sessionService,
+        getClient
+      ),
+      desenhoService: new SupabaseDesenhoRoomService(sessionService, getClient),
+    },
+    delegateService
+  );
+}
 
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(),
@@ -52,7 +85,7 @@ describe('Mensagens de erro amigáveis e sem jargões técnicos (Spec 060 / #153
   });
 
   it('SupabaseMultiplayerRoomService não expõe termos técnicos ao falhar credenciais, auth anônima ou RPC', async () => {
-    const noCreds = new SupabaseMultiplayerRoomService({
+    const noCreds = createSupabaseRoomService({
       supabaseUrl: '',
       supabaseAnonKey: '',
     });
@@ -75,7 +108,7 @@ describe('Mensagens de erro amigáveis e sem jargões técnicos (Spec 060 / #153
       }),
     };
 
-    const failAuth = new SupabaseMultiplayerRoomService(
+    const failAuth = createSupabaseRoomService(
       { supabaseUrl: 'https://example.invalid', supabaseAnonKey: 'k' },
       undefined,
       fakeClient as never
@@ -97,7 +130,7 @@ describe('Mensagens de erro amigáveis e sem jargões técnicos (Spec 060 / #153
         error: { code: 'XX000', message: 'postgres RPC internal stack error' },
       }),
     };
-    const failRpc = new SupabaseMultiplayerRoomService(
+    const failRpc = createSupabaseRoomService(
       { supabaseUrl: 'https://example.invalid', supabaseAnonKey: 'k' },
       undefined,
       fakeRpcFailClient as never
