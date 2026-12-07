@@ -318,6 +318,16 @@ Todas as escalas utilizam a família **Plus Jakarta Sans** mapeada por peso expl
 | `splash.ambientTop*`, `splash.ambientBottom*`, `splash.haloSize` | Formas orgânicas (`260`/`280 dp`) + halo (`210 dp`) | Novo (v1.2.0 — composição ambiente do storyboard Figma) |
 | `splash.stageWidth`, `splash.stageHeight`, `splash.orbital*`, `splash.titleSize` | Palco (`260×192 dp`), orbitais (`52`/`48`/`34 dp`) e título (`40 dp`) | Novo (v1.2.0 — orbitais com rotação e escala M3 Spring) |
 | `splash.displayDuration`, `splash.orbitDelay`, `splash.subtitleDelay`, `splash.fadeOutStart` | `2000 ms` total, orbitais em `350 ms`, subtítulo em `800 ms`, esmaecimento a partir de `1700 ms` | Novo (v1.2.0 — abertura animada de 2 segundos) |
+| `backgroundPattern.primaryColor` | `color.action` | Novo (`#186` — forma orgânica primária do fundo lúdico `PlayfulBackground`) |
+| `backgroundPattern.secondaryColor` | `color.secondary` | Novo (`#186` — formas secundárias coral do fundo lúdico) |
+| `backgroundPattern.highlightColor` | `color.highlight` | Novo (`#186` — estrelas/diamantes sutis M3 do fundo lúdico) |
+| `backgroundPattern.outlineColor` | `color.outline` | Novo (`#186` — contornos e arcos sutis do fundo lúdico) |
+| `backgroundPattern.primaryOpacity` | `0.06` (claro) / `0.09` (escuro) | Novo (`#186` — opacidade calibrada mantendo contraste WCAG AA sobre `surface`) |
+| `backgroundPattern.secondaryOpacity` | `0.055` (claro) / `0.08` (escuro) | Novo (`#186` — opacidade calibrada para formas secundárias) |
+| `backgroundPattern.highlightOpacity` | `0.08` (claro) / `0.07` (escuro) | Novo (`#186` — opacidade calibrada para destaques dourados) |
+| `backgroundPattern.strokeOpacity` | `0.08` (claro) / `0.10` (escuro) | Novo (`#186` — opacidade calibrada para arcos/anéis de contorno) |
+| `backgroundPattern.strokeWidth` | `border.thin` (`2 dp`) | Novo (`#186` — espessura dos traços do fundo lúdico) |
+| `backgroundPattern.viewBox` | `'0 0 400 840'` | Novo (`#186` — proporção vertical base da composição SVG) |
 
 ---
 
