@@ -67,11 +67,11 @@ const soundService: ISoundService = new ExpoAudioSoundService();
 const narratorAudioService: INarratorAudioService =
   new ExpoSpeechNarratorAudioService();
 
-const cloudflareMultiplayerUrl = (
-  process.env.EXPO_PUBLIC_CLOUDFLARE_MULTIPLAYER_URL ??
-  process.env.EXPO_PUBLIC_CLOUDFLARE_SIGNALING_URL ??
-  ''
-).trim();
+// `||` (e não `??`) para que uma variável vazia no .env caia na URL alternativa.
+const cloudflareMultiplayerUrl =
+  process.env.EXPO_PUBLIC_CLOUDFLARE_MULTIPLAYER_URL?.trim() ||
+  process.env.EXPO_PUBLIC_CLOUDFLARE_SIGNALING_URL?.trim() ||
+  '';
 
 const multiplayerRoomService: IMultiplayerRoomService = cloudflareMultiplayerUrl
   ? new CloudflareMultiplayerRoomService({
