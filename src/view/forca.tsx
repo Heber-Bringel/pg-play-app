@@ -106,8 +106,22 @@ export const ForcaScreen = () => {
     const nonSpaceCount = state.maskedWord.filter(
       (l) => l.original !== ' '
     ).length;
-    return nonSpaceCount >= 10 || wordGroups.length > 1;
+    return nonSpaceCount >= 8 || wordGroups.length > 1;
   }, [state.maskedWord, wordGroups.length]);
+
+  const resultWordSegments = useMemo(
+    () =>
+      (state.currentPuzzle?.word ?? '')
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean),
+    [state.currentPuzzle?.word]
+  );
+
+  const isCompactResultWord = useMemo(
+    () => resultWordSegments.some((segment) => segment.length >= 7),
+    [resultWordSegments]
+  );
 
   const maskedWordAccessibilityLabel = useMemo(() => {
     if (state.maskedWord.length === 0) {
@@ -476,6 +490,7 @@ export const ForcaScreen = () => {
                 <ExpressiveTag
                   label={`Passa-Celular · Rodada ${state.currentRound} de ${state.totalRounds}`}
                   tone="action"
+                  align="center"
                 />
                 <Text
                   allowFontScaling
@@ -518,6 +533,7 @@ export const ForcaScreen = () => {
               <ExpressiveTag
                 label={state.currentPuzzle.category}
                 tone="secondary"
+                align="center"
               />
               <Text
                 allowFontScaling
@@ -637,6 +653,7 @@ export const ForcaScreen = () => {
                         label="Palavra Descoberta!"
                         icon="check"
                         tone="success"
+                        align="center"
                       />
                     </View>
                     <View
@@ -645,37 +662,47 @@ export const ForcaScreen = () => {
                       accessibilityLabel={state.currentPuzzle?.word ?? ''}
                       style={styles.resultWordTilesGroup}
                     >
-                      {(state.currentPuzzle?.word ?? '')
-                        .trim()
-                        .split(/\s+/)
-                        .filter(Boolean)
-                        .map((wordSegment, wordIdx) => (
-                          <View
-                            key={`${wordIdx}-${wordSegment}`}
-                            style={styles.resultWordRow}
-                          >
-                            {wordSegment.split('').map((char, charIdx) => (
-                              <View
-                                key={`${charIdx}-${char}`}
+                      {resultWordSegments.map((wordSegment, wordIdx) => (
+                        <View
+                          key={`${wordIdx}-${wordSegment}`}
+                          style={[
+                            styles.resultWordRow,
+                            isCompactResultWord
+                              ? styles.resultWordRowCompact
+                              : null,
+                            wordSegment.length <= 10
+                              ? styles.resultWordRowSingleLine
+                              : null,
+                          ]}
+                        >
+                          {wordSegment.split('').map((char, charIdx) => (
+                            <View
+                              key={`${charIdx}-${char}`}
+                              style={[
+                                styles.resultWordTile,
+                                isCompactResultWord
+                                  ? styles.resultWordTileCompact
+                                  : null,
+                                styles.resultWordTileWin,
+                              ]}
+                            >
+                              <Text
+                                allowFontScaling
+                                maxFontSizeMultiplier={maxScale}
                                 style={[
-                                  styles.resultWordTile,
-                                  styles.resultWordTileWin,
+                                  styles.resultWordTileText,
+                                  isCompactResultWord
+                                    ? styles.resultWordTileTextCompact
+                                    : null,
+                                  styles.resultWordTileTextWin,
                                 ]}
                               >
-                                <Text
-                                  allowFontScaling
-                                  maxFontSizeMultiplier={maxScale}
-                                  style={[
-                                    styles.resultWordTileText,
-                                    styles.resultWordTileTextWin,
-                                  ]}
-                                >
-                                  {char}
-                                </Text>
-                              </View>
-                            ))}
-                          </View>
-                        ))}
+                                {char}
+                              </Text>
+                            </View>
+                          ))}
+                        </View>
+                      ))}
                     </View>
                     <Text
                       allowFontScaling
@@ -696,6 +723,7 @@ export const ForcaScreen = () => {
                         <ExpressiveTag
                           label={state.currentPuzzle.category}
                           tone="secondary"
+                          align="center"
                         />
                       </View>
                     ) : null}
@@ -707,11 +735,13 @@ export const ForcaScreen = () => {
                         label="Tentativas Esgotadas"
                         icon="close"
                         tone="error"
+                        align="center"
                       />
                     </View>
                     <HangmanFigure
                       remainingAttempts={0}
                       maxAttempts={state.maxAttempts}
+                      compact
                     />
                     <Text
                       allowFontScaling
@@ -726,37 +756,47 @@ export const ForcaScreen = () => {
                       accessibilityLabel={state.currentPuzzle?.word ?? ''}
                       style={styles.resultWordTilesGroup}
                     >
-                      {(state.currentPuzzle?.word ?? '')
-                        .trim()
-                        .split(/\s+/)
-                        .filter(Boolean)
-                        .map((wordSegment, wordIdx) => (
-                          <View
-                            key={`${wordIdx}-${wordSegment}`}
-                            style={styles.resultWordRow}
-                          >
-                            {wordSegment.split('').map((char, charIdx) => (
-                              <View
-                                key={`${charIdx}-${char}`}
+                      {resultWordSegments.map((wordSegment, wordIdx) => (
+                        <View
+                          key={`${wordIdx}-${wordSegment}`}
+                          style={[
+                            styles.resultWordRow,
+                            isCompactResultWord
+                              ? styles.resultWordRowCompact
+                              : null,
+                            wordSegment.length <= 10
+                              ? styles.resultWordRowSingleLine
+                              : null,
+                          ]}
+                        >
+                          {wordSegment.split('').map((char, charIdx) => (
+                            <View
+                              key={`${charIdx}-${char}`}
+                              style={[
+                                styles.resultWordTile,
+                                isCompactResultWord
+                                  ? styles.resultWordTileCompact
+                                  : null,
+                                styles.resultWordTileLoss,
+                              ]}
+                            >
+                              <Text
+                                allowFontScaling
+                                maxFontSizeMultiplier={maxScale}
                                 style={[
-                                  styles.resultWordTile,
-                                  styles.resultWordTileLoss,
+                                  styles.resultWordTileText,
+                                  isCompactResultWord
+                                    ? styles.resultWordTileTextCompact
+                                    : null,
+                                  styles.resultWordTileTextLoss,
                                 ]}
                               >
-                                <Text
-                                  allowFontScaling
-                                  maxFontSizeMultiplier={maxScale}
-                                  style={[
-                                    styles.resultWordTileText,
-                                    styles.resultWordTileTextLoss,
-                                  ]}
-                                >
-                                  {char}
-                                </Text>
-                              </View>
-                            ))}
-                          </View>
-                        ))}
+                                {char}
+                              </Text>
+                            </View>
+                          ))}
+                        </View>
+                      ))}
                     </View>
                     <Text
                       allowFontScaling
@@ -770,6 +810,7 @@ export const ForcaScreen = () => {
                         <ExpressiveTag
                           label={state.currentPuzzle.category}
                           tone="secondary"
+                          align="center"
                         />
                       </View>
                     ) : null}
@@ -777,7 +818,7 @@ export const ForcaScreen = () => {
                 )}
               </View>
 
-              <View style={styles.surfaceCard}>
+              <View style={styles.resultScoreCard}>
                 <Text
                   allowFontScaling
                   maxFontSizeMultiplier={maxScale}
@@ -1111,15 +1152,23 @@ const createStyles = (activeTokens: AppTokens) => {
       borderColor: card.border,
       borderWidth: border.thin,
       borderRadius: card.radius,
-      padding: space.lg,
-      gap: space.md,
+      padding: space.md,
+      gap: space.sm,
       alignItems: 'center',
     },
     resultHeroCardWin: {
-      borderColor: color.success,
+      borderColor: card.borderSuccess,
     },
     resultHeroCardLoss: {
-      borderColor: color.error,
+      borderColor: card.borderError,
+    },
+    resultScoreCard: {
+      backgroundColor: card.bg,
+      borderColor: card.border,
+      borderWidth: border.thin,
+      borderRadius: card.radius,
+      padding: space.md,
+      gap: space.sm,
     },
     centeredTagWrap: {
       alignItems: 'center',
@@ -1128,13 +1177,19 @@ const createStyles = (activeTokens: AppTokens) => {
       flexDirection: 'row',
       flexWrap: 'wrap',
       justifyContent: 'center',
-      gap: space.md,
+      gap: space.sm,
     },
     resultWordRow: {
       flexDirection: 'row',
       flexWrap: 'wrap',
       justifyContent: 'center',
       gap: space.sm,
+    },
+    resultWordRowCompact: {
+      gap: space.xs,
+    },
+    resultWordRowSingleLine: {
+      flexWrap: 'nowrap',
     },
     resultWordTile: {
       minWidth: space.xl + space.sm,
@@ -1144,12 +1199,18 @@ const createStyles = (activeTokens: AppTokens) => {
       alignItems: 'center',
       justifyContent: 'center',
     },
+    resultWordTileCompact: {
+      minWidth: space.lg + space.xs,
+      height: space.xl + space.xs,
+      borderRadius: radius.sm,
+      paddingHorizontal: space.xs,
+    },
     resultWordTileWin: {
       backgroundColor: color.success,
     },
     resultWordTileLoss: {
-      backgroundColor: color.errorContainer,
-      borderColor: color.error,
+      backgroundColor: activeTokens.component.tag.error.bg,
+      borderColor: card.borderError,
       borderWidth: border.thin,
     },
     resultWordTileText: {
@@ -1158,6 +1219,12 @@ const createStyles = (activeTokens: AppTokens) => {
       fontWeight: font.title.weight,
       lineHeight: font.title.lineHeight,
       textAlign: 'center',
+    },
+    resultWordTileTextCompact: {
+      fontFamily: font.label.family,
+      fontSize: font.label.size,
+      fontWeight: font.label.weight,
+      lineHeight: font.label.lineHeight,
     },
     resultWordTileTextWin: {
       color: color.onSuccess,

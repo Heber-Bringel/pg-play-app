@@ -18,10 +18,10 @@
 | Parte | Token / Regra | Valor / Comportamento |
 | :--- | :--- | :--- |
 | Container horizontal | `space.sm`, `space['2xl']` | `flexDirection: 'row'`, `alignItems: 'center'`, `justifyContent: 'space-between'`, `gap: space.sm`, `minHeight: 48 dp` |
-| Slot esquerdo (`leftSlot`) | `ExpressiveButton` (`outlined`, `arrow-left`) | `flexShrink: 0`, alvo mínimo `48 dp × 48 dp`, rótulo `"Sair"`, `"Voltar"` ou `"Hub"`, `exitSize`: `'default' \| 'compact'` |
+| Slot esquerdo (`leftSlot`) | `ExpressiveButton` (`outlined`, `arrow-left`) | `flexShrink: 0`, alvo mínimo `48 dp × 48 dp`, rótulo `"Sair"`, `"Voltar"` ou `"Hub"`, `exitSize`: `'default' \| 'compact'`, medido via `onLayout` para simetria com o lado direito (até `space['3xl'] * 2`) |
 | Slot central (`centerSlot`, opcional) | `font.subtitle` (ou `font.tag` quando `compact`), `font.caption`, `color.onSurface`, `color.onSurfaceMuted` | `flex: 1`, `flexShrink: 1`, `minWidth: 0`, `overflow: 'hidden'`, `numberOfLines={1}`, `ellipsizeMode="tail"`, sem `position: 'absolute'`, suporta `centerAccessory` (*dots*) |
-| Espaçador simétrico | `space['2xl']` | Renderizado com `accessible={false}` quando há `centerSlot` sem `rightSlot` |
-| Slot direito (`rightSlot`, opcional) | `space.xs` | `flexShrink: 0` quando há `centerSlot`; `flexShrink: 1, minWidth: 0` quando não há `centerSlot` |
+| Espaçador simétrico | `space['2xl']` → largura medida do `leftSlot` | Renderizado com `accessible={false}` quando há `centerSlot` sem `rightSlot`; assume a largura medida do `leftSlot` (até `space['3xl'] * 2`) garantindo centralização geométrica real do título |
+| Slot direito (`rightSlot`, opcional) | `space.xs` | `flexShrink: 0` quando há `centerSlot` (com `minWidth` simétrico ao `leftSlot` até `space['3xl'] * 2`); `flexShrink: 1, minWidth: 0` quando não há `centerSlot` |
 
 ---
 

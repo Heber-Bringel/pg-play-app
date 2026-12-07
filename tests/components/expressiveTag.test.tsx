@@ -70,4 +70,25 @@ describe('ExpressiveTag (design-system/04-componentes/tag.md — v1.1.0)', () =>
     expect(icon.props.name).toBe('cellphone');
     expect(icon.props.color).toBe(tokens.component.tag.action.text);
   });
+
+  it('suporta alinhamento via prop align (padrão start, center e end) (#172)', () => {
+    const cases: Array<{ align?: 'start' | 'center' | 'end'; expected: string }> = [
+      { align: undefined, expected: 'flex-start' },
+      { align: 'start', expected: 'flex-start' },
+      { align: 'center', expected: 'center' },
+      { align: 'end', expected: 'flex-end' },
+    ];
+
+    for (const { align, expected } of cases) {
+      let tree!: renderer.ReactTestRenderer;
+      act(() => {
+        tree = renderer.create(
+          <ExpressiveTag label="Passa-Celular" tone="action" align={align} />
+        );
+      });
+      const container = tree.root.findByType('View' as any);
+      const flatStyle = StyleSheet.flatten(container.props.style);
+      expect(flatStyle.alignSelf).toBe(expected);
+    }
+  });
 });
