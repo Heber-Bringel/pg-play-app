@@ -1,6 +1,6 @@
 # Acessibilidade
 
-A acessibilidade no **PG Play Expressive (v1.1.0)** é um requisito estrutural embutido nos tokens e nos componentes, garantindo que jovens e adultos — incluindo pessoas com baixa visão, daltonismo ou restrições motoras — participem das dinâmicas do Pequeno Grupo em igualdade de condições.
+A acessibilidade no **PG Play Expressive (v1.5.0)** é um requisito estrutural embutido nos tokens e nos componentes, garantindo que jovens e adultos — incluindo pessoas com baixa visão, daltonismo ou restrições motoras — participem das dinâmicas do Pequeno Grupo em igualdade de condições.
 
 ---
 

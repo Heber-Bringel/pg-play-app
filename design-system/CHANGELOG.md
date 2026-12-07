@@ -11,6 +11,7 @@ Versões no formato `MAIOR.MENOR.CORREÇÃO` (Semantic Versioning). Mudanças qu
   - **Novo componente `VersiculoOptionTile` ([04-componentes/opcao-versiculo.md](04-componentes/opcao-versiculo.md)):** extração das alternativas A–D de `versiculo.tsx` para componente dedicado com suporte a dica 50/50 e foco por teclado, zerando avisos `DS-COMPONENTE-PADRAO`.
   - **Truncamento seguro em `ExpressiveTag` ([04-componentes/tag.md](04-componentes/tag.md)):** adição de `numberOfLines={1}`, `ellipsizeMode="tail"` e `flexShrink: 1` para evitar overflow horizontal em cabeçalhos compactos.
   - **Consistência das 13 telas:** unificação do título `"Ranking do Encontro"`, margens laterais `space.md` (`16 dp`) e bordas semânticas via tokens de componente (`banner.success.border`, `card.borderLeader`).
+  - **Tokens de Layout e Unificação Documental (`Issue #178`):** documentação dos tokens `semantic.layout` (`maxContentWidth`, `modalMaxWidth`, `safeBottomGap`) em [02-tokens.md](02-tokens.md) e unificação da versão (`v1.5.0`) e do inventário dos 16 componentes em `design-system/` e `docs/harness/04-views-e-design-system.md`.
 
 ---
 
