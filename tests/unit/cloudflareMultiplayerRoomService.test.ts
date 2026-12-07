@@ -264,3 +264,211 @@ describe('CloudflareMultiplayerRoomService — HTTP + WebSocket (Adedonha e Cida
     );
   });
 });
+
+describe('CloudflareMultiplayerRoomService — sessão persistida, RNF11 e encerramento de sala', () => {
+  const BASE_URL = 'https://pg-play.example.workers.dev';
+
+  function createMemoryStore() {
+    const data = new Map<string, string>();
+    return {
+      data,
+      store: {
+        getItem: async (key: string) => data.get(key) ?? null,
+        setItem: async (key: string, value: string) => {
+          data.set(key, value);
+        },
+        removeItem: async (key: string) => {
+          data.delete(key);
+        },
+      },
+    };
+  }
+
+  function createSocketFactory() {
+    const sockets: WebSocketLike[] = [];
+    const urls: string[] = [];
+    const factory = (url: string) => {
+      urls.push(url);
+      const ws: WebSocketLike = {
+        readyState: 1,
+        send: jest.fn(),
+        close: jest.fn(),
+        onopen: null,
+        onmessage: null,
+        onerror: null,
+        onclose: null,
+      };
+      sockets.push(ws);
+      return ws;
+    };
+    return { sockets, urls, factory };
+  }
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('deve restaurar a sessão do armazenamento local após reiniciar o app e limpá-la ao sair', async () => {
+    const sampleCd = createSampleCidadeDormeRoom('CD5555');
+    const { data, store } = createMemoryStore();
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const fetchMock = (async (url: string, init?: RequestInit) => {
+      calls.push({ url, init });
+      if (url.endsWith('/create')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            room: sampleCd,
+            playerId: 'p1',
+            playerToken: 'tok-persist',
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({ room: sampleCd }) };
+    }) as unknown as typeof fetch;
+
+    const firstRun = new CloudflareMultiplayerRoomService(
+      { baseUrl: BASE_URL },
+      undefined,
+      fetchMock,
+      undefined,
+      undefined,
+      store
+    );
+    await firstRun.createCidadeDormeRoom('Douglas');
+    await Promise.resolve();
+    expect(data.size).toBe(1);
+
+    // Nova instância simula o app reaberto: memória vazia, armazenamento preservado
+    const afterRestart = new CloudflareMultiplayerRoomService(
+      { baseUrl: BASE_URL },
+      undefined,
+      fetchMock,
+      undefined,
+      undefined,
+      store
+    );
+    expect(await afterRestart.getLocalPlayerId('CD5555')).toBe('p1');
+
+    await afterRestart.getCidadeDormeRoom('CD5555', 'p3');
+    const getCall = calls[calls.length - 1];
+    // Identidade só pelo token: nada de viewerPlayerId na URL (RNF11)
+    expect(getCall.url).not.toContain('viewerPlayerId');
+    expect(
+      (getCall.init?.headers as Record<string, string>)['X-Player-Token']
+    ).toBe('tok-persist');
+
+    await afterRestart.leaveCidadeDormeRoom('CD5555', 'p1');
+    await Promise.resolve();
+    expect(data.size).toBe(0);
+    expect(await afterRestart.getLocalPlayerId('CD5555')).toBeNull();
+  });
+
+  it('deve abrir o WebSocket só com o token da sessão, sem viewerPlayerId', async () => {
+    const sampleCd = createSampleCidadeDormeRoom('CD6666');
+    const { urls, factory } = createSocketFactory();
+    const fetchMock = (async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        room: sampleCd,
+        playerId: 'p1',
+        playerToken: 'tok ws/1',
+      }),
+    })) as unknown as typeof fetch;
+
+    const service = new CloudflareMultiplayerRoomService(
+      { baseUrl: BASE_URL },
+      undefined,
+      fetchMock,
+      factory,
+      undefined,
+      null
+    );
+    await service.createCidadeDormeRoom('Douglas');
+    const unsubscribe = service.subscribeToCidadeDormeRoom('CD6666', () => {});
+
+    expect(urls[0]).toBe(
+      'wss://pg-play.example.workers.dev/api/rooms/cidade_dorme/CD6666/ws?token=tok%20ws%2F1'
+    );
+    unsubscribe();
+  });
+
+  it('deve parar de reconectar quando o servidor avisa que a sala foi encerrada', async () => {
+    jest.useFakeTimers();
+    const { sockets, factory } = createSocketFactory();
+    const fetchMock = (async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ room: createSampleAdedonhaRoom('PG4040') }),
+    })) as unknown as typeof fetch;
+
+    const service = new CloudflareMultiplayerRoomService(
+      { baseUrl: BASE_URL },
+      undefined,
+      fetchMock,
+      factory,
+      undefined,
+      null
+    );
+
+    // Aviso explícito por mensagem
+    service.subscribeToRoom('PG4040', () => {});
+    sockets[0].onmessage?.({
+      data: JSON.stringify({ type: 'room_closed', reason: 'Sala encerrada.' }),
+    });
+    expect(sockets[0].close).toHaveBeenCalled();
+    sockets[0].onclose?.({ code: 4404 });
+    await jest.advanceTimersByTimeAsync(10_000);
+    expect(sockets).toHaveLength(1);
+
+    // Fechamento com código de sala encerrada
+    service.subscribeToRoom('PG4040', () => {});
+    sockets[1].onclose?.({ code: 4404 });
+    await jest.advanceTimersByTimeAsync(10_000);
+    expect(sockets).toHaveLength(2);
+  });
+
+  it('deve parar de reconectar quando a sala não existe mais (404) e seguir tentando em falha de rede', async () => {
+    jest.useFakeTimers();
+    const { sockets, factory } = createSocketFactory();
+    let mode: 'network' | 'gone' = 'network';
+    const fetchMock = (async () => {
+      if (mode === 'network') {
+        throw new Error('Network request failed');
+      }
+      return {
+        ok: false,
+        status: 404,
+        json: async () => ({
+          error: 'Sala não encontrada. Verifique o código PIN.',
+          code: 'not_found',
+        }),
+      };
+    }) as unknown as typeof fetch;
+
+    const service = new CloudflareMultiplayerRoomService(
+      { baseUrl: BASE_URL },
+      undefined,
+      fetchMock,
+      factory,
+      undefined,
+      null
+    );
+
+    service.subscribeToDesenhoRoom('DR4040', () => {});
+    expect(sockets).toHaveLength(1);
+
+    // Queda de rede: reconecta mesmo sem conseguir reconciliar por HTTP
+    sockets[0].onclose?.({ code: 1006 });
+    await jest.advanceTimersByTimeAsync(1000);
+    expect(sockets).toHaveLength(2);
+
+    // Sala apagada no servidor: a reconciliação recebe 404 e a reconexão para
+    mode = 'gone';
+    sockets[1].onclose?.({ code: 1006 });
+    await jest.advanceTimersByTimeAsync(30_000);
+    expect(sockets).toHaveLength(2);
+  });
+});
