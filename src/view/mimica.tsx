@@ -2,12 +2,13 @@ import React, { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ArenaTopBar } from '@/view/components/arenaTopBar';
 import { ConfirmModal } from '@/view/components/confirmModal';
+import { EmptyStateCard } from '@/view/components/emptyStateCard';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
 import { FeedbackBurst } from '@/view/components/feedbackBurst';
-import { GameCard } from '@/view/components/gameCard';
+import { StatusBannerCard } from '@/view/components/statusBannerCard';
 import { TurnCountdownOverlay } from '@/view/components/turnCountdownOverlay';
 import { useAppBackgroundPause } from '@/view/components/useAppBackgroundPause';
 import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
@@ -113,11 +114,11 @@ export const MimicaScreen = () => {
             ]}
             accessibilityLiveRegion="assertive"
           >
-            <GameCard
+            <StatusBannerCard
               title="Atenção na Arena"
               description={state.error}
-              playersTag="Erro"
-              playersTagTone="error"
+              badgeLabel="Erro"
+              tone="error"
               icon="alert-circle"
             />
             <ExpressiveButton
@@ -147,10 +148,11 @@ export const MimicaScreen = () => {
               },
             ]}
           >
-            <GameCard
+            <EmptyStateCard
               title="Equipes Insuficientes"
               description="Cadastre pelo menos 2 equipes para iniciar uma partida de Mímica Expressiva."
-              playersTag="Mínimo 2 equipes"
+              badgeLabel="Mínimo 2 equipes"
+              tone="warning"
               icon="account-multiple-plus"
             />
             <ExpressiveButton
@@ -270,10 +272,11 @@ export const MimicaScreen = () => {
                 )}
               </View>
             )}
-            <GameCard
+            <StatusBannerCard
               title="Passe o celular ao representante"
               description="A palavra secreta só aparecerá após tocar no botão abaixo!"
-              playersTag={`${state.turnDurationSeconds}s por turno`}
+              badgeLabel={`${state.turnDurationSeconds}s por turno`}
+              tone="info"
               icon="drama-masks"
             />
             {state.currentRound === 1 && state.currentTeamIndex === 0 ? (
@@ -405,12 +408,13 @@ export const MimicaScreen = () => {
 
         {state.phase === 'turn-summary' && (
           <View style={styles.phaseContainer} accessibilityLiveRegion="assertive">
-            <GameCard
+            <StatusBannerCard
               title={`Fim do Turno — ${teamName}`}
               description={`Acertos: ${state.turnHits} | Pulos: ${state.turnSkips} | Saldo do turno: ${
                 state.turnPointsDelta >= 0 ? `+${state.turnPointsDelta}` : state.turnPointsDelta
               } pts`}
-              playersTag={`Total: ${teamScore} pts`}
+              badgeLabel={`Total: ${teamScore} pts`}
+              tone="neutral"
               icon="timer-outline"
             />
             <ExpressiveButton
@@ -424,11 +428,11 @@ export const MimicaScreen = () => {
 
         {state.phase === 'finished' && (
           <View style={styles.phaseContainer} accessibilityLiveRegion="polite">
-            <GameCard
+            <StatusBannerCard
               title="Partida de Mímica Concluída!"
               description="Todas as rodadas ou palavras do pacote atual foram finalizadas. Confira a classificação geral do PG!"
-              playersTag="Concluído"
-              playersTagTone="success"
+              badgeLabel="Concluído"
+              tone="success"
               icon="party-popper"
             />
             <ExpressiveButton

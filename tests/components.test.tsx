@@ -2,6 +2,7 @@ import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import { StyleSheet } from 'react-native';
 import { ConfirmModal } from '@/view/components/confirmModal';
+import { EmptyStateCard } from '@/view/components/emptyStateCard';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTextField } from '@/view/components/expressiveTextField';
@@ -9,8 +10,11 @@ import { ExpressiveTimer } from '@/view/components/expressiveTimer';
 import { GameCard } from '@/view/components/gameCard';
 import { LetterKey } from '@/view/components/letterKey';
 import { QuizOption } from '@/view/components/quizOption';
+import { QuizQuestionCard } from '@/view/components/quizQuestionCard';
+import { RankingTeamRow } from '@/view/components/rankingTeamRow';
+import { StatusBannerCard } from '@/view/components/statusBannerCard';
 import { setInputModalityForTest } from '@/view/components/useKeyboardFocus';
-import { tokens } from '@/view/theme';
+import { darkTokens, tokens } from '@/view/theme';
 
 describe('Componentes do Sistema de Design PG Play Expressive v1.1.0 (04-componentes/)', () => {
   beforeEach(() => {
@@ -662,6 +666,166 @@ describe('Componentes do Sistema de Design PG Play Expressive v1.1.0 (04-compone
 
       const textNode = compactTree.root.findByType('Text' as any);
       expect(textNode.props.numberOfLines).toBe(1);
+    });
+  });
+
+  describe('8. RankingTeamRow, EmptyStateCard, StatusBannerCard e QuizQuestionCard (#140)', () => {
+    it('RankingTeamRow renderiza linha compacta de ranking com destaque do líder em claro e escuro', () => {
+      let leaderTree!: renderer.ReactTestRenderer;
+      let darkTree!: renderer.ReactTestRenderer;
+
+      act(() => {
+        leaderTree = renderer.create(
+          <RankingTeamRow
+            position={1}
+            teamName="Tribo de Judá"
+            score={120}
+            isLeader
+          />
+        );
+        darkTree = renderer.create(
+          <RankingTeamRow
+            position={2}
+            teamName="Leões da Fé"
+            score={95}
+            themeMode="dark"
+          />
+        );
+      });
+
+      const leaderSummary = leaderTree.root.findByProps({
+        accessibilityRole: 'summary',
+      } as any);
+      const leaderStyle = StyleSheet.flatten(leaderSummary.props.style);
+      expect(leaderSummary.props.accessibilityLabel).toBe(
+        '1º lugar, líder: Tribo de Judá, 120 pontos'
+      );
+      expect(leaderStyle.backgroundColor).toBe(tokens.component.card.bgHighlight);
+      expect(leaderStyle.borderColor).toBe(tokens.component.card.borderLeader);
+
+      const crownIcon = leaderTree.root.findByType('MaterialCommunityIcons' as any);
+      expect(crownIcon.props.name).toBe('crown');
+
+      const darkSummary = darkTree.root.findByProps({
+        accessibilityRole: 'summary',
+      } as any);
+      const darkStyle = StyleSheet.flatten(darkSummary.props.style);
+      expect(darkSummary.props.accessibilityLabel).toBe(
+        '2º lugar: Leões da Fé, 95 pontos'
+      );
+      expect(darkStyle.backgroundColor).toBe(darkTokens.component.card.bg);
+      expect(darkStyle.borderColor).toBe(darkTokens.component.card.border);
+    });
+
+    it('EmptyStateCard renderiza variantes neutral/warning e mantém action acessível fora do container summary', () => {
+      const onAction = jest.fn();
+      let tree!: renderer.ReactTestRenderer;
+
+      act(() => {
+        tree = renderer.create(
+          <EmptyStateCard
+            title="Nenhum minigame encontrado"
+            description="Nenhum jogo disponível para esta modalidade."
+            badgeLabel="0 jogos"
+            tone="warning"
+            icon="magnify-close"
+            action={
+              <ExpressiveButton
+                label="Limpar filtros"
+                variant="tonal"
+                onPress={onAction}
+              />
+            }
+          />
+        );
+      });
+
+      const summary = tree.root.findByProps({
+        accessibilityRole: 'summary',
+      } as any);
+      expect(summary.props.accessibilityLabel).toBe(
+        'Nenhum minigame encontrado. 0 jogos. Nenhum jogo disponível para esta modalidade.'
+      );
+
+      const actionBtn = tree.root.findByProps({
+        accessibilityLabel: 'Limpar filtros',
+      } as any);
+      act(() => {
+        actionBtn.props.onPress();
+      });
+      expect(onAction).toHaveBeenCalledTimes(1);
+    });
+
+    it('StatusBannerCard aplica tokens component.banner.* e papel acessível adequado por tom', () => {
+      let errorTree!: renderer.ReactTestRenderer;
+      let successTree!: renderer.ReactTestRenderer;
+
+      act(() => {
+        errorTree = renderer.create(
+          <StatusBannerCard
+            title="Erro no Placar"
+            description="Falha ao carregar equipes."
+            badgeLabel="Erro"
+            tone="error"
+            icon="alert-circle"
+          />
+        );
+        successTree = renderer.create(
+          <StatusBannerCard
+            title="Fim de Partida"
+            description="Pontos creditados."
+            badgeLabel="4 equipes"
+            tone="success"
+            icon="check-decagram"
+          />
+        );
+      });
+
+      const alertBanner = errorTree.root.findByProps({
+        accessibilityRole: 'alert',
+      } as any);
+      const alertStyle = StyleSheet.flatten(alertBanner.props.style);
+      expect(alertStyle.backgroundColor).toBe(tokens.component.banner.error.bg);
+      expect(alertStyle.borderColor).toBe(tokens.component.banner.error.border);
+
+      const successBanner = successTree.root.findByProps({
+        accessibilityRole: 'summary',
+      } as any);
+      const successStyle = StyleSheet.flatten(successBanner.props.style);
+      expect(successStyle.backgroundColor).toBe(
+        tokens.component.banner.success.bg
+      );
+      expect(successStyle.borderColor).toBe(
+        tokens.component.banner.success.border
+      );
+    });
+
+    it('QuizQuestionCard exibe tag de progresso e enunciado limpo sem texto repetitivo', () => {
+      let tree!: renderer.ReactTestRenderer;
+      act(() => {
+        tree = renderer.create(
+          <QuizQuestionCard
+            question="Quem construiu a arca?"
+            progressLabel="Pergunta 1/5"
+          />
+        );
+      });
+
+      const summary = tree.root.findByProps({
+        accessibilityRole: 'summary',
+      } as any);
+      expect(summary.props.accessibilityLabel).toBe(
+        'Pergunta 1/5. Quem construiu a arca?'
+      );
+
+      const texts = tree.root
+        .findAllByType('Text' as any)
+        .map((node) => node.props.children);
+      expect(texts).toContain('Pergunta 1/5');
+      expect(texts).toContain('Quem construiu a arca?');
+      expect(texts).not.toContain(
+        'Toque na alternativa correta antes que o tempo acabe.'
+      );
     });
   });
 });
