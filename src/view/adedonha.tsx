@@ -19,6 +19,7 @@ import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { MultiplayerEntrySection } from '@/view/components/multiplayerEntrySection';
 import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
+import { useSafeAreaInsetsSafe } from '@/view/components/useSafeAreaInsetsSafe';
 import { useTheme, type AppTokens } from '@/view/theme';
 import { useAdedonhaViewModel } from '@/viewmodel/useAdedonhaViewModel';
 
@@ -40,6 +41,7 @@ export const AdedonhaScreen = () => {
     actions.handleRequestExit
   );
   const activeTokens = useTheme();
+  const insets = useSafeAreaInsetsSafe();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
 
   if (state.loading && state.room) {
@@ -47,18 +49,26 @@ export const AdedonhaScreen = () => {
       <FadeThroughView
         ready={false}
         fallback={
-          <View
-            style={styles.centerScreen}
-            accessibilityRole="progressbar"
-            accessibilityLabel="Conectando à Sala Multiplayer da Adedonha Bíblica"
-          >
-            <Text
-              allowFontScaling
-              maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
-              style={styles.title}
+          <View style={styles.scroll}>
+            <View
+              style={[
+                styles.centerScreen,
+                {
+                  paddingBottom:
+                    activeTokens.semantic.space.lg + insets.bottom,
+                },
+              ]}
+              accessibilityRole="progressbar"
+              accessibilityLabel="Conectando à Sala Multiplayer da Adedonha Bíblica"
             >
-              Conectando à Sala da Adedonha Bíblica...
-            </Text>
+              <Text
+                allowFontScaling
+                maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
+                style={styles.title}
+              >
+                Conectando à Sala da Adedonha Bíblica...
+              </Text>
+            </View>
           </View>
         }
       />
@@ -74,7 +84,13 @@ export const AdedonhaScreen = () => {
         >
           <ScrollView
             style={styles.scroll}
-            contentContainerStyle={styles.screenContent}
+            contentContainerStyle={[
+              styles.screenContent,
+              {
+                paddingBottom:
+                  activeTokens.semantic.space['3xl'] + insets.bottom,
+              },
+            ]}
             keyboardShouldPersistTaps="handled"
             automaticallyAdjustKeyboardInsets
           >
@@ -133,7 +149,13 @@ export const AdedonhaScreen = () => {
       >
         <ScrollView
           style={styles.scroll}
-          contentContainerStyle={styles.screenContent}
+          contentContainerStyle={[
+            styles.screenContent,
+            {
+              paddingBottom:
+                activeTokens.semantic.space['3xl'] + insets.bottom,
+            },
+          ]}
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
         >
@@ -311,7 +333,7 @@ export const AdedonhaScreen = () => {
 };
 
 const createStyles = (activeTokens: AppTokens) => {
-  const { color, font, radius, space, border } = activeTokens.semantic;
+  const { color, font, radius, space, border, layout } = activeTokens.semantic;
   const { banner } = activeTokens.component;
   return StyleSheet.create({
     scroll: {
@@ -319,12 +341,18 @@ const createStyles = (activeTokens: AppTokens) => {
       backgroundColor: color.surface,
     },
     screenContent: {
+      width: '100%',
+      maxWidth: layout.maxContentWidth,
+      alignSelf: 'center',
       padding: space.md,
       paddingBottom: space['3xl'],
       gap: space.md,
     },
     centerScreen: {
       flex: 1,
+      width: '100%',
+      maxWidth: layout.maxContentWidth,
+      alignSelf: 'center',
       justifyContent: 'center',
       alignItems: 'center',
       backgroundColor: color.surface,

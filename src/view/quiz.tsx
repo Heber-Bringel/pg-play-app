@@ -15,6 +15,8 @@ import { useAppBackgroundPause } from '@/view/components/useAppBackgroundPause';
 import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
+import { SafeScreenContainer } from '@/view/components/safeScreenContainer';
+import { useSafeAreaInsetsSafe } from '@/view/components/useSafeAreaInsetsSafe';
 import { useTheme, type AppTokens } from '@/view/theme';
 import {
   ALL_QUIZ_CATEGORIES,
@@ -42,6 +44,7 @@ export const QuizScreen = () => {
     actions.handleRequestExit
   );
   const activeTokens = useTheme();
+  const insets = useSafeAreaInsetsSafe();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
 
   if (state.loading) {
@@ -49,14 +52,22 @@ export const QuizScreen = () => {
       <FadeThroughView
         ready={false}
         fallback={
-          <View
-            style={[styles.screen, styles.padded]}
-            accessibilityRole="progressbar"
-            accessibilityLabel="Carregando Arena de Quiz"
-          >
-            <Text allowFontScaling style={styles.title}>
-              Carregando perguntas do Quiz Relâmpago...
-            </Text>
+          <View style={styles.screen}>
+            <View
+              style={[
+                styles.padded,
+                {
+                  paddingBottom:
+                    activeTokens.semantic.space.md + insets.bottom,
+                },
+              ]}
+              accessibilityRole="progressbar"
+              accessibilityLabel="Carregando Arena de Quiz"
+            >
+              <Text allowFontScaling style={styles.title}>
+                Carregando perguntas do Quiz Relâmpago...
+              </Text>
+            </View>
           </View>
         }
       />
@@ -66,11 +77,17 @@ export const QuizScreen = () => {
   if (state.error) {
     return (
       <FadeThroughView>
-        <ScrollView
-          style={styles.screen}
-          contentContainerStyle={styles.stackContent}
-          accessibilityLiveRegion="assertive"
-        >
+        <View style={styles.screen}>
+          <ScrollView
+            contentContainerStyle={[
+              styles.stackContent,
+              {
+                paddingBottom:
+                  activeTokens.semantic.space.lg + insets.bottom,
+              },
+            ]}
+            accessibilityLiveRegion="assertive"
+          >
           <GameCard
             title={state.teams.length < 2 ? 'Equipes Insuficientes' : 'Atenção'}
             description={state.error}
@@ -103,7 +120,8 @@ export const QuizScreen = () => {
               }}
             />
           )}
-        </ScrollView>
+          </ScrollView>
+        </View>
       </FadeThroughView>
     );
   }
@@ -137,13 +155,23 @@ export const QuizScreen = () => {
             />
           </ScrollView>
 
-          <View style={styles.fixedFooter}>
-            <ExpressiveButton
-              label="Ir para o Placar Final"
-              variant="primaryJumbo"
-              icon="trophy"
-              onPress={actions.handleGoToScoreboard}
-            />
+          <View
+            style={[
+              styles.fixedFooter,
+              {
+                paddingBottom:
+                  activeTokens.semantic.space.md + insets.bottom,
+              },
+            ]}
+          >
+            <SafeScreenContainer fill={false}>
+              <ExpressiveButton
+                label="Ir para o Placar Final"
+                variant="primaryJumbo"
+                icon="trophy"
+                onPress={actions.handleGoToScoreboard}
+              />
+            </SafeScreenContainer>
           </View>
         </View>
       </FadeThroughView>
@@ -168,7 +196,15 @@ export const QuizScreen = () => {
     return (
       <FadeThroughView>
         <View style={styles.screen}>
-          <ScrollView contentContainerStyle={styles.passTurnScroll}>
+          <ScrollView
+            contentContainerStyle={[
+              styles.passTurnScroll,
+              {
+                paddingBottom:
+                  activeTokens.semantic.space.lg + insets.bottom,
+              },
+            ]}
+          >
             <View style={styles.topBarWrap}>
               <ArenaTopBar
                 exitLabel="Sair"
@@ -347,7 +383,12 @@ export const QuizScreen = () => {
     <FadeThroughView>
       <View style={styles.screen}>
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            {
+              paddingBottom: activeTokens.semantic.space.lg + insets.bottom,
+            },
+          ]}
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.topBarWrap}>
@@ -432,21 +473,31 @@ export const QuizScreen = () => {
 };
 
 const createStyles = (activeTokens: AppTokens) => {
-  const { color, font, radius, space, border } = activeTokens.semantic;
+  const { color, font, radius, space, border, layout } = activeTokens.semantic;
   return StyleSheet.create({
     screen: {
       flex: 1,
       backgroundColor: color.surface,
     },
     padded: {
+      flex: 1,
+      width: '100%',
+      maxWidth: layout.maxContentWidth,
+      alignSelf: 'center',
       padding: space.md,
     },
     stackContent: {
       flexGrow: 1,
+      width: '100%',
+      maxWidth: layout.maxContentWidth,
+      alignSelf: 'center',
       padding: space.md,
       gap: space.md,
     },
     scrollContent: {
+      width: '100%',
+      maxWidth: layout.maxContentWidth,
+      alignSelf: 'center',
       padding: space.md,
       gap: space.md,
     },
@@ -484,6 +535,9 @@ const createStyles = (activeTokens: AppTokens) => {
     },
     passTurnScroll: {
       flexGrow: 1,
+      width: '100%',
+      maxWidth: layout.maxContentWidth,
+      alignSelf: 'center',
       padding: space.md,
       gap: space.md,
     },

@@ -13,6 +13,7 @@ import { TurnCountdownOverlay } from '@/view/components/turnCountdownOverlay';
 import { useAppBackgroundPause } from '@/view/components/useAppBackgroundPause';
 import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
+import { useSafeAreaInsetsSafe } from '@/view/components/useSafeAreaInsetsSafe';
 import { VersiculoOptionTile } from '@/view/components/versiculoOptionTile';
 import { useTheme, type AppTokens } from '@/view/theme';
 import {
@@ -42,6 +43,7 @@ const VersiculoScreen = () => {
     actions.requestExit
   );
   const activeTokens = useTheme();
+  const insets = useSafeAreaInsetsSafe();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
 
   const hasEnoughTeams = state.teams.length >= 2;
@@ -120,7 +122,13 @@ const VersiculoScreen = () => {
     <FadeThroughView>
       <View style={styles.root}>
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            {
+              paddingBottom:
+                activeTokens.semantic.space['3xl'] + insets.bottom,
+            },
+          ]}
           showsVerticalScrollIndicator={false}
         >
           <ArenaTopBar
@@ -590,7 +598,8 @@ const VersiculoScreen = () => {
 };
 
 const createStyles = (activeTokens: AppTokens) => {
-  const { color, font, radius, space, border, elevation } = activeTokens.semantic;
+  const { color, font, radius, space, border, elevation, layout } =
+    activeTokens.semantic;
   const { card, banner } = activeTokens.component;
   return StyleSheet.create({
     root: {
@@ -598,6 +607,9 @@ const createStyles = (activeTokens: AppTokens) => {
       backgroundColor: color.surface,
     },
     scrollContent: {
+      width: '100%',
+      maxWidth: layout.maxContentWidth,
+      alignSelf: 'center',
       paddingHorizontal: space.md,
       paddingTop: space.md,
       paddingBottom: space['3xl'],

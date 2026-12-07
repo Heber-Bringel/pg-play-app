@@ -20,8 +20,10 @@ import { ExpressiveTimer } from '@/view/components/expressiveTimer';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { GameCard } from '@/view/components/gameCard';
 import { MultiplayerEntrySection } from '@/view/components/multiplayerEntrySection';
+import { SafeScreenContainer } from '@/view/components/safeScreenContainer';
 import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
+import { useSafeAreaInsetsSafe } from '@/view/components/useSafeAreaInsetsSafe';
 import { useTheme, type AppTokens } from '@/view/theme';
 import {
   ALL_DESENHO_CATEGORIES,
@@ -36,6 +38,7 @@ export const DesenhoScreen = () => {
     actions.handleRequestExit
   );
   const activeTokens = useTheme();
+  const insets = useSafeAreaInsetsSafe();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
 
   const [isDrawing, setIsDrawing] = useState<boolean>(false);
@@ -59,14 +62,22 @@ export const DesenhoScreen = () => {
       <FadeThroughView
         ready={false}
         fallback={
-          <View
-            style={styles.centerScreen}
-            accessibilityRole="progressbar"
-            accessibilityLabel="Carregando Sala de Desenho Relâmpago"
-          >
-            <Text allowFontScaling style={styles.titleText}>
-              Preparando a Sala de Desenho Relâmpago...
-            </Text>
+          <View style={styles.scroll}>
+            <View
+              style={[
+                styles.centerScreen,
+                {
+                  paddingBottom:
+                    activeTokens.semantic.space.lg + insets.bottom,
+                },
+              ]}
+              accessibilityRole="progressbar"
+              accessibilityLabel="Carregando Sala de Desenho Relâmpago"
+            >
+              <Text allowFontScaling style={styles.titleText}>
+                Preparando a Sala de Desenho Relâmpago...
+              </Text>
+            </View>
           </View>
         }
       />
@@ -82,7 +93,13 @@ export const DesenhoScreen = () => {
         >
           <ScrollView
             style={styles.scroll}
-            contentContainerStyle={styles.entryContent}
+            contentContainerStyle={[
+              styles.entryContent,
+              {
+                paddingBottom:
+                  activeTokens.semantic.space['3xl'] + insets.bottom,
+              },
+            ]}
             keyboardShouldPersistTaps="handled"
             automaticallyAdjustKeyboardInsets
           >
@@ -112,6 +129,8 @@ export const DesenhoScreen = () => {
   }
 
   const { room } = state;
+  const showGuessDock =
+    room.phase === 'drawing' && !state.isCurrentPlayerDrawer;
   const drawerName = state.currentDrawer?.nickname ?? 'Desenhista';
   const showInitialThemeCard =
     room.phase === 'drawing' &&
@@ -139,7 +158,15 @@ export const DesenhoScreen = () => {
         <ScrollView
           testID="desenho-scroll-view"
           style={styles.scroll}
-          contentContainerStyle={styles.screen}
+          contentContainerStyle={[
+            styles.screen,
+            !showGuessDock
+              ? {
+                  paddingBottom:
+                    activeTokens.semantic.space['3xl'] + insets.bottom,
+                }
+              : null,
+          ]}
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
           scrollEnabled={!isDrawing && !isResizingCanvas}
@@ -399,8 +426,17 @@ export const DesenhoScreen = () => {
         )}
       </ScrollView>
 
-      {room.phase === 'drawing' && !state.isCurrentPlayerDrawer && (
-        <View testID="desenho-guess-dock" style={styles.guessDock}>
+      {showGuessDock && (
+        <View
+          testID="desenho-guess-dock"
+          style={[
+            styles.guessDock,
+            {
+              paddingBottom: activeTokens.semantic.space.md + insets.bottom,
+            },
+          ]}
+        >
+          <SafeScreenContainer fill={false} style={styles.guessDockInner}>
           {state.currentPlayer?.hasGuessedCurrentTurn ? (
             <View style={styles.successBanner} accessibilityLiveRegion="polite">
               <Text allowFontScaling style={styles.successText}>
@@ -479,6 +515,7 @@ export const DesenhoScreen = () => {
               </Text>
             </View>
           )}
+          </SafeScreenContainer>
         </View>
       )}
       </KeyboardAvoidingView>
@@ -487,7 +524,8 @@ export const DesenhoScreen = () => {
 };
 
 const createStyles = (activeTokens: AppTokens) => {
-  const { color, font, radius, space, border, elevation } = activeTokens.semantic;
+  const { color, font, radius, space, border, elevation, layout } =
+    activeTokens.semantic;
   const { card, banner } = activeTokens.component;
 
   return StyleSheet.create({
@@ -499,12 +537,18 @@ const createStyles = (activeTokens: AppTokens) => {
       backgroundColor: color.surface,
     },
     entryContent: {
+      width: '100%',
+      maxWidth: layout.maxContentWidth,
+      alignSelf: 'center',
       padding: space.md,
       paddingBottom: space['3xl'],
       gap: space.lg,
     },
     centerScreen: {
       flex: 1,
+      width: '100%',
+      maxWidth: layout.maxContentWidth,
+      alignSelf: 'center',
       justifyContent: 'center',
       alignItems: 'center',
       backgroundColor: color.surface,
@@ -512,6 +556,9 @@ const createStyles = (activeTokens: AppTokens) => {
     },
     screen: {
       flexGrow: 1,
+      width: '100%',
+      maxWidth: layout.maxContentWidth,
+      alignSelf: 'center',
       backgroundColor: color.surface,
       padding: space.md,
       paddingBottom: space['3xl'],
@@ -522,8 +569,10 @@ const createStyles = (activeTokens: AppTokens) => {
       borderTopColor: card.border,
       borderTopWidth: border.thin,
       padding: space.md,
-      gap: space.sm,
       elevation: elevation.card,
+    },
+    guessDockInner: {
+      gap: space.sm,
     },
     topMeta: {
       flexDirection: 'row',

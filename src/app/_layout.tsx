@@ -48,7 +48,7 @@ const LayoutShell = () => {
           }
         `}</style>
       </Head>
-      <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         {/* Transição padronizada (spec 040): a pilha não anima em nenhuma rota e
             cada tela entra com o "fade through" do M3 pelo FadeThroughView
             (abas, jogos e boas-vindas). */}

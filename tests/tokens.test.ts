@@ -11,6 +11,7 @@ import {
   typography,
   elevation,
   motion,
+  layout,
   button,
   input,
   card,
@@ -147,6 +148,22 @@ describe('Sistema de Design PG Play Expressive v1.1.0 - Tokens (02-tokens.md)', 
     expect(typography.maxScale).toBe(1.5);
     expect(elevation.card).toBe(4);
     expect(motion.duration.short).toBe(150);
+    expect(layout.maxContentWidth).toBe(560);
+    expect(layout.maxContentWidth % 8).toBe(0);
+    expect(layout.modalMaxWidth).toBe(448);
+    expect(layout.modalMaxWidth % 8).toBe(0);
+    expect(layout.safeBottomGap).toBe(space.md);
+    expect(layout.safeBottomGap).toBe(16);
+    expect(tokens.semantic.layout).toEqual({
+      maxContentWidth: 560,
+      modalMaxWidth: 448,
+      safeBottomGap: 16,
+    });
+    expect(darkTokens.semantic.layout).toEqual({
+      maxContentWidth: 560,
+      modalMaxWidth: 448,
+      safeBottomGap: 16,
+    });
     expect(button.minHeight).toBe(48);
     expect(button.iconSize).toBe(48);
     expect(button.jumbo.height).toBe(64);

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Animated, Modal, StyleSheet, Text, View } from 'react-native';
 import type { PreGameCountdownStep } from '@/model/entities/preGameCountdown';
+import { SafeModalContainer } from '@/view/components/safeModalContainer';
 import { useTheme, type AppTokens } from '@/view/theme';
 
 export type TurnCountdownOverlayProps = {
@@ -109,7 +110,10 @@ export const TurnCountdownOverlay = ({
           { backgroundColor: palette.background, opacity: colorFade },
         ]}
       />
-      <View
+      <SafeModalContainer
+        variant="fullscreen"
+        testID="turn-countdown-safe-container"
+        accessibilityViewIsModal={false}
         style={styles.content}
         accessible
         accessibilityLiveRegion="assertive"
@@ -146,13 +150,13 @@ export const TurnCountdownOverlay = ({
             {helperText}
           </Text>
         ) : null}
-      </View>
+      </SafeModalContainer>
     </Modal>
   );
 };
 
 const createStyles = (activeTokens: AppTokens) => {
-  const { font, radius, space, border } = activeTokens.semantic;
+  const { font, radius, space, border, layout } = activeTokens.semantic;
   // Círculo com folga para "VAI!" em fonte display.
   const badgeSize = space['2xl'] * 3;
   return StyleSheet.create({
@@ -164,11 +168,12 @@ const createStyles = (activeTokens: AppTokens) => {
       left: 0,
     },
     content: {
-      flex: 1,
+      width: '100%',
+      maxWidth: layout.maxContentWidth,
+      alignSelf: 'center',
       alignItems: 'center',
       justifyContent: 'center',
       gap: space.md,
-      padding: space.xl,
     },
     title: {
       fontFamily: font.title.family,

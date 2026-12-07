@@ -183,7 +183,7 @@ export const TeamsScreen = () => {
 };
 
 const createStyles = (activeTokens: AppTokens) => {
-  const { color, font, radius, space, border } = activeTokens.semantic;
+  const { color, font, radius, space, border, layout } = activeTokens.semantic;
   const { card } = activeTokens.component;
   return StyleSheet.create({
     screen: {
@@ -192,12 +192,18 @@ const createStyles = (activeTokens: AppTokens) => {
     },
     centerScreen: {
       flex: 1,
+      width: '100%',
+      maxWidth: layout.maxContentWidth,
+      alignSelf: 'center',
       backgroundColor: color.surface,
       padding: space.md,
       justifyContent: 'center',
       alignItems: 'center',
     },
     scrollContent: {
+      width: '100%',
+      maxWidth: layout.maxContentWidth,
+      alignSelf: 'center',
       paddingHorizontal: space.md,
       paddingTop: space.md,
       paddingBottom: space.xl,

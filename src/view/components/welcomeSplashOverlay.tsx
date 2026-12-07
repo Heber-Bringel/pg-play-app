@@ -7,6 +7,7 @@ import {
   View,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useSafeAreaInsetsSafe } from '@/view/components/useSafeAreaInsetsSafe';
 import { useTheme, type AppTokens, type ThemeMode } from '@/view/theme';
 
 export type WelcomeSplashOverlayProps = {
@@ -21,6 +22,7 @@ export const WelcomeSplashOverlay = ({
   themeMode,
 }: WelcomeSplashOverlayProps) => {
   const activeTokens = useTheme(themeMode);
+  const insets = useSafeAreaInsetsSafe();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
   const isDark = activeTokens.mode === 'dark';
 
@@ -132,7 +134,16 @@ export const WelcomeSplashOverlay = ({
 
   return (
     <Animated.View
-      style={[styles.overlay, { opacity: overlayOpacity }]}
+      style={[
+        styles.overlay,
+        {
+          opacity: overlayOpacity,
+          paddingTop: activeTokens.semantic.space['2xl'] + insets.top,
+          paddingBottom: activeTokens.semantic.space['2xl'] + insets.bottom,
+          paddingLeft: activeTokens.semantic.space.lg + insets.left,
+          paddingRight: activeTokens.semantic.space.lg + insets.right,
+        },
+      ]}
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel="Abrindo PG PLAY, Minigames para Pequenos Grupos"

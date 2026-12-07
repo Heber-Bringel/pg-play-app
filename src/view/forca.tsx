@@ -18,6 +18,7 @@ import { TurnCountdownOverlay } from '@/view/components/turnCountdownOverlay';
 import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
+import { useSafeAreaInsetsSafe } from '@/view/components/useSafeAreaInsetsSafe';
 import { useTheme, type AppTokens } from '@/view/theme';
 import {
   ALL_FORCA_CATEGORIES,
@@ -60,10 +61,13 @@ export const ForcaScreen = () => {
     actions.handleRequestExit
   );
   const activeTokens = useTheme();
+  const insets = useSafeAreaInsetsSafe();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
   const { width } = useWindowDimensions();
 
-  const availableWidth = width - activeTokens.semantic.space.md * 2;
+  const availableWidth =
+    Math.min(width, activeTokens.semantic.layout.maxContentWidth) -
+    activeTokens.semantic.space.md * 2;
   const keyUnitWidth =
     activeTokens.component.key.size + activeTokens.semantic.space.sm;
   const keysPerRow = Math.max(
@@ -122,18 +126,26 @@ export const ForcaScreen = () => {
       <FadeThroughView
         ready={false}
         fallback={
-          <View
-            style={styles.centerScreen}
-            accessibilityRole="progressbar"
-            accessibilityLabel="Carregando Arena do Jogo da Forca"
-          >
-            <Text
-              allowFontScaling
-              maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
-              style={styles.titleText}
+          <View style={styles.screen}>
+            <View
+              style={[
+                styles.centerScreen,
+                {
+                  paddingBottom:
+                    activeTokens.semantic.space.lg + insets.bottom,
+                },
+              ]}
+              accessibilityRole="progressbar"
+              accessibilityLabel="Carregando Arena do Jogo da Forca"
             >
-              Preparando a Arena da Forca...
-            </Text>
+              <Text
+                allowFontScaling
+                maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
+                style={styles.titleText}
+              >
+                Preparando a Arena da Forca...
+              </Text>
+            </View>
           </View>
         }
       />
@@ -143,22 +155,33 @@ export const ForcaScreen = () => {
   if (state.error) {
     return (
       <FadeThroughView>
-        <View style={styles.centerScreen} accessibilityLiveRegion="assertive">
-          <GameCard
-            title="Atenção na Arena"
-            description={state.error}
-            playersTag="Erro"
-            playersTagTone="error"
-            icon="alert-circle"
-          />
-          <ExpressiveButton
-            label="Tentar Novamente"
-            variant="primary"
-            icon="play"
-            onPress={() => {
-              void actions.handleRetry();
-            }}
-          />
+        <View style={styles.screen}>
+          <View
+            style={[
+              styles.centerScreen,
+              {
+                paddingBottom:
+                  activeTokens.semantic.space.lg + insets.bottom,
+              },
+            ]}
+            accessibilityLiveRegion="assertive"
+          >
+            <GameCard
+              title="Atenção na Arena"
+              description={state.error}
+              playersTag="Erro"
+              playersTagTone="error"
+              icon="alert-circle"
+            />
+            <ExpressiveButton
+              label="Tentar Novamente"
+              variant="primary"
+              icon="play"
+              onPress={() => {
+                void actions.handleRetry();
+              }}
+            />
+          </View>
         </View>
       </FadeThroughView>
     );
@@ -167,28 +190,36 @@ export const ForcaScreen = () => {
   if (state.teams.length < 2) {
     return (
       <FadeThroughView>
-        <View
-          style={styles.centerScreen}
-          accessibilityLabel="Aviso de equipes insuficientes no Jogo da Forca"
-        >
-          <GameCard
-            title="Equipes Insuficientes"
-            description="Cadastre pelo menos 2 equipes para iniciar o Jogo da Forca."
-            playersTag="Mínimo 2 equipes"
-            icon="account-multiple-plus"
-          />
-          <ExpressiveButton
-            label="Cadastrar Equipes"
-            variant="primaryJumbo"
-            icon="account-group"
-            onPress={actions.handleGoToTeams}
-          />
-          <ExpressiveButton
-            label="Voltar aos Jogos"
-            variant="outlined"
-            icon="arrow-left"
-            onPress={actions.handleConfirmExit}
-          />
+        <View style={styles.screen}>
+          <View
+            style={[
+              styles.centerScreen,
+              {
+                paddingBottom:
+                  activeTokens.semantic.space.lg + insets.bottom,
+              },
+            ]}
+            accessibilityLabel="Aviso de equipes insuficientes no Jogo da Forca"
+          >
+            <GameCard
+              title="Equipes Insuficientes"
+              description="Cadastre pelo menos 2 equipes para iniciar o Jogo da Forca."
+              playersTag="Mínimo 2 equipes"
+              icon="account-multiple-plus"
+            />
+            <ExpressiveButton
+              label="Cadastrar Equipes"
+              variant="primaryJumbo"
+              icon="account-group"
+              onPress={actions.handleGoToTeams}
+            />
+            <ExpressiveButton
+              label="Voltar aos Jogos"
+              variant="outlined"
+              icon="arrow-left"
+              onPress={actions.handleConfirmExit}
+            />
+          </View>
         </View>
       </FadeThroughView>
     );
@@ -229,7 +260,12 @@ export const ForcaScreen = () => {
     <FadeThroughView>
       <ScrollView
         style={styles.screen}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          {
+            paddingBottom: activeTokens.semantic.space.xl + insets.bottom,
+          },
+        ]}
         keyboardShouldPersistTaps="handled"
       >
         <ArenaTopBar
@@ -832,7 +868,7 @@ export const ForcaScreen = () => {
 };
 
 const createStyles = (activeTokens: AppTokens) => {
-  const { color, font, radius, space, border } = activeTokens.semantic;
+  const { color, font, radius, space, border, layout } = activeTokens.semantic;
   const { card } = activeTokens.component;
 
   return StyleSheet.create({
@@ -842,6 +878,9 @@ const createStyles = (activeTokens: AppTokens) => {
     },
     centerScreen: {
       flex: 1,
+      width: '100%',
+      maxWidth: layout.maxContentWidth,
+      alignSelf: 'center',
       backgroundColor: color.surface,
       padding: space.lg,
       gap: space.md,
@@ -849,6 +888,9 @@ const createStyles = (activeTokens: AppTokens) => {
     },
     scrollContent: {
       flexGrow: 1,
+      width: '100%',
+      maxWidth: layout.maxContentWidth,
+      alignSelf: 'center',
       padding: space.md,
       gap: space.md,
       paddingBottom: space.xl,

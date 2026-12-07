@@ -48,6 +48,10 @@ jest.mock('@/viewmodel/useSoundPreferenceViewModel', () => ({
 }));
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
+const { SafeAreaView } = require('react-native-safe-area-context') as {
+  SafeAreaView: React.ComponentType<{ edges?: string[] }>;
+};
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 const { Stack } = require('expo-router') as {
   Stack: React.ComponentType<StackProps> & {
     Screen: React.ComponentType<ScreenProps>;
@@ -87,5 +91,11 @@ describe('RootLayout — transição padronizada entre todas as telas (spec 040)
       PlusJakartaSans_700Bold: 2,
       PlusJakartaSans_800ExtraBold: 3,
     });
+  });
+
+  it('protege top, left e right na raiz e delega a borda inferior para superfícies edge-to-edge (#160)', () => {
+    const tree = renderLayout();
+    const safeArea = tree.root.findByType(SafeAreaView);
+    expect(safeArea.props.edges).toEqual(['top', 'left', 'right']);
   });
 });

@@ -223,6 +223,11 @@ export function createTokens(
         effects: { damping: 22, stiffness: 300 },
       },
     },
+    layout: {
+      maxContentWidth: 560, // 70 × 8 dp (grade de 8 pontos)
+      modalMaxWidth: 448, // 56 × 8 dp (space['3xl'] * 7)
+      safeBottomGap: semanticSpace.md, // 16 dp
+    },
   };
 
   const component = {
@@ -790,6 +795,7 @@ export const {
   typography,
   elevation,
   motion,
+  layout,
 } = tokens.semantic;
 
 export const {
