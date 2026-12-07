@@ -1,6 +1,10 @@
 import React, { memo, useMemo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import {
+  AnimatedPressable,
+  useExpressivePressMotion,
+} from '@/view/components/useExpressivePressMotion';
 import {
   getFocusRingStyle,
   useKeyboardFocus,
@@ -14,6 +18,7 @@ export type QuizOptionProps = {
   text: string;
   status?: OptionStatus;
   disabled?: boolean;
+  reduceMotion?: boolean;
   themeMode?: ThemeMode;
   onPress: () => void;
 };
@@ -23,11 +28,30 @@ export const QuizOption = memo(({
   text,
   status = 'default',
   disabled = false,
+  reduceMotion,
   themeMode,
   onPress,
 }: QuizOptionProps) => {
   const activeTokens = useTheme(themeMode);
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
+  const isResultStatus = status === 'correct' || status === 'wrong';
+  const restRadius =
+    status === 'wrong'
+      ? activeTokens.semantic.radius.sm
+      : status === 'correct'
+        ? activeTokens.semantic.radius.md
+        : activeTokens.component.quiz.option.radius;
+  const pressedRadius = isResultStatus
+    ? restRadius
+    : activeTokens.component.quiz.option.radiusPressed;
+  const pressMotion = useExpressivePressMotion({
+    restRadius,
+    pressedRadius,
+    pressedScale: activeTokens.semantic.motion.scale.pressed,
+    disabled: disabled || isResultStatus,
+    reduceMotion,
+    themeMode,
+  });
   const keyboardFocus = useKeyboardFocus();
 
   const getBackgroundColor = () => {
@@ -57,69 +81,72 @@ export const QuizOption = memo(({
   );
 
   return (
-    <Pressable
-      testID={`quiz-option-${letter}`}
-      onPress={onPress}
-      disabled={disabled}
-      onPressIn={keyboardFocus.onPressIn}
-      onPressOut={keyboardFocus.onPressOut}
-      onFocus={keyboardFocus.onFocus}
-      onBlur={keyboardFocus.onBlur}
-      accessibilityRole="button"
-      accessibilityLabel={`Alternativa ${letter}: ${text}${statusLabel}`}
-      accessibilityState={{
-        disabled,
-        selected: status !== 'default',
-      }}
-      style={[
-        styles.container,
-        {
-          backgroundColor: getBackgroundColor(),
-          borderColor:
-            status === 'default'
-              ? activeTokens.component.quiz.option.border
-              : status === 'selected'
-                ? activeTokens.component.option.border.selected
-                : getBackgroundColor(),
-          borderRadius:
-            status === 'wrong'
-              ? activeTokens.semantic.radius.sm
-              : status === 'correct'
-                ? activeTokens.semantic.radius.md
-                : activeTokens.component.quiz.option.radius,
-        },
-        focusRingStyle,
-      ]}
-    >
-      <View style={styles.leftGroup}>
-        <View style={styles.letterBadge}>
-          <Text allowFontScaling style={styles.letterText}>
-            {letter}
+    <Animated.View style={{ transform: [{ scale: pressMotion.scale }] }}>
+      <AnimatedPressable
+        testID={`quiz-option-${letter}`}
+        onPress={onPress}
+        disabled={disabled}
+        onPressIn={() => {
+          pressMotion.onPressIn();
+          keyboardFocus.onPressIn();
+        }}
+        onPressOut={() => {
+          pressMotion.onPressOut();
+          keyboardFocus.onPressOut();
+        }}
+        onFocus={keyboardFocus.onFocus}
+        onBlur={keyboardFocus.onBlur}
+        accessibilityRole="button"
+        accessibilityLabel={`Alternativa ${letter}: ${text}${statusLabel}`}
+        accessibilityState={{
+          disabled,
+          selected: status !== 'default',
+        }}
+        style={[
+          styles.container,
+          {
+            backgroundColor: getBackgroundColor(),
+            borderColor:
+              status === 'default'
+                ? activeTokens.component.quiz.option.border
+                : status === 'selected'
+                  ? activeTokens.component.option.border.selected
+                  : getBackgroundColor(),
+            borderRadius: pressMotion.borderRadius,
+          },
+          focusRingStyle,
+        ]}
+      >
+        <View style={styles.leftGroup}>
+          <View style={styles.letterBadge}>
+            <Text allowFontScaling style={styles.letterText}>
+              {letter}
+            </Text>
+          </View>
+          <Text
+            allowFontScaling
+            style={[styles.optionText, { color: getTextColor() }]}
+          >
+            {text}
           </Text>
         </View>
-        <Text
-          allowFontScaling
-          style={[styles.optionText, { color: getTextColor() }]}
-        >
-          {text}
-        </Text>
-      </View>
 
-      {status === 'correct' && (
-        <MaterialCommunityIcons
-          name="check-circle"
-          size={activeTokens.semantic.icon.md}
-          color={getTextColor()}
-        />
-      )}
-      {status === 'wrong' && (
-        <MaterialCommunityIcons
-          name="close-circle"
-          size={activeTokens.semantic.icon.md}
-          color={getTextColor()}
-        />
-      )}
-    </Pressable>
+        {status === 'correct' && (
+          <MaterialCommunityIcons
+            name="check-circle"
+            size={activeTokens.semantic.icon.md}
+            color={getTextColor()}
+          />
+        )}
+        {status === 'wrong' && (
+          <MaterialCommunityIcons
+            name="close-circle"
+            size={activeTokens.semantic.icon.md}
+            color={getTextColor()}
+          />
+        )}
+      </AnimatedPressable>
+    </Animated.View>
   );
 });
 
