@@ -560,4 +560,56 @@ describe('ForcaScreen — Testes de Tela com Mocks de ViewModel (UC05)', () => {
     expect(actions.handleRequestExit).toHaveBeenCalledTimes(1);
     expect(actions.handleRequestSwapWord).toHaveBeenCalledTimes(1);
   });
+
+  it('deve aplicar tokens de componente nas bordas de vitória e derrota do resultado (#176)', () => {
+    const actions = createMockActions();
+    jest.spyOn(forcaVmModule, 'useForcaViewModel').mockReturnValue([
+      {
+        ...baseState,
+        phase: 'word-result',
+        wordWon: true,
+        wordLost: false,
+      },
+      actions,
+    ]);
+
+    let winTree!: renderer.ReactTestRenderer;
+    act(() => {
+      winTree = renderer.create(
+        <ThemeProvider>
+          <ForcaScreen />
+        </ThemeProvider>
+      );
+    });
+
+    const hasBorderColor = (tree: renderer.ReactTestRenderer, expected: string) =>
+      tree.root.findAll((node) => {
+        const flat = StyleSheet.flatten(node.props?.style);
+        return flat?.borderColor === expected;
+      }).length > 0;
+
+    expect(hasBorderColor(winTree, tokens.component.card.borderSuccess)).toBe(true);
+
+    jest.spyOn(forcaVmModule, 'useForcaViewModel').mockReturnValue([
+      {
+        ...baseState,
+        phase: 'word-result',
+        wordWon: false,
+        wordLost: true,
+      },
+      actions,
+    ]);
+
+    let lossTree!: renderer.ReactTestRenderer;
+    act(() => {
+      lossTree = renderer.create(
+        <ThemeProvider>
+          <ForcaScreen />
+        </ThemeProvider>
+      );
+    });
+
+    expect(hasBorderColor(lossTree, tokens.component.card.borderError)).toBe(true);
+    expect(hasBorderColor(lossTree, tokens.component.banner.error.border)).toBe(true);
+  });
 });
