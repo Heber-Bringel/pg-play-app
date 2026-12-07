@@ -44,3 +44,13 @@
 
 - [x] **T010** Executar `npm run check` e confirmar 0 violações de arquitetura, 0 erros de Design System, 0 erros de TypeScript e 100% dos testes Jest passando
 - [x] **T011** Realizar commits convencionais separados (Worker, `infra`, `di`/`viewmodel`, remoção Supabase, testes) e abrir PR para `develop` vinculando `Closes #183` e `specs/063-infra-cloudflare-multiplayer/`
+
+---
+
+## Fase 7: Correções da Revisão (segurança `RNF11`, sessão e encerramento de sala)
+
+- [x] **T012** Identificar o jogador no Durable Object **somente** pelo `X-Player-Token` (HTTP) ou `token` (WebSocket), ignorando `viewerPlayerId`; sem token, a projeção é de convidado (nenhum papel, nenhuma `secretWord`) em vez da visão do moderador
+- [x] **T013** Criar `cloudflare/realtime-signaling/src/roomAuth.ts` (`authorizeRoomAction`): token obrigatório nas ações, jogadas apenas em nome próprio e ações de moderação restritas ao `hostId`; remover tokens de jogadores que saíram
+- [x] **T014** Recriar a tabela SQLite após `deleteAll()` (`ensureSchema`) e, ao encerrar a sala, avisar (`room_closed`) e fechar os WebSockets com código `4404`
+- [x] **T015** Persistir a sessão (`playerId` + `playerToken`) por sala no `AsyncStorage` em `CloudflareMultiplayerRoomService`, parar a reconexão quando a sala for encerrada (`room_closed`, `4404` ou `404`) e aceitar URL vazia no `.env` com fallback em `src/di/container.ts`
+- [x] **T016** Cobrir com testes: `tests/unit/cloudflareRoomSecurity.test.ts` e novos cenários em `tests/unit/cloudflareMultiplayerRoomService.test.ts`
