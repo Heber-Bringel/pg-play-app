@@ -27,6 +27,7 @@ import {
   navBar,
   podium,
   splash,
+  backgroundPattern,
 } from '@/view/theme';
 
 function relativeLuminance(hex: string): number {
@@ -44,6 +45,17 @@ function contrastRatio(hexA: string, hexB: string): number {
   const l1 = Math.max(relativeLuminance(hexA), relativeLuminance(hexB));
   const l2 = Math.min(relativeLuminance(hexA), relativeLuminance(hexB));
   return (l1 + 0.05) / (l2 + 0.05);
+}
+
+function alphaBlend(fgHex: string, bgHex: string, alpha: number): string {
+  const channels = [1, 3, 5].map((index) => {
+    const fg = parseInt(fgHex.slice(index, index + 2), 16);
+    const bg = parseInt(bgHex.slice(index, index + 2), 16);
+    return Math.round(fg * alpha + bg * (1 - alpha))
+      .toString(16)
+      .padStart(2, '0');
+  });
+  return `#${channels.join('')}`;
 }
 
 describe('Sistema de Design PG Play Expressive v1.1.0 - Tokens (02-tokens.md)', () => {
@@ -252,6 +264,30 @@ describe('Sistema de Design PG Play Expressive v1.1.0 - Tokens (02-tokens.md)', 
     expect(splash.orbitDelay).toBe(350);
     expect(splash.subtitleDelay).toBe(800);
     expect(splash.fadeOutStart).toBe(1700);
+    expect(backgroundPattern).toEqual({
+      primaryColor: color.action,
+      secondaryColor: color.secondary,
+      highlightColor: color.highlight,
+      outlineColor: color.outline,
+      primaryOpacity: 0.06,
+      secondaryOpacity: 0.055,
+      highlightOpacity: 0.08,
+      strokeOpacity: 0.08,
+      strokeWidth: border.thin,
+      viewBox: '0 0 400 840',
+    });
+    expect(darkTokens.component.backgroundPattern).toEqual({
+      primaryColor: darkTokens.semantic.color.action,
+      secondaryColor: darkTokens.semantic.color.secondary,
+      highlightColor: darkTokens.semantic.color.highlight,
+      outlineColor: darkTokens.semantic.color.outline,
+      primaryOpacity: 0.09,
+      secondaryOpacity: 0.08,
+      highlightOpacity: 0.07,
+      strokeOpacity: 0.1,
+      strokeWidth: darkTokens.semantic.border.thin,
+      viewBox: '0 0 400 840',
+    });
   });
 
   it('deve cumprir WCAG 1.4.11 (>= 3:1) em contornos/componentes e >= 4,5:1 em textos nos modos claro e escuro', () => {
@@ -364,6 +400,20 @@ describe('Sistema de Design PG Play Expressive v1.1.0 - Tokens (02-tokens.md)', 
       expect(compactChip.paddingVertical).toBe(4);
       expect(compactChip.hitSlop).toBe(4);
       expect(compactChip.minHeight + compactChip.hitSlop * 2).toBeGreaterThanOrEqual(48);
+
+      const bgPattern = theme.component.backgroundPattern;
+      const patternLayers: Array<[string, number]> = [
+        [bgPattern.primaryColor, bgPattern.primaryOpacity],
+        [bgPattern.secondaryColor, bgPattern.secondaryOpacity],
+        [bgPattern.highlightColor, bgPattern.highlightOpacity],
+        [bgPattern.outlineColor, bgPattern.strokeOpacity],
+      ];
+      for (const [layerColor, layerOpacity] of patternLayers) {
+        const blendedBg = alphaBlend(layerColor, c.surface, layerOpacity);
+        expect(contrastRatio(c.onSurface, blendedBg)).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(c.onSurfaceMuted, blendedBg)).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(c.outline, blendedBg)).toBeGreaterThanOrEqual(3);
+      }
     }
   });
 });
