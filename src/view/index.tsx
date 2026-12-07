@@ -3,11 +3,13 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { GameModalityFilter } from '@/model/entities/minigame';
 import { AppHeader } from '@/view/components/appHeader';
+import { EmptyStateCard } from '@/view/components/emptyStateCard';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { GameCard } from '@/view/components/gameCard';
 import { ShortNavigationBar } from '@/view/components/shortNavigationBar';
+import { StatusBannerCard } from '@/view/components/statusBannerCard';
 import { useSafeAreaInsetsSafe } from '@/view/components/useSafeAreaInsetsSafe';
 import { useTheme, type AppTokens } from '@/view/theme';
 import { useHubViewModel } from '@/viewmodel/useHubViewModel';
@@ -61,11 +63,11 @@ export const HubScreen = () => {
           ]}
           accessibilityLiveRegion="assertive"
         >
-          <GameCard
+          <StatusBannerCard
             title="Erro ao Carregar Jogos"
             description={state.error}
-            playersTag="Erro"
-            playersTagTone="error"
+            badgeLabel="Erro"
+            tone="error"
             icon="alert-circle"
           />
           <ExpressiveButton
@@ -115,27 +117,21 @@ export const HubScreen = () => {
           </View>
 
           {state.games.length === 0 ? (
-            <View style={styles.emptyCard}>
-              <MaterialCommunityIcons
-                name="magnify-close"
-                size={activeTokens.semantic.icon.lg}
-                color={activeTokens.semantic.color.onSurfaceMuted}
-              />
-              <Text allowFontScaling style={styles.emptyTitle}>
-                Nenhum minigame encontrado
-              </Text>
-              <Text allowFontScaling style={styles.emptyDescription}>
-                Nenhum jogo disponível para esta modalidade.
-              </Text>
-              <ExpressiveButton
-                label="Limpar filtros"
-                variant="tonal"
-                icon="filter-remove"
-                onPress={() => {
-                  void actions.handleClearFilters();
-                }}
-              />
-            </View>
+            <EmptyStateCard
+              title="Nenhum minigame encontrado"
+              description="Nenhum jogo disponível para esta modalidade."
+              icon="magnify-close"
+              action={
+                <ExpressiveButton
+                  label="Limpar filtros"
+                  variant="tonal"
+                  icon="filter-remove"
+                  onPress={() => {
+                    void actions.handleClearFilters();
+                  }}
+                />
+              }
+            />
           ) : (
             <View style={styles.gamesList}>
               {state.games.map((game) => (
@@ -167,7 +163,7 @@ export const HubScreen = () => {
 };
 
 const createStyles = (activeTokens: AppTokens) => {
-  const { color, font, radius, space, border, layout } = activeTokens.semantic;
+  const { color, font, space, layout } = activeTokens.semantic;
   return StyleSheet.create({
     screen: {
       flex: 1,
@@ -214,32 +210,6 @@ const createStyles = (activeTokens: AppTokens) => {
     },
     gamesList: {
       gap: space.md,
-    },
-    emptyCard: {
-      alignItems: 'center',
-      gap: space.sm,
-      padding: space.lg,
-      borderRadius: radius.xl,
-      borderWidth: border.thin,
-      borderStyle: 'dashed',
-      borderColor: activeTokens.component.card.border,
-      backgroundColor: activeTokens.component.card.bg,
-    },
-    emptyTitle: {
-      fontFamily: font.subtitle.family,
-      fontSize: font.subtitle.size,
-      fontWeight: font.subtitle.weight,
-      lineHeight: font.subtitle.lineHeight,
-      color: color.onSurface,
-      textAlign: 'center',
-    },
-    emptyDescription: {
-      fontFamily: font.body.family,
-      fontSize: font.body.size,
-      fontWeight: font.body.weight,
-      lineHeight: font.body.lineHeight,
-      color: color.onSurfaceMuted,
-      textAlign: 'center',
     },
   });
 };

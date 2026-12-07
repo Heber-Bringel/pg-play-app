@@ -8,12 +8,13 @@ import {
 } from 'react-native';
 import { ArenaTopBar } from '@/view/components/arenaTopBar';
 import { ConfirmModal } from '@/view/components/confirmModal';
+import { EmptyStateCard } from '@/view/components/emptyStateCard';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { ForcaPlaySection } from '@/view/components/forcaPlaySection';
 import { ForcaResultSection } from '@/view/components/forcaResultSection';
 import { ForcaSetupSection } from '@/view/components/forcaSetupSection';
-import { GameCard } from '@/view/components/gameCard';
+import { StatusBannerCard } from '@/view/components/statusBannerCard';
 import { TurnCountdownOverlay } from '@/view/components/turnCountdownOverlay';
 import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
@@ -179,11 +180,11 @@ export const ForcaScreen = () => {
             ]}
             accessibilityLiveRegion="assertive"
           >
-            <GameCard
+            <StatusBannerCard
               title="Atenção na Arena"
               description={state.error}
-              playersTag="Erro"
-              playersTagTone="error"
+              badgeLabel="Erro"
+              tone="error"
               icon="alert-circle"
             />
             <ExpressiveButton
@@ -214,10 +215,11 @@ export const ForcaScreen = () => {
             ]}
             accessibilityLabel="Aviso de equipes insuficientes no Jogo da Forca"
           >
-            <GameCard
+            <EmptyStateCard
               title="Equipes Insuficientes"
               description="Cadastre pelo menos 2 equipes para iniciar o Jogo da Forca."
-              playersTag="Mínimo 2 equipes"
+              badgeLabel="Mínimo 2 equipes"
+              tone="warning"
               icon="account-multiple-plus"
             />
             <ExpressiveButton

@@ -5,7 +5,7 @@ import { AppHeader } from '@/view/components/appHeader';
 import { ConfirmModal } from '@/view/components/confirmModal';
 import { EncounterPodium } from '@/view/components/encounterPodium';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
-import { GameCard } from '@/view/components/gameCard';
+import { StatusBannerCard } from '@/view/components/statusBannerCard';
 import { WelcomeSplashOverlay } from '@/view/components/welcomeSplashOverlay';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { useSafeAreaInsetsSafe } from '@/view/components/useSafeAreaInsetsSafe';
@@ -66,11 +66,11 @@ const WelcomeScreen = () => {
             </View>
           ) : state.error ? (
             <View style={styles.errorBlock} accessibilityLiveRegion="assertive">
-              <GameCard
+              <StatusBannerCard
                 title="Erro ao Carregar Encontro"
                 description={state.error}
-                playersTag="Erro"
-                playersTagTone="error"
+                badgeLabel="Erro"
+                tone="error"
                 icon="alert-circle"
               />
               <ExpressiveButton

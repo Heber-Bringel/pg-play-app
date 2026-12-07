@@ -4,8 +4,8 @@ import type { ForcaPuzzle } from '@/model/entities/arenaChallenge';
 import type { Team } from '@/model/entities/team';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
-import { GameCard } from '@/view/components/gameCard';
 import { HangmanFigure } from '@/view/components/hangmanFigure';
+import { StatusBannerCard } from '@/view/components/statusBannerCard';
 import { useTheme, type AppTokens } from '@/view/theme';
 
 export type ForcaResultSectionProps = {
@@ -48,11 +48,11 @@ export const ForcaResultSection = ({
   if (mode === 'finished') {
     return (
       <View style={styles.contentSection}>
-        <GameCard
+        <StatusBannerCard
           title="Fim da Partida da Forca!"
           description="Todas as rodadas do Jogo da Forca foram concluídas pelas equipes participantes."
-          playersTag="Partida Concluída"
-          playersTagTone="success"
+          badgeLabel="Partida Concluída"
+          tone="success"
           icon="trophy"
         />
         <View style={styles.bottomAction}>

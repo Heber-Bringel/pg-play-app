@@ -18,8 +18,8 @@ import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTextField } from '@/view/components/expressiveTextField';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
-import { GameCard } from '@/view/components/gameCard';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
+import { StatusBannerCard } from '@/view/components/statusBannerCard';
 import { useAppBackgroundPause } from '@/view/components/useAppBackgroundPause';
 import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
@@ -106,11 +106,11 @@ export const TermometroScreen = () => {
             ]}
             accessibilityLiveRegion="assertive"
           >
-            <GameCard
+            <StatusBannerCard
               title="Atenção"
               description={state.error}
-              playersTag="Aviso"
-              playersTagTone="error"
+              badgeLabel="Aviso"
+              tone="error"
               icon="alert-circle"
             />
             <ExpressiveButton
@@ -202,12 +202,13 @@ export const TermometroScreen = () => {
 
           {state.stage === 'setup' && (
             <View style={styles.sectionStack}>
-              <GameCard
+              <StatusBannerCard
                 title="Momento de Pedidos"
                 description={`Cada um tem até ${state.durationMinutes} minuto${
                   state.durationMinutes > 1 ? 's' : ''
                 } para compartilhar. Sem pontuação, sem registro e sem pressa.`}
-                playersTag={`Até ${state.durationMinutes} min por pessoa`}
+                badgeLabel={`Até ${state.durationMinutes} min por pessoa`}
+                tone="info"
                 icon="hand-heart"
               />
 
@@ -350,7 +351,7 @@ export const TermometroScreen = () => {
 
           {state.stage === 'turn' && (
             <View style={styles.sectionStack}>
-              <GameCard
+              <StatusBannerCard
                 title={
                   state.participantMode === 'free'
                     ? 'Próxima pessoa'
@@ -363,11 +364,12 @@ export const TermometroScreen = () => {
                       : 'Compartilhe seu pedido de oração com o grupo.'
                     : 'Toque em "Começar a falar" quando estiver pronto para iniciar o termômetro.'
                 }
-                playersTag={
+                badgeLabel={
                   state.participantMode === 'free'
                     ? `Pessoa ${state.currentIndex + 1}`
                     : `${state.currentIndex + 1} de ${state.participants.length}`
                 }
+                tone="neutral"
                 icon="account-heart"
               />
 
@@ -435,10 +437,11 @@ export const TermometroScreen = () => {
 
           {state.stage === 'summary' && (
             <View style={styles.sectionStack} accessibilityLiveRegion="polite">
-              <GameCard
+              <StatusBannerCard
                 title={state.summaryTitle}
                 description={summaryDescription}
-                playersTag={summaryTag}
+                badgeLabel={summaryTag}
+                tone="neutral"
                 icon="heart-multiple"
               />
 
@@ -463,10 +466,11 @@ export const TermometroScreen = () => {
 
           {state.stage === 'prayer' && (
             <View style={styles.sectionStack} accessibilityLiveRegion="polite">
-              <GameCard
+              <StatusBannerCard
                 title="Momento de Oração"
                 description="Reúnam o grupo em oração pelos pedidos compartilhados hoje. Não há cronômetro nesta etapa."
-                playersTag="Sem tempo · Comunhão"
+                badgeLabel="Sem tempo · Comunhão"
+                tone="info"
                 icon="hands-pray"
               />
 
@@ -483,11 +487,11 @@ export const TermometroScreen = () => {
 
           {state.stage === 'closed' && (
             <View style={styles.sectionStack} accessibilityLiveRegion="polite">
-              <GameCard
+              <StatusBannerCard
                 title="Encontro encerrado"
                 description="Obrigado por compartilhar este momento com o grupo. Até o próximo encontro! Nenhum nome ou pedido foi salvo."
-                playersTag="Privacidade garantida"
-                playersTagTone="success"
+                badgeLabel="Privacidade garantida"
+                tone="success"
                 icon="heart"
               />
 

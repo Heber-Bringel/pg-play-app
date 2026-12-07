@@ -18,8 +18,8 @@ import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTextField } from '@/view/components/expressiveTextField';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
-import { GameCard } from '@/view/components/gameCard';
 import { MultiplayerEntrySection } from '@/view/components/multiplayerEntrySection';
+import { StatusBannerCard } from '@/view/components/statusBannerCard';
 import { SafeScreenContainer } from '@/view/components/safeScreenContainer';
 import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
@@ -351,13 +351,13 @@ export const DesenhoScreen = () => {
 
         {room.phase === 'turn_summary' && (
           <View style={styles.phaseContainer} accessibilityLiveRegion="assertive">
-            <GameCard
+            <StatusBannerCard
               title={`Fim do Turno — ${drawerName}`}
               description={`A palavra era: ${room.currentSecretWord ?? '—'}. Acertos neste turno: ${
                 room.guesses.filter((g) => g.isCorrect).length
               }.`}
-              playersTag={room.currentCardCategory ?? 'Desenho'}
-              playersTagTone="success"
+              badgeLabel={room.currentCardCategory ?? 'Desenho'}
+              tone="success"
               icon="check-decagram"
             />
 
