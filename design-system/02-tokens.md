@@ -201,6 +201,8 @@ Todas as escalas utilizam a família **Plus Jakarta Sans** mapeada por peso expl
 | `input.minHeight` | `space.container` (`56 dp`) | Herdado (M3 Text Field Height `56 dp`) |
 | `card.bg` | `color.surface-container` | Herdado (M3 Card Container) |
 | `card.border` | `color.outline` | Herdado (M3 Outlined Card Border) |
+| `card.borderSuccess` | `color.success` | Novo (v1.5.0 — borda de card de sucesso/vitória) |
+| `card.borderError` | `color.error` | Novo (v1.5.1 — borda de card de erro/derrota, Issue #176) |
 | `card.borderLeader` | `color.highlight-border` | Novo (v1.1.0 — contraste ≥ 4,70:1 para líder) |
 | `card.borderPressed` | `color.action` | Adaptado (Feedback de toque em card) |
 | `card.borderFocus` | `color.focus` | Novo (v1.1.0 — foco teclado) |

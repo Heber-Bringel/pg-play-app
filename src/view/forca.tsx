@@ -869,7 +869,7 @@ export const ForcaScreen = () => {
 
 const createStyles = (activeTokens: AppTokens) => {
   const { color, font, radius, space, border, layout } = activeTokens.semantic;
-  const { card } = activeTokens.component;
+  const { card, banner } = activeTokens.component;
 
   return StyleSheet.create({
     screen: {
@@ -1116,10 +1116,10 @@ const createStyles = (activeTokens: AppTokens) => {
       alignItems: 'center',
     },
     resultHeroCardWin: {
-      borderColor: color.success,
+      borderColor: card.borderSuccess,
     },
     resultHeroCardLoss: {
-      borderColor: color.error,
+      borderColor: card.borderError,
     },
     centeredTagWrap: {
       alignItems: 'center',
@@ -1148,8 +1148,8 @@ const createStyles = (activeTokens: AppTokens) => {
       backgroundColor: color.success,
     },
     resultWordTileLoss: {
-      backgroundColor: color.errorContainer,
-      borderColor: color.error,
+      backgroundColor: banner.error.bg,
+      borderColor: banner.error.border,
       borderWidth: border.thin,
     },
     resultWordTileText: {
