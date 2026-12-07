@@ -41,7 +41,8 @@ export function projectDesenhoForViewer(
   viewerPlayerId?: string
 ): DesenhoRoom {
   const { room, secretWord } = state;
-  const effectiveViewerId = viewerPlayerId ?? room.hostId;
+  // Sem jogador autenticado o espectador é um convidado: não vê a palavra secreta.
+  const effectiveViewerId = viewerPlayerId ?? '';
   const viewer = room.players.find((p) => p.id === effectiveViewerId);
   const canSeeWord =
     room.phase === 'turn_summary' ||

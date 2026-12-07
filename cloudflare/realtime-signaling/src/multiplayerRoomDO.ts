@@ -66,8 +66,12 @@ import {
   RoomEngineError,
   type StartDesenhoTurnInput,
 } from './roomTypes';
+import { authorizeRoomAction } from './roomAuth';
 
 const ROOM_TTL_MS = 6 * 60 * 60 * 1000; // 6 horas sem atividade
+/** Código de fechamento do WebSocket que indica sala encerrada (sem reconexão). */
+const ROOM_CLOSED_WS_CODE = 4404;
+const GUEST_VIEWER_TAG = 'guest';
 
 type StoredRecord = {
   gameType: GameType;
@@ -86,16 +90,56 @@ export class MultiplayerRoomDO extends DurableObject {
   constructor(state: DurableObjectState, env: Record<string, unknown>) {
     super(state, env as never);
     this.ctx.blockConcurrencyWhile(async () => {
-      this.ctx.storage.sql.exec(`
-        CREATE TABLE IF NOT EXISTS room_state (
-          id INTEGER PRIMARY KEY CHECK (id = 1),
-          game_type TEXT NOT NULL,
-          state_json TEXT NOT NULL,
-          tokens_json TEXT NOT NULL,
-          updated_at INTEGER NOT NULL
-        )
-      `);
+      this.ensureSchema();
     });
+  }
+
+  /**
+   * Cria a tabela da sala. Precisa ser chamada de novo após `deleteAll()`,
+   * que em Durable Objects com SQLite apaga também as tabelas.
+   */
+  private ensureSchema(): void {
+    this.ctx.storage.sql.exec(`
+      CREATE TABLE IF NOT EXISTS room_state (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        game_type TEXT NOT NULL,
+        state_json TEXT NOT NULL,
+        tokens_json TEXT NOT NULL,
+        updated_at INTEGER NOT NULL
+      )
+    `);
+  }
+
+  private roomOf(record: StoredRecord): { hostId: string; players: { id: string }[] } {
+    if (record.gameType === 'adedonha') {
+      return record.state as AdedonhaRoom;
+    }
+    return (record.state as CidadeDormeInternalState | DesenhoInternalState).room;
+  }
+
+  /** Remove tokens de jogadores que saíram ou foram removidos da sala. */
+  private pruneTokens(record: StoredRecord): void {
+    const activeIds = new Set(this.roomOf(record).players.map((p) => p.id));
+    for (const [token, playerId] of Object.entries(record.tokens)) {
+      if (!activeIds.has(playerId)) {
+        delete record.tokens[token];
+      }
+    }
+  }
+
+  /** Avisa os sockets conectados, encerra-os e apaga todo o estado da sala. */
+  private async destroyRoom(reason: string): Promise<void> {
+    for (const ws of this.ctx.getWebSockets()) {
+      try {
+        ws.send(JSON.stringify({ type: 'room_closed', reason }));
+        ws.close(ROOM_CLOSED_WS_CODE, reason);
+      } catch {
+        // Socket já fechado será limpo pelo runtime
+      }
+    }
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
+    this.ensureSchema();
   }
 
   private loadRecord(): StoredRecord | null {
@@ -156,7 +200,7 @@ export class MultiplayerRoomDO extends DurableObject {
     const sockets = this.ctx.getWebSockets();
     for (const ws of sockets) {
       const tags = this.ctx.getTags(ws);
-      const viewerId = tags[0];
+      const viewerId = tags[0] === GUEST_VIEWER_TAG ? undefined : tags[0];
       const projected = this.projectForViewer(record, viewerId);
       try {
         ws.send(JSON.stringify({ type: 'room_update', room: projected }));
@@ -302,9 +346,8 @@ export class MultiplayerRoomDO extends DurableObject {
             409
           );
         }
-        const tokenPlayerId = this.authenticatePlayer(request, record);
-        const queryViewerId = url.searchParams.get('viewerPlayerId') ?? undefined;
-        const viewerId = tokenPlayerId ?? queryViewerId;
+        // A identidade vem só do token: `viewerPlayerId` na URL é ignorado (RNF11).
+        const viewerId = this.authenticatePlayer(request, record);
         return jsonRes({ room: this.projectForViewer(record, viewerId) });
       }
 
@@ -312,11 +355,9 @@ export class MultiplayerRoomDO extends DurableObject {
         if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
           return jsonRes({ error: 'Esperado upgrade WebSocket.' }, 426);
         }
+        // A identidade vem só do token; sem token válido o socket é de convidado (RNF11).
         const token = url.searchParams.get('token')?.trim();
-        const viewerId =
-          (token && record.tokens[token]) ||
-          url.searchParams.get('viewerPlayerId')?.trim() ||
-          'guest';
+        const viewerId = (token && record.tokens[token]) || GUEST_VIEWER_TAG;
 
         const pair = new WebSocketPair();
         const [client, server] = Object.values(pair);
@@ -336,8 +377,15 @@ export class MultiplayerRoomDO extends DurableObject {
           string,
           unknown
         >;
-        const authPlayerId = this.authenticatePlayer(request, record);
-        const actorId = authPlayerId ?? (body.playerId as string | undefined);
+        const room = this.roomOf(record);
+        const actorId = authorizeRoomAction({
+          gameType: record.gameType,
+          action,
+          body,
+          actorId: this.authenticatePlayer(request, record),
+          hostId: room.hostId,
+          playerIds: room.players.map((p) => p.id),
+        });
 
         const responsePayload = await this.handleAction(
           record,
@@ -363,7 +411,7 @@ export class MultiplayerRoomDO extends DurableObject {
     record: StoredRecord,
     action: string,
     body: Record<string, unknown>,
-    actorId?: string
+    actorId: string
   ): Promise<unknown> {
     if (record.gameType === 'adedonha') {
       const room = record.state as AdedonhaRoom;
@@ -371,7 +419,7 @@ export class MultiplayerRoomDO extends DurableObject {
 
       switch (action) {
         case 'leave':
-          next = leaveAdedonhaRoom(room, String(body.playerId ?? actorId ?? ''));
+          next = leaveAdedonhaRoom(room, actorId);
           break;
         case 'removePlayer':
           next = removeAdedonhaPlayer(room, String(body.playerId ?? ''));
@@ -397,12 +445,12 @@ export class MultiplayerRoomDO extends DurableObject {
         case 'submitAnswers':
           next = submitPlayerAnswers(
             room,
-            String(body.playerId ?? actorId ?? ''),
+            actorId,
             (body.answers as Record<string, string>) ?? {}
           );
           break;
         case 'triggerStop':
-          next = triggerAdedonhaStop(room, String(body.playerId ?? actorId ?? ''));
+          next = triggerAdedonhaStop(room, actorId);
           break;
         case 'startTally':
           next = startTallyPhase(
@@ -415,7 +463,7 @@ export class MultiplayerRoomDO extends DurableObject {
           next = raiseDoubt(
             room,
             String(body.submissionId ?? ''),
-            String(body.playerId ?? actorId ?? '')
+            actorId
           );
           break;
         case 'judgeSubmission':
@@ -443,11 +491,12 @@ export class MultiplayerRoomDO extends DurableObject {
       }
 
       if (next === null) {
-        await this.ctx.storage.deleteAll();
+        await this.destroyRoom('Sala encerrada.');
         return { deleted: true };
       }
 
       record.state = next;
+      this.pruneTokens(record);
       this.saveRecord(record);
       await this.scheduleCleanupAlarm();
       this.broadcastRoom(record);
@@ -462,7 +511,7 @@ export class MultiplayerRoomDO extends DurableObject {
         case 'leave':
           next = leaveCidadeDormeState(
             state,
-            String(body.playerId ?? actorId ?? '')
+            actorId
           );
           break;
         case 'updateConfig':
@@ -484,7 +533,7 @@ export class MultiplayerRoomDO extends DurableObject {
         case 'markReady':
           next = markCidadeDormePlayerReadyState(
             state,
-            String(body.playerId ?? actorId ?? ''),
+            actorId,
             body.options as {
               markCompanionsReady?: boolean;
               nightTurnEndsAt?: string | null;
@@ -495,7 +544,7 @@ export class MultiplayerRoomDO extends DurableObject {
         case 'submitNightAction':
           next = submitCidadeDormeNightActionState(
             state,
-            String(body.actorPlayerId ?? actorId ?? ''),
+            actorId,
             body.kind as 'night_assassin' | 'night_angel' | 'night_detective',
             (body.targetPlayerId as string | null) ?? null
           );
@@ -503,7 +552,7 @@ export class MultiplayerRoomDO extends DurableObject {
         case 'submitVote':
           next = submitCidadeDormeVoteState(
             state,
-            String(body.voterPlayerId ?? actorId ?? ''),
+            actorId,
             String(body.targetPlayerIdOrSkip ?? 'skip')
           );
           break;
@@ -531,11 +580,12 @@ export class MultiplayerRoomDO extends DurableObject {
       }
 
       if (next === null) {
-        await this.ctx.storage.deleteAll();
+        await this.destroyRoom('Sala encerrada.');
         return { deleted: true };
       }
 
       record.state = next;
+      this.pruneTokens(record);
       this.saveRecord(record);
       await this.scheduleCleanupAlarm();
       this.broadcastRoom(record);
@@ -549,7 +599,7 @@ export class MultiplayerRoomDO extends DurableObject {
 
     switch (action) {
       case 'leave':
-        next = leaveDesenhoState(state, String(body.playerId ?? actorId ?? ''));
+        next = leaveDesenhoState(state, actorId);
         break;
       case 'updateConfig':
         next = updateDesenhoConfigState(
@@ -563,26 +613,26 @@ export class MultiplayerRoomDO extends DurableObject {
       case 'addElement':
         next = addDesenhoElementState(
           state,
-          String(body.drawerId ?? actorId ?? ''),
+          actorId,
           body.element as DrawingElement
         );
         break;
       case 'undoElement':
         next = undoDesenhoElementState(
           state,
-          String(body.drawerId ?? actorId ?? '')
+          actorId
         );
         break;
       case 'clearCanvas':
         next = clearDesenhoCanvasState(
           state,
-          String(body.drawerId ?? actorId ?? '')
+          actorId
         );
         break;
       case 'submitGuess': {
         const res = submitDesenhoGuessState(
           state,
-          String(body.playerId ?? actorId ?? ''),
+          actorId,
           String(body.text ?? '')
         );
         next = res.state;
@@ -607,11 +657,12 @@ export class MultiplayerRoomDO extends DurableObject {
     }
 
     if (next === null) {
-      await this.ctx.storage.deleteAll();
+      await this.destroyRoom('Sala encerrada.');
       return { deleted: true };
     }
 
     record.state = next;
+    this.pruneTokens(record);
     this.saveRecord(record);
     await this.scheduleCleanupAlarm();
     this.broadcastRoom(record);
@@ -634,13 +685,6 @@ export class MultiplayerRoomDO extends DurableObject {
   }
 
   async alarm(): Promise<void> {
-    for (const ws of this.ctx.getWebSockets()) {
-      try {
-        ws.close(1000, 'Sala encerrada por inatividade.');
-      } catch {
-        // Ignora erro ao fechar socket
-      }
-    }
-    await this.ctx.storage.deleteAll();
+    await this.destroyRoom('Sala encerrada por inatividade.');
   }
 }

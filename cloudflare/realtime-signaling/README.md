@@ -6,7 +6,8 @@ Worker responsável por hospedar **100% da infraestrutura multiplayer** do PG PL
    - 1 instância isolada por código PIN (`env.MULTIPLAYER_ROOM.getByName(pin)`).
    - **Hibernatable WebSockets** (`/api/rooms/:gameType/:code/ws`) para sincronização em tempo real no Android, iOS e Web.
    - Sigilo de papéis (`RNF11` no Cidade Dorme), proteção de `secretWord` (Desenho Relâmpago) e atomicidade de jogadas (Adedonha Bíblica).
-   - Limpeza automática por inatividade (`alarm()` após 6 horas).
+   - Identidade apenas pelo `playerToken` (`X-Player-Token` no HTTP, `?token=` no WebSocket): ações exigem token, jogadas só em nome próprio e ações de moderação só pelo moderador (`src/roomAuth.ts`). Sem token, o cliente recebe a visão de convidado.
+   - Limpeza automática por inatividade (`alarm()` após 6 horas); ao encerrar a sala, os sockets recebem `room_closed` e são fechados com código `4404`.
 2. **Sinalização WebRTC SFU (`RoomSignalingRegistry`):** mantida para compatibilidade de sessões WebRTC.
 
 ## Como rodar localmente

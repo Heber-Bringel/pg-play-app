@@ -115,8 +115,11 @@ export function projectCidadeDormeForViewer(
   viewerPlayerId?: string
 ): CidadeDormeRoom {
   const { room, secretRoles, verdictsByPlayerId } = state;
-  const effectiveViewerId = viewerPlayerId ?? room.hostId;
-  const viewerRole = secretRoles[effectiveViewerId] ?? null;
+  // Sem jogador autenticado o espectador é um convidado: não vê nenhum papel (RNF11).
+  const effectiveViewerId = viewerPlayerId ?? '';
+  const viewerRole = effectiveViewerId
+    ? (secretRoles[effectiveViewerId] ?? null)
+    : null;
   const isFinished = room.phase === 'finished';
 
   const filteredPlayers: CidadeDormePlayer[] = room.players.map((p) => {
