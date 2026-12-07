@@ -488,7 +488,6 @@ const createStyles = (activeTokens: AppTokens) => {
   return StyleSheet.create({
     screen: {
       flex: 1,
-      backgroundColor: color.surface,
     },
     padded: {
       flex: 1,

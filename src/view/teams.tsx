@@ -40,11 +40,11 @@ export const TeamsScreen = () => {
     <View style={styles.screen}>
       <FadeThroughView ready={!state.loading} fallback={loadingFallback}>
         <KeyboardAvoidingView
-          style={styles.screen}
+          style={styles.fill}
           behavior="padding"
         >
           <ScrollView
-            style={styles.screen}
+            style={styles.fill}
             contentContainerStyle={styles.scrollContent}
             keyboardShouldPersistTaps="handled"
             automaticallyAdjustKeyboardInsets
@@ -176,12 +176,14 @@ const createStyles = (activeTokens: AppTokens) => {
       flex: 1,
       backgroundColor: color.surface,
     },
+    fill: {
+      flex: 1,
+    },
     centerScreen: {
       flex: 1,
       width: '100%',
       maxWidth: layout.maxContentWidth,
       alignSelf: 'center',
-      backgroundColor: color.surface,
       padding: space.md,
       justifyContent: 'center',
       alignItems: 'center',

@@ -338,7 +338,6 @@ const createStyles = (activeTokens: AppTokens) => {
   return StyleSheet.create({
     scroll: {
       flex: 1,
-      backgroundColor: color.surface,
     },
     screenContent: {
       width: '100%',
@@ -355,7 +354,6 @@ const createStyles = (activeTokens: AppTokens) => {
       alignSelf: 'center',
       justifyContent: 'center',
       alignItems: 'center',
-      backgroundColor: color.surface,
       padding: space.lg,
     },
     dotsRow: {

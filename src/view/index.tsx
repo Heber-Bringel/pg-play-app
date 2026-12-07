@@ -8,6 +8,7 @@ import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { GameCard } from '@/view/components/gameCard';
+import { PlayfulBackground } from '@/view/components/playfulBackground';
 import { ShortNavigationBar } from '@/view/components/shortNavigationBar';
 import { StatusBannerCard } from '@/view/components/statusBannerCard';
 import { useSafeAreaInsetsSafe } from '@/view/components/useSafeAreaInsetsSafe';
@@ -53,6 +54,7 @@ export const HubScreen = () => {
   if (state.error) {
     return (
       <View style={styles.screen}>
+        <PlayfulBackground />
         <View
           style={[
             styles.centerScreen,
@@ -87,7 +89,7 @@ export const HubScreen = () => {
     <View style={styles.screen}>
       <FadeThroughView ready={!state.loading} fallback={loadingFallback}>
         <ScrollView
-          style={styles.screen}
+          style={styles.scroll}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
@@ -169,6 +171,9 @@ const createStyles = (activeTokens: AppTokens) => {
       flex: 1,
       backgroundColor: color.surface,
     },
+    scroll: {
+      flex: 1,
+    },
     scrollContent: {
       width: '100%',
       maxWidth: layout.maxContentWidth,
@@ -183,7 +188,6 @@ const createStyles = (activeTokens: AppTokens) => {
       width: '100%',
       maxWidth: layout.maxContentWidth,
       alignSelf: 'center',
-      backgroundColor: color.surface,
       padding: space.md,
       justifyContent: 'center',
       gap: space.md,
