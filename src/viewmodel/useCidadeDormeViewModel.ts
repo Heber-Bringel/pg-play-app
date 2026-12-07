@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import {
   cidadeDormeUseCases,
-  isSupabaseMultiplayerEnabled,
+  isOnlineMultiplayerEnabled,
 } from '@/di/container';
 import type {
   CidadeDormeConfig,
@@ -1225,7 +1225,7 @@ export function useCidadeDormeViewModel(
     currentPlayer,
     currentRoleMeta,
     isCurrentPlayerHost,
-    isRealtimeEnabled: isSupabaseMultiplayerEnabled,
+    isRealtimeEnabled: isOnlineMultiplayerEnabled,
     isNightPhase,
     isRoleVisible,
     isNightCardRevealed,
