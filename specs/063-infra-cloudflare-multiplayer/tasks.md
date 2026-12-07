@@ -54,3 +54,13 @@
 - [x] **T014** Recriar a tabela SQLite após `deleteAll()` (`ensureSchema`) e, ao encerrar a sala, avisar (`room_closed`) e fechar os WebSockets com código `4404`
 - [x] **T015** Persistir a sessão (`playerId` + `playerToken`) por sala no `AsyncStorage` em `CloudflareMultiplayerRoomService`, parar a reconexão quando a sala for encerrada (`room_closed`, `4404` ou `404`) e aceitar URL vazia no `.env` com fallback em `src/di/container.ts`
 - [x] **T016** Cobrir com testes: `tests/unit/cloudflareRoomSecurity.test.ts` e novos cenários em `tests/unit/cloudflareMultiplayerRoomService.test.ts`
+
+---
+
+## Fase 8: Limpeza para Refletir a Arquitetura Atual
+
+- [x] **T017** Ignorar no `.gitignore` keystores (`*.jks`, `*.keystore`), `credentials*.json`, `credentials/` e pacotes `*.aab`/`*.apk`
+- [x] **T018** Remover o cliente WebRTC sem uso (`cloudflareRealtimeChannelClient.ts`, `iRealtimeChannelService.ts` e teste) e o parâmetro `fallbackTransport` de `CloudflareMultiplayerRoomService`
+- [x] **T019** Remover do Worker as rotas de sinalização WebRTC e o `RoomSignalingRegistry` (migration `v3` com `deleted_classes`) e regenerar o `package-lock.json` sem `@supabase/supabase-js`
+- [x] **T020** Renomear e reescrever `docs/harness/05-infraestrutura-e-multiplayer.md` e atualizar README, harness, milestones, estratégia de testes e script de setup (specs antigas mantidas como registro histórico)
+- [x] **T021** Atualizar a Política de Privacidade (v1.3) e os Termos de Uso (v1.2) do site para a Cloudflare, sem login e com exclusão automática das salas
