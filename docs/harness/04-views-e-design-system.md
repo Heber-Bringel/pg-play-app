@@ -13,7 +13,7 @@ Antes de criar ou editar qualquer componente ou tela em `src/view/`:
 | **1º** | `design-system/README.md` | Visão geral, inventário de telas × componentes e instruções para IA |
 | **2º** | `design-system/01-principios.md`, `02-tokens.md`, `03-fundamentos.md` | Os 4 princípios, hierarquia de tokens (primitivos, semânticos, componentes) e grade de 8 pontos |
 | **3º** | `design-system/04-componentes/*.md` | Anatomia, variantes, estados e código de referência do componente |
-| **4º** | `design-system/05-padroes.md` | Padrões de interação: Configuração de Equipes, Rodada com Tempo e Busca no Hub |
+| **4º** | `design-system/05-padroes.md` | Padrões de interação: Configuração de Equipes, Rodada com Tempo e Filtro por Modalidade no Hub |
 | **5º** | `design-system/06-acessibilidade.md` | Contraste WCAG 2.1, alvos mínimos (`48 dp` / `64 dp` Jumbo), independência de cor e leitor de tela |
 
 ---
