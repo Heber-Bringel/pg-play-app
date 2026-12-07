@@ -148,6 +148,14 @@ describe('Sistema de Design PG Play Expressive v1.1.0 - Tokens (02-tokens.md)', 
     expect(typography.maxScale).toBe(1.5);
     expect(elevation.card).toBe(4);
     expect(motion.duration.short).toBe(150);
+    expect(motion.scale).toEqual({
+      rest: 1,
+      pressed: 0.96,
+      pressedSubtle: 0.98,
+    });
+    expect(motion.morphCeiling).toBe(32);
+    expect(darkTokens.semantic.motion.scale).toEqual(motion.scale);
+    expect(darkTokens.semantic.motion.morphCeiling).toBe(32);
     expect(layout.maxContentWidth).toBe(560);
     expect(layout.maxContentWidth % 8).toBe(0);
     expect(layout.modalMaxWidth).toBe(448);
@@ -169,6 +177,8 @@ describe('Sistema de Design PG Play Expressive v1.1.0 - Tokens (02-tokens.md)', 
     expect(button.jumbo.height).toBe(64);
     expect(input.minHeight).toBe(56);
     expect(card.radius).toBe(28);
+    expect(card.radiusPressed).toBe(16);
+    expect(darkTokens.component.card.radiusPressed).toBe(16);
     expect(card.borderLeader).toBe('#A16207');
     expect(card.bgSuccess).toBe(color.successContainer);
     expect(card.borderSuccess).toBe(color.success);
@@ -187,8 +197,12 @@ describe('Sistema de Design PG Play Expressive v1.1.0 - Tokens (02-tokens.md)', 
     expect(timer.bg.calm).toBe('#5B21B6');
     expect(timer.radius.normal).toBe(9999);
     expect(quiz.option.radius).toBe(20);
+    expect(quiz.option.radiusPressed).toBe(16);
+    expect(darkTokens.component.quiz.option.radiusPressed).toBe(16);
     expect(quiz.option.bg).toBe('#FFFFFF');
     expect(key.size).toBe(48);
+    expect(key.radiusPressed).toBe(8);
+    expect(darkTokens.component.key.radiusPressed).toBe(8);
     expect(key.hit.bg).toBe('#15803D');
     expect(canvas.paperBg).toBe('#FDF8FF');
     expect(canvas.minHeight).toBe(320);
