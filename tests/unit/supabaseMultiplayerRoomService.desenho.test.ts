@@ -1,7 +1,50 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { SupabaseMultiplayerRoomService } from '@/infra/services/supabaseMultiplayerRoomService';
+import { SupabaseAdedonhaRoomService } from '@/infra/services/supabaseAdedonhaRoomService';
+import { SupabaseCidadeDormeRoomService } from '@/infra/services/supabaseCidadeDormeRoomService';
+import { SupabaseDesenhoRoomService } from '@/infra/services/supabaseDesenhoRoomService';
+import {
+  SupabaseMultiplayerRoomService,
+  type SupabaseServiceConfig,
+} from '@/infra/services/supabaseMultiplayerRoomService';
+import { SupabaseMultiplayerSessionService } from '@/infra/services/supabaseMultiplayerSessionService';
 import type { DrawingElement } from '@/model/entities/drawingChallenge';
 import { ConflictError, ValidationError } from '@/model/errors';
+import type { IMultiplayerRoomService } from '@/model/services/iMultiplayerRoomService';
+import type { IRealtimeChannelService } from '@/model/services/iRealtimeChannelService';
+
+function createSupabaseRoomService(
+  config: SupabaseServiceConfig,
+  delegateService?: IMultiplayerRoomService,
+  customClient?: SupabaseClient,
+  realtimeClient?: IRealtimeChannelService
+): SupabaseMultiplayerRoomService {
+  const sessionService = new SupabaseMultiplayerSessionService(
+    config,
+    customClient
+  );
+  const getClient = () => sessionService.getClient();
+  return new SupabaseMultiplayerRoomService(
+    {
+      sessionService,
+      adedonhaService: new SupabaseAdedonhaRoomService(
+        sessionService,
+        getClient,
+        realtimeClient
+      ),
+      cidadeDormeService: new SupabaseCidadeDormeRoomService(
+        sessionService,
+        getClient,
+        realtimeClient
+      ),
+      desenhoService: new SupabaseDesenhoRoomService(
+        sessionService,
+        getClient,
+        realtimeClient
+      ),
+    },
+    delegateService
+  );
+}
 
 type ChannelHandler = (payload?: unknown) => void;
 
@@ -225,7 +268,7 @@ const SAMPLE_STROKE: DrawingElement = {
 describe('SupabaseMultiplayerRoomService — Desenho Relâmpago (RPC atômica e delta Realtime)', () => {
   it('deve usar RPCs atômicas + broadcast canvas_delta sem reconsultar tabelas a cada traço, desfazer ou limpar', async () => {
     const fake = createDesenhoFakeSupabase('drawer-1');
-    const service = new SupabaseMultiplayerRoomService(
+    const service = createSupabaseRoomService(
       {
         supabaseUrl: 'https://proj.supabase.co',
         supabaseAnonKey: 'anon-key',
@@ -296,7 +339,7 @@ describe('SupabaseMultiplayerRoomService — Desenho Relâmpago (RPC atômica e 
 
   it('deve aplicar canvas_delta no adivinhador sem disparar refresh e ignorar postgres_changes redundante da mesma versão', async () => {
     const fake = createDesenhoFakeSupabase('guesser-2');
-    const service = new SupabaseMultiplayerRoomService(
+    const service = createSupabaseRoomService(
       {
         supabaseUrl: 'https://proj.supabase.co',
         supabaseAnonKey: 'anon-key',
@@ -354,7 +397,7 @@ describe('SupabaseMultiplayerRoomService — Desenho Relâmpago (RPC atômica e 
 
   it('deve mapear erros CONFLICT_PHASE e VALIDATION_ERROR das RPCs de desenho', async () => {
     const fake = createDesenhoFakeSupabase('guesser-2');
-    const service = new SupabaseMultiplayerRoomService(
+    const service = createSupabaseRoomService(
       {
         supabaseUrl: 'https://proj.supabase.co',
         supabaseAnonKey: 'anon-key',
@@ -382,7 +425,7 @@ describe('SupabaseMultiplayerRoomService — Desenho Relâmpago (RPC atômica e 
 
   it('deve mapear isClose e is_close em submitDesenhoGuess mantendo currentSecretWord oculto para adivinhadores (RF43 / RNF11)', async () => {
     const fake = createDesenhoFakeSupabase('guesser-2');
-    const service = new SupabaseMultiplayerRoomService(
+    const service = createSupabaseRoomService(
       {
         supabaseUrl: 'https://proj.supabase.co',
         supabaseAnonKey: 'anon-key',
@@ -451,7 +494,7 @@ describe('SupabaseMultiplayerRoomService — Desenho Relâmpago (RPC atômica e 
 
   it('deve enviar p_expected_phase em startDesenhoTurn, mapear CONFLICT_PHASE e chamar RPC desenho_leave_room (Issue #154)', async () => {
     const fake = createDesenhoFakeSupabase('drawer-1');
-    const service = new SupabaseMultiplayerRoomService(
+    const service = createSupabaseRoomService(
       {
         supabaseUrl: 'https://proj.supabase.co',
         supabaseAnonKey: 'anon-key',
