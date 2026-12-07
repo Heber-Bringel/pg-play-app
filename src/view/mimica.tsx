@@ -13,6 +13,7 @@ import { useAppBackgroundPause } from '@/view/components/useAppBackgroundPause';
 import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
+import { useSafeAreaInsetsSafe } from '@/view/components/useSafeAreaInsetsSafe';
 import { useTheme, type AppTokens } from '@/view/theme';
 import {
   ALL_MIMICA_CATEGORIES,
@@ -68,6 +69,7 @@ export const MimicaScreen = () => {
     actions.handleRequestExit
   );
   const activeTokens = useTheme();
+  const insets = useSafeAreaInsetsSafe();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
 
   if (state.loading) {
@@ -75,14 +77,22 @@ export const MimicaScreen = () => {
       <FadeThroughView
         ready={false}
         fallback={
-          <View
-            style={styles.screen}
-            accessibilityRole="progressbar"
-            accessibilityLabel="Carregando Arena de Mímica Expressiva"
-          >
-            <Text allowFontScaling style={styles.titleText}>
-              Preparando a Arena de Mímica...
-            </Text>
+          <View style={styles.scroll}>
+            <View
+              style={[
+                styles.screen,
+                {
+                  paddingBottom:
+                    activeTokens.semantic.space.lg + insets.bottom,
+                },
+              ]}
+              accessibilityRole="progressbar"
+              accessibilityLabel="Carregando Arena de Mímica Expressiva"
+            >
+              <Text allowFontScaling style={styles.titleText}>
+                Preparando a Arena de Mímica...
+              </Text>
+            </View>
           </View>
         }
       />
@@ -92,22 +102,33 @@ export const MimicaScreen = () => {
   if (state.error) {
     return (
       <FadeThroughView>
-        <View style={styles.screen} accessibilityLiveRegion="assertive">
-          <GameCard
-            title="Atenção na Arena"
-            description={state.error}
-            playersTag="Erro"
-            playersTagTone="error"
-            icon="alert-circle"
-          />
-          <ExpressiveButton
-            label="Tentar Novamente"
-            variant="primary"
-            icon="play"
-            onPress={() => {
-              void actions.handleRetry();
-            }}
-          />
+        <View style={styles.scroll}>
+          <View
+            style={[
+              styles.screen,
+              {
+                paddingBottom:
+                  activeTokens.semantic.space.lg + insets.bottom,
+              },
+            ]}
+            accessibilityLiveRegion="assertive"
+          >
+            <GameCard
+              title="Atenção na Arena"
+              description={state.error}
+              playersTag="Erro"
+              playersTagTone="error"
+              icon="alert-circle"
+            />
+            <ExpressiveButton
+              label="Tentar Novamente"
+              variant="primary"
+              icon="play"
+              onPress={() => {
+                void actions.handleRetry();
+              }}
+            />
+          </View>
         </View>
       </FadeThroughView>
     );
@@ -116,25 +137,35 @@ export const MimicaScreen = () => {
   if (state.teams.length < 2) {
     return (
       <FadeThroughView>
-        <View style={styles.screen}>
-          <GameCard
-            title="Equipes Insuficientes"
-            description="Cadastre pelo menos 2 equipes para iniciar uma partida de Mímica Expressiva."
-            playersTag="Mínimo 2 equipes"
-            icon="account-multiple-plus"
-          />
-          <ExpressiveButton
-            label="Cadastrar Equipes"
-            variant="primaryJumbo"
-            icon="account-group"
-            onPress={actions.handleGoToTeams}
-          />
-          <ExpressiveButton
-            label="Voltar aos Jogos"
-            variant="outlined"
-            icon="arrow-left"
-            onPress={actions.handleConfirmExit}
-          />
+        <View style={styles.scroll}>
+          <View
+            style={[
+              styles.screen,
+              {
+                paddingBottom:
+                  activeTokens.semantic.space.lg + insets.bottom,
+              },
+            ]}
+          >
+            <GameCard
+              title="Equipes Insuficientes"
+              description="Cadastre pelo menos 2 equipes para iniciar uma partida de Mímica Expressiva."
+              playersTag="Mínimo 2 equipes"
+              icon="account-multiple-plus"
+            />
+            <ExpressiveButton
+              label="Cadastrar Equipes"
+              variant="primaryJumbo"
+              icon="account-group"
+              onPress={actions.handleGoToTeams}
+            />
+            <ExpressiveButton
+              label="Voltar aos Jogos"
+              variant="outlined"
+              icon="arrow-left"
+              onPress={actions.handleConfirmExit}
+            />
+          </View>
         </View>
       </FadeThroughView>
     );
@@ -147,7 +178,12 @@ export const MimicaScreen = () => {
     <FadeThroughView>
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={styles.screen}
+        contentContainerStyle={[
+          styles.screen,
+          {
+            paddingBottom: activeTokens.semantic.space.lg + insets.bottom,
+          },
+        ]}
         keyboardShouldPersistTaps="handled"
       >
         <ArenaTopBar
@@ -409,7 +445,8 @@ export const MimicaScreen = () => {
 };
 
 const createStyles = (activeTokens: AppTokens) => {
-  const { color, font, radius, space, border, elevation } = activeTokens.semantic;
+  const { color, font, radius, space, border, elevation, layout } =
+    activeTokens.semantic;
   const { card } = activeTokens.component;
   return StyleSheet.create({
     scroll: {
@@ -418,6 +455,9 @@ const createStyles = (activeTokens: AppTokens) => {
     },
     screen: {
       flexGrow: 1,
+      width: '100%',
+      maxWidth: layout.maxContentWidth,
+      alignSelf: 'center',
       backgroundColor: color.surface,
       padding: space.md,
       gap: space.md,

@@ -8,6 +8,7 @@ import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { GameCard } from '@/view/components/gameCard';
 import { ShortNavigationBar } from '@/view/components/shortNavigationBar';
+import { useSafeAreaInsetsSafe } from '@/view/components/useSafeAreaInsetsSafe';
 import { useTheme, type AppTokens } from '@/view/theme';
 import { useHubViewModel } from '@/viewmodel/useHubViewModel';
 
@@ -30,6 +31,7 @@ const MODALITY_OPTIONS: ModalityOption[] = [
 export const HubScreen = () => {
   const [state, actions] = useHubViewModel();
   const activeTokens = useTheme();
+  const insets = useSafeAreaInsetsSafe();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
 
   // Estado de carregamento dentro da área de conteúdo: a barra inferior
@@ -48,22 +50,33 @@ export const HubScreen = () => {
 
   if (state.error) {
     return (
-      <View style={styles.centerScreen} accessibilityLiveRegion="assertive">
-        <GameCard
-          title="Erro ao Carregar Jogos"
-          description={state.error}
-          playersTag="Erro"
-          playersTagTone="error"
-          icon="alert-circle"
-        />
-        <ExpressiveButton
-          label="Tentar Novamente"
-          variant="primary"
-          icon="refresh"
-          onPress={() => {
-            void actions.handleRetry();
-          }}
-        />
+      <View style={styles.screen}>
+        <View
+          style={[
+            styles.centerScreen,
+            {
+              paddingBottom:
+                activeTokens.semantic.space.md + insets.bottom,
+            },
+          ]}
+          accessibilityLiveRegion="assertive"
+        >
+          <GameCard
+            title="Erro ao Carregar Jogos"
+            description={state.error}
+            playersTag="Erro"
+            playersTagTone="error"
+            icon="alert-circle"
+          />
+          <ExpressiveButton
+            label="Tentar Novamente"
+            variant="primary"
+            icon="refresh"
+            onPress={() => {
+              void actions.handleRetry();
+            }}
+          />
+        </View>
       </View>
     );
   }
@@ -154,13 +167,16 @@ export const HubScreen = () => {
 };
 
 const createStyles = (activeTokens: AppTokens) => {
-  const { color, font, radius, space, border } = activeTokens.semantic;
+  const { color, font, radius, space, border, layout } = activeTokens.semantic;
   return StyleSheet.create({
     screen: {
       flex: 1,
       backgroundColor: color.surface,
     },
     scrollContent: {
+      width: '100%',
+      maxWidth: layout.maxContentWidth,
+      alignSelf: 'center',
       paddingHorizontal: space.md,
       paddingTop: space.md,
       paddingBottom: space.xl,
@@ -168,6 +184,9 @@ const createStyles = (activeTokens: AppTokens) => {
     },
     centerScreen: {
       flex: 1,
+      width: '100%',
+      maxWidth: layout.maxContentWidth,
+      alignSelf: 'center',
       backgroundColor: color.surface,
       padding: space.md,
       justifyContent: 'center',

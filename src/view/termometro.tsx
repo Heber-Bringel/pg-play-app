@@ -23,6 +23,7 @@ import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { useAppBackgroundPause } from '@/view/components/useAppBackgroundPause';
 import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
+import { useSafeAreaInsetsSafe } from '@/view/components/useSafeAreaInsetsSafe';
 import { useTheme, type AppTokens } from '@/view/theme';
 import { useTermometroViewModel } from '@/viewmodel/useTermometroViewModel';
 
@@ -60,6 +61,7 @@ export const TermometroScreen = () => {
     }
   );
   const activeTokens = useTheme();
+  const insets = useSafeAreaInsetsSafe();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
   const [participantInput, setParticipantInput] = useState<string>('');
 
@@ -68,14 +70,22 @@ export const TermometroScreen = () => {
       <FadeThroughView
         ready={false}
         fallback={
-          <View
-            style={styles.screen}
-            accessibilityRole="progressbar"
-            accessibilityLabel="Carregando Termômetro de Pedidos"
-          >
-            <Text allowFontScaling style={styles.titleText}>
-              Preparando o Termômetro de Pedidos...
-            </Text>
+          <View style={styles.scroll}>
+            <View
+              style={[
+                styles.screen,
+                {
+                  paddingBottom:
+                    activeTokens.semantic.space.lg + insets.bottom,
+                },
+              ]}
+              accessibilityRole="progressbar"
+              accessibilityLabel="Carregando Termômetro de Pedidos"
+            >
+              <Text allowFontScaling style={styles.titleText}>
+                Preparando o Termômetro de Pedidos...
+              </Text>
+            </View>
           </View>
         }
       />
@@ -85,22 +95,33 @@ export const TermometroScreen = () => {
   if (state.error) {
     return (
       <FadeThroughView>
-        <View style={styles.screen} accessibilityLiveRegion="assertive">
-          <GameCard
-            title="Atenção"
-            description={state.error}
-            playersTag="Aviso"
-            playersTagTone="error"
-            icon="alert-circle"
-          />
-          <ExpressiveButton
-            label="Tentar Novamente"
-            variant="primary"
-            icon="refresh"
-            onPress={() => {
-              void actions.handleRetry();
-            }}
-          />
+        <View style={styles.scroll}>
+          <View
+            style={[
+              styles.screen,
+              {
+                paddingBottom:
+                  activeTokens.semantic.space.lg + insets.bottom,
+              },
+            ]}
+            accessibilityLiveRegion="assertive"
+          >
+            <GameCard
+              title="Atenção"
+              description={state.error}
+              playersTag="Aviso"
+              playersTagTone="error"
+              icon="alert-circle"
+            />
+            <ExpressiveButton
+              label="Tentar Novamente"
+              variant="primary"
+              icon="refresh"
+              onPress={() => {
+                void actions.handleRetry();
+              }}
+            />
+          </View>
         </View>
       </FadeThroughView>
     );
@@ -134,7 +155,12 @@ export const TermometroScreen = () => {
       <KeyboardAvoidingView behavior="padding" style={styles.scroll}>
         <ScrollView
           style={styles.scroll}
-          contentContainerStyle={styles.screen}
+          contentContainerStyle={[
+            styles.screen,
+            {
+              paddingBottom: activeTokens.semantic.space.lg + insets.bottom,
+            },
+          ]}
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
         >
@@ -482,7 +508,7 @@ export const TermometroScreen = () => {
 };
 
 const createStyles = (activeTokens: AppTokens) => {
-  const { color, font, radius, space, border } = activeTokens.semantic;
+  const { color, font, radius, space, border, layout } = activeTokens.semantic;
   const { card, banner } = activeTokens.component;
   return StyleSheet.create({
     scroll: {
@@ -491,6 +517,9 @@ const createStyles = (activeTokens: AppTokens) => {
     },
     screen: {
       flexGrow: 1,
+      width: '100%',
+      maxWidth: layout.maxContentWidth,
+      alignSelf: 'center',
       backgroundColor: color.surface,
       padding: space.md,
       gap: space.md,

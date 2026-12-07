@@ -23,6 +23,7 @@ import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { MultiplayerEntrySection } from '@/view/components/multiplayerEntrySection';
 import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
+import { useSafeAreaInsetsSafe } from '@/view/components/useSafeAreaInsetsSafe';
 import {
   // ds-ignore-next-line DS-USE-THEME: a transição dia/noite interpola a superfície clara e a escura ao mesmo tempo
   darkTokens,
@@ -83,6 +84,7 @@ const CidadeDormeRoomContent = ({
   room,
 }: CidadeDormeRoomContentProps) => {
   const activeTokens = useTheme();
+  const insets = useSafeAreaInsetsSafe();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
   const themeTransitionAnim = useRef(
     new Animated.Value(state.isNightPhase ? 1 : 0)
@@ -165,7 +167,13 @@ const CidadeDormeRoomContent = ({
       >
         <ScrollView
           style={styles.flexFill}
-          contentContainerStyle={styles.screenContent}
+          contentContainerStyle={[
+            styles.screenContent,
+            {
+              paddingBottom:
+                activeTokens.semantic.space['3xl'] + insets.bottom,
+            },
+          ]}
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
         >
@@ -375,6 +383,7 @@ export const CidadeDormeScreen = () => {
     : null;
   useThemeOverride(roomThemeMode);
   const activeTokens = useTheme(roomThemeMode ?? undefined);
+  const insets = useSafeAreaInsetsSafe();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
 
   if (state.loading && state.room) {
@@ -382,18 +391,26 @@ export const CidadeDormeScreen = () => {
       <FadeThroughView
         ready={false}
         fallback={
-          <View
-            style={styles.centerScreen}
-            accessibilityRole="progressbar"
-            accessibilityLabel="Conectando à Sala Multiplayer do Cidade Dorme"
-          >
-            <Text
-              allowFontScaling
-              maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
-              style={styles.title}
+          <View style={styles.scroll}>
+            <View
+              style={[
+                styles.centerScreen,
+                {
+                  paddingBottom:
+                    activeTokens.semantic.space.lg + insets.bottom,
+                },
+              ]}
+              accessibilityRole="progressbar"
+              accessibilityLabel="Conectando à Sala Multiplayer do Cidade Dorme"
             >
-              Conectando à Sala do Cidade Dorme...
-            </Text>
+              <Text
+                allowFontScaling
+                maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
+                style={styles.title}
+              >
+                Conectando à Sala do Cidade Dorme...
+              </Text>
+            </View>
           </View>
         }
       />
@@ -409,7 +426,13 @@ export const CidadeDormeScreen = () => {
         >
           <ScrollView
             style={styles.scroll}
-            contentContainerStyle={styles.screenContent}
+            contentContainerStyle={[
+              styles.screenContent,
+              {
+                paddingBottom:
+                  activeTokens.semantic.space['3xl'] + insets.bottom,
+              },
+            ]}
             keyboardShouldPersistTaps="handled"
             automaticallyAdjustKeyboardInsets
           >
@@ -448,7 +471,7 @@ export const CidadeDormeScreen = () => {
 };
 
 const createStyles = (activeTokens: AppTokens) => {
-  const { color, font, radius, space, border } = activeTokens.semantic;
+  const { color, font, radius, space, border, layout } = activeTokens.semantic;
   const { banner } = activeTokens.component;
   return StyleSheet.create({
     animatedSurface: {
@@ -462,12 +485,18 @@ const createStyles = (activeTokens: AppTokens) => {
       backgroundColor: color.surface,
     },
     screenContent: {
+      width: '100%',
+      maxWidth: layout.maxContentWidth,
+      alignSelf: 'center',
       padding: space.md,
       paddingBottom: space['3xl'],
       gap: space.md,
     },
     centerScreen: {
       flex: 1,
+      width: '100%',
+      maxWidth: layout.maxContentWidth,
+      alignSelf: 'center',
       justifyContent: 'center',
       alignItems: 'center',
       backgroundColor: color.surface,

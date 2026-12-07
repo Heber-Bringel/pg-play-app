@@ -8,12 +8,14 @@ import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { GameCard } from '@/view/components/gameCard';
 import { WelcomeSplashOverlay } from '@/view/components/welcomeSplashOverlay';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
+import { useSafeAreaInsetsSafe } from '@/view/components/useSafeAreaInsetsSafe';
 import { useTheme, type AppTokens } from '@/view/theme';
 import { useWelcomeViewModel } from '@/viewmodel/useWelcomeViewModel';
 
 const WelcomeScreen = () => {
   const [state, actions] = useWelcomeViewModel();
   const activeTokens = useTheme();
+  const insets = useSafeAreaInsetsSafe();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
 
   return (
@@ -23,7 +25,13 @@ const WelcomeScreen = () => {
         ready={!state.splashVisible && !state.loading}
         fallback={
           <View
-            style={styles.centerCard}
+            style={[
+              styles.centerCard,
+              {
+                paddingBottom:
+                  activeTokens.semantic.space.lg + insets.bottom,
+              },
+            ]}
             accessibilityRole="progressbar"
             accessibilityLabel="Carregando Painel do Encontro"
           >
@@ -35,7 +43,13 @@ const WelcomeScreen = () => {
       >
         <ScrollView
           style={styles.scroll}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            {
+              paddingBottom:
+                activeTokens.semantic.space.lg + insets.bottom,
+            },
+          ]}
           showsVerticalScrollIndicator={false}
         >
           <AppHeader />
@@ -147,7 +161,7 @@ const WelcomeScreen = () => {
 };
 
 const createStyles = (activeTokens: AppTokens) => {
-  const { color, font, radius, space, border } = activeTokens.semantic;
+  const { color, font, radius, space, border, layout } = activeTokens.semantic;
   const { card } = activeTokens.component;
   return StyleSheet.create({
     root: {
@@ -159,6 +173,9 @@ const createStyles = (activeTokens: AppTokens) => {
     },
     scrollContent: {
       flexGrow: 1,
+      width: '100%',
+      maxWidth: layout.maxContentWidth,
+      alignSelf: 'center',
       justifyContent: 'space-between',
       paddingHorizontal: space.md,
       paddingTop: space.md,
@@ -166,6 +183,10 @@ const createStyles = (activeTokens: AppTokens) => {
       gap: space.lg,
     },
     centerCard: {
+      flex: 1,
+      width: '100%',
+      maxWidth: layout.maxContentWidth,
+      alignSelf: 'center',
       padding: space.lg,
       alignItems: 'center',
       justifyContent: 'center',

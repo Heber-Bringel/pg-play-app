@@ -20,6 +20,7 @@ import { useAppBackgroundPause } from '@/view/components/useAppBackgroundPause';
 import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
+import { useSafeAreaInsetsSafe } from '@/view/components/useSafeAreaInsetsSafe';
 import { useTheme, type AppTokens } from '@/view/theme';
 import {
   ALL_QUEM_SOU_EU_PACKS,
@@ -32,6 +33,7 @@ import {
 const QuemSouEuScreen = () => {
   const [state, actions] = useQuemSouEuViewModel();
   const activeTokens = useTheme();
+  const insets = useSafeAreaInsetsSafe();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
   const { width, height } = useWindowDimensions();
   const isLandscape = width > height;
@@ -95,6 +97,12 @@ const QuemSouEuScreen = () => {
             style={[
               styles.playingStage,
               isLandscape ? styles.playingStageLandscape : null,
+              {
+                paddingBottom:
+                  (isLandscape
+                    ? activeTokens.semantic.space.md
+                    : activeTokens.semantic.space.lg) + insets.bottom,
+              },
             ]}
           >
             <ArenaTopBar
@@ -264,7 +272,15 @@ const QuemSouEuScreen = () => {
             {isCompactStage ? (
               <>
                 <View style={styles.topBarWrap}>{defaultTopBar}</View>
-                <View style={styles.compactStage}>
+                <View
+                  style={[
+                    styles.compactStage,
+                    {
+                      paddingBottom:
+                        activeTokens.semantic.space.md + insets.bottom,
+                    },
+                  ]}
+                >
                 {state.phase === 'handoff' && state.currentTeam ? (
                   <View style={styles.handoffCardLandscape}>
                     <View style={styles.centeredTagWrap}>
@@ -305,7 +321,13 @@ const QuemSouEuScreen = () => {
               </>
             ) : (
               <ScrollView
-                contentContainerStyle={styles.scrollContent}
+                contentContainerStyle={[
+                  styles.scrollContent,
+                  {
+                    paddingBottom:
+                      activeTokens.semantic.space.xl + insets.bottom,
+                  },
+                ]}
                 showsVerticalScrollIndicator={false}
               >
                 {defaultTopBar}
@@ -714,12 +736,18 @@ const createStyles = (activeTokens: AppTokens) =>
       backgroundColor: activeTokens.semantic.color.highlightContainer,
     },
     topBarWrap: {
+      width: '100%',
+      maxWidth: activeTokens.semantic.layout.maxContentWidth,
+      alignSelf: 'center',
       paddingHorizontal: activeTokens.semantic.space.md,
       paddingTop: activeTokens.semantic.space.md,
       paddingBottom: activeTokens.semantic.space.sm,
     },
     playingStage: {
       flex: 1,
+      width: '100%',
+      maxWidth: activeTokens.semantic.layout.maxContentWidth,
+      alignSelf: 'center',
       paddingHorizontal: activeTokens.semantic.space.md,
       paddingTop: activeTokens.semantic.space.md,
       paddingBottom: activeTokens.semantic.space.lg,
@@ -754,11 +782,17 @@ const createStyles = (activeTokens: AppTokens) =>
     },
     compactStage: {
       flex: 1,
+      width: '100%',
+      maxWidth: activeTokens.semantic.layout.maxContentWidth,
+      alignSelf: 'center',
       paddingHorizontal: activeTokens.semantic.space.md,
       paddingBottom: activeTokens.semantic.space.md,
       justifyContent: 'center',
     },
     scrollContent: {
+      width: '100%',
+      maxWidth: activeTokens.semantic.layout.maxContentWidth,
+      alignSelf: 'center',
       padding: activeTokens.semantic.space.md,
       paddingBottom: activeTokens.semantic.space.xl,
       gap: activeTokens.semantic.space.md,

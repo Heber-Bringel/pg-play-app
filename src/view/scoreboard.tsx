@@ -7,12 +7,14 @@ import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { GameCard } from '@/view/components/gameCard';
 import { ShortNavigationBar } from '@/view/components/shortNavigationBar';
+import { useSafeAreaInsetsSafe } from '@/view/components/useSafeAreaInsetsSafe';
 import { useTheme, type AppTokens } from '@/view/theme';
 import { useScoreboardViewModel } from '@/viewmodel/useScoreboardViewModel';
 
 export const ScoreboardScreen = () => {
   const [state, actions] = useScoreboardViewModel();
   const activeTokens = useTheme();
+  const insets = useSafeAreaInsetsSafe();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
 
   // Estado de carregamento dentro da área de conteúdo: a barra inferior
@@ -31,22 +33,33 @@ export const ScoreboardScreen = () => {
 
   if (state.error) {
     return (
-      <View style={styles.centerScreen} accessibilityLiveRegion="assertive">
-        <GameCard
-          title="Erro no Placar"
-          description={state.error}
-          playersTag="Erro"
-          playersTagTone="error"
-          icon="alert-circle"
-        />
-        <ExpressiveButton
-          label="Tentar Novamente"
-          variant="primary"
-          icon="refresh"
-          onPress={() => {
-            void actions.handleRetry();
-          }}
-        />
+      <View style={styles.screen}>
+        <View
+          style={[
+            styles.centerScreen,
+            {
+              paddingBottom:
+                activeTokens.semantic.space.md + insets.bottom,
+            },
+          ]}
+          accessibilityLiveRegion="assertive"
+        >
+          <GameCard
+            title="Erro no Placar"
+            description={state.error}
+            playersTag="Erro"
+            playersTagTone="error"
+            icon="alert-circle"
+          />
+          <ExpressiveButton
+            label="Tentar Novamente"
+            variant="primary"
+            icon="refresh"
+            onPress={() => {
+              void actions.handleRetry();
+            }}
+          />
+        </View>
       </View>
     );
   }
@@ -188,7 +201,7 @@ export const ScoreboardScreen = () => {
 };
 
 const createStyles = (activeTokens: AppTokens) => {
-  const { color, font, radius, space } = activeTokens.semantic;
+  const { color, font, radius, space, layout } = activeTokens.semantic;
   return StyleSheet.create({
     root: {
       flex: 1,
@@ -200,6 +213,9 @@ const createStyles = (activeTokens: AppTokens) => {
     },
     centerScreen: {
       flex: 1,
+      width: '100%',
+      maxWidth: layout.maxContentWidth,
+      alignSelf: 'center',
       backgroundColor: color.surface,
       padding: space.md,
       justifyContent: 'center',
@@ -207,6 +223,9 @@ const createStyles = (activeTokens: AppTokens) => {
     },
     scrollContent: {
       flexGrow: 1,
+      width: '100%',
+      maxWidth: layout.maxContentWidth,
+      alignSelf: 'center',
       paddingHorizontal: space.md,
       paddingTop: space.md,
       paddingBottom: space['3xl'],
