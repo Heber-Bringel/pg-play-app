@@ -1,0 +1,46 @@
+# ✅ Lista de Tarefas (`tasks.md`): Infraestrutura Multiplayer 100% Cloudflare
+
+- **Input:** `specs/063-infra-cloudflare-multiplayer/spec.md` e `specs/063-infra-cloudflare-multiplayer/plan.md`
+- **Issue vinculada:** `#183`
+- **Ordem de Execução:** Backend Cloudflare → Infraestrutura (`src/infra/`) → DI & ViewModels (`src/di/`, `src/viewmodel/`) → Limpeza Supabase/Config → Testes → Verificação e PR
+
+---
+
+## Fase 1: Backend Cloudflare (`cloudflare/`)
+
+- [x] **T001** Estruturar Worker Cloudflare com `MultiplayerRoomDO` (SQLite `new_sqlite_classes`, roteamento por `getByName(pin)`, Hibernatable WebSockets e `alarm()` de 6h)
+- [x] **T002** Implementar ações e regras atômicas no Durable Object para **Adedonha Bíblica** (`UC08`), **Cidade Dorme** (`UC07` + sigilo `RNF11`) e **Desenho Relâmpago** (`UC12` + `secretWord` protegida e proximidade)
+- [x] **T003** Validar typecheck do Worker (`tsc --noEmit` no pacote Cloudflare) e testes unitários do motor de sala
+
+---
+
+## Fase 2: Infraestrutura no App (`src/infra/services/`)
+
+- [x] **T004** Implementar `CloudflareMultiplayerRoomService` (`implements IMultiplayerRoomService`) em `src/infra/services/cloudflareMultiplayerRoomService.ts` com HTTP + WebSocket e conversão de erros para mensagens amigáveis (`ValidationError`, `ConflictError`, `DataSourceError`)
+
+---
+
+## Fase 3: DI e ViewModels (`src/di/` e `src/viewmodel/`)
+
+- [x] **T005** Atualizar `src/di/container.ts` para instanciar `CloudflareMultiplayerRoomService` via `EXPO_PUBLIC_CLOUDFLARE_MULTIPLAYER_URL` e exportar `isOnlineMultiplayerEnabled`
+- [x] **T006** Atualizar `useAdedonhaViewModel.ts`, `useCidadeDormeViewModel.ts` e `useDesenhoViewModel.ts` para consumir `isOnlineMultiplayerEnabled`
+
+---
+
+## Fase 4: Remoção do Supabase e Atualização de Configuração/Docs
+
+- [x] **T007** Remover `src/infra/services/supabaseMultiplayerRoomService.ts`, dependência `@supabase/supabase-js` de `package.json`, pasta `supabase/` e referências `EXPO_PUBLIC_SUPABASE_*` de `.env.example` (e docs de infra aplicáveis)
+
+---
+
+## Fase 5: Testes (`tests/`)
+
+- [x] **T008** Criar `tests/unit/cloudflareMultiplayerRoomService.test.ts` e `tests/unit/cloudflareMultiplayerRoomService.desenho.test.ts`
+- [x] **T009** Remover `tests/unit/supabaseMultiplayerRoomService*.test.ts` e atualizar `tests/unit/adedonhaUseCases.test.ts`, `tests/unit/friendlyErrorMessages.test.ts` e `tests/integration/desenho.integration.test.tsx`
+
+---
+
+## Fase 6: Verificação Final e Pull Request (`/commit-e-pr`)
+
+- [x] **T010** Executar `npm run check` e confirmar 0 violações de arquitetura, 0 erros de Design System, 0 erros de TypeScript e 100% dos testes Jest passando
+- [x] **T011** Realizar commits convencionais separados (Worker, `infra`, `di`/`viewmodel`, remoção Supabase, testes) e abrir PR para `develop` vinculando `Closes #183` e `specs/063-infra-cloudflare-multiplayer/`
