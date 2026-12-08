@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import {
   adedonhaUseCases,
+  gameFeedbackUseCases,
   isOnlineMultiplayerEnabled,
 } from '@/di/container';
 import type {
@@ -15,6 +16,7 @@ import type {
 } from '@/model/entities/multiplayerSession';
 import { DomainError } from '@/model/errors';
 import type { IAdedonhaUseCases } from '@/usecase/iAdedonhaUseCases';
+import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
 import {
   useProgressiveRequestViewModel,
   useSlowPendingFlag,
@@ -101,6 +103,12 @@ export type AdedonhaActions = {
   handleExitArena: () => void;
   handleRetry: () => Promise<void>;
   handleCancelRequest: () => void;
+  /** Roleta (issue #209): uma letra passou pelo centro do rolo. */
+  handleRouletteTick: () => void;
+  /** Roleta (issue #209): o rolo travou na letra sorteada. */
+  handleRouletteLock: () => void;
+  /** Roleta (issue #209): a letra salta e explode em partículas. */
+  handleLetterReveal: () => void;
 };
 
 /**
@@ -130,7 +138,8 @@ function computeSecondsRemaining(room: AdedonhaRoom): number {
 }
 
 export function useAdedonhaViewModel(
-  useCase: IAdedonhaUseCases = adedonhaUseCases
+  useCase: IAdedonhaUseCases = adedonhaUseCases,
+  gameFeedback: IGameFeedbackUseCases = gameFeedbackUseCases
 ): [AdedonhaState, AdedonhaActions] {
   const router = useRouter();
 
@@ -1014,6 +1023,19 @@ export function useAdedonhaViewModel(
     router.replace('/');
   }, [activePlayerId, requestActions, room?.id, router, setPending, useCase]);
 
+  // Sons e vibração da Roleta Expressiva (issue #209); falhas de áudio nunca travam a partida.
+  const handleRouletteTick = useCallback((): void => {
+    void gameFeedback.notifyRouletteTick().catch(() => undefined);
+  }, [gameFeedback]);
+
+  const handleRouletteLock = useCallback((): void => {
+    void gameFeedback.notifyRouletteLock({ reduceMotion }).catch(() => undefined);
+  }, [gameFeedback, reduceMotion]);
+
+  const handleLetterReveal = useCallback((): void => {
+    void gameFeedback.notifyLetterReveal().catch(() => undefined);
+  }, [gameFeedback]);
+
   const handleCancelRequest = useCallback((): void => {
     requestActions.cancel();
     setError(null);
@@ -1155,6 +1177,9 @@ export function useAdedonhaViewModel(
     handleExitArena,
     handleRetry,
     handleCancelRequest,
+    handleRouletteTick,
+    handleRouletteLock,
+    handleLetterReveal,
   };
 
   return [state, actions];
