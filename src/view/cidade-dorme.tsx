@@ -21,6 +21,7 @@ import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { MultiplayerEntrySection } from '@/view/components/multiplayerEntrySection';
+import { ServerWaitBanner } from '@/view/components/serverWaitBanner';
 import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { useSafeAreaInsetsSafe } from '@/view/components/useSafeAreaInsetsSafe';
@@ -279,18 +280,20 @@ const CidadeDormeRoomContent = ({
             onClose={actions.handleClosePlayersModal}
           />
 
-          {state.error && (
-            <View style={styles.errorBanner} accessibilityLiveRegion="assertive">
-              <MaterialCommunityIcons
-                name="alert-circle"
-                size={activeTokens.semantic.icon.md}
-                color={activeTokens.component.banner.error.text}
-              />
-              <Text allowFontScaling style={styles.errorBannerText}>
-                {state.error}
-              </Text>
-            </View>
-          )}
+          <ServerWaitBanner
+            isSlow={state.isSlow || state.isActionSlow}
+            slowMessage={
+              state.isSlow
+                ? undefined
+                : 'Sua jogada está demorando para chegar ao servidor...'
+            }
+            error={state.error}
+            onCancel={state.isSlow ? actions.handleCancelRequest : undefined}
+            onRetry={() => {
+              void actions.handleRetry();
+            }}
+            themeMode={state.isNightPhase ? 'dark' : 'light'}
+          />
 
           {room.phase === 'lobby' && (
             <CidadeDormeLobbySection
@@ -443,6 +446,8 @@ export const CidadeDormeScreen = () => {
               gameIcon="weather-night"
               isRealtimeEnabled={state.isRealtimeEnabled}
               loading={state.loading}
+              isLoadingVisible={state.isLoadingVisible}
+              isSlow={state.isSlow}
               error={state.error}
               nicknamePlaceholder="Ex.: Ana ou Lucas"
               nicknameHelperText="Mínimo de 2 letras para entrar na roda"
@@ -450,6 +455,14 @@ export const CidadeDormeScreen = () => {
               onExitArena={actions.handleExitArena}
               onCreateRoom={actions.handleCreateRoom}
               onJoinRoom={actions.handleJoinRoom}
+              onCancelRequest={actions.handleCancelRequest}
+              onRetry={
+                state.canRetry
+                  ? () => {
+                      void actions.handleRetry();
+                    }
+                  : undefined
+              }
             />
           </ScrollView>
         </KeyboardAvoidingView>
@@ -471,8 +484,7 @@ export const CidadeDormeScreen = () => {
 };
 
 const createStyles = (activeTokens: AppTokens) => {
-  const { color, font, radius, space, border, layout } = activeTokens.semantic;
-  const { banner } = activeTokens.component;
+  const { color, font, radius, space, layout } = activeTokens.semantic;
   return StyleSheet.create({
     animatedSurface: {
       flex: 1,
@@ -533,24 +545,6 @@ const createStyles = (activeTokens: AppTokens) => {
       height: space.xs,
       borderRadius: radius.full,
       backgroundColor: color.action,
-    },
-    errorBanner: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.sm,
-      padding: space.md,
-      borderRadius: radius.md,
-      borderWidth: border.thin,
-      borderColor: banner.error.border,
-      backgroundColor: banner.error.bg,
-    },
-    errorBannerText: {
-      flexShrink: 1,
-      fontFamily: font.body.family,
-      fontSize: font.body.size,
-      fontWeight: font.body.weight,
-      lineHeight: font.body.lineHeight,
-      color: banner.error.text,
     },
     title: {
       fontFamily: font.title.family,

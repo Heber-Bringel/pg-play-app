@@ -7,6 +7,7 @@ import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTextField } from '@/view/components/expressiveTextField';
 import { GameCard } from '@/view/components/gameCard';
+import { ServerWaitBanner } from '@/view/components/serverWaitBanner';
 import { useTheme, type AppTokens } from '@/view/theme';
 
 type EntryMode = 'create' | 'join';
@@ -18,6 +19,8 @@ export type MultiplayerEntrySectionProps = {
   gameIcon: keyof typeof MaterialCommunityIcons.glyphMap;
   isRealtimeEnabled: boolean;
   loading?: boolean;
+  isLoadingVisible?: boolean;
+  isSlow?: boolean;
   error: string | null;
   nicknamePlaceholder?: string;
   nicknameHelperText?: string;
@@ -27,6 +30,8 @@ export type MultiplayerEntrySectionProps = {
   onCreateRoom: (nickname: string) => Promise<boolean>;
   onJoinRoom: (code: string, nickname: string) => Promise<boolean>;
   onJoinDemoRoom?: () => Promise<boolean>;
+  onCancelRequest?: () => void;
+  onRetry?: () => void;
 };
 
 export const MultiplayerEntrySection = ({
@@ -36,6 +41,8 @@ export const MultiplayerEntrySection = ({
   gameIcon,
   isRealtimeEnabled,
   loading = false,
+  isLoadingVisible,
+  isSlow = false,
   error,
   nicknamePlaceholder = 'Ex.: Ana ou Lucas',
   nicknameHelperText = 'Mínimo de 2 letras para aparecer no placar',
@@ -45,12 +52,15 @@ export const MultiplayerEntrySection = ({
   onCreateRoom,
   onJoinRoom,
   onJoinDemoRoom,
+  onCancelRequest,
+  onRetry,
 }: MultiplayerEntrySectionProps) => {
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
   const [entryMode, setEntryMode] = useState<EntryMode>('create');
   const [nicknameInput, setNicknameInput] = useState<string>('');
   const [roomCodeInput, setRoomCodeInput] = useState<string>('');
+  const showConnectingLabel = isLoadingVisible ?? loading;
 
   return (
     <View style={styles.container}>
@@ -78,18 +88,12 @@ export const MultiplayerEntrySection = ({
         icon={gameIcon}
       />
 
-      {error && (
-        <View style={styles.errorBanner} accessibilityLiveRegion="assertive">
-          <MaterialCommunityIcons
-            name="alert-circle"
-            size={activeTokens.semantic.icon.md}
-            color={activeTokens.component.banner.error.text}
-          />
-          <Text allowFontScaling style={styles.errorBannerText}>
-            {error}
-          </Text>
-        </View>
-      )}
+      <ServerWaitBanner
+        isSlow={isSlow}
+        error={error}
+        onCancel={onCancelRequest}
+        onRetry={onRetry}
+      />
 
       <View style={styles.entryCard}>
         <Text allowFontScaling style={styles.sectionTitle}>
@@ -131,7 +135,7 @@ export const MultiplayerEntrySection = ({
 
         {entryMode === 'create' ? (
           <ExpressiveButton
-            label={loading ? 'Conectando...' : 'Criar Sala (Moderador)'}
+            label={showConnectingLabel ? 'Conectando...' : 'Criar Sala (Moderador)'}
             variant="primaryJumbo"
             icon="crown-outline"
             disabled={loading}
@@ -151,7 +155,7 @@ export const MultiplayerEntrySection = ({
               onChangeText={setRoomCodeInput}
             />
             <ExpressiveButton
-              label={loading ? 'Entrando...' : 'Entrar na Sala'}
+              label={showConnectingLabel ? 'Entrando...' : 'Entrar na Sala'}
               variant="primaryJumbo"
               icon="account-arrow-right"
               disabled={loading}
@@ -183,30 +187,12 @@ export const MultiplayerEntrySection = ({
 };
 
 const createStyles = (activeTokens: AppTokens) => {
-  const { color, font, radius, space, border, elevation } =
+  const { color, font, space, border, elevation } =
     activeTokens.semantic;
-  const { card, banner } = activeTokens.component;
+  const { card } = activeTokens.component;
   return StyleSheet.create({
     container: {
       gap: space.lg,
-    },
-    errorBanner: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.sm,
-      padding: space.md,
-      borderRadius: radius.md,
-      borderWidth: border.thin,
-      borderColor: banner.error.border,
-      backgroundColor: banner.error.bg,
-    },
-    errorBannerText: {
-      flexShrink: 1,
-      fontFamily: font.body.family,
-      fontSize: font.body.size,
-      fontWeight: font.body.weight,
-      lineHeight: font.body.lineHeight,
-      color: banner.error.text,
     },
     entryCard: {
       backgroundColor: card.bg,

@@ -19,6 +19,7 @@ import { ExpressiveTextField } from '@/view/components/expressiveTextField';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { MultiplayerEntrySection } from '@/view/components/multiplayerEntrySection';
+import { ServerWaitBanner } from '@/view/components/serverWaitBanner';
 import { StatusBannerCard } from '@/view/components/statusBannerCard';
 import { SafeScreenContainer } from '@/view/components/safeScreenContainer';
 import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
@@ -110,6 +111,8 @@ export const DesenhoScreen = () => {
               gameIcon="palette"
               isRealtimeEnabled={state.isRealtimeEnabled}
               loading={state.loading}
+              isLoadingVisible={state.isLoadingVisible}
+              isSlow={state.isSlow}
               error={state.error}
               nicknamePlaceholder="Ex.: Ana ou Lucas"
               nicknameHelperText="Mínimo de 2 letras para aparecer no placar"
@@ -121,6 +124,14 @@ export const DesenhoScreen = () => {
               onCreateRoom={actions.handleCreateRoom}
               onJoinRoom={actions.handleJoinRoom}
               onJoinDemoRoom={actions.handleJoinDemoRoom}
+              onCancelRequest={actions.handleCancelRequest}
+              onRetry={
+                state.canRetry
+                  ? () => {
+                      void actions.handleRetry();
+                    }
+                  : undefined
+              }
             />
           </ScrollView>
         </KeyboardAvoidingView>
@@ -202,27 +213,19 @@ export const DesenhoScreen = () => {
           }}
         />
 
-        {state.error && (
-          <View style={styles.errorBanner} accessibilityLiveRegion="assertive">
-            <View style={styles.errorRow}>
-              <MaterialCommunityIcons
-                name="alert-circle"
-                size={activeTokens.semantic.icon.md}
-                color={activeTokens.component.banner.error.text}
-              />
-              <Text allowFontScaling style={styles.errorText}>
-                {state.error}
-              </Text>
-            </View>
-            <ExpressiveButton
-              label="Tentar Novamente"
-              variant="outlined"
-              onPress={() => {
-                void actions.handleRetry();
-              }}
-            />
-          </View>
-        )}
+        <ServerWaitBanner
+          isSlow={state.isSlow || state.isActionSlow}
+          slowMessage={
+            state.isSlow
+              ? undefined
+              : 'Sua jogada está demorando para chegar ao servidor...'
+          }
+          error={state.error}
+          onCancel={state.isSlow ? actions.handleCancelRequest : undefined}
+          onRetry={() => {
+            void actions.handleRetry();
+          }}
+        />
 
         {room.phase === 'lobby' && (
           <DesenhoLobbySection
@@ -702,27 +705,6 @@ const createStyles = (activeTokens: AppTokens) => {
       fontWeight: font.subtitle.weight,
       lineHeight: font.subtitle.lineHeight,
       color: color.onSurface,
-    },
-    errorBanner: {
-      backgroundColor: banner.error.bg,
-      borderColor: banner.error.border,
-      borderWidth: border.thin,
-      borderRadius: radius.md,
-      padding: space.md,
-      gap: space.sm,
-    },
-    errorRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.sm,
-    },
-    errorText: {
-      flexShrink: 1,
-      fontFamily: font.body.family,
-      fontSize: font.body.size,
-      fontWeight: font.body.weight,
-      lineHeight: font.body.lineHeight,
-      color: banner.error.text,
     },
     infoBanner: {
       backgroundColor: banner.info.bg,

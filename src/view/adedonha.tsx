@@ -17,6 +17,7 @@ import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { MultiplayerEntrySection } from '@/view/components/multiplayerEntrySection';
+import { ServerWaitBanner } from '@/view/components/serverWaitBanner';
 import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { useSafeAreaInsetsSafe } from '@/view/components/useSafeAreaInsetsSafe';
@@ -101,6 +102,8 @@ export const AdedonhaScreen = () => {
               gameIcon="alphabetical-variant"
               isRealtimeEnabled={state.isRealtimeEnabled}
               loading={state.loading}
+              isLoadingVisible={state.isLoadingVisible}
+              isSlow={state.isSlow}
               error={state.error}
               nicknamePlaceholder="Ex.: Ana ou Lucas"
               nicknameHelperText="Mínimo de 2 letras para aparecer no placar"
@@ -110,6 +113,14 @@ export const AdedonhaScreen = () => {
               onCreateRoom={actions.handleCreateRoom}
               onJoinRoom={actions.handleJoinRoom}
               onJoinDemoRoom={actions.handleJoinDemoRoom}
+              onCancelRequest={actions.handleCancelRequest}
+              onRetry={
+                state.canRetry
+                  ? () => {
+                      void actions.handleRetry();
+                    }
+                  : undefined
+              }
             />
           </ScrollView>
         </KeyboardAvoidingView>
@@ -243,18 +254,19 @@ export const AdedonhaScreen = () => {
             onConfirm={actions.handleExitArena}
           />
 
-          {state.error && (
-            <View style={styles.errorBanner} accessibilityLiveRegion="assertive">
-              <MaterialCommunityIcons
-                name="alert-circle"
-                size={activeTokens.semantic.icon.md}
-                color={activeTokens.component.banner.error.text}
-              />
-              <Text allowFontScaling style={styles.errorBannerText}>
-                {state.error}
-              </Text>
-            </View>
-          )}
+          <ServerWaitBanner
+            isSlow={state.isSlow || state.isActionSlow}
+            slowMessage={
+              state.isSlow
+                ? undefined
+                : 'Sua jogada está demorando para chegar ao servidor...'
+            }
+            error={state.error}
+            onCancel={state.isSlow ? actions.handleCancelRequest : undefined}
+            onRetry={() => {
+              void actions.handleRetry();
+            }}
+          />
 
           {room.phase === 'lobby' && (
             <AdedonhaLobbySection
@@ -372,24 +384,6 @@ const createStyles = (activeTokens: AppTokens) => {
     dotActive: {
       width: space.md,
       backgroundColor: color.action,
-    },
-    errorBanner: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.sm,
-      padding: space.md,
-      borderRadius: radius.md,
-      borderWidth: border.thin,
-      borderColor: banner.error.border,
-      backgroundColor: banner.error.bg,
-    },
-    errorBannerText: {
-      flexShrink: 1,
-      fontFamily: font.body.family,
-      fontSize: font.body.size,
-      fontWeight: font.body.weight,
-      lineHeight: font.body.lineHeight,
-      color: banner.error.text,
     },
     title: {
       fontFamily: font.title.family,

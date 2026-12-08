@@ -9,6 +9,7 @@ import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
+import { ServerWaitBanner } from '@/view/components/serverWaitBanner';
 import { TurnCountdownOverlay } from '@/view/components/turnCountdownOverlay';
 import { useAppBackgroundPause } from '@/view/components/useAppBackgroundPause';
 import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
@@ -138,23 +139,18 @@ const VersiculoScreen = () => {
             subtitle={subtitle ?? undefined}
             rightSlot={<ExpressiveTag label="1 Celular" tone="action" />}
           />
-          {state.error ? (
-            <View
-              style={styles.errorBanner}
-              accessible
-              accessibilityRole="alert"
-              accessibilityLabel={state.error}
-            >
-              <MaterialCommunityIcons
-                name="alert-circle"
-                size={activeTokens.semantic.icon.md}
-                color={activeTokens.component.banner.error.text}
-              />
-              <Text allowFontScaling style={styles.errorText}>
-                {state.error}
-              </Text>
-            </View>
-          ) : null}
+          <ServerWaitBanner
+            isSlow={state.isSlow}
+            error={state.error}
+            onCancel={actions.cancelRequest}
+            onRetry={
+              state.canRetry
+                ? () => {
+                    void actions.retryRequest();
+                  }
+                : undefined
+            }
+          />
 
           {state.loading ? (
             <View
@@ -633,25 +629,6 @@ const createStyles = (activeTokens: AppTokens) => {
       padding: card.padding,
       gap: space.md,
       elevation: elevation.card,
-    },
-    errorBanner: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.sm,
-      backgroundColor: banner.error.bg,
-      borderColor: banner.error.border,
-      borderWidth: border.thin,
-      borderRadius: radius.md,
-      padding: space.md,
-    },
-    errorText: {
-      flex: 1,
-      flexShrink: 1,
-      fontFamily: font.body.family,
-      fontSize: font.body.size,
-      lineHeight: font.body.lineHeight,
-      fontWeight: font.body.weight,
-      color: banner.error.text,
     },
     warningBox: {
       backgroundColor: banner.error.bg,
