@@ -548,21 +548,21 @@ export class MemoryVerseDataSource implements IVerseDataSource {
     packs?: VersePack[],
     _translationId?: VerseTranslationId
   ): Promise<VersePassage[]> {
-    if (!packs) {
-      return this.passages.map((passage) => ({
-        ...passage,
-        blanks: passage.blanks.map((blank) => ({
-          ...blank,
-          options: [...blank.options],
-        })),
-      }));
-    }
-
-    if (packs.length === 0) {
-      return [];
-    }
-
     try {
+      if (!packs) {
+        return this.passages.map((passage) => ({
+          ...passage,
+          blanks: passage.blanks.map((blank) => ({
+            ...blank,
+            options: [...blank.options],
+          })),
+        }));
+      }
+
+      if (packs.length === 0) {
+        return [];
+      }
+
       const packSet = new Set<VersePack>(packs);
       return this.passages
         .filter((passage) => packSet.has(passage.pack))
@@ -573,8 +573,11 @@ export class MemoryVerseDataSource implements IVerseDataSource {
             options: [...blank.options],
           })),
         }));
-    } catch {
-      throw new DataSourceError('Erro ao carregar passagens bíblicas.');
+    } catch (err: unknown) {
+      throw new DataSourceError(
+        'Não foi possível carregar as passagens bíblicas locais. Tente novamente.',
+        { code: 'STORAGE', cause: err }
+      );
     }
   }
 }

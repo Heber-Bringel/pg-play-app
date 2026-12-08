@@ -13,12 +13,14 @@ import type {
 } from '@/model/entities/termometro';
 import { ArenaTopBar } from '@/view/components/arenaTopBar';
 import { ConfirmModal } from '@/view/components/confirmModal';
+import { ErrorStateCard } from '@/view/components/errorStateCard';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTextField } from '@/view/components/expressiveTextField';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
+import { FeedbackBanner } from '@/view/components/feedbackBanner';
 import { StatusBannerCard } from '@/view/components/statusBannerCard';
 import { useAppBackgroundPause } from '@/view/components/useAppBackgroundPause';
 import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
@@ -47,14 +49,19 @@ export const TermometroScreen = () => {
   const [state, actions] = useTermometroViewModel();
   const reduceMotion = useReduceMotion();
   useHardwareBackGuard(
-    !state.loading && state.stage === 'turn' && !state.confirmingExit,
+    !state.loading &&
+      !state.error &&
+      state.stage === 'turn' &&
+      !state.confirmingExit,
     actions.handleRequestExit
   );
   useAppBackgroundPause(
     !state.loading &&
+      !state.error &&
       state.stage === 'turn' &&
       state.hasStartedSpeaking &&
       !state.isPaused &&
+      state.secondsRemaining > 0 &&
       !state.confirmingExit,
     () => {
       void actions.handleTogglePause();
@@ -104,21 +111,18 @@ export const TermometroScreen = () => {
                   activeTokens.semantic.space.lg + insets.bottom,
               },
             ]}
-            accessibilityLiveRegion="assertive"
           >
-            <StatusBannerCard
-              title="Atenção"
+            <ErrorStateCard
+              testID="termometro-error-card"
+              title="Não conseguimos abrir o Termômetro"
               description={state.error}
-              badgeLabel="Aviso"
-              tone="error"
-              icon="alert-circle"
-            />
-            <ExpressiveButton
-              label="Tentar Novamente"
-              variant="primary"
-              icon="refresh"
-              onPress={() => {
+              kind={state.errorVisualKind ?? 'generic'}
+              onRetry={() => {
                 void actions.handleRetry();
+              }}
+              secondaryActionLabel="Voltar aos Jogos"
+              onSecondaryAction={() => {
+                void actions.handleBackToHub();
               }}
             />
           </View>
@@ -331,11 +335,12 @@ export const TermometroScreen = () => {
               </View>
 
               {state.setupError && (
-                <View style={styles.warningBanner} accessibilityLiveRegion="assertive">
-                  <Text allowFontScaling style={styles.warningText}>
-                    {state.setupError}
-                  </Text>
-                </View>
+                <FeedbackBanner
+                  testID="termometro-setup-error"
+                  message={state.setupError}
+                  kind={state.setupErrorVisualKind ?? 'generic'}
+                  onDismiss={actions.handleClearFieldErrors}
+                />
               )}
 
               <ExpressiveButton
@@ -351,6 +356,14 @@ export const TermometroScreen = () => {
 
           {state.stage === 'turn' && (
             <View style={styles.sectionStack}>
+              {state.setupError && (
+                <FeedbackBanner
+                  testID="termometro-turn-error"
+                  message={state.setupError}
+                  kind={state.setupErrorVisualKind ?? 'generic'}
+                  onDismiss={actions.handleClearFieldErrors}
+                />
+              )}
               <StatusBannerCard
                 title={
                   state.participantMode === 'free'
@@ -437,6 +450,14 @@ export const TermometroScreen = () => {
 
           {state.stage === 'summary' && (
             <View style={styles.sectionStack} accessibilityLiveRegion="polite">
+              {state.setupError && (
+                <FeedbackBanner
+                  testID="termometro-summary-error"
+                  message={state.setupError}
+                  kind={state.setupErrorVisualKind ?? 'generic'}
+                  onDismiss={actions.handleClearFieldErrors}
+                />
+              )}
               <StatusBannerCard
                 title={state.summaryTitle}
                 description={summaryDescription}
@@ -466,6 +487,14 @@ export const TermometroScreen = () => {
 
           {state.stage === 'prayer' && (
             <View style={styles.sectionStack} accessibilityLiveRegion="polite">
+              {state.setupError && (
+                <FeedbackBanner
+                  testID="termometro-prayer-error"
+                  message={state.setupError}
+                  kind={state.setupErrorVisualKind ?? 'generic'}
+                  onDismiss={actions.handleClearFieldErrors}
+                />
+              )}
               <StatusBannerCard
                 title="Momento de Oração"
                 description="Reúnam o grupo em oração pelos pedidos compartilhados hoje. Não há cronômetro nesta etapa."
@@ -487,6 +516,14 @@ export const TermometroScreen = () => {
 
           {state.stage === 'closed' && (
             <View style={styles.sectionStack} accessibilityLiveRegion="polite">
+              {state.setupError && (
+                <FeedbackBanner
+                  testID="termometro-closed-error"
+                  message={state.setupError}
+                  kind={state.setupErrorVisualKind ?? 'generic'}
+                  onDismiss={actions.handleClearFieldErrors}
+                />
+              )}
               <StatusBannerCard
                 title="Encontro encerrado"
                 description="Obrigado por compartilhar este momento com o grupo. Até o próximo encontro! Nenhum nome ou pedido foi salvo."
@@ -563,21 +600,6 @@ const createStyles = (activeTokens: AppTokens) => {
     participantsPreview: {
       gap: space.xs,
       paddingVertical: space.xs,
-    },
-    warningBanner: {
-      backgroundColor: banner.error.bg,
-      borderColor: banner.error.border,
-      borderWidth: border.thin,
-      borderRadius: radius.md,
-      paddingHorizontal: space.md,
-      paddingVertical: space.sm,
-    },
-    warningText: {
-      fontFamily: font.tag.family,
-      fontSize: font.tag.size,
-      fontWeight: font.tag.weight,
-      lineHeight: font.tag.lineHeight,
-      color: banner.error.text,
     },
     actionGroup: {
       gap: space.sm,

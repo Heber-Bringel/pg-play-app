@@ -248,7 +248,13 @@ export class PgPlayUseCases implements IPgPlayUseCases {
     if (categories !== undefined && categories.length === 0) {
       throw new ValidationError('Selecione pelo menos um pacote de categoria para a Mímica.');
     }
-    return this.gameCatalogDataSource.listMimicaCards(categories);
+    const cards = await this.gameCatalogDataSource.listMimicaCards(categories);
+    if (cards.length === 0) {
+      throw new ValidationError(
+        'Nenhuma palavra disponível para os pacotes selecionados na Mímica.'
+      );
+    }
+    return cards;
   }
 
   async scoreMimicaHit(
@@ -308,9 +314,11 @@ export class PgPlayUseCases implements IPgPlayUseCases {
     assertDifficulty(difficulty);
     const puzzles = await this.gameCatalogDataSource.listForcaPuzzles(categories);
     const filtered = filterByDifficulty(puzzles, difficulty);
-    if (puzzles.length > 0 && filtered.length === 0) {
+    if (filtered.length === 0) {
       throw new ValidationError(
-        'Nenhuma palavra neste nível de dificuldade para os pacotes escolhidos.'
+        puzzles.length > 0
+          ? 'Nenhuma palavra neste nível de dificuldade para os pacotes escolhidos.'
+          : 'Nenhuma palavra disponível para os pacotes escolhidos no Jogo da Forca.'
       );
     }
     return filtered;
@@ -355,9 +363,11 @@ export class PgPlayUseCases implements IPgPlayUseCases {
     assertDifficulty(difficulty);
     const questions = await this.gameCatalogDataSource.listQuizQuestions(categories);
     const filtered = filterByDifficulty(questions, difficulty);
-    if (questions.length > 0 && filtered.length === 0) {
+    if (filtered.length === 0) {
       throw new ValidationError(
-        'Nenhuma pergunta neste nível de dificuldade para os pacotes escolhidos.'
+        questions.length > 0
+          ? 'Nenhuma pergunta neste nível de dificuldade para os pacotes escolhidos.'
+          : 'Nenhuma pergunta disponível para os pacotes escolhidos no Quiz.'
       );
     }
     return filtered;

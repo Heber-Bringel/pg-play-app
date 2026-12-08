@@ -287,7 +287,9 @@ export class DesenhoUseCases implements IDesenhoUseCases {
     draft: DrawingElementDraft
   ): Promise<DesenhoRoom> {
     if (!drawerId.trim()) {
-      throw new ValidationError('Desenhista inválido.');
+      throw new ValidationError(
+        'Não foi possível confirmar quem está desenhando agora. Tente novamente.'
+      );
     }
 
     let element: DrawingElement;
@@ -296,7 +298,9 @@ export class DesenhoUseCases implements IDesenhoUseCases {
 
     if (draft.tool === 'freehand') {
       if (draft.points.length === 0) {
-        throw new ValidationError('O traço precisa conter ao menos 1 ponto.');
+        throw new ValidationError(
+          'Desenhe um traço na folha antes de enviar.'
+        );
       }
       element = {
         id,
@@ -307,7 +311,9 @@ export class DesenhoUseCases implements IDesenhoUseCases {
       };
     } else if (draft.tool === 'eraser') {
       if (draft.points.length === 0) {
-        throw new ValidationError('O traço da borracha precisa conter ao menos 1 ponto.');
+        throw new ValidationError(
+          'Passe a borracha sobre a folha antes de aplicar.'
+        );
       }
       element = {
         id,

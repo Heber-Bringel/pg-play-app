@@ -4,11 +4,14 @@ import {
   isOnlineMultiplayerEnabled,
 } from '@/di/container';
 import type {
+  ErrorFieldTarget,
+  ErrorVisualKind,
+} from '@/model/entities/errorFeedback';
+import type {
   CidadeDormePhase,
   CidadeDormePlayer,
   CidadeDormeRoom,
 } from '@/model/entities/multiplayerSession';
-import { DomainError } from '@/model/errors';
 import type {
   CidadeDormeRoleMetadata,
   ICidadeDormeUseCases,
@@ -53,11 +56,18 @@ export type CidadeDormeState = {
   aliveCount: number;
   eliminatedCount: number;
   loading: boolean;
+  isLoadingVisible: boolean;
+  isSlow: boolean;
+  /** Jogada durante a partida passou de 4 s sem resposta do servidor. */
+  isActionSlow: boolean;
+  canRetry: boolean;
   pendingAction: CidadeDormePendingAction;
   isPlayersModalVisible: boolean;
   isLobbySettingsOpen: boolean;
   pinCopied: boolean;
   error: string | null;
+  errorVisualKind: ErrorVisualKind | null;
+  errorFieldTarget: ErrorFieldTarget | null;
   confirmingExit: boolean;
 };
 
@@ -101,7 +111,9 @@ export type CidadeDormeActions = {
   handleRequestExit: () => void;
   handleCancelExit: () => void;
   handleExitArena: () => void;
+  handleDismissError: () => void;
   handleRetry: () => Promise<void>;
+  handleCancelRequest: () => void;
 };
 
 export function useCidadeDormeViewModel(
@@ -126,11 +138,25 @@ export function useCidadeDormeViewModel(
     onSessionCleared: () => onSessionClearedRef.current(),
   });
 
-  const { room, currentPlayerId, loading, pendingAction, error, confirmingExit } =
-    syncState;
+  const {
+    room,
+    currentPlayerId,
+    loading,
+    isLoadingVisible,
+    isSlow,
+    isActionSlow,
+    canRetry,
+    pendingAction,
+    error,
+    errorVisualKind,
+    errorFieldTarget,
+    confirmingExit,
+  } = syncState;
   const {
     setRoom,
     setError,
+    applyError,
+    clearError,
     setPendingAction,
     pendingActionRef,
     isMountedRef,
@@ -152,9 +178,11 @@ export function useCidadeDormeViewModel(
     setRoom,
     setLoading: syncActions.setLoading,
     setError,
+    applyError,
     setPendingAction,
     resetSessionRefs: syncActions.resetSessionRefs,
     runWithConnectionTimeout: syncActions.runWithConnectionTimeout,
+    runProgressiveRequest: syncActions.runProgressiveRequest,
     applyRoomState: syncActions.applyRoomState,
     acceptRoomSnapshot,
     onMatchStarted: () => onMatchStartedRef.current(),
@@ -217,11 +245,10 @@ export function useCidadeDormeViewModel(
         if (isMountedRef.current) {
           setRoom(previousRoom);
         }
-        if (err instanceof DomainError) {
-          setError(err.message);
-        } else {
-          setError('Não foi possível confirmar a visualização do papel.');
-        }
+        applyError(
+          err,
+          'Não foi possível confirmar a visualização do papel. Tente novamente.'
+        );
       } finally {
         pendingActionRef.current = null;
         if (isMountedRef.current) {
@@ -232,6 +259,7 @@ export function useCidadeDormeViewModel(
     [
       acceptRoomSnapshot,
       activePlayerId,
+      applyError,
       isMountedRef,
       pendingActionRef,
       room,
@@ -262,11 +290,10 @@ export function useCidadeDormeViewModel(
         setHasSubmittedNightAction(true);
         acceptRoomSnapshot(updated);
       } catch (err: unknown) {
-        if (err instanceof DomainError) {
-          setError(err.message);
-        } else {
-          setError('Não foi possível registrar o alvo do Assassino.');
-        }
+        applyError(
+          err,
+          'Não foi possível registrar o alvo do Assassino. Tente novamente.'
+        );
       } finally {
         pendingActionRef.current = null;
         if (isMountedRef.current) {
@@ -277,6 +304,7 @@ export function useCidadeDormeViewModel(
     [
       acceptRoomSnapshot,
       activePlayerId,
+      applyError,
       clearNightHideTimeout,
       isMountedRef,
       pendingActionRef,
@@ -311,11 +339,10 @@ export function useCidadeDormeViewModel(
         setHasSubmittedNightAction(true);
         acceptRoomSnapshot(updated);
       } catch (err: unknown) {
-        if (err instanceof DomainError) {
-          setError(err.message);
-        } else {
-          setError('Não foi possível registrar a proteção do Anjo.');
-        }
+        applyError(
+          err,
+          'Não foi possível registrar a proteção do Anjo. Tente novamente.'
+        );
       } finally {
         pendingActionRef.current = null;
         if (isMountedRef.current) {
@@ -326,6 +353,7 @@ export function useCidadeDormeViewModel(
     [
       acceptRoomSnapshot,
       activePlayerId,
+      applyError,
       clearNightHideTimeout,
       isMountedRef,
       pendingActionRef,
@@ -360,11 +388,10 @@ export function useCidadeDormeViewModel(
         setIsNightCardRevealed(true);
         scheduleNightVerdictAutoHide();
       } catch (err: unknown) {
-        if (err instanceof DomainError) {
-          setError(err.message);
-        } else {
-          setError('Não foi possível investigar o suspeito.');
-        }
+        applyError(
+          err,
+          'Não foi possível investigar o suspeito. Tente novamente.'
+        );
       } finally {
         pendingActionRef.current = null;
         if (isMountedRef.current) {
@@ -375,6 +402,7 @@ export function useCidadeDormeViewModel(
     [
       acceptRoomSnapshot,
       activePlayerId,
+      applyError,
       isMountedRef,
       pendingActionRef,
       phaseState.selectedNightTargetId,
@@ -395,13 +423,12 @@ export function useCidadeDormeViewModel(
       const updated = await useCase.advanceToDawn(room.id);
       acceptRoomSnapshot(updated);
     } catch (err: unknown) {
-      if (err instanceof DomainError) {
-        setError(err.message);
-      } else {
-        setError('Não foi possível avançar para o amanhecer.');
-      }
+      applyError(
+        err,
+        'Não foi possível avançar para o amanhecer. Tente novamente.'
+      );
     }
-  }, [acceptRoomSnapshot, room, setError, useCase]);
+  }, [acceptRoomSnapshot, applyError, room, setError, useCase]);
 
   const handleAutoAdvanceNightTurn = useCallback(
     async (
@@ -418,14 +445,13 @@ export function useCidadeDormeViewModel(
         );
         acceptRoomSnapshot(updated);
       } catch (err: unknown) {
-        if (err instanceof DomainError) {
-          setError(err.message);
-        } else {
-          setError('Não foi possível avançar o turno da noite.');
-        }
+        applyError(
+          err,
+          'Não foi possível avançar o turno da noite. Tente novamente.'
+        );
       }
     },
-    [acceptRoomSnapshot, room, setError, useCase]
+    [acceptRoomSnapshot, applyError, room, setError, useCase]
   );
 
   onAutoAdvanceNightTurnRef.current = handleAutoAdvanceNightTurn;
@@ -439,11 +465,10 @@ export function useCidadeDormeViewModel(
       const updated = await useCase.startVotingPhase(room.id);
       acceptRoomSnapshot(updated);
     } catch (err: unknown) {
-      if (err instanceof DomainError) {
-        setError(err.message);
-      } else {
-        setError('Não foi possível iniciar a fase de votação.');
-      }
+      applyError(
+        err,
+        'Não foi possível iniciar a fase de votação. Tente novamente.'
+      );
     } finally {
       pendingActionRef.current = null;
       if (isMountedRef.current) {
@@ -452,6 +477,7 @@ export function useCidadeDormeViewModel(
     }
   }, [
     acceptRoomSnapshot,
+    applyError,
     isMountedRef,
     pendingActionRef,
     room,
@@ -491,11 +517,10 @@ export function useCidadeDormeViewModel(
         if (isMountedRef.current) {
           setRoom(previousRoom);
         }
-        if (err instanceof DomainError) {
-          setError(err.message);
-        } else {
-          setError('Não foi possível registrar seu voto.');
-        }
+        applyError(
+          err,
+          'Não foi possível registrar seu voto. Tente novamente.'
+        );
       } finally {
         pendingActionRef.current = null;
         if (isMountedRef.current) {
@@ -506,6 +531,7 @@ export function useCidadeDormeViewModel(
     [
       acceptRoomSnapshot,
       activePlayerId,
+      applyError,
       isMountedRef,
       pendingActionRef,
       phaseState.selectedVoteTargetId,
@@ -536,11 +562,10 @@ export function useCidadeDormeViewModel(
       const updated = await useCase.tallyVotes(room.id);
       acceptRoomSnapshot(updated);
     } catch (err: unknown) {
-      if (err instanceof DomainError) {
-        setError(err.message);
-      } else {
-        setError('Não foi possível apurar os votos da cidade.');
-      }
+      applyError(
+        err,
+        'Não foi possível apurar os votos da cidade. Tente novamente.'
+      );
     } finally {
       pendingActionRef.current = null;
       if (isMountedRef.current) {
@@ -550,6 +575,7 @@ export function useCidadeDormeViewModel(
   }, [
     acceptRoomSnapshot,
     activePlayerId,
+    applyError,
     isMountedRef,
     pendingActionRef,
     phaseState.selectedVoteTargetId,
@@ -568,11 +594,10 @@ export function useCidadeDormeViewModel(
       const updated = await useCase.startNextNight(room.id);
       acceptRoomSnapshot(updated);
     } catch (err: unknown) {
-      if (err instanceof DomainError) {
-        setError(err.message);
-      } else {
-        setError('Não foi possível iniciar a próxima noite.');
-      }
+      applyError(
+        err,
+        'Não foi possível iniciar a próxima noite. Tente novamente.'
+      );
     } finally {
       pendingActionRef.current = null;
       if (isMountedRef.current) {
@@ -581,6 +606,7 @@ export function useCidadeDormeViewModel(
     }
   }, [
     acceptRoomSnapshot,
+    applyError,
     isMountedRef,
     pendingActionRef,
     room,
@@ -599,11 +625,10 @@ export function useCidadeDormeViewModel(
       setIsRoleVisible(false);
       acceptRoomSnapshot(restarted);
     } catch (err: unknown) {
-      if (err instanceof DomainError) {
-        setError(err.message);
-      } else {
-        setError('Não foi possível iniciar a revanche.');
-      }
+      applyError(
+        err,
+        'Não foi possível iniciar a revanche. Tente novamente.'
+      );
     } finally {
       pendingActionRef.current = null;
       if (isMountedRef.current) {
@@ -612,6 +637,7 @@ export function useCidadeDormeViewModel(
     }
   }, [
     acceptRoomSnapshot,
+    applyError,
     isMountedRef,
     pendingActionRef,
     room,
@@ -653,11 +679,17 @@ export function useCidadeDormeViewModel(
     aliveCount,
     eliminatedCount,
     loading,
+    isLoadingVisible,
+    isSlow,
+    isActionSlow,
+    canRetry,
     pendingAction,
     isPlayersModalVisible: lobbyState.isPlayersModalVisible,
     isLobbySettingsOpen: lobbyState.isLobbySettingsOpen,
     pinCopied: lobbyState.pinCopied,
     error,
+    errorVisualKind,
+    errorFieldTarget,
     confirmingExit,
   };
 
@@ -693,7 +725,9 @@ export function useCidadeDormeViewModel(
     handleRequestExit: syncActions.handleRequestExit,
     handleCancelExit: syncActions.handleCancelExit,
     handleExitArena: syncActions.handleExitArena,
+    handleDismissError: clearError,
     handleRetry: syncActions.handleRetry,
+    handleCancelRequest: syncActions.handleCancelRequest,
   };
 
   return [state, actions];

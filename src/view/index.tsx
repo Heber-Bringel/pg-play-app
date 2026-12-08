@@ -4,14 +4,13 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { GameModalityFilter } from '@/model/entities/minigame';
 import { AppHeader } from '@/view/components/appHeader';
 import { EmptyStateCard } from '@/view/components/emptyStateCard';
+import { ErrorStateCard } from '@/view/components/errorStateCard';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
+import { FeedbackBanner } from '@/view/components/feedbackBanner';
 import { GameCard } from '@/view/components/gameCard';
-import { PlayfulBackground } from '@/view/components/playfulBackground';
 import { ShortNavigationBar } from '@/view/components/shortNavigationBar';
-import { StatusBannerCard } from '@/view/components/statusBannerCard';
-import { useSafeAreaInsetsSafe } from '@/view/components/useSafeAreaInsetsSafe';
 import { useTheme, type AppTokens } from '@/view/theme';
 import { useHubViewModel } from '@/viewmodel/useHubViewModel';
 
@@ -34,8 +33,8 @@ const MODALITY_OPTIONS: ModalityOption[] = [
 export const HubScreen = () => {
   const [state, actions] = useHubViewModel();
   const activeTokens = useTheme();
-  const insets = useSafeAreaInsetsSafe();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
+  const maxScale = activeTokens.semantic.typography.maxScale;
 
   // Estado de carregamento dentro da área de conteúdo: a barra inferior
   // fica montada e o texto só aparece se a leitura passar de 300 ms (#114).
@@ -45,45 +44,15 @@ export const HubScreen = () => {
       accessibilityRole="progressbar"
       accessibilityLabel="Carregando Catálogo de Jogos do PG"
     >
-      <Text allowFontScaling style={styles.loadingTitle}>
+      <Text
+        allowFontScaling
+        maxFontSizeMultiplier={maxScale}
+        style={styles.loadingTitle}
+      >
         Carregando Jogos do PG...
       </Text>
     </View>
   );
-
-  if (state.error) {
-    return (
-      <View style={styles.screen}>
-        <PlayfulBackground />
-        <View
-          style={[
-            styles.centerScreen,
-            {
-              paddingBottom:
-                activeTokens.semantic.space.md + insets.bottom,
-            },
-          ]}
-          accessibilityLiveRegion="assertive"
-        >
-          <StatusBannerCard
-            title="Erro ao Carregar Jogos"
-            description={state.error}
-            badgeLabel="Erro"
-            tone="error"
-            icon="alert-circle"
-          />
-          <ExpressiveButton
-            label="Tentar Novamente"
-            variant="primary"
-            icon="refresh"
-            onPress={() => {
-              void actions.handleRetry();
-            }}
-          />
-        </View>
-      </View>
-    );
-  }
 
   return (
     <View style={styles.screen}>
@@ -96,62 +65,89 @@ export const HubScreen = () => {
         >
           <AppHeader />
 
-          <Text allowFontScaling style={styles.pageTitle}>
+          <Text
+            allowFontScaling
+            maxFontSizeMultiplier={maxScale}
+            accessibilityRole="header"
+            style={styles.pageTitle}
+          >
             Jogos do Encontro
           </Text>
 
-          <View style={styles.chipsRow}>
-            {MODALITY_OPTIONS.map((option) => {
-              const selected = state.selectedModality === option.value;
-              return (
-                <ExpressiveChip
-                  key={option.value}
-                  label={option.label}
-                  icon={selected ? 'check-circle' : option.iconName}
-                  selected={selected}
-                  accessibilityLabel={`Filtrar por ${option.label}`}
-                  onPress={() => {
-                    void actions.setSelectedModality(option.value);
-                  }}
-                />
-              );
-            })}
-          </View>
-
-          {state.games.length === 0 ? (
-            <EmptyStateCard
-              title="Nenhum minigame encontrado"
-              description="Nenhum jogo disponível para esta modalidade."
-              icon="magnify-close"
-              action={
-                <ExpressiveButton
-                  label="Limpar filtros"
-                  variant="tonal"
-                  icon="filter-remove"
-                  onPress={() => {
-                    void actions.handleClearFilters();
-                  }}
-                />
-              }
+          {state.error ? (
+            <ErrorStateCard
+              testID="hub-error-card"
+              title="Não conseguimos carregar os jogos"
+              description={state.error}
+              kind={state.errorVisualKind ?? 'generic'}
+              onRetry={() => {
+                void actions.handleRetry();
+              }}
             />
           ) : (
-            <View style={styles.gamesList}>
-              {state.games.map((game) => (
-                <GameCard
-                  key={game.id}
-                  title={game.title}
-                  description={game.description}
-                  playersTag={game.playersTag}
-                  icon={game.icon}
-                  disabled={!game.available}
-                  onPress={
-                    game.available
-                      ? () => actions.handleSelectGame(game)
-                      : undefined
+            <>
+              <View style={styles.chipsRow}>
+                {MODALITY_OPTIONS.map((option) => {
+                  const selected = state.selectedModality === option.value;
+                  return (
+                    <ExpressiveChip
+                      key={option.value}
+                      label={option.label}
+                      icon={selected ? 'check-circle' : option.iconName}
+                      selected={selected}
+                      accessibilityLabel={`Filtrar por ${option.label}`}
+                      onPress={() => {
+                        void actions.setSelectedModality(option.value);
+                      }}
+                    />
+                  );
+                })}
+              </View>
+
+              {state.filterError ? (
+                <FeedbackBanner
+                  testID="hub-filter-error-banner"
+                  message={state.filterError}
+                  onDismiss={actions.handleDismissFilterError}
+                />
+              ) : null}
+
+              {state.games.length === 0 ? (
+                <EmptyStateCard
+                  title="Nenhum minigame encontrado"
+                  description="Nenhum jogo disponível para esta modalidade."
+                  icon="magnify-close"
+                  action={
+                    <ExpressiveButton
+                      label="Limpar filtros"
+                      variant="tonal"
+                      icon="filter-remove"
+                      onPress={() => {
+                        void actions.handleClearFilters();
+                      }}
+                    />
                   }
                 />
-              ))}
-            </View>
+              ) : (
+                <View style={styles.gamesList}>
+                  {state.games.map((game) => (
+                    <GameCard
+                      key={game.id}
+                      title={game.title}
+                      description={game.description}
+                      playersTag={game.playersTag}
+                      icon={game.icon}
+                      disabled={!game.available}
+                      onPress={
+                        game.available
+                          ? () => actions.handleSelectGame(game)
+                          : undefined
+                      }
+                    />
+                  ))}
+                </View>
+              )}
+            </>
           )}
         </ScrollView>
       </FadeThroughView>

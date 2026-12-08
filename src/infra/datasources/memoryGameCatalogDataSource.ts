@@ -1005,8 +1005,11 @@ export class MemoryGameCatalogDataSource implements IGameCatalogDataSource {
         ? this.contentPacks.filter((pack) => pack.gameId === gameId)
         : this.contentPacks;
       return filtered.map((pack) => ({ ...pack }));
-    } catch {
-      throw new DataSourceError('Não foi possível carregar os pacotes de conteúdo.');
+    } catch (err: unknown) {
+      throw new DataSourceError('Não foi possível carregar os pacotes de conteúdo.', {
+        code: 'STORAGE',
+        cause: err,
+      });
     }
   }
 
@@ -1016,8 +1019,11 @@ export class MemoryGameCatalogDataSource implements IGameCatalogDataSource {
         ...game,
         themes: [...game.themes],
       }));
-    } catch {
-      throw new DataSourceError('Não foi possível carregar o catálogo de minigames.');
+    } catch (err: unknown) {
+      throw new DataSourceError('Não foi possível carregar o catálogo de minigames.', {
+        code: 'STORAGE',
+        cause: err,
+      });
     }
   }
 
@@ -1028,8 +1034,11 @@ export class MemoryGameCatalogDataSource implements IGameCatalogDataSource {
         : [];
       const merged = mergeUnique([this.mimicaCards, openCards], (card) => card.word);
       return filterByCategory(merged, categories).map((card) => ({ ...card }));
-    } catch {
-      throw new DataSourceError('Não foi possível carregar as palavras da Mímica.');
+    } catch (err: unknown) {
+      throw new DataSourceError('Não foi possível carregar as palavras da Mímica.', {
+        code: 'STORAGE',
+        cause: err,
+      });
     }
   }
 
@@ -1046,8 +1055,11 @@ export class MemoryGameCatalogDataSource implements IGameCatalogDataSource {
         (puzzle) => puzzle.word
       );
       return filterByCategory(merged, categories).map((puzzle) => ({ ...puzzle }));
-    } catch {
-      throw new DataSourceError('Não foi possível carregar as palavras do Jogo da Forca.');
+    } catch (err: unknown) {
+      throw new DataSourceError('Não foi possível carregar as palavras do Jogo da Forca.', {
+        code: 'STORAGE',
+        cause: err,
+      });
     }
   }
 
@@ -1061,8 +1073,11 @@ export class MemoryGameCatalogDataSource implements IGameCatalogDataSource {
         (question) => question.question
       );
       return filterByCategory(merged, categories).map(copyQuestion);
-    } catch {
-      throw new DataSourceError('Não foi possível carregar as perguntas do Quiz.');
+    } catch (err: unknown) {
+      throw new DataSourceError('Não foi possível carregar as perguntas do Quiz.', {
+        code: 'STORAGE',
+        cause: err,
+      });
     }
   }
 
@@ -1073,8 +1088,11 @@ export class MemoryGameCatalogDataSource implements IGameCatalogDataSource {
         : [];
       const merged = mergeUnique([this.desenhoCards, openCards], (card) => card.word);
       return filterByCategory(merged, categories).map((card) => ({ ...card }));
-    } catch {
-      throw new DataSourceError('Não foi possível carregar as palavras do Desenho Relâmpago.');
+    } catch (err: unknown) {
+      throw new DataSourceError(
+        'Não foi possível carregar as palavras do Desenho Relâmpago.',
+        { code: 'STORAGE', cause: err }
+      );
     }
   }
 }

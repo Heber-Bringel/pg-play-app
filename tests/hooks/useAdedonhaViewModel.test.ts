@@ -1,9 +1,16 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayerRoomService';
-import { DomainError, ValidationError } from '@/model/errors';
+import { ADEDONHA_LETTER_REVEAL_SECONDS } from '@/model/entities/multiplayerSession';
+import {
+  ConflictError,
+  DataSourceError,
+  DomainError,
+  ValidationError,
+} from '@/model/errors';
 import { AdedonhaUseCases } from '@/usecase/adedonhaUseCases';
 import type { IAdedonhaUseCases } from '@/usecase/iAdedonhaUseCases';
+import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
 import {
   useAdedonhaViewModel,
   type AdedonhaActions,
@@ -471,11 +478,18 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
       await harness.getActions().handleSpinRoulette('D');
     });
     const initialRemaining = harness.getState().secondsRemaining;
-    expect(initialRemaining).toBeGreaterThan(80);
+    const roundDuration = harness.getState().room!.config.roundDurationSeconds;
+    // Durante a revelação da letra pela roleta (#209) o cronômetro fica parado na duração cheia.
+    expect(initialRemaining).toBe(roundDuration);
     act(() => {
-      jest.advanceTimersByTime(5000);
+      jest.advanceTimersByTime(ADEDONHA_LETTER_REVEAL_SECONDS * 1000 - 1000);
     });
-    expect(harness.getState().secondsRemaining).toBeLessThan(initialRemaining);
+    expect(harness.getState().secondsRemaining).toBe(roundDuration);
+    // Depois da revelação, a rodada começa a contar.
+    act(() => {
+      jest.advanceTimersByTime(4000);
+    });
+    expect(harness.getState().secondsRemaining).toBeLessThan(roundDuration);
 
     // Encerrar por tempo, julgar e reiniciar (revanche)
     await act(async () => {
@@ -505,13 +519,158 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
     harness.unmount();
   });
 
+  it('ao cancelar uma entrada lenta, sai da sala se o servidor concluir depois (#185)', async () => {
+    const service = new MemoryMultiplayerRoomService();
+    const base = new AdedonhaUseCases(service);
+    const hostRoom = await base.createRoom('Moderador');
+
+    let resolveJoin!: (room: typeof hostRoom) => void;
+    const pendingJoin = new Promise<typeof hostRoom>((resolve) => {
+      resolveJoin = resolve;
+    });
+    const leaveRoom = jest.fn(async () => undefined);
+    const useCases: IAdedonhaUseCases = Object.assign(Object.create(base), {
+      joinRoom: () => pendingJoin,
+      getLocalPlayerId: async () => 'player-fantasma',
+      leaveRoom,
+    });
+
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+
+    let joinPromise!: Promise<boolean>;
+    act(() => {
+      joinPromise = harness.getActions().handleJoinRoom(hostRoom.code, 'Rebeca');
+    });
+
+    act(() => {
+      jest.advanceTimersByTime(4_000);
+    });
+    expect(harness.getState().isSlow).toBe(true);
+
+    act(() => {
+      harness.getActions().handleCancelRequest();
+    });
+    expect(harness.getState().isSlow).toBe(false);
+    expect(harness.getState().loading).toBe(false);
+
+    let joined: boolean | undefined;
+    await act(async () => {
+      resolveJoin(hostRoom);
+      joined = await joinPromise;
+    });
+
+    expect(joined).toBe(false);
+    expect(harness.getState().room).toBeNull();
+    expect(leaveRoom).toHaveBeenCalledWith(hostRoom.id, 'player-fantasma');
+    harness.unmount();
+  });
+
+  it('toca os sons da Roleta Expressiva pelo feedback de jogo (#209)', async () => {
+    const service = new MemoryMultiplayerRoomService();
+    const useCases = new AdedonhaUseCases(service);
+    const feedback = {
+      notifyRouletteSpin: jest.fn().mockResolvedValue(undefined),
+      notifyRouletteLock: jest.fn().mockResolvedValue(undefined),
+      notifyLetterReveal: jest.fn().mockResolvedValue(undefined),
+    } as unknown as IGameFeedbackUseCases;
+
+    let latestActions!: AdedonhaActions;
+    const Host = () => {
+      const [, actions] = useAdedonhaViewModel(useCases, feedback);
+      latestActions = actions;
+      return null;
+    };
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(React.createElement(Host));
+    });
+
+    act(() => {
+      latestActions.handleRouletteSpin();
+      latestActions.handleRouletteLock();
+      latestActions.handleLetterReveal();
+    });
+
+    expect(feedback.notifyRouletteSpin).toHaveBeenCalledTimes(1);
+    expect(feedback.notifyRouletteLock).toHaveBeenCalledWith({ reduceMotion: false });
+    expect(feedback.notifyLetterReveal).toHaveBeenCalledTimes(1);
+    act(() => {
+      tree.unmount();
+    });
+  });
+
+  it('expõe errorVisualKind/errorFieldTarget em apelido duplicado, limpa com handleDismissError e avisa em remoção (#187, #198)', async () => {
+    const service = new MemoryMultiplayerRoomService();
+    const realUseCases = new AdedonhaUseCases(service);
+    const created = await realUseCases.createRoom('Anfitrião');
+    const guestJoined = await realUseCases.joinRoom(created.code, 'Zaqueu');
+    const guestId = guestJoined.players.find((p) => p.nickname === 'Zaqueu')!.id;
+
+    let emitRoom!: (room: typeof guestJoined) => void;
+    jest.spyOn(realUseCases, 'getLocalPlayerId').mockResolvedValue(guestId);
+    jest
+      .spyOn(realUseCases, 'joinRoom')
+      .mockRejectedValueOnce(
+        new ConflictError(
+          'O apelido "Anfitrião" já está em uso nesta sala. Escolha outro apelido e tente novamente.',
+          { code: 'DUPLICATE_NICKNAME' }
+        )
+      )
+      .mockResolvedValueOnce(guestJoined);
+    jest.spyOn(realUseCases, 'subscribeToRoom').mockImplementation((_id, cb) => {
+      emitRoom = cb;
+      return () => {};
+    });
+    jest
+      .spyOn(realUseCases, 'removePlayer')
+      .mockRejectedValueOnce(
+        new DataSourceError('Não foi possível remover o participante.')
+      );
+
+    const harness = createHookHarness(realUseCases);
+    await harness.mount();
+
+    await act(async () => {
+      await harness.getActions().handleJoinRoom(created.code, 'Anfitrião');
+    });
+    expect(harness.getState().errorVisualKind).toBe('conflict');
+    expect(harness.getState().errorFieldTarget).toBe('nickname');
+
+    act(() => {
+      harness.getActions().handleDismissError();
+    });
+    expect(harness.getState().error).toBeNull();
+    expect(harness.getState().errorFieldTarget).toBeNull();
+
+    await act(async () => {
+      await harness.getActions().handleJoinRoom(created.code, 'Zaqueu');
+    });
+
+    await act(async () => {
+      await harness.getActions().handleRemovePlayer('other');
+    });
+    expect(harness.getState().error).toBe('Não foi possível remover o participante.');
+
+    act(() => {
+      emitRoom({
+        ...guestJoined,
+        players: guestJoined.players.filter((p) => p.id !== guestId),
+      });
+    });
+    expect(harness.getState().room).toBeNull();
+    expect(harness.getState().error).toContain('removido da sala');
+
+    harness.unmount();
+  });
+
   it('deve mapear CONFLICT_PHASE para mensagem amigável e limpar erro ao mudar de fase (Issue #201)', async () => {
     const baseUseCases = new AdedonhaUseCases(new MemoryMultiplayerRoomService());
     let subscriberCallback:
       | ((room: Awaited<ReturnType<IAdedonhaUseCases['getRoom']>>) => void)
       | null = null;
-    const created = await baseUseCases.createRoom('Host');
-    const demoRoom = await baseUseCases.joinRoom(created.code, 'Ana');
+    const created = await baseUseCases.createRoom('Host201');
+    const demoRoom = await baseUseCases.joinRoom(created.code, 'Marta201');
 
     jest
       .spyOn(baseUseCases, 'getLocalPlayerId')
@@ -535,7 +694,7 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
     await harness.mount();
 
     await act(async () => {
-      await harness.getActions().handleJoinRoom(demoRoom.code, 'Ana');
+      await harness.getActions().handleJoinRoom(demoRoom.code, 'Marta201');
     });
 
     await act(async () => {

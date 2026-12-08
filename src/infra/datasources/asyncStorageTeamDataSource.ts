@@ -10,6 +10,31 @@ const DEFAULT_TEAMS: Team[] = [
   { id: 'team-2', name: 'Leões da Fé', score: 0 },
 ];
 
+const isValidTeamRecord = (value: unknown): value is Team => {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const candidate = value as Record<string, unknown>;
+  return (
+    typeof candidate.id === 'string' &&
+    typeof candidate.name === 'string' &&
+    typeof candidate.score === 'number' &&
+    Number.isFinite(candidate.score)
+  );
+};
+
+function parseStoredTeams(raw: string): Team[] | null {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return null;
+    }
+    return parsed.filter(isValidTeamRecord);
+  } catch {
+    return null;
+  }
+}
+
 export class AsyncStorageTeamDataSource implements ITeamDataSource {
   async listTeams(): Promise<Team[]> {
     try {
@@ -18,7 +43,12 @@ export class AsyncStorageTeamDataSource implements ITeamDataSource {
         await AsyncStorage.setItem(TEAMS_STORAGE_KEY, JSON.stringify(DEFAULT_TEAMS));
         return [...DEFAULT_TEAMS];
       }
-      return JSON.parse(raw) as Team[];
+      const parsed = parseStoredTeams(raw);
+      if (!parsed) {
+        await AsyncStorage.setItem(TEAMS_STORAGE_KEY, JSON.stringify(DEFAULT_TEAMS));
+        return [...DEFAULT_TEAMS];
+      }
+      return parsed;
     } catch (err: unknown) {
       throw new DataSourceError(
         'Não foi possível carregar as equipes salvas.',

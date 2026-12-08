@@ -170,7 +170,13 @@ describe('useScoreboardViewModel — Hook do Placar e Ranking Geral do PG (UC06)
     await act(async () => {
       await harness.getActions().handleResetScoreboard();
     });
-    expect(harness.getState().error).toBe('Falha ao zerar placar.');
+    expect(harness.getState().actionError).toBe('Falha ao zerar placar.');
+    expect(harness.getState().actionErrorKind).toBe('validation');
+
+    act(() => {
+      harness.getActions().handleDismissActionError();
+    });
+    expect(harness.getState().actionError).toBeNull();
 
     harness.unmount();
   });

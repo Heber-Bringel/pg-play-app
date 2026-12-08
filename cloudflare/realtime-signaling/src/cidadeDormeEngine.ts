@@ -245,9 +245,9 @@ export function joinCidadeDormeState(
   );
   if (existing) {
     throw new RoomEngineError(
-      `O apelido "${cleanNickname}" já está sendo usado por outro jogador.`,
+      `O apelido "${cleanNickname}" já está em uso nesta sala. Escolha outro apelido e tente novamente.`,
       409,
-      'conflict'
+      'duplicate_nickname'
     );
   }
 

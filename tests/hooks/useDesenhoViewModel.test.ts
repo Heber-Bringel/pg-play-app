@@ -2,6 +2,7 @@ import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import { MemoryGameCatalogDataSource } from '@/infra/datasources/memoryGameCatalogDataSource';
 import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayerRoomService';
+import { ConflictError, DataSourceError } from '@/model/errors';
 import {
   DesenhoUseCases,
   normalizeDesenhoGuessText,
@@ -331,7 +332,9 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
       await p2;
     });
     expect(harness.getState().room?.elements).toHaveLength(1);
-    expect(harness.getState().error).toBe('Não foi possível sincronizar o desenho.');
+    expect(harness.getState().error).toBe(
+      'Não foi possível sincronizar o desenho. Tente novamente.'
+    );
 
     harness.unmount();
   });
@@ -618,5 +621,83 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
     });
     secondHarness.unmount();
     expect(leaveSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('encerra catches silenciosos, expõe errorVisualKind/errorFieldTarget em apelido duplicado, define guessFeedbackTone="error" e avisa jogador expulso (#187, #198)', async () => {
+    const roomService = new MemoryMultiplayerRoomService();
+    const useCases = new DesenhoUseCases(
+      roomService,
+      new MemoryGameCatalogDataSource(),
+      () => 0
+    );
+
+    const created = await useCases.createRoom('Anfitrião');
+    const guestRoom = await useCases.joinRoom(created.code, 'Zaqueu');
+    const guestId = guestRoom.players.find((p) => p.nickname === 'Zaqueu')!.id;
+    const drawingRoom = await useCases.startMatch(created.id);
+
+    let emitRoom!: (room: typeof drawingRoom) => void;
+    jest.spyOn(useCases, 'getLocalPlayerId').mockResolvedValue(guestId);
+    jest
+      .spyOn(useCases, 'joinRoom')
+      .mockRejectedValueOnce(
+        new ConflictError(
+          'O apelido "Anfitrião" já está em uso nesta sala. Escolha outro apelido e tente novamente.',
+          { code: 'DUPLICATE_NICKNAME' }
+        )
+      )
+      .mockResolvedValueOnce(drawingRoom);
+    jest.spyOn(useCases, 'subscribeToRoom').mockImplementation((_id, cb) => {
+      emitRoom = cb;
+      return () => {};
+    });
+    jest
+      .spyOn(useCases, 'submitGuess')
+      .mockRejectedValueOnce(new DataSourceError('Não foi possível enviar o palpite.'));
+
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+
+    let joined = true;
+    await act(async () => {
+      joined = await harness.getActions().handleJoinRoom(created.code, 'Anfitrião');
+    });
+    expect(joined).toBe(false);
+    expect(harness.getState().errorVisualKind).toBe('conflict');
+    expect(harness.getState().errorFieldTarget).toBe('nickname');
+
+    act(() => {
+      harness.getActions().handleDismissError();
+    });
+    expect(harness.getState().error).toBeNull();
+    expect(harness.getState().errorFieldTarget).toBeNull();
+
+    await act(async () => {
+      joined = await harness.getActions().handleJoinRoom(created.code, 'Zaqueu');
+    });
+    expect(joined).toBe(true);
+
+    act(() => {
+      harness.getActions().handleChangeGuessDraft('Arca');
+    });
+    await act(async () => {
+      await harness.getActions().handleSubmitGuess();
+    });
+    expect(harness.getState().guessFeedbackTone).toBe('error');
+    expect(harness.getState().guessFeedback).toBe(
+      'Não foi possível enviar o palpite.'
+    );
+
+    // Jogador expulso da sala recebe aviso claro sem falha silenciosa
+    act(() => {
+      emitRoom({
+        ...drawingRoom,
+        players: drawingRoom.players.filter((p) => p.id !== guestId),
+      });
+    });
+    expect(harness.getState().room).toBeNull();
+    expect(harness.getState().error).toContain('removido da sala');
+
+    harness.unmount();
   });
 });

@@ -9,6 +9,7 @@ import type {
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
+import { FeedbackBanner } from '@/view/components/feedbackBanner';
 import { StatusBannerCard } from '@/view/components/statusBannerCard';
 import { useTheme, type AppTokens } from '@/view/theme';
 
@@ -18,6 +19,8 @@ const ROUNDS_OPTIONS: number[] = [1, 2, 3, 4, 5];
 type LobbyTab = 'play' | 'config';
 
 export type DesenhoLobbySectionProps = {
+  /** Aviso de espera/erro do servidor (#185), exibido junto às ações da fase. */
+  feedback?: React.ReactNode;
   room: DesenhoRoom;
   currentPlayerId: string | null;
   isCurrentPlayerHost: boolean;
@@ -41,6 +44,7 @@ export const DesenhoLobbySection = ({
   onToggleCategory,
   onSelectDuration,
   onSelectRounds,
+  feedback,
 }: DesenhoLobbySectionProps) => {
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
@@ -112,10 +116,16 @@ export const DesenhoLobbySection = ({
               <Text allowFontScaling style={styles.sectionSubtitle}>
                 {`Partida com ${room.config.categories.length} pacote(s) · ${room.config.turnDurationSeconds}s por turno · ${room.config.totalRounds} rodada(s).`}
               </Text>
+              {!canStart ? (
+                <Text allowFontScaling style={styles.sectionSubtitle}>
+                  Convide pelo menos mais 1 pessoa com o PIN {room.code} para liberar o início da partida.
+                </Text>
+              ) : null}
               <ExpressiveButton
                 label={isStartingMatch ? 'Iniciando...' : 'Começar Partida!'}
                 variant="primaryJumbo"
                 icon="play"
+                loading={isStartingMatch}
                 disabled={!canStart || isStartingMatch}
                 onPress={() => {
                   void onStartMatch();
@@ -134,6 +144,7 @@ export const DesenhoLobbySection = ({
               </Text>
             </View>
           )}
+          {feedback}
         </View>
       ) : (
         <View style={styles.tabContent}>
@@ -229,27 +240,22 @@ export const DesenhoLobbySection = ({
             </View>
 
             {categoryWarning && (
-              <View style={styles.errorBanner} accessibilityLiveRegion="polite">
-                <MaterialCommunityIcons
-                  name="alert-circle"
-                  size={activeTokens.semantic.icon.md}
-                  color={activeTokens.component.banner.error.text}
-                />
-                <Text allowFontScaling style={styles.errorBannerText}>
-                  {categoryWarning}
-                </Text>
-              </View>
+              <FeedbackBanner
+                message={categoryWarning}
+                tone="warning"
+                kind="validation"
+              />
             )}
           </View>
         </View>
       )}
+      {feedback}
     </View>
   );
 };
 
 const createStyles = (activeTokens: AppTokens) => {
-  const { color, font, radius, space, border, elevation } =
-    activeTokens.semantic;
+  const { color, font, space, border, elevation } = activeTokens.semantic;
   const { card, banner } = activeTokens.component;
   return StyleSheet.create({
     container: {
@@ -329,24 +335,6 @@ const createStyles = (activeTokens: AppTokens) => {
       fontSize: font.caption.size,
       lineHeight: font.caption.lineHeight,
       color: banner.info.text,
-    },
-    errorBanner: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.sm,
-      padding: space.md,
-      borderRadius: radius.md,
-      borderWidth: border.thin,
-      borderColor: banner.error.border,
-      backgroundColor: banner.error.bg,
-    },
-    errorBannerText: {
-      flexShrink: 1,
-      fontFamily: font.body.family,
-      fontSize: font.body.size,
-      fontWeight: font.body.weight,
-      lineHeight: font.body.lineHeight,
-      color: banner.error.text,
     },
   });
 };

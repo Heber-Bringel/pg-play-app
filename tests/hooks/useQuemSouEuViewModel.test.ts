@@ -5,6 +5,7 @@ import { MemoryTeamDataSource } from '@/infra/datasources/memoryTeamDataSource';
 import { MemoryScreenOrientationService } from '@/infra/services/memoryScreenOrientationService';
 import { MemoryTiltSensorService } from '@/infra/services/memoryTiltSensorService';
 import type { QuemSouEuCard } from '@/model/entities/quemSouEuCard';
+import { DataSourceError } from '@/model/errors';
 import { QuemSouEuUseCases } from '@/usecase/quemSouEuUseCases';
 import { useQuemSouEuViewModel } from '@/viewmodel/useQuemSouEuViewModel';
 
@@ -329,5 +330,60 @@ describe('useQuemSouEuViewModel', () => {
     expect(mockDismissTo).toHaveBeenCalledWith('/');
 
     hook.unmount();
+  });
+
+  it('separa loadError de erro inline e oferece fallback para Modo Botões quando sensor falha (T028)', async () => {
+    const { useCase, teamDs } = buildUseCase();
+    jest.spyOn(teamDs, 'listTeams').mockRejectedValueOnce(new Error('falha storage'));
+
+    const failHook = renderQuemSouEuHook(useCase);
+    await failHook.mount();
+    expect(failHook.state.teams).toEqual([]);
+    expect(failHook.state.loadError).toBe(
+      'Não foi possível carregar as equipes. Tente novamente.'
+    );
+    expect(failHook.state.error).toBeNull();
+
+    await act(async () => {
+      await failHook.actions.reloadTeams();
+    });
+    expect(failHook.state.loadError).toBeNull();
+    expect(failHook.state.teams).toHaveLength(2);
+    failHook.unmount();
+
+    const { useCase: sensorUseCase } = buildUseCase();
+    jest
+      .spyOn(sensorUseCase, 'subscribeTiltSensor')
+      .mockImplementation((_onAction, _cooldownMs, onError) => {
+        onError?.(
+          new DataSourceError('Acelerômetro indisponível neste aparelho.', {
+            code: 'UNKNOWN',
+          })
+        );
+        return () => {};
+      });
+
+    const sensorHook = renderQuemSouEuHook(sensorUseCase);
+    await sensorHook.mount();
+    await act(async () => {
+      await sensorHook.actions.startMatch();
+    });
+    expect(sensorHook.state.tiltEnabled).toBe(true);
+
+    act(() => {
+      sensorHook.actions.startTurn();
+    });
+    act(() => {
+      jest.advanceTimersByTime(3000);
+    });
+    expect(sensorHook.state.sensorError).toBe('Acelerômetro indisponível neste aparelho.');
+
+    act(() => {
+      sensorHook.actions.switchToButtonsMode();
+    });
+    expect(sensorHook.state.tiltEnabled).toBe(false);
+    expect(sensorHook.state.sensorError).toBeNull();
+
+    sensorHook.unmount();
   });
 });

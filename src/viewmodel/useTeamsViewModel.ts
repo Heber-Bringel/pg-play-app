@@ -1,8 +1,13 @@
 import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { pgPlayUseCases } from '@/di/container';
+import type { ErrorVisualKind } from '@/model/entities/errorFeedback';
 import type { Team } from '@/model/entities/team';
-import { DomainError } from '@/model/errors';
+import {
+  DomainError,
+  ValidationError,
+  toErrorVisualKind,
+} from '@/model/errors';
 import type { IPgPlayUseCases } from '@/usecase/iPgPlayUseCases';
 
 export type TeamsNavKey = 'games' | 'teams' | 'scoreboard';
@@ -11,6 +16,9 @@ export type TeamsState = {
   teams: Team[];
   newTeamName: string;
   errorMessage: string | null;
+  error: string | null;
+  errorVisualKind: ErrorVisualKind | null;
+  loadFailed: boolean;
   loading: boolean;
   canStartRound: boolean;
 };
@@ -33,8 +41,18 @@ export function useTeamsViewModel(
   const [teams, setTeams] = useState<Team[]>([]);
   const [newTeamName, setNewTeamNameState] = useState<string>('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [errorVisualKind, setErrorVisualKind] =
+    useState<ErrorVisualKind | null>(null);
+  const [loadFailed, setLoadFailed] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
   const hasLoadedRef = useRef<boolean>(false);
+
+  const clearError = useCallback(() => {
+    setErrorMessage(null);
+    setError(null);
+    setErrorVisualKind(null);
+  }, []);
 
   const loadTeams = useCallback(
     async (showLoading = false) => {
@@ -42,15 +60,23 @@ export function useTeamsViewModel(
         setLoading(true);
       }
       setErrorMessage(null);
+      setError(null);
+      setErrorVisualKind(null);
+      setLoadFailed(false);
       try {
         const list = await useCase.listTeams();
         hasLoadedRef.current = true;
         setTeams(list);
       } catch (err: unknown) {
+        setLoadFailed(true);
         if (err instanceof DomainError) {
-          setErrorMessage(err.message);
+          setError(err.message);
+          setErrorVisualKind(toErrorVisualKind(err));
         } else {
-          setErrorMessage('Não foi possível carregar as equipes.');
+          setError(
+            'Não foi possível carregar as equipes. Tente novamente em instantes.'
+          );
+          setErrorVisualKind('generic');
         }
       } finally {
         setLoading(false);
@@ -70,36 +96,41 @@ export function useTeamsViewModel(
     setErrorMessage(null);
   }, []);
 
-  const clearError = useCallback(() => {
-    setErrorMessage(null);
-  }, []);
-
   const handleAddTeam = useCallback(async () => {
     setErrorMessage(null);
+    setError(null);
+    setErrorVisualKind(null);
     try {
       const created = await useCase.addTeam(newTeamName);
       setTeams((prev) => [...prev, created]);
       setNewTeamNameState('');
     } catch (err: unknown) {
-      if (err instanceof DomainError) {
+      if (err instanceof ValidationError) {
         setErrorMessage(err.message);
+      } else if (err instanceof DomainError) {
+        setError(err.message);
+        setErrorVisualKind(toErrorVisualKind(err));
       } else {
-        setErrorMessage('Erro ao adicionar equipe.');
+        setError('Não foi possível salvar a equipe agora. Tente novamente.');
+        setErrorVisualKind('generic');
       }
     }
   }, [useCase, newTeamName]);
 
   const handleRemoveTeam = useCallback(
     async (id: string) => {
-      setErrorMessage(null);
+      setError(null);
+      setErrorVisualKind(null);
       try {
         const remaining = await useCase.removeTeam(id);
         setTeams(remaining);
       } catch (err: unknown) {
         if (err instanceof DomainError) {
-          setErrorMessage(err.message);
+          setError(err.message);
+          setErrorVisualKind(toErrorVisualKind(err));
         } else {
-          setErrorMessage('Erro ao remover equipe.');
+          setError('Não foi possível remover a equipe agora. Tente novamente.');
+          setErrorVisualKind('generic');
         }
       }
     },
@@ -108,7 +139,8 @@ export function useTeamsViewModel(
 
   const handleStartRound = useCallback(() => {
     if (teams.length < 2) {
-      setErrorMessage('Adicione pelo menos 2 equipes para começar a rodada.');
+      setError('Adicione pelo menos 2 equipes para começar a rodada.');
+      setErrorVisualKind('validation');
       return;
     }
     router.replace('/');
@@ -135,6 +167,9 @@ export function useTeamsViewModel(
     teams,
     newTeamName,
     errorMessage,
+    error,
+    errorVisualKind,
+    loadFailed,
     loading,
     canStartRound: teams.length >= 2,
   };

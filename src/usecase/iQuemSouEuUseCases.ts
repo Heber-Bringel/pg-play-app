@@ -6,6 +6,7 @@ import type {
   TiltGesture,
 } from '@/model/entities/quemSouEuCard';
 import type { Team } from '@/model/entities/team';
+import type { DomainError } from '@/model/errors';
 
 export type PreparedQuemSouEuMatch = {
   teams: Team[];
@@ -19,7 +20,8 @@ export interface IQuemSouEuUseCases {
   prepareMatch(config: QuemSouEuMatchConfig): Promise<PreparedQuemSouEuMatch>;
   subscribeTiltSensor(
     onGesture: (gesture: TiltGesture) => void,
-    cooldownMs?: number
+    cooldownMs?: number,
+    onError?: (error: DomainError) => void
   ): () => void;
   recordCardOutcome(
     card: QuemSouEuCard,

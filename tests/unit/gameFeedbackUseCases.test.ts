@@ -129,6 +129,9 @@ describe('GameFeedbackUseCases — sons de jogo, contagem regressiva e preferên
       timerExpired: 1,
       countdownStep: 0,
       gameStart: 0,
+      rouletteSpin: 0,
+      rouletteLock: 0,
+      letterReveal: 0,
     });
   });
 
@@ -147,6 +150,9 @@ describe('GameFeedbackUseCases — sons de jogo, contagem regressiva e preferên
       timerExpired: 1,
       countdownStep: 0,
       gameStart: 0,
+      rouletteSpin: 0,
+      rouletteLock: 0,
+      letterReveal: 0,
     });
   });
 
@@ -187,6 +193,9 @@ describe('GameFeedbackUseCases — sons de jogo, contagem regressiva e preferên
       timerExpired: 0,
       countdownStep: 0,
       gameStart: 0,
+      rouletteSpin: 0,
+      rouletteLock: 0,
+      letterReveal: 0,
     });
     expect(haptic.getCounts()).toEqual({ hits: 1, passes: 1 });
   });
@@ -214,6 +223,9 @@ describe('GameFeedbackUseCases — sons de jogo, contagem regressiva e preferên
       timerExpired: 0,
       countdownStep: 0,
       gameStart: 0,
+      rouletteSpin: 0,
+      rouletteLock: 0,
+      letterReveal: 0,
     });
     expect(haptic.getFeedbackCounts()).toEqual({
       hits: 1,
@@ -303,5 +315,22 @@ describe('GameFeedbackUseCases — contagem pré-jogo "3, 2, 1, VAI!" (#99)', ()
 
     expect(steps).toEqual([3, 2]);
     expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it('não assume som ligado quando falha a leitura de soundPreferenceDataSource (#187)', async () => {
+    const haptic = new MemoryHapticService();
+    const sound = new MemorySoundService();
+    const failingPref = {
+      getSoundPreference: async () => {
+        throw new Error('storage read fail');
+      },
+      setSoundPreference: async () => {},
+    };
+    const useCases = new GameFeedbackUseCases(haptic, sound, failingPref);
+
+    await useCases.notifyAnswer('correct');
+
+    expect(haptic.getCounts().hits).toBe(1);
+    expect(sound.getSoundCounts().correct).toBe(0);
   });
 });

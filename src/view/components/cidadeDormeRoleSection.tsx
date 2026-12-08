@@ -29,6 +29,8 @@ export type CidadeDormeRoleViewInfo = {
 };
 
 export type CidadeDormeRoleSectionProps = {
+  /** Aviso de espera/erro do servidor (#185), exibido junto às ações da fase. */
+  feedback?: React.ReactNode;
   room: CidadeDormeRoom;
   currentPlayer: CidadeDormePlayer | null;
   roleInfo: CidadeDormeRoleViewInfo | null;
@@ -48,6 +50,7 @@ export const CidadeDormeRoleSection = ({
   pendingAction = null,
   onToggleRoleVisibility,
   onConfirmRoleReady,
+  feedback,
 }: CidadeDormeRoleSectionProps) => {
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
@@ -193,6 +196,7 @@ export const CidadeDormeRoleSection = ({
             }
             variant="successJumbo"
             icon="eye-off-outline"
+            loading={isSubmittingReady}
             disabled={isSubmittingReady}
             onPress={() => {
               void onConfirmRoleReady();
@@ -213,6 +217,7 @@ export const CidadeDormeRoleSection = ({
           </Text>
         </View>
       )}
+      {feedback}
     </View>
   );
 };

@@ -11,9 +11,10 @@ import type {
   QuemSouEuPack,
   QuemSouEuTurnOutcome,
 } from '@/model/entities/quemSouEuCard';
+import type { ErrorVisualKind } from '@/model/entities/errorFeedback';
 import type { PreGameCountdownStep } from '@/model/entities/preGameCountdown';
 import type { Team } from '@/model/entities/team';
-import { DomainError } from '@/model/errors';
+import { DomainError, toErrorVisualKind } from '@/model/errors';
 import type { IQuemSouEuUseCases } from '@/usecase/iQuemSouEuUseCases';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
 
@@ -51,7 +52,11 @@ export type QuemSouEuFeedback = {
 export type QuemSouEuState = {
   reduceMotion: boolean;
   loading: boolean;
+  loadError: string | null;
+  errorVisualKind: ErrorVisualKind | null;
   error: string | null;
+  inlineErrorVisualKind: ErrorVisualKind | null;
+  sensorError: string | null;
   phase: QuemSouEuPhase;
   teams: Team[];
   selectedPacks: QuemSouEuPack[];
@@ -85,6 +90,9 @@ export type QuemSouEuActions = {
   selectRoundsPerTeam: (count: number) => void;
   toggleTiltEnabled: () => void;
   setTiltEnabled: (enabled: boolean) => void;
+  switchToButtonsMode: () => void;
+  dismissError: () => void;
+  dismissSensorError: () => void;
   startMatch: () => Promise<void>;
   startTurn: () => void;
   registerHit: () => void;
@@ -109,7 +117,12 @@ export function useQuemSouEuViewModel(
   const router = useRouter();
 
   const [loading, setLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [errorVisualKind, setErrorVisualKind] = useState<ErrorVisualKind | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [inlineErrorVisualKind, setInlineErrorVisualKind] =
+    useState<ErrorVisualKind | null>(null);
+  const [sensorError, setSensorError] = useState<string | null>(null);
   const [phase, setPhase] = useState<QuemSouEuPhase>('setup');
   const [teams, setTeams] = useState<Team[]>([]);
   const [selectedPacks, setSelectedPacks] = useState<QuemSouEuPack[]>(
@@ -137,9 +150,11 @@ export function useQuemSouEuViewModel(
     const previousSeconds = previousSecondsRef.current;
     previousSecondsRef.current = secondsRemaining;
     // Mudar só o reduceMotion repete o mesmo segundo, e o UseCase ignora.
-    void gameFeedback.notifyTimerTick(previousSeconds, secondsRemaining, {
-      reduceMotion,
-    });
+    void gameFeedback
+      .notifyTimerTick(previousSeconds, secondsRemaining, {
+        reduceMotion,
+      })
+      .catch(() => {});
   }, [secondsRemaining, reduceMotion, gameFeedback]);
 
   const setReduceMotionValue = useCallback((enabled: boolean) => {
@@ -175,22 +190,26 @@ export function useQuemSouEuViewModel(
   useEffect(() => {
     return () => {
       clearFeedbackTimer();
-      void useCase.unlockOrientation();
+      void useCase.unlockOrientation().catch(() => {});
     };
   }, [clearFeedbackTimer, useCase]);
 
   // Trava em modo paisagem assim que a partida inicia (handoff em diante) e destrava no setup
   useEffect(() => {
     if (phase === 'setup') {
-      void useCase.unlockOrientation();
+      void useCase.unlockOrientation().catch(() => {});
     } else {
-      void useCase.lockLandscape();
+      void useCase.lockLandscape().catch(() => {});
     }
   }, [phase, useCase]);
 
   const reloadTeams = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
+    setErrorVisualKind(null);
     setError(null);
+    setInlineErrorVisualKind(null);
+    setSensorError(null);
     try {
       const [loadedTeams, sensorAvailable] = await Promise.all([
         useCase.listTeams(),
@@ -204,9 +223,11 @@ export function useQuemSouEuViewModel(
       }
     } catch (err: unknown) {
       if (err instanceof DomainError) {
-        setError(err.message);
+        setLoadError(err.message);
+        setErrorVisualKind(toErrorVisualKind(err));
       } else {
-        setError('Não foi possível carregar as equipes.');
+        setLoadError('Não foi possível carregar as equipes. Tente novamente.');
+        setErrorVisualKind('generic');
       }
     } finally {
       setLoading(false);
@@ -368,9 +389,18 @@ export function useQuemSouEuViewModel(
       return;
     }
 
-    const unsubscribe = useCase.subscribeTiltSensor((gesture) => {
-      registerOutcomeRef.current(gesture);
-    }, TILT_COOLDOWN_MS);
+    const unsubscribe = useCase.subscribeTiltSensor(
+      (gesture) => {
+        registerOutcomeRef.current(gesture);
+      },
+      TILT_COOLDOWN_MS,
+      (sensorErr) => {
+        setSensorError(
+          sensorErr.message ||
+            'Não foi possível usar o sensor de inclinação. Alterne para o Modo Botões.'
+        );
+      }
+    );
 
     return () => {
       unsubscribe();
@@ -379,6 +409,7 @@ export function useQuemSouEuViewModel(
 
   const togglePack = useCallback((pack: QuemSouEuPack) => {
     setError(null);
+    setInlineErrorVisualKind(null);
     setSelectedPacks((prev) =>
       prev.includes(pack)
         ? prev.filter((item) => item !== pack)
@@ -388,27 +419,49 @@ export function useQuemSouEuViewModel(
 
   const selectDuration = useCallback((seconds: QuemSouEuDurationOption) => {
     setError(null);
+    setInlineErrorVisualKind(null);
     setDurationSeconds(seconds);
   }, []);
 
   const selectRoundsPerTeam = useCallback((count: number) => {
     setError(null);
+    setInlineErrorVisualKind(null);
     setRoundsPerTeam(count);
   }, []);
 
   const toggleTiltEnabled = useCallback(() => {
     setError(null);
+    setInlineErrorVisualKind(null);
+    setSensorError(null);
     setTiltEnabled((prev) => !prev);
   }, []);
 
   const setTiltEnabledValue = useCallback((enabled: boolean) => {
     setError(null);
+    setInlineErrorVisualKind(null);
+    setSensorError(null);
     setTiltEnabled(enabled);
+  }, []);
+
+  const switchToButtonsMode = useCallback(() => {
+    setTiltEnabled(false);
+    setSensorError(null);
+  }, []);
+
+  const dismissError = useCallback(() => {
+    setError(null);
+    setInlineErrorVisualKind(null);
+  }, []);
+
+  const dismissSensorError = useCallback(() => {
+    setSensorError(null);
   }, []);
 
   const startMatch = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setInlineErrorVisualKind(null);
+    setSensorError(null);
     try {
       const prepared = await useCase.prepareMatch({
         packs: selectedPacks,
@@ -437,8 +490,10 @@ export function useQuemSouEuViewModel(
     } catch (err: unknown) {
       if (err instanceof DomainError) {
         setError(err.message);
+        setInlineErrorVisualKind(toErrorVisualKind(err));
       } else {
-        setError('Não foi possível iniciar a partida de Quem Sou Eu?.');
+        setError('Não foi possível iniciar a partida de Quem Sou Eu?. Tente novamente.');
+        setInlineErrorVisualKind('generic');
       }
     } finally {
       setLoading(false);
@@ -512,8 +567,10 @@ export function useQuemSouEuViewModel(
     } catch (err: unknown) {
       if (err instanceof DomainError) {
         setError(err.message);
+        setInlineErrorVisualKind(toErrorVisualKind(err));
       } else {
-        setError('Não foi possível registrar os pontos no placar.');
+        setError('Não foi possível registrar os pontos no placar. Tente novamente.');
+        setInlineErrorVisualKind('generic');
       }
     }
   }, [
@@ -575,7 +632,11 @@ export function useQuemSouEuViewModel(
     {
       reduceMotion,
       loading,
+      loadError,
+      errorVisualKind,
       error,
+      inlineErrorVisualKind,
+      sensorError,
       phase,
       teams,
       selectedPacks,
@@ -608,6 +669,9 @@ export function useQuemSouEuViewModel(
       selectRoundsPerTeam,
       toggleTiltEnabled,
       setTiltEnabled: setTiltEnabledValue,
+      switchToButtonsMode,
+      dismissError,
+      dismissSensorError,
       startMatch,
       startTurn,
       registerHit,

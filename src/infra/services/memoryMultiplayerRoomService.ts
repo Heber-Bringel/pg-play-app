@@ -25,6 +25,7 @@ import type {
   DesenhoPlayer,
   DesenhoRoom,
 } from '@/model/entities/multiplayerSession';
+import { ADEDONHA_LETTER_REVEAL_SECONDS } from '@/model/entities/multiplayerSession';
 import { ConflictError, DataSourceError, ValidationError } from '@/model/errors';
 import type {
   IMultiplayerRoomService,
@@ -284,6 +285,10 @@ function normalizeDesenhoText(text: string): string {
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/\s+/g, ' ')
     .toLowerCase();
+}
+
+function normalizeNickname(value: string): string {
+  return normalizeDesenhoText(value);
 }
 
 function computeDesenhoOsaDistance(a: string, b: string): number {
@@ -627,17 +632,21 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
       (r) => r.code.toUpperCase() === normalizedCode
     );
     if (!found) {
-      throw new DataSourceError('Código de sala não encontrado.');
+      throw new DataSourceError(
+        `Nenhuma sala de Adedonha Bíblica encontrada com o código "${normalizedCode}". Confira o código PIN e tente novamente.`,
+        { code: 'NOT_FOUND' }
+      );
     }
 
     const cleanNick = nickname.trim();
     const existingPlayer = found.players.find(
-      (p) => p.nickname.toLowerCase() === cleanNick.toLowerCase()
+      (p) => normalizeNickname(p.nickname) === normalizeNickname(cleanNick)
     );
     if (existingPlayer) {
-      this.activeRoomId = found.id;
-      this.localPlayerIdByRoom.set(found.id, existingPlayer.id);
-      return cloneRoom(found);
+      throw new ConflictError(
+        `O apelido "${cleanNick}" já está em uso nesta sala. Escolha outro apelido e tente novamente.`,
+        { code: 'DUPLICATE_NICKNAME' }
+      );
     }
 
     if (found.phase !== 'lobby') {
@@ -768,8 +777,10 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
     const updated: AdedonhaRoom = {
       ...room,
       phase: 'filling',
+      // O cronômetro só começa depois da revelação da letra pela roleta (#209).
       phaseEndsAt: new Date(
-        Date.now() + room.config.roundDurationSeconds * 1000
+        Date.now() +
+          (ADEDONHA_LETTER_REVEAL_SECONDS + room.config.roundDurationSeconds) * 1000
       ).toISOString(),
     };
     return this.saveAndNotify(updated);
@@ -1349,17 +1360,21 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
       (r) => r.code.toUpperCase() === normalizedCode
     );
     if (!found) {
-      throw new DataSourceError('Código de sala do Cidade Dorme não encontrado.');
+      throw new DataSourceError(
+        `Nenhuma sala de Cidade Dorme encontrada com o código "${normalizedCode}". Confira o código PIN e tente novamente.`,
+        { code: 'NOT_FOUND' }
+      );
     }
 
     const cleanNick = nickname.trim();
     const existing = found.players.find(
-      (p) => p.nickname.toLowerCase() === cleanNick.toLowerCase()
+      (p) => normalizeNickname(p.nickname) === normalizeNickname(cleanNick)
     );
     if (existing) {
-      this.activeCidadeDormeRoomId = found.id;
-      this.localPlayerIdByRoom.set(found.id, existing.id);
-      return this.buildFilteredCidadeDormeSnapshot(found, existing.id);
+      throw new ConflictError(
+        `O apelido "${cleanNick}" já está em uso nesta sala. Escolha outro apelido e tente novamente.`,
+        { code: 'DUPLICATE_NICKNAME' }
+      );
     }
 
     if (found.phase !== 'lobby') {
@@ -2115,8 +2130,9 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
       (item) => item.code.toUpperCase() === cleanCode
     );
     if (!room) {
-      throw new ValidationError(
-        `Nenhuma sala de Desenho Relâmpago encontrada com o código "${cleanCode}".`
+      throw new DataSourceError(
+        `Nenhuma sala de Desenho Relâmpago encontrada com o código "${cleanCode}". Confira o código PIN e tente novamente.`,
+        { code: 'NOT_FOUND' }
       );
     }
     if (room.phase !== 'lobby') {
@@ -2125,17 +2141,18 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
       );
     }
     if (room.players.length >= 16) {
-      throw new ValidationError(
+      throw new ConflictError(
         'A sala atingiu o limite máximo de 16 jogadores.'
       );
     }
 
     const duplicate = room.players.some(
-      (p) => normalizeDesenhoText(p.nickname) === normalizeDesenhoText(cleanNick)
+      (p) => normalizeNickname(p.nickname) === normalizeNickname(cleanNick)
     );
     if (duplicate) {
-      throw new ValidationError(
-        'Já existe um jogador com esse apelido nesta sala.'
+      throw new ConflictError(
+        `O apelido "${cleanNick}" já está em uso nesta sala. Escolha outro apelido e tente novamente.`,
+        { code: 'DUPLICATE_NICKNAME' }
       );
     }
 

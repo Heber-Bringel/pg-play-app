@@ -3,6 +3,9 @@ import { StyleSheet, useColorScheme } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 import HubRoute from '@/app/index';
 import type { Minigame } from '@/model/entities/minigame';
+import { AppHeader } from '@/view/components/appHeader';
+import { ErrorStateCard } from '@/view/components/errorStateCard';
+import { FeedbackBanner } from '@/view/components/feedbackBanner';
 import { ShortNavigationBar } from '@/view/components/shortNavigationBar';
 import HubScreen from '@/view/index';
 import { darkTokens, ThemeProvider, tokens } from '@/view/theme';
@@ -43,6 +46,7 @@ const createMockActions = (): HubActions => ({
   handleOpenScoreboard: jest.fn(),
   handleSelectNav: jest.fn(),
   handleRetry: jest.fn(async () => {}),
+  handleDismissFilterError: jest.fn(),
 });
 
 const baseState: HubState = {
@@ -54,6 +58,8 @@ const baseState: HubState = {
   totalTeams: 2,
   loading: false,
   error: null,
+  errorVisualKind: null,
+  filterError: null,
 };
 
 describe('HubScreen — Testes de Tela com Mocks de ViewModel (UC01)', () => {
@@ -101,7 +107,7 @@ describe('HubScreen — Testes de Tela com Mocks de ViewModel (UC01)', () => {
     jest
       .spyOn(hubVmModule, 'useHubViewModel')
       .mockReturnValue([
-        { ...baseState, error: 'Erro simulado no Hub' },
+        { ...baseState, error: 'Erro simulado no Hub', errorVisualKind: 'connection' },
         actions,
       ]);
 
@@ -110,18 +116,51 @@ describe('HubScreen — Testes de Tela com Mocks de ViewModel (UC01)', () => {
       tree = renderer.create(<HubScreen />);
     });
 
+    expect(tree.root.findAllByType(AppHeader)).toHaveLength(1);
+    expect(tree.root.findAllByType(ShortNavigationBar)).toHaveLength(1);
+    expect(tree.root.findAllByType(ErrorStateCard)).toHaveLength(1);
+
     const texts = tree.root.findAllByType('Text' as any);
     expect(
       texts.some((t) => t.props.children === 'Erro simulado no Hub')
     ).toBe(true);
 
     const retryBtn = tree.root.findByProps({
-      accessibilityLabel: 'Tentar Novamente',
+      accessibilityLabel: 'Tentar novamente',
     });
     act(() => {
       retryBtn.props.onPress();
     });
     expect(actions.handleRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('deve renderizar filterError inline no FeedbackBanner mantendo o catálogo visível (#187)', () => {
+    const actions = createMockActions();
+    jest
+      .spyOn(hubVmModule, 'useHubViewModel')
+      .mockReturnValue([
+        { ...baseState, filterError: 'Não foi possível aplicar o filtro agora.' },
+        actions,
+      ]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<HubScreen />);
+    });
+
+    expect(tree.root.findAllByType(FeedbackBanner)).toHaveLength(1);
+    const texts = tree.root.findAllByType('Text' as any);
+    expect(
+      texts.some((t) => t.props.children === 'Jogos do Encontro')
+    ).toBe(true);
+
+    const closeBtn = tree.root.findByProps({
+      accessibilityLabel: 'Fechar aviso',
+    });
+    act(() => {
+      closeBtn.props.onPress();
+    });
+    expect(actions.handleDismissFilterError).toHaveBeenCalledTimes(1);
   });
 
   it('deve renderizar o estado vazio e restaurar filtros ao tocar em Limpar filtros (RF04)', () => {
