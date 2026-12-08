@@ -364,6 +364,16 @@ describe('Sistema de Design PG Play Expressive v1.1.0 - Tokens (02-tokens.md)', 
       expect(compactChip.paddingVertical).toBe(4);
       expect(compactChip.hitSlop).toBe(4);
       expect(compactChip.minHeight + compactChip.hitSlop * 2).toBeGreaterThanOrEqual(48);
+
+      const cardTokens = theme.component.card;
+      expect(cardTokens.borderSuccess).toBe(theme.semantic.color.success);
+      expect(cardTokens.borderError).toBe(theme.semantic.color.error);
+      expect(
+        contrastRatio(cardTokens.borderSuccess, cardTokens.bg)
+      ).toBeGreaterThanOrEqual(3);
+      expect(
+        contrastRatio(cardTokens.borderError, cardTokens.bg)
+      ).toBeGreaterThanOrEqual(3);
     }
   });
 });

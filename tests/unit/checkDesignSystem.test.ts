@@ -316,4 +316,66 @@ const styles = StyleSheet.create({ title: { flex: 1 } });
       expect(run.output).toContain('em 1 arquivo(s)');
     });
   });
+
+  describe('DS-BORDA-ESTADO', () => {
+    it('reprova borderColor direto com cor semântica de estado em tela', () => {
+      const root = createProject({
+        'src/view/demo.tsx': `import React, { useMemo } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useTheme, type AppTokens } from '@/view/theme';
+
+export const Demo = () => {
+  const activeTokens = useTheme();
+  const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
+  return <View style={styles.card} />;
+};
+
+const createStyles = (activeTokens: AppTokens) => {
+  const { color } = activeTokens.semantic;
+  return StyleSheet.create({
+    card: { borderColor: color.error },
+    badge: { borderColor: activeTokens.semantic.color.success },
+  });
+};
+`,
+      });
+
+      const run = runCheck(root);
+
+      expect(run.status).toBe(1);
+      expect(run.output).toMatch(/\[ERRO\] DS-BORDA-ESTADO — src\/view\/demo\.tsx:\d+/);
+      expect(run.output).toContain('borderColor: color.error');
+      expect(run.output).toContain('borderColor: activeTokens.semantic.color.success');
+    });
+
+    it('aprova tokens de componente de borda em tela e definição interna em components/', () => {
+      const root = createProject({
+        'src/view/demo.tsx': component({
+          styles:
+            'card: { borderColor: activeTokens.component.card.borderError }, badge: { borderColor: activeTokens.component.banner.error.border },',
+        }),
+        'src/view/components/base.tsx': component({
+          styles: 'box: { borderColor: activeTokens.semantic.color.error },',
+        }),
+      });
+
+      const run = runCheck(root);
+
+      expect(run.status).toBe(0);
+      expect(run.output).toContain('Design System OK — 0 erros');
+    });
+
+    it('respeita exceção ds-ignore-next-line DS-BORDA-ESTADO com motivo', () => {
+      const root = createProject({
+        'src/view/demo.tsx': component({
+          styles: `card: {
+      // ds-ignore-next-line DS-BORDA-ESTADO: borda dinâmica justificada
+      borderColor: activeTokens.semantic.color.error,
+    },`,
+        }),
+      });
+
+      expect(runCheck(root).status).toBe(0);
+    });
+  });
 });
