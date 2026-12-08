@@ -295,6 +295,7 @@ export const AdedonhaScreen = () => {
             room.phase === 'stop_countdown') && (
             <AdedonhaFillingSection
               room={room}
+              availableLetters={state.availableLetters}
               currentPlayerId={state.currentPlayerId}
               answers={state.answers}
               fieldErrors={state.fieldErrors}

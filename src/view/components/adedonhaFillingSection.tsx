@@ -1,17 +1,21 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { AdedonhaRoom } from '@/model/entities/multiplayerSession';
+import { AdedonhaLetterReel } from '@/view/components/adedonhaLetterReel';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTextField } from '@/view/components/expressiveTextField';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
 import { useTheme, type AppTokens } from '@/view/theme';
 
-const ROULETTE_CYCLE_POOL = ['A', 'E', 'J', 'M', 'P', 'S', 'D', 'C', 'L'];
+/** Escala de impacto da letra ao "cair" no selo LETRA. */
+const LETTER_IMPACT_SCALE = 1.35;
 
 export type AdedonhaFillingSectionProps = {
   room: AdedonhaRoom;
+  /** Letras da rodada percorridas pelo rolo da Roleta Expressiva (#209). */
+  availableLetters?: string[];
   currentPlayerId?: string | null;
   answers: Record<string, string>;
   fieldErrors: Record<string, string | null>;
@@ -28,6 +32,7 @@ export type AdedonhaFillingSectionProps = {
 
 export const AdedonhaFillingSection = ({
   room,
+  availableLetters = [],
   currentPlayerId = null,
   answers,
   fieldErrors,
@@ -43,7 +48,7 @@ export const AdedonhaFillingSection = ({
 }: AdedonhaFillingSectionProps) => {
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
-  const { motion } = activeTokens.semantic;
+  const { motion, space } = activeTokens.semantic;
   const isStopCountdown = room.phase === 'stop_countdown';
   const isTriggeringStop = pendingAction === 'stop';
   const isFinalizingStop = pendingAction === 'finalize_stop';
@@ -61,13 +66,14 @@ export const AdedonhaFillingSection = ({
       : null;
   const lastAnimatedRoundRef = useRef<string | null>(null);
   const [isRouletteAnimating, setIsRouletteAnimating] = useState<boolean>(false);
-  const [rouletteDisplayLetter, setRouletteDisplayLetter] = useState<string>(
-    room.currentLetter ?? '?'
-  );
   const letterScale = useRef(new Animated.Value(1)).current;
+  const letterDrop = useRef(new Animated.Value(0)).current;
+  const reelEntrance = useRef(new Animated.Value(1)).current;
+  const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stopImpactScale = useRef(new Animated.Value(1)).current;
   const stopIconScale = useRef(new Animated.Value(1)).current;
 
+  // Nova rodada: mostra o rolo da Roleta Expressiva (uma vez por rodada:letra).
   useEffect(() => {
     if (!roundKey || !room.currentLetter) {
       setIsRouletteAnimating(false);
@@ -80,58 +86,69 @@ export const AdedonhaFillingSection = ({
     lastAnimatedRoundRef.current = roundKey;
 
     if (reduceMotion) {
-      setRouletteDisplayLetter(room.currentLetter);
       setIsRouletteAnimating(false);
       letterScale.setValue(1);
+      letterDrop.setValue(0);
       return;
     }
 
-    const finalLetter = room.currentLetter;
     setIsRouletteAnimating(true);
-    let stepIndex = 0;
-    const maxSteps = 6;
-    setRouletteDisplayLetter(ROULETTE_CYCLE_POOL[0] ?? finalLetter);
-
-    const intervalId = setInterval(() => {
-      stepIndex += 1;
-      if (stepIndex < maxSteps) {
-        const nextChar =
-          ROULETTE_CYCLE_POOL[stepIndex % ROULETTE_CYCLE_POOL.length] ??
-          finalLetter;
-        setRouletteDisplayLetter(nextChar);
-        return;
-      }
-
-      clearInterval(intervalId);
-      setRouletteDisplayLetter(finalLetter);
-      letterScale.setValue(1.35);
-      Animated.spring(letterScale, {
-        toValue: 1,
-        damping: motion.spring.spatial.damping,
-        stiffness: motion.spring.spatial.stiffness,
-        useNativeDriver: true,
-      }).start();
-    }, Math.max(60, Math.round(motion.duration.short / 2)));
-
-    const finishTimerId = setTimeout(() => {
-      setIsRouletteAnimating(false);
-    }, motion.duration.long + motion.duration.medium);
-
-    return () => {
-      clearInterval(intervalId);
-      clearTimeout(finishTimerId);
-    };
+    reelEntrance.setValue(0);
+    Animated.spring(reelEntrance, {
+      toValue: 1,
+      damping: motion.spring.effects.damping,
+      stiffness: motion.spring.effects.stiffness,
+      useNativeDriver: true,
+    }).start();
   }, [
+    letterDrop,
     letterScale,
-    motion.duration.long,
-    motion.duration.medium,
-    motion.duration.short,
-    motion.spring.spatial.damping,
-    motion.spring.spatial.stiffness,
+    motion.spring.effects.damping,
+    motion.spring.effects.stiffness,
     reduceMotion,
+    reelEntrance,
     room.currentLetter,
     roundKey,
   ]);
+
+  // O rolo travou: segura um instante, some e a letra "cai" no selo LETRA com mola.
+  const handleReelSettled = useCallback(() => {
+    if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+    settleTimerRef.current = setTimeout(() => {
+      settleTimerRef.current = null;
+      setIsRouletteAnimating(false);
+      letterDrop.setValue(-space.xl);
+      letterScale.setValue(LETTER_IMPACT_SCALE);
+      Animated.parallel([
+        Animated.spring(letterDrop, {
+          toValue: 0,
+          damping: motion.spring.spatial.damping,
+          stiffness: motion.spring.spatial.stiffness,
+          useNativeDriver: true,
+        }),
+        Animated.spring(letterScale, {
+          toValue: 1,
+          damping: motion.spring.spatial.damping,
+          stiffness: motion.spring.spatial.stiffness,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }, motion.duration.medium);
+  }, [
+    letterDrop,
+    letterScale,
+    motion.duration.medium,
+    motion.spring.spatial.damping,
+    motion.spring.spatial.stiffness,
+    space.xl,
+  ]);
+
+  useEffect(
+    () => () => {
+      if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+    },
+    []
+  );
 
   useEffect(() => {
     if (!isStopCountdown) {
@@ -304,7 +321,11 @@ export const AdedonhaFillingSection = ({
             { transform: [{ scale: letterScale }] },
           ]}
           accessibilityLiveRegion="polite"
-          accessibilityLabel={`Letra sorteada: ${room.currentLetter}`}
+          accessibilityLabel={
+            isRouletteAnimating
+              ? 'Letra da rodada: aguardando a roleta'
+              : `Letra sorteada: ${room.currentLetter}`
+          }
         >
           <Text
             allowFontScaling
@@ -313,15 +334,15 @@ export const AdedonhaFillingSection = ({
           >
             LETRA
           </Text>
-          <Text
-            allowFontScaling
-            maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
-            style={styles.heroLetterText}
-          >
-            {isRouletteAnimating
-              ? rouletteDisplayLetter
-              : room.currentLetter ?? '?'}
-          </Text>
+          <Animated.View style={{ transform: [{ translateY: letterDrop }] }}>
+            <Text
+              allowFontScaling
+              maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
+              style={styles.heroLetterText}
+            >
+              {isRouletteAnimating ? '?' : room.currentLetter ?? '?'}
+            </Text>
+          </Animated.View>
         </Animated.View>
         <ExpressiveTimer
           secondsRemaining={secondsRemaining}
@@ -329,27 +350,47 @@ export const AdedonhaFillingSection = ({
         />
       </View>
 
-      {isRouletteAnimating && (
+      {isRouletteAnimating && room.currentLetter ? (
         <Animated.View
           testID="adedonha-roulette-animation"
           style={[
-            styles.rouletteBanner,
-            { transform: [{ scale: letterScale }] },
+            styles.rouletteCard,
+            {
+              opacity: reelEntrance,
+              transform: [
+                {
+                  scale: reelEntrance.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [motion.scale.pressed, motion.scale.rest],
+                  }),
+                },
+              ],
+            },
           ]}
           accessibilityLiveRegion="polite"
         >
-          <MaterialCommunityIcons
-            name="rotate-3d-variant"
-            size={activeTokens.semantic.icon.md}
-            color={activeTokens.component.banner.info.text}
+          <View style={styles.rouletteHeader}>
+            <MaterialCommunityIcons
+              name="rotate-3d-variant"
+              size={activeTokens.semantic.icon.md}
+              color={activeTokens.component.banner.info.text}
+            />
+            <Text
+              allowFontScaling
+              maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
+              style={styles.rouletteTitle}
+            >
+              Sorteando a letra...
+            </Text>
+          </View>
+          <AdedonhaLetterReel
+            availableLetters={availableLetters}
+            finalLetter={room.currentLetter}
+            reduceMotion={reduceMotion}
+            onSettled={handleReelSettled}
           />
-          <Text allowFontScaling style={styles.rouletteBannerText}>
-            {rouletteDisplayLetter === room.currentLetter
-              ? `Roleta parou na letra ${room.currentLetter}!`
-              : `Girando Roleta Expressiva... ${rouletteDisplayLetter}`}
-          </Text>
         </Animated.View>
-      )}
+      ) : null}
 
       <View style={styles.fieldsList}>
         {room.config.columns.map((columnName) => (
@@ -463,22 +504,26 @@ const createStyles = (activeTokens: AppTokens) => {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    rouletteBanner: {
-      flexDirection: 'row',
+    rouletteCard: {
       alignItems: 'center',
-      justifyContent: 'center',
-      gap: space.sm,
-      padding: space.sm,
+      gap: space.md,
+      padding: space.md,
       borderRadius: banner.radius,
       borderWidth: border.thin,
       borderColor: banner.info.border,
       backgroundColor: banner.info.bg,
     },
-    rouletteBannerText: {
-      fontFamily: font.label.family,
-      fontSize: font.label.size,
-      lineHeight: font.label.lineHeight,
-      fontWeight: font.label.weight,
+    rouletteHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: space.sm,
+    },
+    rouletteTitle: {
+      fontFamily: font.subtitle.family,
+      fontSize: font.subtitle.size,
+      fontWeight: font.subtitle.weight,
+      lineHeight: font.subtitle.lineHeight,
       color: banner.info.text,
     },
     stopAlertTextWrap: {
