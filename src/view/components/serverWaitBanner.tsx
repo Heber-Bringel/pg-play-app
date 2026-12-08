@@ -1,20 +1,32 @@
 import React, { useEffect, useMemo, useRef, type ReactNode } from 'react';
-import { Animated, StyleSheet } from 'react-native';
-import { ExpressiveButton } from '@/view/components/expressiveButton';
-import { StatusBannerCard } from '@/view/components/statusBannerCard';
+import { Animated, StyleSheet, Text, View } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { ExpressiveLinearProgress } from '@/view/components/expressiveLinearProgress';
+import { ExpressiveLoadingIndicator } from '@/view/components/expressiveLoadingIndicator';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { useTheme, type AppTokens, type ThemeMode } from '@/view/theme';
 
+export type ServerWaitBannerVariant = 'card' | 'compact';
+
 export type ServerWaitBannerProps = {
   isSlow?: boolean;
+  /** Texto do estado lento (no `compact`, a frase única da pílula). */
   slowMessage?: string;
   error: string | null;
-  onCancel?: () => void;
-  onRetry?: () => void;
+  /**
+   * `card` (padrão): aviso completo. `compact`: pílula de uma linha para a
+   * arena, onde a jogada não pode ser cancelada e o aviso não deve roubar
+   * atenção dos campos.
+   */
+  variant?: ServerWaitBannerVariant;
   themeMode?: ThemeMode;
   /** Força o "Reduzir movimento" (testes); por padrão segue o sistema. */
   reduceMotion?: boolean;
 };
+
+const SLOW_TITLE = 'Conexão lenta...';
+const DEFAULT_SLOW_MESSAGE = 'O servidor está demorando mais que o normal para responder.';
+const ERROR_TITLE = 'Não deu certo';
 
 type BannerEntranceProps = {
   children: ReactNode;
@@ -23,20 +35,19 @@ type BannerEntranceProps = {
 };
 
 /**
- * Entrada com mola M3 Expressive: escala e deslocamento usam a mola
- * `spatial` (com leve "quique") e a opacidade usa a mola `effects` (sem
- * overshoot). Com "Reduzir movimento" ativo, o banner aparece já no lugar.
+ * Entrada com mola M3 Expressive, subindo de baixo para cima: posição e escala
+ * com a mola `spatial` e opacidade com a mola `effects`. Com "Reduzir
+ * movimento", o aviso aparece já no lugar.
  */
 const BannerEntrance = ({ children, themeMode, reduceMotion }: BannerEntranceProps) => {
   const activeTokens = useTheme(themeMode);
   const { motion, space } = activeTokens.semantic;
-  const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
 
   const opacity = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
   const scale = useRef(
     new Animated.Value(reduceMotion ? motion.scale.rest : motion.scale.pressed)
   ).current;
-  const translateY = useRef(new Animated.Value(reduceMotion ? 0 : -space.sm)).current;
+  const translateY = useRef(new Animated.Value(reduceMotion ? 0 : space.sm)).current;
 
   useEffect(() => {
     if (reduceMotion) {
@@ -73,10 +84,7 @@ const BannerEntrance = ({ children, themeMode, reduceMotion }: BannerEntrancePro
   return (
     <Animated.View
       testID="server-wait-banner-motion"
-      style={[
-        styles.container,
-        { opacity, transform: [{ translateY }, { scale }] },
-      ]}
+      style={{ opacity, transform: [{ translateY }, { scale }] }}
     >
       {children}
     </Animated.View>
@@ -84,88 +92,182 @@ const BannerEntrance = ({ children, themeMode, reduceMotion }: BannerEntrancePro
 };
 
 /**
- * Feedback de espera do servidor (issue #185): compõe o `StatusBannerCard`
- * do Design System (tons `warning` e `error`) com a ação de Cancelar ou
- * Tentar novamente logo abaixo, para que o botão seja focável à parte.
- * Cada troca de estado (lento → erro, nova mensagem) entra com mola.
+ * Aviso de espera/erro do servidor (issue #185) no estilo M3 Expressive:
+ * container tonal sem borda, cantos `radius.xl` e sem botões — para tentar de
+ * novo, o jogador toca no próprio botão da ação, logo acima do aviso.
+ * - Lento: spinner + "Conexão lenta..." + texto + barra de progresso indeterminada.
+ * - Erro: ícone `alert-circle` + "Não deu certo" + mensagem amigável.
+ * - Compacto (arena): pílula de uma linha com spinner + mensagem.
  */
 export const ServerWaitBanner = ({
   isSlow = false,
-  slowMessage = 'O servidor está demorando mais que o normal...',
+  slowMessage,
   error,
-  onCancel,
-  onRetry,
+  variant = 'card',
   themeMode,
   reduceMotion,
 }: ServerWaitBannerProps) => {
+  const activeTokens = useTheme(themeMode);
+  const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
   const systemReduceMotion = useReduceMotion();
   const shouldReduceMotion = reduceMotion ?? systemReduceMotion;
+  const { banner } = activeTokens.component;
+  const { icon, typography } = activeTokens.semantic;
 
   if (!isSlow && !error) {
     return null;
   }
 
   if (isSlow) {
+    const message = slowMessage ?? DEFAULT_SLOW_MESSAGE;
+    if (variant === 'compact') {
+      return (
+        <BannerEntrance key={`compact:${message}`} themeMode={themeMode} reduceMotion={shouldReduceMotion}>
+          <View
+            testID="server-wait-banner-compact"
+            style={styles.pill}
+            accessible
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+            accessibilityLabel={message}
+          >
+            <ExpressiveLoadingIndicator
+              size={icon.sm}
+              color={banner.warning.text}
+              reduceMotion={shouldReduceMotion}
+              themeMode={themeMode}
+            />
+            <Text
+              allowFontScaling
+              maxFontSizeMultiplier={typography.maxScale}
+              numberOfLines={1}
+              style={[styles.pillText, { color: banner.warning.text }]}
+            >
+              {message}
+            </Text>
+          </View>
+        </BannerEntrance>
+      );
+    }
+
     return (
-      <BannerEntrance
-        key={`slow:${slowMessage}`}
-        themeMode={themeMode}
-        reduceMotion={shouldReduceMotion}
-      >
-        <StatusBannerCard
-          tone="warning"
-          icon="clock-alert-outline"
-          title="Aguardando o servidor"
-          description={slowMessage}
-          themeMode={themeMode}
-        />
-        {onCancel ? (
-          <ExpressiveButton
-            label="Cancelar"
-            variant="outlined"
-            size="compact"
-            icon="close"
+      <BannerEntrance key={`slow:${message}`} themeMode={themeMode} reduceMotion={shouldReduceMotion}>
+        <View
+          testID="server-wait-banner-slow"
+          style={[styles.card, { backgroundColor: banner.warning.bg }]}
+          accessible
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          accessibilityLabel={`${SLOW_TITLE} ${message}`}
+        >
+          <View style={styles.header}>
+            <ExpressiveLoadingIndicator
+              size={icon.md}
+              color={banner.warning.text}
+              reduceMotion={shouldReduceMotion}
+              themeMode={themeMode}
+            />
+            <Text
+              allowFontScaling
+              maxFontSizeMultiplier={typography.maxScale}
+              style={[styles.title, { color: banner.warning.text }]}
+            >
+              {SLOW_TITLE}
+            </Text>
+          </View>
+          <Text
+            allowFontScaling
+            maxFontSizeMultiplier={typography.maxScale}
+            style={[styles.body, { color: banner.warning.text }]}
+          >
+            {message}
+          </Text>
+          <ExpressiveLinearProgress
+            color={activeTokens.semantic.color.secondary}
+            reduceMotion={shouldReduceMotion}
             themeMode={themeMode}
-            onPress={onCancel}
           />
-        ) : null}
+        </View>
       </BannerEntrance>
     );
   }
 
   return (
-    <BannerEntrance
-      key={`error:${error ?? ''}`}
-      themeMode={themeMode}
-      reduceMotion={shouldReduceMotion}
-    >
-      <StatusBannerCard
-        tone="error"
-        icon="alert-circle-outline"
-        title="Não deu certo"
-        description={error ?? ''}
-        themeMode={themeMode}
-      />
-      {onRetry ? (
-        <ExpressiveButton
-          label="Tentar novamente"
-          variant="outlined"
-          size="compact"
-          icon="refresh"
-          themeMode={themeMode}
-          onPress={onRetry}
-        />
-      ) : null}
+    <BannerEntrance key={`error:${error ?? ''}`} themeMode={themeMode} reduceMotion={shouldReduceMotion}>
+      <View
+        testID="server-wait-banner-error"
+        style={[styles.card, { backgroundColor: banner.error.bg }]}
+        accessible
+        accessibilityRole="alert"
+        accessibilityLiveRegion="assertive"
+        accessibilityLabel={`${ERROR_TITLE}. ${error ?? ''}`}
+      >
+        <View style={styles.header}>
+          <MaterialCommunityIcons name="alert-circle" size={icon.md} color={banner.error.text} />
+          <Text
+            allowFontScaling
+            maxFontSizeMultiplier={typography.maxScale}
+            style={[styles.title, { color: banner.error.text }]}
+          >
+            {ERROR_TITLE}
+          </Text>
+        </View>
+        <Text
+          allowFontScaling
+          maxFontSizeMultiplier={typography.maxScale}
+          style={[styles.body, { color: banner.error.text }]}
+        >
+          {error}
+        </Text>
+      </View>
     </BannerEntrance>
   );
 };
 
 const createStyles = (activeTokens: AppTokens) => {
-  const { space } = activeTokens.semantic;
+  const { space, radius, font } = activeTokens.semantic;
+  const { banner } = activeTokens.component;
 
   return StyleSheet.create({
-    container: {
+    card: {
+      // Container tonal M3 Expressive: sem borda e com cantos generosos.
+      borderRadius: radius.xl,
+      padding: space.md,
       gap: space.sm,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.sm,
+    },
+    title: {
+      flex: 1,
+      fontFamily: font.label.family,
+      fontSize: font.label.size,
+      fontWeight: font.label.weight,
+      lineHeight: font.label.lineHeight,
+    },
+    body: {
+      fontFamily: font.body.family,
+      fontSize: font.body.size,
+      fontWeight: font.body.weight,
+      lineHeight: font.body.lineHeight,
+    },
+    pill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.sm,
+      paddingVertical: space.sm,
+      paddingHorizontal: space.md,
+      borderRadius: radius.full,
+      backgroundColor: banner.warning.bg,
+    },
+    pillText: {
+      flex: 1,
+      fontFamily: font.label.family,
+      fontSize: font.label.size,
+      fontWeight: font.label.weight,
+      lineHeight: font.label.lineHeight,
     },
   });
 };

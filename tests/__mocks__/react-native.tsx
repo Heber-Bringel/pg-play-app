@@ -66,11 +66,22 @@ export const Animated = {
   createAnimatedComponent: (Component: any) => Component,
   Value: class {
     val: number;
+    listeners = new Map<string, (state: { value: number }) => void>();
+    nextListenerId = 0;
     constructor(val: number) {
       this.val = val;
     }
     setValue(v: number) {
       this.val = v;
+      this.listeners.forEach((listener) => listener({ value: v }));
+    }
+    addListener(listener: (state: { value: number }) => void) {
+      const id = String(this.nextListenerId++);
+      this.listeners.set(id, listener);
+      return id;
+    }
+    removeListener(id: string) {
+      this.listeners.delete(id);
     }
     interpolate(config: { inputRange: number[]; outputRange: Array<number | string> }) {
       const { inputRange, outputRange } = config;

@@ -248,3 +248,11 @@ export type DesenhoRoom = {
   guesses: DesenhoGuess[];
   players: DesenhoPlayer[];
 };
+
+/**
+ * Pausa reservada no início de cada rodada da Adedonha para a Roleta
+ * Expressiva revelar a letra (issue #209). O prazo da rodada
+ * (`phaseEndsAt`) é marcado a partir do fim dessa revelação, então o
+ * cronômetro não corre durante a animação.
+ */
+export const ADEDONHA_LETTER_REVEAL_SECONDS = 5;

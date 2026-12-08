@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import {
   adedonhaUseCases,
+  gameFeedbackUseCases,
   isOnlineMultiplayerEnabled,
 } from '@/di/container';
 import type {
@@ -15,6 +16,7 @@ import type {
 } from '@/model/entities/multiplayerSession';
 import { DomainError } from '@/model/errors';
 import type { IAdedonhaUseCases } from '@/usecase/iAdedonhaUseCases';
+import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
 import {
   useProgressiveRequestViewModel,
   useSlowPendingFlag,
@@ -101,13 +103,32 @@ export type AdedonhaActions = {
   handleExitArena: () => void;
   handleRetry: () => Promise<void>;
   handleCancelRequest: () => void;
+  /** Roleta (issue #209): o rolo começou a girar. */
+  handleRouletteSpin: () => void;
+  /** Roleta (issue #209): o rolo travou na letra sorteada. */
+  handleRouletteLock: () => void;
+  /** Roleta (issue #209): a letra salta e explode em partículas. */
+  handleLetterReveal: () => void;
 };
+
+/**
+ * Durante a revelação da letra (#209) o prazo do servidor ainda está além da
+ * duração da rodada: o cronômetro fica parado na duração cheia até a letra cair.
+ */
+function clampToRoundDuration(room: AdedonhaRoom, seconds: number): number {
+  return room.phase === 'filling'
+    ? Math.min(room.config.roundDurationSeconds, seconds)
+    : seconds;
+}
 
 function computeSecondsRemaining(room: AdedonhaRoom): number {
   if (room.phaseEndsAt) {
     const endsAtMs = Date.parse(room.phaseEndsAt);
     if (!Number.isNaN(endsAtMs)) {
-      return Math.max(0, Math.ceil((endsAtMs - Date.now()) / 1000));
+      return clampToRoundDuration(
+        room,
+        Math.max(0, Math.ceil((endsAtMs - Date.now()) / 1000))
+      );
     }
   }
   if (room.phase === 'stop_countdown') {
@@ -117,7 +138,8 @@ function computeSecondsRemaining(room: AdedonhaRoom): number {
 }
 
 export function useAdedonhaViewModel(
-  useCase: IAdedonhaUseCases = adedonhaUseCases
+  useCase: IAdedonhaUseCases = adedonhaUseCases,
+  gameFeedback: IGameFeedbackUseCases = gameFeedbackUseCases
 ): [AdedonhaState, AdedonhaActions] {
   const router = useRouter();
 
@@ -366,7 +388,7 @@ export function useAdedonhaViewModel(
         0,
         Math.ceil((phaseEndsAtMs - Date.now()) / 1000)
       );
-      setSecondsRemaining(initial);
+      setSecondsRemaining(clampToRoundDuration(room, initial));
       if (initial <= 0) {
         void handleTimeOutRef.current();
         return;
@@ -379,7 +401,7 @@ export function useAdedonhaViewModel(
           0,
           Math.ceil((phaseEndsAtMs - Date.now()) / 1000)
         );
-        setSecondsRemaining(remaining);
+        setSecondsRemaining(clampToRoundDuration(room, remaining));
         if (remaining <= 0) {
           clearInterval(timerId);
           void handleTimeOutRef.current();
@@ -1001,6 +1023,19 @@ export function useAdedonhaViewModel(
     router.replace('/');
   }, [activePlayerId, requestActions, room?.id, router, setPending, useCase]);
 
+  // Sons e vibração da Roleta Expressiva (issue #209); falhas de áudio nunca travam a partida.
+  const handleRouletteSpin = useCallback((): void => {
+    void gameFeedback.notifyRouletteSpin().catch(() => undefined);
+  }, [gameFeedback]);
+
+  const handleRouletteLock = useCallback((): void => {
+    void gameFeedback.notifyRouletteLock({ reduceMotion }).catch(() => undefined);
+  }, [gameFeedback, reduceMotion]);
+
+  const handleLetterReveal = useCallback((): void => {
+    void gameFeedback.notifyLetterReveal().catch(() => undefined);
+  }, [gameFeedback]);
+
   const handleCancelRequest = useCallback((): void => {
     requestActions.cancel();
     setError(null);
@@ -1142,6 +1177,9 @@ export function useAdedonhaViewModel(
     handleExitArena,
     handleRetry,
     handleCancelRequest,
+    handleRouletteSpin,
+    handleRouletteLock,
+    handleLetterReveal,
   };
 
   return [state, actions];

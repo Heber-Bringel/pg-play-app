@@ -386,4 +386,40 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha Bíblica (UC08)', 
     expect(reconfigured.config.roundDurationSeconds).toBe(45);
     expect(reconfigured.config.totalRounds).toBe(3);
   });
+
+  it('sorteia letra de forma aleatória sobre as disponíveis quando preferredLetter não é informado', async () => {
+    const roomService = new MemoryMultiplayerRoomService();
+    const randomValues = [0.5, 0.99];
+    let callIdx = 0;
+    const useCases = new AdedonhaUseCases(
+      roomService,
+      () => randomValues[callIdx++] ?? 0.25
+    );
+
+    const room = await useCases.createRoom('Moderador');
+    const availableFirst = useCases.getAvailableLetters(room);
+    const expectedFirst = availableFirst[Math.floor(0.5 * availableFirst.length)];
+
+    const firstSpin = await useCases.spinRoulette(room.id);
+    expect(firstSpin.currentLetter).toBe(expectedFirst);
+    expect(firstSpin.currentLetter).not.toBe('A');
+
+    // Na rodada seguinte a lista disponível já exclui a primeira letra sorteada e respeita excludeHardLetters.
+    const availableSecond = useCases.getAvailableLetters(firstSpin);
+    expect(availableSecond).not.toContain(expectedFirst);
+    expect(availableSecond).not.toContain('K');
+    const expectedSecond = availableSecond[Math.floor(0.99 * availableSecond.length)];
+
+    await useCases.finishRoundByTimeOut(room.id, room.hostId, {});
+    const afterTally = await useCases.advanceTallyColumn(room.id);
+    // Avança todas as colunas até round_summary para ir à próxima rodada
+    let summary = afterTally;
+    while (summary.phase === 'tally') {
+      summary = await useCases.advanceTallyColumn(room.id);
+    }
+    const nextRoundRoom = await useCases.advanceToNextRound(room.id);
+    const secondSpin = await useCases.spinRoulette(nextRoundRoom.id);
+    expect(secondSpin.currentLetter).toBe(expectedSecond);
+    expect(secondSpin.currentLetter).not.toBe(firstSpin.currentLetter);
+  });
 });

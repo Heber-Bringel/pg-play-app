@@ -11,6 +11,8 @@ import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { useTheme, type AppTokens } from '@/view/theme';
 
 export type AdedonhaSummarySectionProps = {
+  /** Aviso de espera/erro do servidor (#185), exibido junto às ações da fase. */
+  feedback?: React.ReactNode;
   room: AdedonhaRoom;
   currentPlayerId?: string | null;
   awards: AdedonhaAwards;
@@ -34,6 +36,7 @@ export const AdedonhaSummarySection = ({
   onRestartMatch,
   onGoToScoreboard,
   onExitArena,
+  feedback,
 }: AdedonhaSummarySectionProps) => {
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
@@ -293,6 +296,7 @@ export const AdedonhaSummarySection = ({
           </View>
         )}
       </View>
+      {feedback}
     </View>
   );
 };

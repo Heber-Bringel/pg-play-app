@@ -30,6 +30,8 @@ const ROLE_ICONS: Record<
 };
 
 export type CidadeDormeDaySectionProps = {
+  /** Aviso de espera/erro do servidor (#185), exibido junto às ações da fase. */
+  feedback?: React.ReactNode;
   room: CidadeDormeRoom;
   currentPlayer: CidadeDormePlayer | null;
   isCurrentPlayerHost: boolean;
@@ -61,6 +63,7 @@ export const CidadeDormeDaySection = ({
   onStartNextNight,
   onRestartMatch,
   onExitArena,
+  feedback,
 }: CidadeDormeDaySectionProps) => {
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
@@ -668,6 +671,7 @@ export const CidadeDormeDaySection = ({
           </View>
         </View>
       )}
+      {feedback}
     </View>
   );
 };

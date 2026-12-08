@@ -156,6 +156,22 @@ const CidadeDormeRoomContent = ({
     actions.handleRequestExit();
   };
 
+  // Aviso de espera/erro do servidor (#185): fica junto às ações da fase,
+  // logo abaixo do botão tocado, e não no topo da tela.
+  const actionFeedback = (
+    <ServerWaitBanner
+      isSlow={state.isSlow || state.isActionSlow}
+      slowMessage={
+        state.isSlow
+          ? undefined
+          : 'Enviando sua jogada...'
+      }
+      error={state.error}
+      variant={state.isSlow ? 'card' : 'compact'}
+      themeMode={state.isNightPhase ? 'dark' : 'light'}
+    />
+  );
+
   return (
     <Animated.View
       style={[
@@ -282,23 +298,9 @@ const CidadeDormeRoomContent = ({
             onClose={actions.handleClosePlayersModal}
           />
 
-          <ServerWaitBanner
-            isSlow={state.isSlow || state.isActionSlow}
-            slowMessage={
-              state.isSlow
-                ? undefined
-                : 'Sua jogada está demorando para chegar ao servidor...'
-            }
-            error={state.error}
-            onCancel={state.isSlow ? actions.handleCancelRequest : undefined}
-            onRetry={() => {
-              void actions.handleRetry();
-            }}
-            themeMode={state.isNightPhase ? 'dark' : 'light'}
-          />
-
           {room.phase === 'lobby' && (
             <CidadeDormeLobbySection
+              feedback={actionFeedback}
               room={room}
               currentPlayerId={state.currentPlayerId}
               isCurrentPlayerHost={state.isCurrentPlayerHost}
@@ -315,6 +317,7 @@ const CidadeDormeRoomContent = ({
 
           {room.phase === 'role_reveal' && (
             <CidadeDormeRoleSection
+              feedback={actionFeedback}
               room={room}
               currentPlayer={state.currentPlayer}
               roleInfo={state.currentRoleMeta}
@@ -328,6 +331,7 @@ const CidadeDormeRoomContent = ({
 
           {state.isNightPhase && (
             <CidadeDormeNightSection
+              feedback={actionFeedback}
               room={room}
               currentPlayer={state.currentPlayer}
               selectedNightTargetId={state.selectedNightTargetId}
@@ -352,6 +356,7 @@ const CidadeDormeRoomContent = ({
             room.phase === 'vote_result' ||
             room.phase === 'finished') && (
             <CidadeDormeDaySection
+              feedback={actionFeedback}
               room={room}
               currentPlayer={state.currentPlayer}
               isCurrentPlayerHost={state.isCurrentPlayerHost}
@@ -457,14 +462,6 @@ export const CidadeDormeScreen = () => {
               onExitArena={actions.handleExitArena}
               onCreateRoom={actions.handleCreateRoom}
               onJoinRoom={actions.handleJoinRoom}
-              onCancelRequest={actions.handleCancelRequest}
-              onRetry={
-                state.canRetry
-                  ? () => {
-                      void actions.handleRetry();
-                    }
-                  : undefined
-              }
             />
           </ScrollView>
         </KeyboardAvoidingView>

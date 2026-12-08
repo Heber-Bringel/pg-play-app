@@ -71,6 +71,8 @@ function getStatusTagMeta(status: AdedonhaSubmissionStatus, points: number): {
 }
 
 export type AdedonhaTallySectionProps = {
+  /** Aviso de espera/erro do servidor (#185), exibido junto às ações da fase. */
+  feedback?: React.ReactNode;
   room: AdedonhaRoom;
   currentPlayerId?: string | null;
   currentTallyColumnName: string | null;
@@ -95,6 +97,7 @@ export const AdedonhaTallySection = ({
   onRaiseDoubt,
   onJudgeSubmission,
   onAdvanceTallyColumn,
+  feedback,
 }: AdedonhaTallySectionProps) => {
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
@@ -262,6 +265,7 @@ export const AdedonhaTallySection = ({
           </Text>
         </View>
       )}
+      {feedback}
     </View>
   );
 };

@@ -39,6 +39,9 @@ const createMockActions = (): AdedonhaActions => ({
   handleExitArena: jest.fn(),
   handleRetry: jest.fn(async () => {}),
   handleCancelRequest: jest.fn(),
+  handleRouletteSpin: jest.fn(),
+  handleRouletteLock: jest.fn(),
+  handleLetterReveal: jest.fn(),
 });
 
 const baseRoom: AdedonhaRoom = {
