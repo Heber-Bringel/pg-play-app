@@ -1,6 +1,6 @@
 # Tokens
 
-Os tokens do **PG Play Expressive (v1.4.0)** organizam todas as decisões visuais em três níveis: **Primitivo** (o valor bruto), **Semântico** (o propósito no tema claro e escuro) e **Componente** (onde o token é aplicado). Os componentes de código em React Native nunca referenciam valores literais ou tokens primitivos diretamente — apenas tokens semânticos e de componente, consumidos via `useTheme()` de `@/view/theme`.
+Os tokens do **PG Play Expressive (v1.5.0)** organizam todas as decisões visuais em três níveis: **Primitivo** (o valor bruto), **Semântico** (o propósito no tema claro e escuro) e **Componente** (onde o token é aplicado). Os componentes de código em React Native nunca referenciam valores literais ou tokens primitivos diretamente — apenas tokens semânticos e de componente, consumidos via `useTheme()` de `@/view/theme`.
 
 ---
 
@@ -168,6 +168,14 @@ Todas as escalas utilizam a família **Plus Jakarta Sans** mapeada por peso expl
 | `motion.duration.long` | `600 ms` | Ciclo de pulsação do cronômetro nos 10s finais | Novo (Ritmo de alerta de fim de tempo) |
 | `motion.spring.spatial` | `damping: 14, stiffness: 280` | Transformação de forma, escala de toque e pódio | Herdado (M3 Expressive Spatial Spring) |
 | `motion.spring.effects` | `damping: 22, stiffness: 300` | Transições suaves de cor, borda e opacidade | Herdado (M3 Expressive Effects Spring) |
+
+### Layout e Safe Area
+
+| Token | Valor | Uso | Origem |
+| --- | --- | --- | --- |
+| `layout.maxContentWidth` | `560 dp` (`70 × 8 dp`) | Largura máxima centralizada de conteúdo em telas amplas e Web | Adaptado (`#160` — Grade de 8 pontos e Safe Area) |
+| `layout.modalMaxWidth` | `448 dp` (`56 × 8 dp`) | Largura máxima centralizada de modais (`SafeModalContainer`, `ConfirmModal`) | Adaptado (`#160` — `space['3xl'] * 7`) |
+| `layout.safeBottomGap` | `space.md` (`16 dp`) | Folga inferior adicional somada ao inset do sistema (`useSafeAreaInsetsSafe`) | Adaptado (`#160` — Proteção contra barra de gestos/botões do sistema) |
 
 ---
 

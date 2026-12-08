@@ -1,6 +1,6 @@
 # 04 · Views e Sistema de Design (PG Play Expressive)
 
-Este documento conecta a camada `src/view/` ao nosso sistema de design **PG Play Expressive (`v1.0.0`)**, documentado em `design-system/`.
+Este documento conecta a camada `src/view/` ao nosso sistema de design **PG Play Expressive (`v1.5.0`)**, documentado em `design-system/`.
 
 ---
 
@@ -24,8 +24,8 @@ Conforme definido em `harness.config.json`:
 - **`src/view/theme.ts` é o único arquivo do projeto que pode conter cores hexadecimais (`#...`) e primitivos brutos.**
 - O objeto `primitive` é interno ao arquivo `src/view/theme.ts` e **não é exportado**, garantindo que nenhuma tela ou componente burle os tokens semânticos ou de componente.
 - O arquivo `src/view/theme.ts` exporta:
-  - Objetos semânticos diretos: `color`, `space`, `radius`, `font`, `border`, `icon`, `typography`, `elevation`, `motion`.
-  - Objetos de componentes diretos: `button`, `input`, `card`, `timer`, `quiz`, `key`.
+  - Objetos semânticos diretos: `color`, `space`, `radius`, `font`, `border`, `icon`, `typography`, `elevation`, `motion`, `layout`.
+  - Objetos de componentes diretos: `button`, `input`, `card`, `chip`, `option`, `tag`, `banner`, `timer`, `quiz`, `key`, `canvas`, `guessFeed`, `navBar`, `podium`, `splash`.
   - Temas completos Claro e Escuro: `tokens`, `darkTokens` e a fábrica `createTokens(mode)`.
 
 ---
@@ -40,6 +40,16 @@ Conforme definido em `harness.config.json`:
 | `cronometro-expressivo.md` | `src/view/components/expressiveTimer.tsx` | `ExpressiveTimer` |
 | `alternativa-quiz.md` | `src/view/components/quizOption.tsx` | `QuizOption` |
 | `teclado-forca.md` | `src/view/components/letterKey.tsx` | `LetterKey` |
+| `boneco-forca.md` | `src/view/components/hangmanFigure.tsx` | `HangmanFigure` |
+| `chip.md` | `src/view/components/expressiveChip.tsx` | `ExpressiveChip` |
+| `tag.md` | `src/view/components/expressiveTag.tsx` | `ExpressiveTag` |
+| `modal-confirmacao.md` | `src/view/components/confirmModal.tsx` | `ConfirmModal` |
+| `item-selecionavel.md` | `src/view/components/selectableOptionItem.tsx` | `SelectableOptionItem` |
+| `barra-de-navegacao.md` | `src/view/components/shortNavigationBar.tsx` | `ShortNavigationBar` |
+| `tela-de-desenho.md` | `src/view/components/drawingCanvas.tsx` | `DrawingCanvas` |
+| `cabecalho-de-arena.md` | `src/view/components/arenaTopBar.tsx` | `ArenaTopBar` |
+| `opcao-versiculo.md` | `src/view/components/versiculoOptionTile.tsx` | `VersiculoOptionTile` |
+| `cidade-dorme-visual.md` | `src/view/components/cidadeDormePhaseTimeline.tsx`, `cidadeDormeCityPanel.tsx` | `CidadeDormePhaseTimeline`, `CidadeDormeCityPanel` |
 
 Regras para todos os componentes em `src/view/components/`:
 - Recebem todos os dados e callbacks exclusivamente via `props` (`type NomeProps = { ... }`).
