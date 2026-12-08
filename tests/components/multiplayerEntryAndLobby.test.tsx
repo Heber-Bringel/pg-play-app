@@ -373,4 +373,79 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
     await fireEvent.press(cdHost.getByLabelText('Remover participante Ana'));
     expect(onRemovePlayer).toHaveBeenCalledWith('p2');
   });
+
+  it('MultiplayerEntrySection evita flash antes de 300ms, exibe banner de lentidão com Cancelar e erro com Tentar novamente', async () => {
+    const onCancelRequest = jest.fn();
+    const onRetry = jest.fn();
+
+    const screen = await render(
+      <MultiplayerEntrySection
+        gameTitle="Adedonha Bíblica · Sala Multiplayer"
+        gameDescription="Descrição"
+        playersTag="2 a 16 jogadores"
+        gameIcon="alphabetical-variant"
+        isRealtimeEnabled
+        loading
+        isLoadingVisible={false}
+        isSlow={false}
+        error={null}
+        onExitArena={jest.fn()}
+        onCreateRoom={jest.fn().mockResolvedValue(true)}
+        onJoinRoom={jest.fn().mockResolvedValue(true)}
+        onCancelRequest={onCancelRequest}
+        onRetry={onRetry}
+      />
+    );
+
+    const createBtn = screen.getByLabelText('Criar Sala (Moderador)');
+    expect(createBtn.props.accessibilityState?.disabled).toBe(true);
+    expect(screen.queryByText('Conectando...')).toBeNull();
+
+    await screen.rerender(
+      <MultiplayerEntrySection
+        gameTitle="Adedonha Bíblica · Sala Multiplayer"
+        gameDescription="Descrição"
+        playersTag="2 a 16 jogadores"
+        gameIcon="alphabetical-variant"
+        isRealtimeEnabled
+        loading
+        isLoadingVisible
+        isSlow
+        error={null}
+        onExitArena={jest.fn()}
+        onCreateRoom={jest.fn().mockResolvedValue(true)}
+        onJoinRoom={jest.fn().mockResolvedValue(true)}
+        onCancelRequest={onCancelRequest}
+        onRetry={onRetry}
+      />
+    );
+
+    expect(
+      screen.getByText('O servidor está demorando mais que o normal...')
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Cancelar'));
+    expect(onCancelRequest).toHaveBeenCalledTimes(1);
+
+    await screen.rerender(
+      <MultiplayerEntrySection
+        gameTitle="Adedonha Bíblica · Sala Multiplayer"
+        gameDescription="Descrição"
+        playersTag="2 a 16 jogadores"
+        gameIcon="alphabetical-variant"
+        isRealtimeEnabled
+        loading={false}
+        isLoadingVisible={false}
+        isSlow={false}
+        error="O servidor demorou para responder. Verifique sua internet e tente novamente."
+        onExitArena={jest.fn()}
+        onCreateRoom={jest.fn().mockResolvedValue(true)}
+        onJoinRoom={jest.fn().mockResolvedValue(true)}
+        onCancelRequest={onCancelRequest}
+        onRetry={onRetry}
+      />
+    );
+
+    await fireEvent.press(screen.getByLabelText('Tentar novamente'));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
 });

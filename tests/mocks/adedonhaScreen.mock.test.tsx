@@ -38,6 +38,7 @@ const createMockActions = (): AdedonhaActions => ({
   handleCancelExit: jest.fn(),
   handleExitArena: jest.fn(),
   handleRetry: jest.fn(async () => {}),
+  handleCancelRequest: jest.fn(),
 });
 
 const baseRoom: AdedonhaRoom = {
@@ -114,6 +115,10 @@ const baseState: AdedonhaState = {
   isCurrentPlayerHost: true,
   isRealtimeEnabled: false,
   loading: false,
+  isLoadingVisible: false,
+  isSlow: false,
+  isActionSlow: false,
+  canRetry: false,
   pendingAction: null,
   isLobbySettingsOpen: false,
   pinCopied: false,

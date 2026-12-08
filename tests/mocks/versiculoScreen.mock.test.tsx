@@ -36,12 +36,17 @@ const createMockActions = (): VersiculoActions => ({
   confirmExit: jest.fn(),
   goToTeams: jest.fn(),
   goToScoreboard: jest.fn(),
+  cancelRequest: jest.fn(),
+  retryRequest: jest.fn(async () => {}),
 });
 
 const baseState = (): VersiculoState => ({
   reduceMotion: false,
   preGameStep: null,
   loading: false,
+  isLoadingVisible: false,
+  isSlow: false,
+  canRetry: false,
   error: null,
   phase: 'setup',
   teams: [
