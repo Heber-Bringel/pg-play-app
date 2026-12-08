@@ -591,16 +591,11 @@ export function createTokens(
       dotSize: 8,
     },
     backgroundPattern: {
-      primaryColor: semantic.color.action,
-      secondaryColor: semantic.color.secondary,
-      highlightColor: semantic.color.highlight,
-      outlineColor: semantic.color.outline,
-      primaryOpacity: isDark ? 0.09 : 0.06,
-      secondaryOpacity: isDark ? 0.08 : 0.055,
-      highlightOpacity: isDark ? 0.07 : 0.08,
-      strokeOpacity: isDark ? 0.1 : 0.08,
-      strokeWidth: semantic.border.thin,
-      viewBox: '0 0 400 840',
+      strokeColor: semantic.color.onSurface,
+      opacity: isDark ? 0.065 : 0.055,
+      strokeWidth: 1.25,
+      tileSize: 200,
+      baseTileSize: 260,
     },
   };
 
