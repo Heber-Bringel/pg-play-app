@@ -36,7 +36,7 @@ Protótipo animado: Figma `pg-play-app`, página *18 · Issue #209 · Adedonha �
 
 | Momento | Som (`assets/sons/`, CC0) | Vibração |
 | --- | --- | --- |
-| Cada letra que cruza o centro (intervalo mínimo `motion.duration.short / 3`) | `roleta-tique.wav` — clique de caça-níquel | — |
+| Rolo arranca | `roleta-giro.wav` — sequência única de cliques espaçados no mesmo ritmo de desaceleração do rolo | — |
 | Rolo trava na letra | `roleta-trava.wav` — "clac" + sino `A5` | pulso leve (sem com *Reduzir movimento*) |
 | Letra salta e explode | `letra-revelada.wav` — "pop" + arpejo `C6–E6–G6–C7` | acerto |
 
