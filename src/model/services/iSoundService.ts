@@ -19,4 +19,10 @@ export interface ISoundService {
   playCountdownStep(): Promise<void>;
   // Contagem pré-jogo (issue #99): som alegre de largada no "VAI!".
   playGameStart(): Promise<void>;
+  // Roleta da Adedonha (issue #209): clique de caça-níquel a cada letra que passa no rolo.
+  playRouletteTick(): Promise<void>;
+  // Roleta da Adedonha (issue #209): "clac" com sino quando o rolo trava na letra.
+  playRouletteLock(): Promise<void>;
+  // Roleta da Adedonha (issue #209): "pop" com arpejo brilhante quando a letra salta e explode.
+  playLetterReveal(): Promise<void>;
 }
