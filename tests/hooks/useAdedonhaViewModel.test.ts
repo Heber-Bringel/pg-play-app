@@ -5,6 +5,7 @@ import { ADEDONHA_LETTER_REVEAL_SECONDS } from '@/model/entities/multiplayerSess
 import { ValidationError } from '@/model/errors';
 import { AdedonhaUseCases } from '@/usecase/adedonhaUseCases';
 import type { IAdedonhaUseCases } from '@/usecase/iAdedonhaUseCases';
+import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
 import {
   useAdedonhaViewModel,
   type AdedonhaActions,
@@ -557,5 +558,39 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
     expect(harness.getState().room).toBeNull();
     expect(leaveRoom).toHaveBeenCalledWith(hostRoom.id, 'player-fantasma');
     harness.unmount();
+  });
+
+  it('toca os sons da Roleta Expressiva pelo feedback de jogo (#209)', async () => {
+    const service = new MemoryMultiplayerRoomService();
+    const useCases = new AdedonhaUseCases(service);
+    const feedback = {
+      notifyRouletteTick: jest.fn().mockResolvedValue(undefined),
+      notifyRouletteLock: jest.fn().mockResolvedValue(undefined),
+      notifyLetterReveal: jest.fn().mockResolvedValue(undefined),
+    } as unknown as IGameFeedbackUseCases;
+
+    let latestActions!: AdedonhaActions;
+    const Host = () => {
+      const [, actions] = useAdedonhaViewModel(useCases, feedback);
+      latestActions = actions;
+      return null;
+    };
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(React.createElement(Host));
+    });
+
+    act(() => {
+      latestActions.handleRouletteTick();
+      latestActions.handleRouletteLock();
+      latestActions.handleLetterReveal();
+    });
+
+    expect(feedback.notifyRouletteTick).toHaveBeenCalledTimes(1);
+    expect(feedback.notifyRouletteLock).toHaveBeenCalledWith({ reduceMotion: false });
+    expect(feedback.notifyLetterReveal).toHaveBeenCalledTimes(1);
+    act(() => {
+      tree.unmount();
+    });
   });
 });

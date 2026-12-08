@@ -81,9 +81,22 @@ describe('Roleta da Adedonha · rolo deitado (Issue #209)', () => {
       const timingSpy = jest.spyOn(Animated, 'timing');
       const springSpy = jest.spyOn(Animated, 'spring');
       const onSettled = jest.fn();
+      const calls: string[] = [];
+      const onTick = jest.fn(() => calls.push('tick'));
+      const onLocked = jest.fn(() => calls.push('lock'));
 
       await render(
-        <AdedonhaLetterReel availableLetters={LETTERS} finalLetter="M" reduceMotion={false} onSettled={onSettled} />
+        <AdedonhaLetterReel
+          availableLetters={LETTERS}
+          finalLetter="M"
+          reduceMotion={false}
+          onTick={onTick}
+          onLocked={onLocked}
+          onSettled={() => {
+            calls.push('settled');
+            onSettled();
+          }}
+        />
       );
 
       const { space, motion } = tokens.semantic;
@@ -108,10 +121,54 @@ describe('Roleta da Adedonha · rolo deitado (Issue #209)', () => {
         expect.objectContaining({ toValue: REEL_PULSE_SCALE, ...motion.spring.spatial })
       );
       expect(onSettled).toHaveBeenCalledTimes(1);
+      // No mock a corrida termina na hora: trava e depois assenta.
+      expect(onLocked).toHaveBeenCalledTimes(1);
+      expect(calls).toEqual(['lock', 'settled']);
       // As peças ficam ocultas do leitor de tela (só o rótulo do rolo é anunciado).
       const target = screen.getByTestId('adedonha-letter-reel-target', { includeHiddenElements: true });
       expect(target).toBeTruthy();
       expect(screen.getByLabelText('Sorteando a letra da rodada')).toBeTruthy();
+    });
+
+    it('toca um "tique" a cada letra que cruza o centro, com intervalo mínimo entre eles', async () => {
+      const onTick = jest.fn();
+      // Relógio controlado a partir do horário real (sem voltar no tempo).
+      const base = Date.now();
+      const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(base);
+      await render(
+        <AdedonhaLetterReel availableLetters={LETTERS} finalLetter="M" reduceMotion={false} onTick={onTick} />
+      );
+      const strip = screen.getByTestId('adedonha-letter-reel-strip', { includeHiddenElements: true });
+      const translateX = [].concat(strip.props.style).reduce(
+        (acc: { setValue: (v: number) => void } | undefined, style: { transform?: Array<{ translateX?: { setValue: (v: number) => void } }> } | null) =>
+          style?.transform?.[0]?.translateX ?? acc,
+        undefined
+      )!;
+      const { space, motion } = tokens.semantic;
+      const step = space.container + space.sm;
+      const startX = 2 * step;
+
+      await act(async () => {
+        translateX.setValue(startX - step);
+      }); // 1 letra passou
+      expect(onTick).toHaveBeenCalledTimes(1);
+
+      nowSpy.mockReturnValue(base + motion.duration.short / 3 - 1);
+      await act(async () => {
+        translateX.setValue(startX - 2 * step);
+      }); // rápido demais: sem tique
+      expect(onTick).toHaveBeenCalledTimes(1);
+
+      nowSpy.mockReturnValue(base + motion.duration.short);
+      await act(async () => {
+        translateX.setValue(startX - 3 * step);
+      });
+      expect(onTick).toHaveBeenCalledTimes(2);
+
+      await act(async () => {
+        translateX.setValue(startX - 3 * step - step / 4);
+      }); // mesma letra no centro
+      expect(onTick).toHaveBeenCalledTimes(2);
     });
 
     it('em janela estreita (modal em tela pequena) mantém a moldura no centro', async () => {
@@ -135,11 +192,13 @@ describe('Roleta da Adedonha · rolo deitado (Issue #209)', () => {
       const timingSpy = jest.spyOn(Animated, 'timing');
       const springSpy = jest.spyOn(Animated, 'spring');
       const onSettled = jest.fn();
+      const onTick = jest.fn();
 
       await render(
-        <AdedonhaLetterReel availableLetters={LETTERS} finalLetter="M" reduceMotion onSettled={onSettled} />
+        <AdedonhaLetterReel availableLetters={LETTERS} finalLetter="M" reduceMotion onTick={onTick} onSettled={onSettled} />
       );
 
+      expect(onTick).not.toHaveBeenCalled();
       expect(timingSpy).not.toHaveBeenCalled();
       expect(springSpy).not.toHaveBeenCalled();
       expect(onSettled).toHaveBeenCalledTimes(1);
@@ -149,14 +208,22 @@ describe('Roleta da Adedonha · rolo deitado (Issue #209)', () => {
   describe('AdedonhaFillingSection', () => {
     it('mostra o rolo com "?" no selo e, depois de travar, a letra cai no selo LETRA', async () => {
       jest.useFakeTimers();
+      const onRouletteLock = jest.fn();
+      const onLetterReveal = jest.fn();
       await render(
         <AdedonhaFillingSection
           {...sectionProps}
           room={makeFillingRoom('M')}
           availableLetters={LETTERS}
           reduceMotion={false}
+          onRouletteLock={onRouletteLock}
+          onLetterReveal={onLetterReveal}
         />
       );
+
+      // Sons: trava e revelação (o rolo trava na hora no mock).
+      expect(onRouletteLock).toHaveBeenCalledTimes(1);
+      expect(onLetterReveal).toHaveBeenCalledTimes(1);
 
       // O sorteio abre em modal, por cima da tela.
       expect(screen.getByTestId('adedonha-roulette-modal')).toBeTruthy();
@@ -181,15 +248,19 @@ describe('Roleta da Adedonha · rolo deitado (Issue #209)', () => {
     });
 
     it('com "Reduzir movimento" não mostra o rolo e a letra aparece direto', async () => {
+      const onLetterReveal = jest.fn();
       await render(
         <AdedonhaFillingSection
           {...sectionProps}
           room={makeFillingRoom('M')}
           availableLetters={LETTERS}
           reduceMotion
+          onLetterReveal={onLetterReveal}
         />
       );
 
+      // Sem animação, o início da rodada ainda é marcado com som/vibração.
+      expect(onLetterReveal).toHaveBeenCalledTimes(1);
       expect(screen.queryByTestId('adedonha-roulette-animation')).toBeNull();
       expect(screen.getByLabelText('Letra sorteada: M')).toBeTruthy();
     });

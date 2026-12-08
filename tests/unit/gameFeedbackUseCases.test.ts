@@ -129,6 +129,9 @@ describe('GameFeedbackUseCases — sons de jogo, contagem regressiva e preferên
       timerExpired: 1,
       countdownStep: 0,
       gameStart: 0,
+      rouletteTick: 0,
+      rouletteLock: 0,
+      letterReveal: 0,
     });
   });
 
@@ -147,6 +150,9 @@ describe('GameFeedbackUseCases — sons de jogo, contagem regressiva e preferên
       timerExpired: 1,
       countdownStep: 0,
       gameStart: 0,
+      rouletteTick: 0,
+      rouletteLock: 0,
+      letterReveal: 0,
     });
   });
 
@@ -187,6 +193,9 @@ describe('GameFeedbackUseCases — sons de jogo, contagem regressiva e preferên
       timerExpired: 0,
       countdownStep: 0,
       gameStart: 0,
+      rouletteTick: 0,
+      rouletteLock: 0,
+      letterReveal: 0,
     });
     expect(haptic.getCounts()).toEqual({ hits: 1, passes: 1 });
   });
@@ -214,6 +223,9 @@ describe('GameFeedbackUseCases — sons de jogo, contagem regressiva e preferên
       timerExpired: 0,
       countdownStep: 0,
       gameStart: 0,
+      rouletteTick: 0,
+      rouletteLock: 0,
+      letterReveal: 0,
     });
     expect(haptic.getFeedbackCounts()).toEqual({
       hits: 1,
