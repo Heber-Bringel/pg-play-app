@@ -11,7 +11,7 @@ export type SoundFeedbackCounts = {
   timerExpired: number;
   countdownStep: number;
   gameStart: number;
-  rouletteTick: number;
+  rouletteSpin: number;
   rouletteLock: number;
   letterReveal: number;
 };
@@ -27,7 +27,7 @@ export class MemorySoundService implements ISoundService {
   private timerExpired = 0;
   private countdownStep = 0;
   private gameStart = 0;
-  private rouletteTick = 0;
+  private rouletteSpin = 0;
   private rouletteLock = 0;
   private letterReveal = 0;
 
@@ -73,8 +73,8 @@ export class MemorySoundService implements ISoundService {
     this.gameStart += 1;
   }
 
-  async playRouletteTick(): Promise<void> {
-    this.rouletteTick += 1;
+  async playRouletteSpin(): Promise<void> {
+    this.rouletteSpin += 1;
   }
 
   async playRouletteLock(): Promise<void> {
@@ -97,7 +97,7 @@ export class MemorySoundService implements ISoundService {
       timerExpired: this.timerExpired,
       countdownStep: this.countdownStep,
       gameStart: this.gameStart,
-      rouletteTick: this.rouletteTick,
+      rouletteSpin: this.rouletteSpin,
       rouletteLock: this.rouletteLock,
       letterReveal: this.letterReveal,
     };

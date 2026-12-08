@@ -18,8 +18,6 @@ const REEL_CENTER_INDEX = Math.floor(REEL_VISIBLE_TILES / 2);
 const REEL_RUN_DURATION_FACTOR = 4;
 /** Escala do pulso da peça sorteada ao travar. */
 export const REEL_PULSE_SCALE = 1.15;
-/** Intervalo mínimo entre "tiques": `motion.duration.short / 3` (50 ms). */
-const REEL_TICK_INTERVAL_FACTOR = 3;
 /** Curva *emphasized decelerate* do Material 3. */
 const EMPHASIZED_DECELERATE = Easing.bezier(0.05, 0.7, 0.1, 1);
 
@@ -61,8 +59,8 @@ export type AdedonhaLetterReelProps = {
   availableLetters: string[];
   finalLetter: string;
   reduceMotion?: boolean;
-  /** Uma letra cruzou o centro do rolo (som de caça-níquel). */
-  onTick?: () => void;
+  /** O rolo começou a girar (som de giro tocado no arranque). */
+  onSpinStart?: () => void;
   /** O rolo acabou de travar na letra sorteada (antes do pulso). */
   onLocked?: () => void;
   /** Chamado quando o rolo trava na letra sorteada (e o pulso termina). */
@@ -81,7 +79,7 @@ export const AdedonhaLetterReel = memo(
     availableLetters,
     finalLetter,
     reduceMotion = false,
-    onTick,
+    onSpinStart,
     onLocked,
     onSettled,
     themeMode,
@@ -108,8 +106,8 @@ export const AdedonhaLetterReel = memo(
     const pulse = useRef(new Animated.Value(1)).current;
     const onSettledRef = useRef(onSettled);
     onSettledRef.current = onSettled;
-    const onTickRef = useRef(onTick);
-    onTickRef.current = onTick;
+    const onSpinStartRef = useRef(onSpinStart);
+    onSpinStartRef.current = onSpinStart;
     const onLockedRef = useRef(onLocked);
     onLockedRef.current = onLocked;
 
@@ -129,22 +127,6 @@ export const AdedonhaLetterReel = memo(
       translateX.setValue(startX);
       pulse.setValue(1);
 
-      // "Tique" a cada letra que cruza o centro, com intervalo mínimo: rápido no
-      // começo e cada vez mais espaçado conforme o rolo desacelera.
-      const tickIntervalMs = motion.duration.short / REEL_TICK_INTERVAL_FACTOR;
-      let lastIndex = 0;
-      let lastTickAt = 0;
-      const listenerId = translateX.addListener(({ value }) => {
-        const index = Math.round((startX - value) / step);
-        if (index === lastIndex) return;
-        lastIndex = index;
-        const now = Date.now();
-        if (now - lastTickAt >= tickIntervalMs) {
-          lastTickAt = now;
-          onTickRef.current?.();
-        }
-      });
-
       const run = Animated.sequence([
         // Corre de lado por todas as letras e passa um pouco do ponto...
         Animated.timing(translateX, {
@@ -157,6 +139,8 @@ export const AdedonhaLetterReel = memo(
         Animated.spring(translateX, { toValue: finalX, ...spatial }),
       ]);
       let settle: Animated.CompositeAnimation | null = null;
+      // O som de giro começa junto com o rolo (os cliques já seguem a desaceleração).
+      onSpinStartRef.current?.();
       run.start(({ finished }) => {
         if (!finished) return;
         onLockedRef.current?.();
@@ -170,11 +154,10 @@ export const AdedonhaLetterReel = memo(
         });
       });
       return () => {
-        translateX.removeListener(listenerId);
         run.stop();
         settle?.stop();
       };
-    }, [finalX, motion, pulse, reduceMotion, space.lg, startX, step, translateX]);
+    }, [finalX, motion, pulse, reduceMotion, space.lg, startX, translateX]);
 
     const handleLayout = (event: LayoutChangeEvent) => {
       const measured = Math.round(event.nativeEvent.layout.width);

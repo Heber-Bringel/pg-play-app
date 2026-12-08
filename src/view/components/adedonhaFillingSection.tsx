@@ -20,8 +20,8 @@ export type AdedonhaFillingSectionProps = {
   room: AdedonhaRoom;
   /** Letras da rodada percorridas pelo rolo da Roleta Expressiva (#209). */
   availableLetters?: string[];
-  /** Sons/vibração da roleta (#209): letra passando, trava e revelação. */
-  onRouletteTick?: () => void;
+  /** Sons/vibração da roleta (#209): giro, trava e revelação. */
+  onRouletteSpin?: () => void;
   onRouletteLock?: () => void;
   onLetterReveal?: () => void;
   currentPlayerId?: string | null;
@@ -41,7 +41,7 @@ export type AdedonhaFillingSectionProps = {
 export const AdedonhaFillingSection = ({
   room,
   availableLetters = [],
-  onRouletteTick,
+  onRouletteSpin,
   onRouletteLock,
   onLetterReveal,
   currentPlayerId = null,
@@ -422,7 +422,7 @@ export const AdedonhaFillingSection = ({
                   availableLetters={availableLetters}
                   finalLetter={room.currentLetter}
                   reduceMotion={reduceMotion}
-                  onTick={onRouletteTick}
+                  onSpinStart={onRouletteSpin}
                   onLocked={onRouletteLock}
                   onSettled={handleReelSettled}
                 />

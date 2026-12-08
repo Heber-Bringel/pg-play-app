@@ -152,10 +152,10 @@ export class GameFeedbackUseCases implements IGameFeedbackUseCases {
     }
   }
 
-  async notifyRouletteTick(): Promise<void> {
-    // Clique frequente: só som (vibrar a cada letra seria cansativo).
+  async notifyRouletteSpin(): Promise<void> {
+    // Giro do rolo: só som (a vibração fica para a trava e a revelação).
     if (this.soundService && (await this.isSoundEnabled())) {
-      await this.soundService.playRouletteTick();
+      await this.soundService.playRouletteSpin();
     }
   }
 

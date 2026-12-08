@@ -564,7 +564,7 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
     const service = new MemoryMultiplayerRoomService();
     const useCases = new AdedonhaUseCases(service);
     const feedback = {
-      notifyRouletteTick: jest.fn().mockResolvedValue(undefined),
+      notifyRouletteSpin: jest.fn().mockResolvedValue(undefined),
       notifyRouletteLock: jest.fn().mockResolvedValue(undefined),
       notifyLetterReveal: jest.fn().mockResolvedValue(undefined),
     } as unknown as IGameFeedbackUseCases;
@@ -581,12 +581,12 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
     });
 
     act(() => {
-      latestActions.handleRouletteTick();
+      latestActions.handleRouletteSpin();
       latestActions.handleRouletteLock();
       latestActions.handleLetterReveal();
     });
 
-    expect(feedback.notifyRouletteTick).toHaveBeenCalledTimes(1);
+    expect(feedback.notifyRouletteSpin).toHaveBeenCalledTimes(1);
     expect(feedback.notifyRouletteLock).toHaveBeenCalledWith({ reduceMotion: false });
     expect(feedback.notifyLetterReveal).toHaveBeenCalledTimes(1);
     act(() => {

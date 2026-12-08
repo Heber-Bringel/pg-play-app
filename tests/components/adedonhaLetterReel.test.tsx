@@ -82,7 +82,7 @@ describe('Roleta da Adedonha · rolo deitado (Issue #209)', () => {
       const springSpy = jest.spyOn(Animated, 'spring');
       const onSettled = jest.fn();
       const calls: string[] = [];
-      const onTick = jest.fn(() => calls.push('tick'));
+      const onSpinStart = jest.fn(() => calls.push('spin'));
       const onLocked = jest.fn(() => calls.push('lock'));
 
       await render(
@@ -90,7 +90,7 @@ describe('Roleta da Adedonha · rolo deitado (Issue #209)', () => {
           availableLetters={LETTERS}
           finalLetter="M"
           reduceMotion={false}
-          onTick={onTick}
+          onSpinStart={onSpinStart}
           onLocked={onLocked}
           onSettled={() => {
             calls.push('settled');
@@ -121,54 +121,14 @@ describe('Roleta da Adedonha · rolo deitado (Issue #209)', () => {
         expect.objectContaining({ toValue: REEL_PULSE_SCALE, ...motion.spring.spatial })
       );
       expect(onSettled).toHaveBeenCalledTimes(1);
-      // No mock a corrida termina na hora: trava e depois assenta.
+      // Som de giro no arranque, depois a trava e só então assenta.
+      expect(onSpinStart).toHaveBeenCalledTimes(1);
       expect(onLocked).toHaveBeenCalledTimes(1);
-      expect(calls).toEqual(['lock', 'settled']);
+      expect(calls).toEqual(['spin', 'lock', 'settled']);
       // As peças ficam ocultas do leitor de tela (só o rótulo do rolo é anunciado).
       const target = screen.getByTestId('adedonha-letter-reel-target', { includeHiddenElements: true });
       expect(target).toBeTruthy();
       expect(screen.getByLabelText('Sorteando a letra da rodada')).toBeTruthy();
-    });
-
-    it('toca um "tique" a cada letra que cruza o centro, com intervalo mínimo entre eles', async () => {
-      const onTick = jest.fn();
-      // Relógio controlado a partir do horário real (sem voltar no tempo).
-      const base = Date.now();
-      const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(base);
-      await render(
-        <AdedonhaLetterReel availableLetters={LETTERS} finalLetter="M" reduceMotion={false} onTick={onTick} />
-      );
-      const strip = screen.getByTestId('adedonha-letter-reel-strip', { includeHiddenElements: true });
-      const translateX = [].concat(strip.props.style).reduce(
-        (acc: { setValue: (v: number) => void } | undefined, style: { transform?: Array<{ translateX?: { setValue: (v: number) => void } }> } | null) =>
-          style?.transform?.[0]?.translateX ?? acc,
-        undefined
-      )!;
-      const { space, motion } = tokens.semantic;
-      const step = space.container + space.sm;
-      const startX = 2 * step;
-
-      await act(async () => {
-        translateX.setValue(startX - step);
-      }); // 1 letra passou
-      expect(onTick).toHaveBeenCalledTimes(1);
-
-      nowSpy.mockReturnValue(base + motion.duration.short / 3 - 1);
-      await act(async () => {
-        translateX.setValue(startX - 2 * step);
-      }); // rápido demais: sem tique
-      expect(onTick).toHaveBeenCalledTimes(1);
-
-      nowSpy.mockReturnValue(base + motion.duration.short);
-      await act(async () => {
-        translateX.setValue(startX - 3 * step);
-      });
-      expect(onTick).toHaveBeenCalledTimes(2);
-
-      await act(async () => {
-        translateX.setValue(startX - 3 * step - step / 4);
-      }); // mesma letra no centro
-      expect(onTick).toHaveBeenCalledTimes(2);
     });
 
     it('em janela estreita (modal em tela pequena) mantém a moldura no centro', async () => {
@@ -192,13 +152,13 @@ describe('Roleta da Adedonha · rolo deitado (Issue #209)', () => {
       const timingSpy = jest.spyOn(Animated, 'timing');
       const springSpy = jest.spyOn(Animated, 'spring');
       const onSettled = jest.fn();
-      const onTick = jest.fn();
+      const onSpinStart = jest.fn();
 
       await render(
-        <AdedonhaLetterReel availableLetters={LETTERS} finalLetter="M" reduceMotion onTick={onTick} onSettled={onSettled} />
+        <AdedonhaLetterReel availableLetters={LETTERS} finalLetter="M" reduceMotion onSpinStart={onSpinStart} onSettled={onSettled} />
       );
 
-      expect(onTick).not.toHaveBeenCalled();
+      expect(onSpinStart).not.toHaveBeenCalled();
       expect(timingSpy).not.toHaveBeenCalled();
       expect(springSpy).not.toHaveBeenCalled();
       expect(onSettled).toHaveBeenCalledTimes(1);

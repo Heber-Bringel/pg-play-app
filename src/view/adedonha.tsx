@@ -302,7 +302,7 @@ export const AdedonhaScreen = () => {
               feedback={actionFeedback}
               room={room}
               availableLetters={state.availableLetters}
-              onRouletteTick={actions.handleRouletteTick}
+              onRouletteSpin={actions.handleRouletteSpin}
               onRouletteLock={actions.handleRouletteLock}
               onLetterReveal={actions.handleLetterReveal}
               currentPlayerId={state.currentPlayerId}

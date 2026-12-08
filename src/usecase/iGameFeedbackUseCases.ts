@@ -19,8 +19,8 @@ export interface IGameFeedbackUseCases {
   notifyCountdownStep(options: TimerFeedbackOptions): Promise<void>;
   // Contagem pré-jogo (issue #99): "VAI!", a rodada começa.
   notifyGameStart(): Promise<void>;
-  // Roleta da Adedonha (issue #209): clique a cada letra que passa no rolo (só som).
-  notifyRouletteTick(): Promise<void>;
+  // Roleta da Adedonha (issue #209): o rolo arrancou; toca o som de giro (só som).
+  notifyRouletteSpin(): Promise<void>;
   // Roleta da Adedonha (issue #209): o rolo travou na letra (som + pulso leve).
   notifyRouletteLock(options: TimerFeedbackOptions): Promise<void>;
   // Roleta da Adedonha (issue #209): a letra salta e explode em partículas (som + vibração de acerto).

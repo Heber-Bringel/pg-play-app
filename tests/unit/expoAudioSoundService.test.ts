@@ -19,7 +19,7 @@ const TEST_SOURCES: SoundSourcesMap = {
   timerExpired: 'src-timer-expired',
   countdownStep: 'src-countdown-step',
   gameStart: 'src-game-start',
-  rouletteTick: 'src-roulette-tick',
+  rouletteSpin: 'src-roulette-spin',
   rouletteLock: 'src-roulette-lock',
   letterReveal: 'src-letter-reveal',
 };
@@ -55,7 +55,7 @@ describe('ExpoAudioSoundService (#84, #92, spec 034)', () => {
     await service.playTimerExpired();
     await service.playCountdownStep();
     await service.playGameStart();
-    await service.playRouletteTick();
+    await service.playRouletteSpin();
     await service.playRouletteLock();
     await service.playLetterReveal();
 
@@ -85,7 +85,7 @@ describe('ExpoAudioSoundService (#84, #92, spec 034)', () => {
     await expect(service.playTimerExpired()).resolves.toBeUndefined();
     await expect(service.playCountdownStep()).resolves.toBeUndefined();
     await expect(service.playGameStart()).resolves.toBeUndefined();
-    await expect(service.playRouletteTick()).resolves.toBeUndefined();
+    await expect(service.playRouletteSpin()).resolves.toBeUndefined();
     await expect(service.playRouletteLock()).resolves.toBeUndefined();
     await expect(service.playLetterReveal()).resolves.toBeUndefined();
   });

@@ -17,10 +17,10 @@ function build(enabled: boolean) {
 describe('GameFeedbackUseCases — sons da Roleta da Adedonha (Issue #209)', () => {
   it('tique a cada letra: só som, sem vibração', async () => {
     const { haptic, sound, useCases } = build(true);
-    await useCases.notifyRouletteTick();
-    await useCases.notifyRouletteTick();
+    await useCases.notifyRouletteSpin();
+    await useCases.notifyRouletteSpin();
 
-    expect(sound.getSoundCounts().rouletteTick).toBe(2);
+    expect(sound.getSoundCounts().rouletteSpin).toBe(2);
     expect(haptic.getFeedbackCounts()).toMatchObject({ hits: 0, pulses: 0 });
   });
 
@@ -43,11 +43,11 @@ describe('GameFeedbackUseCases — sons da Roleta da Adedonha (Issue #209)', () 
 
   it('com o som desligado, não toca nada mas a trava e a revelação ainda vibram', async () => {
     const { haptic, sound, useCases } = build(false);
-    await useCases.notifyRouletteTick();
+    await useCases.notifyRouletteSpin();
     await useCases.notifyRouletteLock({ reduceMotion: false });
     await useCases.notifyLetterReveal();
 
-    expect(sound.getSoundCounts()).toMatchObject({ rouletteTick: 0, rouletteLock: 0, letterReveal: 0 });
+    expect(sound.getSoundCounts()).toMatchObject({ rouletteSpin: 0, rouletteLock: 0, letterReveal: 0 });
     expect(haptic.getFeedbackCounts()).toMatchObject({ pulses: 1, hits: 1 });
   });
 });

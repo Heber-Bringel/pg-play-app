@@ -70,7 +70,7 @@ function writeWav(fileName, samples) {
 const TAU = Math.PI * 2;
 const dbfs = (db) => 10 ** (db / 20);
 
-// 1) Tique do rolo: clique mecânico curto de caça-níquel a cada letra que passa.
+// 1) Clique do rolo: base de cada "tique" de caça-níquel do som de giro.
 function rouletteTick() {
   const noise = createNoise(209);
   return normalize(
@@ -82,6 +82,54 @@ function rouletteTick() {
     }),
     dbfs(-10)
   );
+}
+
+// 1b) Giro: um único som tocado quando o rolo arranca, com os cliques no
+// ritmo da curva de desaceleração do rolo (emphasized decelerate, 2,4 s).
+function cubicBezier(x1, y1, x2, y2) {
+  const coord = (t, a, b) => 3 * a * t * (1 - t) ** 2 + 3 * b * t ** 2 * (1 - t) + t ** 3;
+  return (x) => {
+    let lo = 0;
+    let hi = 1;
+    for (let i = 0; i < 40; i += 1) {
+      const mid = (lo + hi) / 2;
+      if (coord(mid, x1, x2) < x) lo = mid;
+      else hi = mid;
+    }
+    return coord((lo + hi) / 2, y1, y2);
+  };
+}
+
+function rouletteSpin() {
+  const RUN_SECONDS = 2.4; // 4 × motion.duration.long
+  const TILES = 51; // 2 voltas pelas ~21 letras da rodada até a sorteada
+  const MIN_GAP = 0.05; // motion.duration.short / 3
+  const ease = cubicBezier(0.05, 0.7, 0.1, 1);
+  const tick = rouletteTick();
+  const tickTimes = [];
+  let lastTile = 0;
+  let lastTime = -1;
+  for (let i = 0; i <= RUN_SECONDS * 1000; i += 1) {
+    const t = i / 1000;
+    const tile = Math.floor(ease(t / RUN_SECONDS) * TILES);
+    if (tile > lastTile) {
+      lastTile = tile;
+      if (t - lastTime >= MIN_GAP) {
+        tickTimes.push(t);
+        lastTime = t;
+      }
+    }
+  }
+  const total = new Float64Array(Math.round((RUN_SECONDS + 0.1) * SAMPLE_RATE));
+  for (const t of tickTimes) {
+    const offset = Math.round(t * SAMPLE_RATE);
+    // Cliques do fim (rolo lento) um pouco mais fortes, como numa catraca parando.
+    const gain = 0.75 + 0.25 * (t / RUN_SECONDS);
+    for (let i = 0; i < tick.length && offset + i < total.length; i += 1) {
+      total[offset + i] += tick[i] * gain;
+    }
+  }
+  return { samples: normalize(total, dbfs(-8)), ticks: tickTimes.length };
 }
 
 // 2) Trava: "clac" grave + sino curto em A5 quando o rolo para na letra.
@@ -150,11 +198,13 @@ function letterReveal() {
   );
 }
 
+const spin = rouletteSpin();
 const results = [
-  writeWav('roleta-tique.wav', rouletteTick()),
+  writeWav('roleta-giro.wav', spin.samples),
   writeWav('roleta-trava.wav', rouletteLock()),
   writeWav('letra-revelada.wav', letterReveal()),
 ];
 for (const { fileName, seconds, bytes } of results) {
   console.log(`${fileName}: ${seconds.toFixed(3)} s, ${(bytes / 1024).toFixed(1)} KB`);
 }
+console.log(`roleta-giro.wav: ${spin.ticks} cliques`);

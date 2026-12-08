@@ -18,7 +18,7 @@ export type SoundEffectKey =
   | 'timerExpired'
   | 'countdownStep'
   | 'gameStart'
-  | 'rouletteTick'
+  | 'rouletteSpin'
   | 'rouletteLock'
   | 'letterReveal';
 
@@ -37,7 +37,7 @@ export const DEFAULT_SOUND_SOURCES: SoundSourcesMap = {
   timerExpired: require('../../../assets/sons/tempo-esgotado.wav') as AudioSource,
   countdownStep: require('../../../assets/sons/contagem.wav') as AudioSource,
   gameStart: require('../../../assets/sons/largada.wav') as AudioSource,
-  rouletteTick: require('../../../assets/sons/roleta-tique.wav') as AudioSource,
+  rouletteSpin: require('../../../assets/sons/roleta-giro.wav') as AudioSource,
   rouletteLock: require('../../../assets/sons/roleta-trava.wav') as AudioSource,
   letterReveal: require('../../../assets/sons/letra-revelada.wav') as AudioSource,
 };
@@ -54,7 +54,7 @@ const SOUND_KEYS: readonly SoundEffectKey[] = [
   'timerExpired',
   'countdownStep',
   'gameStart',
-  'rouletteTick',
+  'rouletteSpin',
   'rouletteLock',
   'letterReveal',
 ];
@@ -179,8 +179,8 @@ export class ExpoAudioSoundService implements ISoundService {
     await this.playSound('gameStart');
   }
 
-  async playRouletteTick(): Promise<void> {
-    await this.playSound('rouletteTick');
+  async playRouletteSpin(): Promise<void> {
+    await this.playSound('rouletteSpin');
   }
 
   async playRouletteLock(): Promise<void> {

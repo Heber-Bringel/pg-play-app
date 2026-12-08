@@ -39,7 +39,7 @@ const createMockActions = (): AdedonhaActions => ({
   handleExitArena: jest.fn(),
   handleRetry: jest.fn(async () => {}),
   handleCancelRequest: jest.fn(),
-  handleRouletteTick: jest.fn(),
+  handleRouletteSpin: jest.fn(),
   handleRouletteLock: jest.fn(),
   handleLetterReveal: jest.fn(),
 });

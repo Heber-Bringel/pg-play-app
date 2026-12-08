@@ -103,8 +103,8 @@ export type AdedonhaActions = {
   handleExitArena: () => void;
   handleRetry: () => Promise<void>;
   handleCancelRequest: () => void;
-  /** Roleta (issue #209): uma letra passou pelo centro do rolo. */
-  handleRouletteTick: () => void;
+  /** Roleta (issue #209): o rolo começou a girar. */
+  handleRouletteSpin: () => void;
   /** Roleta (issue #209): o rolo travou na letra sorteada. */
   handleRouletteLock: () => void;
   /** Roleta (issue #209): a letra salta e explode em partículas. */
@@ -1024,8 +1024,8 @@ export function useAdedonhaViewModel(
   }, [activePlayerId, requestActions, room?.id, router, setPending, useCase]);
 
   // Sons e vibração da Roleta Expressiva (issue #209); falhas de áudio nunca travam a partida.
-  const handleRouletteTick = useCallback((): void => {
-    void gameFeedback.notifyRouletteTick().catch(() => undefined);
+  const handleRouletteSpin = useCallback((): void => {
+    void gameFeedback.notifyRouletteSpin().catch(() => undefined);
   }, [gameFeedback]);
 
   const handleRouletteLock = useCallback((): void => {
@@ -1177,7 +1177,7 @@ export function useAdedonhaViewModel(
     handleExitArena,
     handleRetry,
     handleCancelRequest,
-    handleRouletteTick,
+    handleRouletteSpin,
     handleRouletteLock,
     handleLetterReveal,
   };
