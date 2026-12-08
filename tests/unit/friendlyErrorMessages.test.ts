@@ -6,7 +6,14 @@ import { HelloAoVerseDataSource } from '@/infra/datasources/helloAoVerseDataSour
 import { MemoryGameCatalogDataSource } from '@/infra/datasources/memoryGameCatalogDataSource';
 import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayerRoomService';
 import { CloudflareMultiplayerRoomService } from '@/infra/services/cloudflareMultiplayerRoomService';
-import { DomainError } from '@/model/errors';
+import {
+  ConflictError,
+  DataSourceError,
+  DomainError,
+  ValidationError,
+  toErrorVisualKind,
+  toMultiplayerFieldTarget,
+} from '@/model/errors';
 
 
 jest.mock('@react-native-async-storage/async-storage', () => ({
@@ -151,5 +158,42 @@ describe('Mensagens de erro amigáveis e sem jargões técnicos (Spec 060 / #153
       catalogDs.listMimicaCards()
     );
     expectFriendlyMessage(catalogErr.message);
+  });
+
+  it('preserva instanceof de DomainError, classifica ErrorVisualKind e alvo multiplayer e bloqueia hijack em memória (#187/#198)', async () => {
+    const dupErr = new ConflictError(
+      'O apelido "Ana" já está em uso nesta sala. Escolha outro apelido e tente novamente.',
+      { code: 'DUPLICATE_NICKNAME' }
+    );
+    expect(dupErr).toBeInstanceOf(Error);
+    expect(dupErr).toBeInstanceOf(DomainError);
+    expect(dupErr).toBeInstanceOf(ConflictError);
+    expect(toErrorVisualKind(dupErr)).toBe('conflict');
+    expect(toMultiplayerFieldTarget(dupErr)).toBe('nickname');
+
+    const netErr = new DataSourceError('Sem internet.', { code: 'CONNECTION' });
+    expect(toErrorVisualKind(netErr)).toBe('connection');
+
+    const localErr = new DataSourceError('Falha local.');
+    expect(localErr.code).toBe('UNKNOWN');
+    expect(toErrorVisualKind(localErr)).toBe('generic');
+
+    const valPin = new ValidationError('Informe um código PIN válido.');
+    expect(toMultiplayerFieldTarget(valPin)).toBe('pin');
+
+    const memoryService = new MemoryMultiplayerRoomService();
+    const adRoom = await memoryService.createAdedonhaRoom('Ana');
+    await expect(
+      memoryService.joinAdedonhaRoom(adRoom.code, 'ána')
+    ).rejects.toMatchObject({
+      code: 'DUPLICATE_NICKNAME',
+    });
+
+    const cdRoom = await memoryService.createCidadeDormeRoom('Lucas');
+    await expect(
+      memoryService.joinCidadeDormeRoom(cdRoom.code, 'LUCAS')
+    ).rejects.toMatchObject({
+      code: 'DUPLICATE_NICKNAME',
+    });
   });
 });
