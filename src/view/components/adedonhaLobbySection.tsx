@@ -27,6 +27,8 @@ const ADEDONHA_PACK_OPTIONS: AdedonhaPack[] = [
 ];
 
 export type AdedonhaLobbySectionProps = {
+  /** Aviso de espera/erro do servidor (#185), exibido junto às ações da fase. */
+  feedback?: React.ReactNode;
   room: AdedonhaRoom;
   currentPlayerId: string | null;
   isCurrentPlayerHost: boolean;
@@ -69,6 +71,7 @@ export const AdedonhaLobbySection = ({
   onUpdateConfig,
   onCopyPin,
   onCloseSettings,
+  feedback,
   onClearError,
 }: AdedonhaLobbySectionProps) => {
   const activeTokens = useTheme();
@@ -445,6 +448,7 @@ export const AdedonhaLobbySection = ({
             label={isSpinning ? 'Girando roleta...' : 'Girar Roleta Expressiva'}
             variant="primaryJumbo"
             icon="rotate-3d-variant"
+            loading={isSpinning}
             disabled={isSpinning}
             onPress={() => {
               void onSpinRoulette();
@@ -463,6 +467,7 @@ export const AdedonhaLobbySection = ({
           </Text>
         </View>
       )}
+      {feedback}
     </View>
   );
 };

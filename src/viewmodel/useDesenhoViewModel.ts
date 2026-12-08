@@ -32,6 +32,10 @@ import {
 } from '@/model/errors';
 import type { IDesenhoUseCases } from '@/usecase/iDesenhoUseCases';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
+import {
+  useProgressiveRequestViewModel,
+  useSlowPendingFlag,
+} from '@/viewmodel/useProgressiveRequestViewModel';
 
 export const DESENHO_THEME_INITIAL_SECONDS = 5;
 export const DESENHO_THEME_PEEK_SECONDS = 3;
@@ -85,6 +89,11 @@ export type DesenhoState = {
   confirmingExit: boolean;
   pendingAction: DesenhoPendingAction;
   loading: boolean;
+  isLoadingVisible: boolean;
+  isSlow: boolean;
+  /** Jogada durante a partida passou de 4 s sem resposta do servidor. */
+  isActionSlow: boolean;
+  canRetry: boolean;
   error: string | null;
   errorVisualKind: ErrorVisualKind | null;
   errorFieldTarget: ErrorFieldTarget | null;
@@ -120,6 +129,7 @@ export type DesenhoActions = {
   handleConfirmExit: () => Promise<void>;
   handleDismissError: () => void;
   handleRetry: () => Promise<void>;
+  handleCancelRequest: () => void;
 };
 
 const EMPTY_AWARDS: DesenhoAwards = {
@@ -226,7 +236,8 @@ export function useDesenhoViewModel(
   const [confirmingExit, setConfirmingExit] = useState<boolean>(false);
   const [pendingAction, setPendingAction] =
     useState<DesenhoPendingAction>(null);
-  const [loading, setLoading] = useState<boolean>(false);
+  const isActionSlow = useSlowPendingFlag(pendingAction !== null);
+  const [requestState, requestActions] = useProgressiveRequestViewModel();
   const [error, setError] = useState<string | null>(null);
   const [errorVisualKind, setErrorVisualKind] =
     useState<ErrorVisualKind | null>(null);
@@ -473,65 +484,79 @@ export function useDesenhoViewModel(
     setReduceMotionState(enabled);
   }, []);
 
-  const handleCreateRoom = useCallback(
-    async (hostNickname: string): Promise<boolean> => {
-      setLoading(true);
-      clearError();
-      try {
-        const created = await useCase.createRoom(hostNickname);
-        await applyRoomState(created);
-        return true;
-      } catch (err: unknown) {
-        applyError(
-          err,
-          'Não foi possível criar a sala de Desenho Relâmpago. Tente novamente.'
-        );
-        return false;
-      } finally {
-        setLoading(false);
+  // Desfaz no servidor uma criação/entrada que a tela abandonou (Cancelar ou
+  // timeout), evitando jogador "fantasma" e apelido bloqueado ao tentar de novo.
+  const leaveAbandonedRoom = useCallback(
+    async (abandonedRoom: DesenhoRoom): Promise<void> => {
+      const playerId = await useCase.getLocalPlayerId(abandonedRoom.id);
+      if (playerId) {
+        await useCase.leaveRoom(abandonedRoom.id, playerId);
       }
     },
-    [applyError, applyRoomState, clearError, useCase]
+    [useCase]
+  );
+
+  const handleCreateRoom = useCallback(
+    async (hostNickname: string): Promise<boolean> => {
+      clearError();
+      const outcome = await requestActions.run(
+        () => useCase.createRoom(hostNickname),
+        {
+          onLateSuccess: leaveAbandonedRoom,
+          onSuccess: async (created) => {
+            await applyRoomState(created);
+          },
+          onError: (err) => {
+            applyError(
+              err,
+              'Não foi possível criar a sala de Desenho Relâmpago. Tente novamente.'
+            );
+          },
+        }
+      );
+      return outcome.status === 'success';
+    },
+    [applyError, applyRoomState, clearError, leaveAbandonedRoom, requestActions, useCase]
   );
 
   const handleJoinRoom = useCallback(
     async (code: string, nickname: string): Promise<boolean> => {
-      setLoading(true);
       clearError();
-      try {
-        const joined = await useCase.joinRoom(code, nickname);
-        await applyRoomState(joined);
-        return true;
-      } catch (err: unknown) {
-        applyError(
-          err,
-          'Não foi possível entrar na sala de Desenho Relâmpago. Confira o PIN e tente novamente.'
-        );
-        return false;
-      } finally {
-        setLoading(false);
-      }
+      const outcome = await requestActions.run(
+        () => useCase.joinRoom(code, nickname),
+        {
+          onLateSuccess: leaveAbandonedRoom,
+          onSuccess: async (joined) => {
+            await applyRoomState(joined);
+          },
+          onError: (err) => {
+            applyError(
+              err,
+              'Não foi possível entrar na sala de Desenho Relâmpago. Confira o PIN e tente novamente.'
+            );
+          },
+        }
+      );
+      return outcome.status === 'success';
     },
-    [applyError, applyRoomState, clearError, useCase]
+    [applyError, applyRoomState, clearError, leaveAbandonedRoom, requestActions, useCase]
   );
 
   const handleJoinDemoRoom = useCallback(async (): Promise<boolean> => {
-    setLoading(true);
     clearError();
-    try {
-      const demo = await useCase.getRoom();
-      await applyRoomState(demo);
-      return true;
-    } catch (err: unknown) {
-      applyError(
-        err,
-        'Não foi possível abrir a partida de exemplo. Tente novamente.'
-      );
-      return false;
-    } finally {
-      setLoading(false);
-    }
-  }, [applyError, applyRoomState, clearError, useCase]);
+    const outcome = await requestActions.run(() => useCase.getRoom(), {
+      onSuccess: async (demo) => {
+        await applyRoomState(demo);
+      },
+      onError: (err) => {
+        applyError(
+          err,
+          'Não foi possível abrir a partida de exemplo. Tente novamente.'
+        );
+      },
+    });
+    return outcome.status === 'success';
+  }, [applyError, applyRoomState, clearError, requestActions, useCase]);
 
   const handleSelectDuration = useCallback(
     async (seconds: DesenhoTurnDuration) => {
@@ -1029,6 +1054,7 @@ export function useDesenhoViewModel(
   }, []);
 
   const handleConfirmExit = useCallback(async () => {
+    requestActions.cancel();
     setConfirmingExit(false);
     if (room && currentPlayerId && !hasLeftRoomRef.current) {
       hasLeftRoomRef.current = true;
@@ -1037,28 +1063,38 @@ export function useDesenhoViewModel(
       });
     }
     router.replace('/');
-  }, [room, currentPlayerId, useCase, router]);
+  }, [room, currentPlayerId, requestActions, useCase, router]);
+
+  const handleCancelRequest = useCallback(() => {
+    requestActions.cancel();
+    clearError();
+  }, [clearError, requestActions]);
 
   const handleRetry = useCallback(async () => {
     clearError();
-    if (!room?.id) return;
-    setLoading(true);
-    try {
-      const refreshed = await useCase.getRoom(
-        room.id,
-        currentPlayerId ?? undefined
-      );
-      lastVersionRef.current = refreshed.version;
-      setRoom(refreshed);
-    } catch (err: unknown) {
-      applyError(
-        err,
-        'Não foi possível recarregar a sala. Verifique sua conexão e tente novamente.'
-      );
-    } finally {
-      setLoading(false);
+    if (!room?.id) {
+      if (requestState.canRetry) {
+        await requestActions.retry();
+      }
+      return;
     }
-  }, [applyError, clearError, currentPlayerId, room?.id, useCase]);
+    const targetRoomId = room.id;
+    await requestActions.run(
+      () => useCase.getRoom(targetRoomId, currentPlayerId ?? undefined),
+      {
+        onSuccess: (refreshed) => {
+          lastVersionRef.current = refreshed.version;
+          setRoom(refreshed);
+        },
+        onError: (err) => {
+          applyError(
+            err,
+            'Não foi possível recarregar a sala. Verifique sua conexão e tente novamente.'
+          );
+        },
+      }
+    );
+  }, [applyError, clearError, currentPlayerId, requestActions, requestState.canRetry, room?.id, useCase]);
 
   const isThemeBannerVisible = Boolean(
     room?.phase === 'drawing' &&
@@ -1112,7 +1148,11 @@ export function useDesenhoViewModel(
     awards,
     confirmingExit,
     pendingAction,
-    loading,
+    loading: requestState.isRunning,
+    isLoadingVisible: requestState.isLoadingVisible,
+    isSlow: requestState.isSlow,
+    isActionSlow,
+    canRetry: requestState.canRetry,
     error,
     errorVisualKind,
     errorFieldTarget,
@@ -1148,6 +1188,7 @@ export function useDesenhoViewModel(
     handleConfirmExit,
     handleDismissError: clearError,
     handleRetry,
+    handleCancelRequest,
   };
 
   return [state, actions];

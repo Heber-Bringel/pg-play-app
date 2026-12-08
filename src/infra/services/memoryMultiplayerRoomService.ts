@@ -25,6 +25,7 @@ import type {
   DesenhoPlayer,
   DesenhoRoom,
 } from '@/model/entities/multiplayerSession';
+import { ADEDONHA_LETTER_REVEAL_SECONDS } from '@/model/entities/multiplayerSession';
 import { ConflictError, DataSourceError, ValidationError } from '@/model/errors';
 import type {
   IMultiplayerRoomService,
@@ -776,8 +777,10 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
     const updated: AdedonhaRoom = {
       ...room,
       phase: 'filling',
+      // O cronômetro só começa depois da revelação da letra pela roleta (#209).
       phaseEndsAt: new Date(
-        Date.now() + room.config.roundDurationSeconds * 1000
+        Date.now() +
+          (ADEDONHA_LETTER_REVEAL_SECONDS + room.config.roundDurationSeconds) * 1000
       ).toISOString(),
     };
     return this.saveAndNotify(updated);

@@ -22,6 +22,7 @@ import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { FeedbackBanner } from '@/view/components/feedbackBanner';
 import { MultiplayerEntrySection } from '@/view/components/multiplayerEntrySection';
 import { PlayfulBackground } from '@/view/components/playfulBackground';
+import { ServerWaitBanner } from '@/view/components/serverWaitBanner';
 import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { useSafeAreaInsetsSafe } from '@/view/components/useSafeAreaInsetsSafe';
@@ -155,6 +156,38 @@ const CidadeDormeRoomContent = ({
     actions.handleRequestExit();
   };
 
+  // Aviso de espera/erro do servidor (#185 / #187): fica junto às ações da fase,
+  // logo abaixo do botão tocado, e não no topo da tela.
+  const actionFeedback =
+    state.isSlow || state.isActionSlow ? (
+      <ServerWaitBanner
+        isSlow
+        slowMessage={state.isSlow ? undefined : 'Enviando sua jogada...'}
+        error={null}
+        variant={state.isSlow ? 'card' : 'compact'}
+        themeMode={state.isNightPhase ? 'dark' : 'light'}
+      />
+    ) : state.error ? (
+      <FeedbackBanner
+        message={state.error}
+        kind={state.errorVisualKind ?? 'generic'}
+        onDismiss={actions.handleDismissError}
+        primaryActionLabel={
+          state.errorVisualKind === 'connection'
+            ? 'Tentar novamente'
+            : undefined
+        }
+        onPrimaryAction={
+          state.errorVisualKind === 'connection'
+            ? () => {
+                void actions.handleRetry();
+              }
+            : undefined
+        }
+        themeMode={state.isNightPhase ? 'dark' : 'light'}
+      />
+    ) : null;
+
   return (
     <Animated.View
       style={[
@@ -281,29 +314,9 @@ const CidadeDormeRoomContent = ({
             onClose={actions.handleClosePlayersModal}
           />
 
-          {state.error && (
-            <FeedbackBanner
-              message={state.error}
-              kind={state.errorVisualKind ?? 'generic'}
-              onDismiss={actions.handleDismissError}
-              primaryActionLabel={
-                state.errorVisualKind === 'connection'
-                  ? 'Tentar novamente'
-                  : undefined
-              }
-              onPrimaryAction={
-                state.errorVisualKind === 'connection'
-                  ? () => {
-                      void actions.handleRetry();
-                    }
-                  : undefined
-              }
-              themeMode={state.isNightPhase ? 'dark' : 'light'}
-            />
-          )}
-
           {room.phase === 'lobby' && (
             <CidadeDormeLobbySection
+              feedback={actionFeedback}
               room={room}
               currentPlayerId={state.currentPlayerId}
               isCurrentPlayerHost={state.isCurrentPlayerHost}
@@ -320,6 +333,7 @@ const CidadeDormeRoomContent = ({
 
           {room.phase === 'role_reveal' && (
             <CidadeDormeRoleSection
+              feedback={actionFeedback}
               room={room}
               currentPlayer={state.currentPlayer}
               roleInfo={state.currentRoleMeta}
@@ -333,6 +347,7 @@ const CidadeDormeRoomContent = ({
 
           {state.isNightPhase && (
             <CidadeDormeNightSection
+              feedback={actionFeedback}
               room={room}
               currentPlayer={state.currentPlayer}
               selectedNightTargetId={state.selectedNightTargetId}
@@ -357,6 +372,7 @@ const CidadeDormeRoomContent = ({
             room.phase === 'vote_result' ||
             room.phase === 'finished') && (
             <CidadeDormeDaySection
+              feedback={actionFeedback}
               room={room}
               currentPlayer={state.currentPlayer}
               isCurrentPlayerHost={state.isCurrentPlayerHost}
@@ -459,6 +475,8 @@ export const CidadeDormeScreen = () => {
               gameIcon="weather-night"
               isRealtimeEnabled={state.isRealtimeEnabled}
               loading={state.loading}
+              isLoadingVisible={state.isLoadingVisible}
+              isSlow={state.isSlow}
               error={state.error}
               errorVisualKind={state.errorVisualKind}
               errorFieldTarget={state.errorFieldTarget}

@@ -12,6 +12,8 @@ import { SelectableOptionItem } from '@/view/components/selectableOptionItem';
 import { useTheme, type AppTokens } from '@/view/theme';
 
 export type CidadeDormeNightSectionProps = {
+  /** Aviso de espera/erro do servidor (#185), exibido junto às ações da fase. */
+  feedback?: React.ReactNode;
   room: CidadeDormeRoom;
   currentPlayer: CidadeDormePlayer | null;
   selectedNightTargetId: string | null;
@@ -43,6 +45,7 @@ export const CidadeDormeNightSection = ({
   onConfirmAssassinTarget,
   onConfirmAngelProtection,
   onConfirmDetectiveInvestigation,
+  feedback,
 }: CidadeDormeNightSectionProps) => {
   const activeTokens = useTheme('dark');
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
@@ -363,6 +366,7 @@ export const CidadeDormeNightSection = ({
             label={confirmActionLabel}
             variant="primaryJumbo"
             icon={confirmActionIcon}
+            loading={isSubmitting}
             disabled={!selectedNightTargetId || isSubmitting}
             themeMode="dark"
             onPress={() => {
@@ -414,6 +418,7 @@ export const CidadeDormeNightSection = ({
           />
         </View>
       )}
+      {feedback}
     </View>
   );
 };

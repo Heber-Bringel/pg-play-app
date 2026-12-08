@@ -396,6 +396,84 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
     expect(onRemovePlayer).toHaveBeenCalledWith('p2');
   });
 
+  it('MultiplayerEntrySection evita flash antes de 300ms, exibe aviso tonal de lentidão com barra de progresso e erro sem botões extras', async () => {
+    const screen = await render(
+      <MultiplayerEntrySection
+        gameTitle="Adedonha Bíblica · Sala Multiplayer"
+        gameDescription="Descrição"
+        playersTag="2 a 16 jogadores"
+        gameIcon="alphabetical-variant"
+        isRealtimeEnabled
+        loading
+        isLoadingVisible={false}
+        isSlow={false}
+        error={null}
+        onExitArena={jest.fn()}
+        onCreateRoom={jest.fn().mockResolvedValue(true)}
+        onJoinRoom={jest.fn().mockResolvedValue(true)}
+      />
+    );
+
+    const createBtn = screen.getByLabelText('Criar Sala (Moderador)');
+    expect(createBtn.props.accessibilityState?.disabled).toBe(true);
+    expect(screen.queryByText('Conectando...')).toBeNull();
+    // Sem flash: o indicador de carregamento também só aparece após 300 ms.
+    expect(screen.queryByTestId('expressive-loading-indicator')).toBeNull();
+
+    await screen.rerender(
+      <MultiplayerEntrySection
+        gameTitle="Adedonha Bíblica · Sala Multiplayer"
+        gameDescription="Descrição"
+        playersTag="2 a 16 jogadores"
+        gameIcon="alphabetical-variant"
+        isRealtimeEnabled
+        loading
+        isLoadingVisible
+        isSlow
+        error={null}
+        onExitArena={jest.fn()}
+        onCreateRoom={jest.fn().mockResolvedValue(true)}
+        onJoinRoom={jest.fn().mockResolvedValue(true)}
+      />
+    );
+
+    expect(screen.getAllByTestId('expressive-loading-indicator').length).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getByLabelText('Conectando...').props.accessibilityState
+    ).toEqual({ disabled: true, busy: true });
+    expect(screen.getByText('Conexão lenta...')).toBeTruthy();
+    expect(
+      screen.getByText('O servidor está demorando mais que o normal para responder.')
+    ).toBeTruthy();
+    expect(screen.getByTestId('expressive-linear-progress')).toBeTruthy();
+    expect(screen.queryByLabelText('Cancelar')).toBeNull();
+
+    await screen.rerender(
+      <MultiplayerEntrySection
+        gameTitle="Adedonha Bíblica · Sala Multiplayer"
+        gameDescription="Descrição"
+        playersTag="2 a 16 jogadores"
+        gameIcon="alphabetical-variant"
+        isRealtimeEnabled
+        loading={false}
+        isLoadingVisible={false}
+        isSlow={false}
+        error="O servidor demorou para responder. Verifique sua internet e tente novamente."
+        onExitArena={jest.fn()}
+        onCreateRoom={jest.fn().mockResolvedValue(true)}
+        onJoinRoom={jest.fn().mockResolvedValue(true)}
+      />
+    );
+
+    expect(screen.getByTestId('multiplayer-entry-error-banner')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'O servidor demorou para responder. Verifique sua internet e tente novamente.'
+      )
+    ).toBeTruthy();
+    expect(screen.queryByLabelText('Tentar novamente')).toBeNull();
+  });
+
   it('MultiplayerEntrySection destaca erro inline em Seu Apelido no apelido duplicado mantendo o PIN e limpa ao editar (#198)', async () => {
     const onJoinRoom = jest.fn().mockResolvedValue(false);
     const onClearError = jest.fn();

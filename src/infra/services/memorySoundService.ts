@@ -11,6 +11,9 @@ export type SoundFeedbackCounts = {
   timerExpired: number;
   countdownStep: number;
   gameStart: number;
+  rouletteSpin: number;
+  rouletteLock: number;
+  letterReveal: number;
 };
 
 export class MemorySoundService implements ISoundService {
@@ -24,6 +27,9 @@ export class MemorySoundService implements ISoundService {
   private timerExpired = 0;
   private countdownStep = 0;
   private gameStart = 0;
+  private rouletteSpin = 0;
+  private rouletteLock = 0;
+  private letterReveal = 0;
 
   async playCorrect(): Promise<void> {
     this.correct += 1;
@@ -67,6 +73,18 @@ export class MemorySoundService implements ISoundService {
     this.gameStart += 1;
   }
 
+  async playRouletteSpin(): Promise<void> {
+    this.rouletteSpin += 1;
+  }
+
+  async playRouletteLock(): Promise<void> {
+    this.rouletteLock += 1;
+  }
+
+  async playLetterReveal(): Promise<void> {
+    this.letterReveal += 1;
+  }
+
   getSoundCounts(): SoundFeedbackCounts {
     return {
       correct: this.correct,
@@ -79,6 +97,9 @@ export class MemorySoundService implements ISoundService {
       timerExpired: this.timerExpired,
       countdownStep: this.countdownStep,
       gameStart: this.gameStart,
+      rouletteSpin: this.rouletteSpin,
+      rouletteLock: this.rouletteLock,
+      letterReveal: this.letterReveal,
     };
   }
 }

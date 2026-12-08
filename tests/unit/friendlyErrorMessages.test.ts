@@ -10,6 +10,7 @@ import {
   ConflictError,
   DataSourceError,
   DomainError,
+  TimeoutError,
   ValidationError,
   toErrorVisualKind,
   toMultiplayerFieldTarget,
@@ -158,6 +159,39 @@ describe('Mensagens de erro amigáveis e sem jargões técnicos (Spec 060 / #153
       catalogDs.listMimicaCards()
     );
     expectFriendlyMessage(catalogErr.message);
+  });
+
+  it('TimeoutError em CloudflareMultiplayerRoomService e HelloAoVerseDataSource usa mensagem amigável', async () => {
+    const abortError = new Error('Aborted');
+    abortError.name = 'AbortError';
+
+    const cfTimeoutService = new CloudflareMultiplayerRoomService(
+      { baseUrl: 'https://example.invalid' },
+      (async () => {
+        throw abortError;
+      }) as unknown as typeof fetch,
+      undefined,
+      100,
+      null
+    );
+    const cfTimeoutErr = await captureDomainError(() =>
+      cfTimeoutService.createAdedonhaRoom('Ana')
+    );
+    expect(cfTimeoutErr).toBeInstanceOf(TimeoutError);
+    expect(cfTimeoutErr.code).toBe('TIMEOUT');
+    expectFriendlyMessage(cfTimeoutErr.message);
+
+    const fetchSpy = jest
+      .spyOn(globalThis, 'fetch' as never)
+      .mockRejectedValue(abortError as never);
+    const verseNoFallback = new HelloAoVerseDataSource();
+    const verseTimeoutErr = await captureDomainError(() =>
+      verseNoFallback.listPassages(['Evangelhos'], 'por_onbv')
+    );
+    expect(verseTimeoutErr).toBeInstanceOf(TimeoutError);
+    expect(verseTimeoutErr.code).toBe('TIMEOUT');
+    expectFriendlyMessage(verseTimeoutErr.message);
+    fetchSpy.mockRestore();
   });
 
   it('preserva instanceof de DomainError, classifica ErrorVisualKind e alvo multiplayer e bloqueia hijack em memória (#187/#198)', async () => {

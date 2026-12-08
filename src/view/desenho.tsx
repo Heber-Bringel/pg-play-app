@@ -20,6 +20,7 @@ import { ExpressiveTimer } from '@/view/components/expressiveTimer';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { FeedbackBanner } from '@/view/components/feedbackBanner';
 import { MultiplayerEntrySection } from '@/view/components/multiplayerEntrySection';
+import { ServerWaitBanner } from '@/view/components/serverWaitBanner';
 import { StatusBannerCard } from '@/view/components/statusBannerCard';
 import { SafeScreenContainer } from '@/view/components/safeScreenContainer';
 import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
@@ -123,6 +124,8 @@ export const DesenhoScreen = () => {
               gameIcon="palette"
               isRealtimeEnabled={state.isRealtimeEnabled}
               loading={state.loading}
+              isLoadingVisible={state.isLoadingVisible}
+              isSlow={state.isSlow}
               error={state.error}
               errorVisualKind={state.errorVisualKind}
               errorFieldTarget={state.errorFieldTarget}
@@ -163,6 +166,36 @@ export const DesenhoScreen = () => {
           secondsLeft: state.themeBannerSecondsLeft,
         }
       : null;
+
+  // Aviso de espera/erro do servidor (#185 / #187): fica junto às ações da fase,
+  // logo abaixo do botão tocado, e não no topo da tela.
+  const actionFeedback =
+    state.isSlow || state.isActionSlow ? (
+      <ServerWaitBanner
+        isSlow
+        slowMessage={state.isSlow ? undefined : 'Enviando sua jogada...'}
+        error={null}
+        variant={state.isSlow ? 'card' : 'compact'}
+      />
+    ) : state.error ? (
+      <FeedbackBanner
+        message={state.error}
+        kind={state.errorVisualKind ?? 'generic'}
+        onDismiss={actions.handleDismissError}
+        primaryActionLabel={
+          state.errorVisualKind === 'connection'
+            ? 'Tentar novamente'
+            : undefined
+        }
+        onPrimaryAction={
+          state.errorVisualKind === 'connection'
+            ? () => {
+                void actions.handleRetry();
+              }
+            : undefined
+        }
+      />
+    ) : null;
 
   return (
     <FadeThroughView>
@@ -218,28 +251,9 @@ export const DesenhoScreen = () => {
           }}
         />
 
-        {state.error && (
-          <FeedbackBanner
-            message={state.error}
-            kind={state.errorVisualKind ?? 'generic'}
-            onDismiss={actions.handleDismissError}
-            primaryActionLabel={
-              state.errorVisualKind === 'connection'
-                ? 'Tentar novamente'
-                : undefined
-            }
-            onPrimaryAction={
-              state.errorVisualKind === 'connection'
-                ? () => {
-                    void actions.handleRetry();
-                  }
-                : undefined
-            }
-          />
-        )}
-
         {room.phase === 'lobby' && (
           <DesenhoLobbySection
+            feedback={actionFeedback}
             room={room}
             currentPlayerId={state.currentPlayerId}
             isCurrentPlayerHost={state.isCurrentPlayerHost}
@@ -360,6 +374,8 @@ export const DesenhoScreen = () => {
               currentPlayerId={state.currentPlayerId}
               reduceMotion={state.reduceMotion}
             />
+            {/* Quem adivinha vê o aviso no painel de palpite, junto ao botão Enviar. */}
+            {!showGuessDock ? actionFeedback : null}
           </View>
         )}
 
@@ -408,6 +424,7 @@ export const DesenhoScreen = () => {
                 }
                 variant="primaryJumbo"
                 icon="play"
+                loading={state.pendingAction === 'advancing_turn'}
                 disabled={state.pendingAction === 'advancing_turn'}
                 onPress={() => {
                   void actions.handleAdvanceTurn();
@@ -420,11 +437,13 @@ export const DesenhoScreen = () => {
                 </Text>
               </View>
             )}
+            {actionFeedback}
           </View>
         )}
 
         {room.phase === 'finished' && (
           <DesenhoPodiumSection
+            feedback={actionFeedback}
             rankedPlayers={state.rankedPlayers}
             awards={state.awards}
             currentPlayerId={state.currentPlayerId}
@@ -477,6 +496,7 @@ export const DesenhoScreen = () => {
                 }
                 variant="primaryJumbo"
                 icon="send"
+                loading={state.pendingAction === 'submitting_guess'}
                 disabled={state.pendingAction === 'submitting_guess'}
                 onPress={() => {
                   void actions.handleSubmitGuess();
@@ -539,6 +559,7 @@ export const DesenhoScreen = () => {
                 </Text>
               </View>
             ))}
+          {actionFeedback}
           </SafeScreenContainer>
         </View>
       )}

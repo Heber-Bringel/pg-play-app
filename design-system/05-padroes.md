@@ -91,8 +91,8 @@ Este documento descreve os fluxos completos de interação do **PG PLAY**, conec
 
 | Situação | O que o usuário vê | Componentes e tokens |
 | --- | --- | --- |
-| Carregando (Inscrição) | Formulário permanece montado preservando apelido e PIN; o botão `Primário Jumbo` fica `disabled` exibindo *"Conectando..."* ou *"Entrando..."* | [Botão](04-componentes/botao.md) `Primário Jumbo` (`button.bg.disabled`) |
-| Erro (Validação / Rede) | Banner semântico combinando fundo `banner.error.bg`, borda `banner.error.border`, ícone `alert-circle` e mensagem textual com `accessibilityLiveRegion="assertive"` | `component.banner.error.*`, `radius.md`, `border.thin` |
+| Carregando (Inscrição) | Formulário permanece montado preservando apelido e PIN; após `300 ms` o botão `Primário Jumbo` exibe `ExpressiveLoadingIndicator` + *"Conectando..."* / *"Entrando..."* (`disabled`, `busy`); após `4 s` exibe `ServerWaitBanner` tonal sem borda (`radius.xl`, `banner.warning.*`) com *"Conexão lenta..."* e `ExpressiveLinearProgress` logo abaixo do botão (nas arenas, pílula `variant="compact"` *"Enviando sua jogada..."*) | [Botão](04-componentes/botao.md) `Primário Jumbo`, `ExpressiveLoadingIndicator`, `ExpressiveLinearProgress`, `ServerWaitBanner` |
+| Erro (Validação / Rede) | `ServerWaitBanner` tonal sem borda (`radius.xl`, `banner.error.*`) com ícone `alert-circle`, título *"Não deu certo"*, mensagem amigável e `accessibilityLiveRegion="assertive"` posicionado logo abaixo do botão da ação (o jogador tenta de novo no próprio botão) | `component.banner.error.*`, `radius.xl`, `ServerWaitBanner` |
 | Espera (Convidado no Lobby) | Card informativo em `banner.info.bg` com ícone `clock-outline` na Aba 1 e parâmetros desabilitados com aviso `information-outline` na Aba 2 | `component.banner.info.*`, [Chip](04-componentes/chip.md) `disabled` |
 | Sucesso (Pronto para Iniciar) | Lista de participantes atualizada em tempo real e botão `Primário Jumbo` habilitado ao atingir o mínimo de jogadores da modalidade | [Tag](04-componentes/tag.md), [Botão](04-componentes/botao.md) `Primário Jumbo` |
 

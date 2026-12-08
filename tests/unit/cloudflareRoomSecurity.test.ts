@@ -25,7 +25,7 @@ function captureEngineError(fn: () => unknown): RoomEngineError {
 
 const PLAYERS = ['host', 'p2', 'p3'];
 
-describe('Segurança das salas no Durable Object (Spec 066 / RNF11)', () => {
+describe('Segurança das salas no Durable Object (Spec 069 / RNF11)', () => {
   describe('authorizeRoomAction — identidade apenas pelo X-Player-Token', () => {
     it('recusa ações sem token válido ou de jogador que já saiu da sala (401)', () => {
       const semToken = captureEngineError(() =>

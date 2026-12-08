@@ -20,7 +20,7 @@ O **PG PLAY** é um aplicativo móvel de minigames presenciais (Mímica, Quiz, F
 | Plataforma | Nativo na linguagem visual do Android, familiar no iOS e responsivo na Web com tema claro/escuro automático via `useColorScheme()`. |
 | Tecnologia | Os tokens em três níveis mapeiam diretamente para `src/view/theme.ts` (`ThemeProvider` + `useTheme()`) sem duplicatas nem valores literais. |
 
-## 3. Mapa dos arquivos (19 componentes documentados na v1.6.0)
+## 3. Mapa dos arquivos (20 componentes documentados na v1.6.0)
 
 | Arquivo | Conteúdo |
 | --- | --- |
@@ -44,6 +44,7 @@ O **PG PLAY** é um aplicativo móvel de minigames presenciais (Mímica, Quiz, F
 | [04-componentes/cabecalho-de-arena.md](04-componentes/cabecalho-de-arena.md) | `ArenaTopBar` (Padrão 5) com saída `>= 48 dp`, título truncado sem sobreposição e `rightSlot` flexível |
 | [04-componentes/opcao-versiculo.md](04-componentes/opcao-versiculo.md) | `VersiculoOptionTile` para alternativas A–D com dica 50/50 em Complete o Versículo (`UC10`) |
 | [04-componentes/fundo-ludico.md](04-componentes/fundo-ludico.md) | `PlayfulBackground` com textura SVG sutil e decorativa em todas as telas (`#186`) |
+| [04-componentes/roleta-adedonha.md](04-componentes/roleta-adedonha.md) | `AdedonhaLetterReel` — Roleta Expressiva da Adedonha como rolo de caça-níquel deitado, com trava por mola (`UC08`, `#209`) |
 | [04-componentes/banner-de-feedback.md](04-componentes/banner-de-feedback.md) | `FeedbackBanner` para erros/avisos inline com ícone automático, `assertive`, `useReduceMotion` e ações `>= 48 dp` (`#187`) |
 | [04-componentes/card-de-erro.md](04-componentes/card-de-erro.md) | `ErrorStateCard` para estados bloqueantes com título acolhedor, `wifi-off`/`alert-circle`, retry e saída segura (`#187`) |
 | [05-padroes.md](05-padroes.md) | Fluxos completos: Equipes, Rodada com Tempo, Filtro por Modalidade no Hub, Lobby Multiplayer e `ArenaTopBar` (Padrões 1–5) |

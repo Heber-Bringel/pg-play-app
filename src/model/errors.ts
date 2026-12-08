@@ -13,6 +13,7 @@ export type DomainErrorCode =
   | 'WRONG_GAME'
   | 'PLAYER_KICKED'
   | 'STORAGE'
+  | 'TIMEOUT'
   | 'UNKNOWN';
 
 export type DomainErrorOptions = {
@@ -74,12 +75,24 @@ export class ConflictError extends DomainError {
   }
 }
 
+export class TimeoutError extends DataSourceError {
+  constructor(
+    message = 'O servidor demorou para responder. Verifique sua internet e tente novamente.',
+    options?: DomainErrorOptions
+  ) {
+    super(message, { code: options?.code ?? 'TIMEOUT', cause: options?.cause });
+    Object.setPrototypeOf(this, new.target.prototype);
+    this.name = 'TimeoutError';
+  }
+}
+
 export function toErrorVisualKind(err: unknown): ErrorVisualKind {
   if (!(err instanceof DomainError)) {
     return 'generic';
   }
   switch (err.code) {
     case 'CONNECTION':
+    case 'TIMEOUT':
       return 'connection';
     case 'VALIDATION':
     case 'NOT_FOUND':

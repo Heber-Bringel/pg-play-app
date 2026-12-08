@@ -17,6 +17,7 @@ import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { FeedbackBanner } from '@/view/components/feedbackBanner';
 import { MultiplayerEntrySection } from '@/view/components/multiplayerEntrySection';
+import { ServerWaitBanner } from '@/view/components/serverWaitBanner';
 import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { useSafeAreaInsetsSafe } from '@/view/components/useSafeAreaInsetsSafe';
@@ -107,6 +108,8 @@ export const AdedonhaScreen = () => {
               gameIcon="alphabetical-variant"
               isRealtimeEnabled={state.isRealtimeEnabled}
               loading={state.loading}
+              isLoadingVisible={state.isLoadingVisible}
+              isSlow={state.isSlow}
               error={state.error}
               errorVisualKind={state.errorVisualKind}
               errorFieldTarget={state.errorFieldTarget}
@@ -149,6 +152,36 @@ export const AdedonhaScreen = () => {
     if (isFinished) return 'Fim de Jogo';
     return `Rodada ${room.currentRound}/${room.config.totalRounds}`;
   };
+
+  // Aviso de espera/erro do servidor (#185 / #187): fica junto às ações da fase,
+  // logo abaixo do botão tocado, e não no topo da tela.
+  const actionFeedback =
+    state.isSlow || state.isActionSlow ? (
+      <ServerWaitBanner
+        isSlow
+        slowMessage={state.isSlow ? undefined : 'Enviando sua jogada...'}
+        error={null}
+        variant={state.isSlow ? 'card' : 'compact'}
+      />
+    ) : state.error ? (
+      <FeedbackBanner
+        message={state.error}
+        kind={state.errorVisualKind ?? 'generic'}
+        onDismiss={actions.handleDismissError}
+        primaryActionLabel={
+          state.errorVisualKind === 'connection'
+            ? 'Tentar novamente'
+            : undefined
+        }
+        onPrimaryAction={
+          state.errorVisualKind === 'connection'
+            ? () => {
+                void actions.handleRetry();
+              }
+            : undefined
+        }
+      />
+    ) : null;
 
   return (
     <FadeThroughView>
@@ -252,28 +285,9 @@ export const AdedonhaScreen = () => {
             onConfirm={actions.handleExitArena}
           />
 
-          {state.error && (
-            <FeedbackBanner
-              message={state.error}
-              kind={state.errorVisualKind ?? 'generic'}
-              onDismiss={actions.handleDismissError}
-              primaryActionLabel={
-                state.errorVisualKind === 'connection'
-                  ? 'Tentar novamente'
-                  : undefined
-              }
-              onPrimaryAction={
-                state.errorVisualKind === 'connection'
-                  ? () => {
-                      void actions.handleRetry();
-                    }
-                  : undefined
-              }
-            />
-          )}
-
           {room.phase === 'lobby' && (
             <AdedonhaLobbySection
+              feedback={actionFeedback}
               room={room}
               currentPlayerId={state.currentPlayerId}
               isCurrentPlayerHost={state.isCurrentPlayerHost}
@@ -302,7 +316,12 @@ export const AdedonhaScreen = () => {
             room.phase === 'roulette' ||
             room.phase === 'stop_countdown') && (
             <AdedonhaFillingSection
+              feedback={actionFeedback}
               room={room}
+              availableLetters={state.availableLetters}
+              onRouletteSpin={actions.handleRouletteSpin}
+              onRouletteLock={actions.handleRouletteLock}
+              onLetterReveal={actions.handleLetterReveal}
               currentPlayerId={state.currentPlayerId}
               answers={state.answers}
               fieldErrors={state.fieldErrors}
@@ -320,6 +339,7 @@ export const AdedonhaScreen = () => {
 
           {room.phase === 'tally' && (
             <AdedonhaTallySection
+              feedback={actionFeedback}
               room={room}
               currentPlayerId={state.currentPlayerId}
               currentTallyColumnName={state.currentTallyColumnName}
@@ -334,6 +354,7 @@ export const AdedonhaScreen = () => {
 
           {(room.phase === 'round_summary' || room.phase === 'finished') && (
             <AdedonhaSummarySection
+              feedback={actionFeedback}
               room={room}
               currentPlayerId={state.currentPlayerId}
               awards={state.awards}
