@@ -2,6 +2,7 @@ import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import { MemoryGameCatalogDataSource } from '@/infra/datasources/memoryGameCatalogDataSource';
 import { MemoryTeamDataSource } from '@/infra/datasources/memoryTeamDataSource';
+import { DataSourceError } from '@/model/errors';
 import type { IPgPlayUseCases } from '@/usecase/iPgPlayUseCases';
 import { PgPlayUseCases } from '@/usecase/pgPlayUseCases';
 import {
@@ -214,9 +215,40 @@ describe('useTeamsViewModel — Hook de Configuração e Gestão de Equipes (UC0
     });
 
     expect(mockPush).not.toHaveBeenCalled();
-    expect(harness.getState().errorMessage).toBe(
+    expect(harness.getState().errorMessage).toBeNull();
+    expect(harness.getState().error).toBe(
       'Adicione pelo menos 2 equipes para começar a rodada.'
     );
+    expect(harness.getState().errorVisualKind).toBe('validation');
+
+    act(() => {
+      harness.getActions().clearError();
+    });
+    expect(harness.getState().error).toBeNull();
+
+    harness.unmount();
+  });
+
+  it('sinaliza loadFailed quando listTeams falha e permite recuperar via handleRetry (#187)', async () => {
+    const baseUseCases = new PgPlayUseCases(
+      new MemoryTeamDataSource(),
+      new MemoryGameCatalogDataSource(),
+      new MemoryMatchSettingsDataSource()
+    );
+    jest
+      .spyOn(baseUseCases, 'listTeams')
+      .mockRejectedValueOnce(new DataSourceError('Erro ao carregar equipes.'));
+
+    const harness = createHookHarness(baseUseCases);
+    await harness.mount();
+    expect(harness.getState().loadFailed).toBe(true);
+    expect(harness.getState().error).toBe('Erro ao carregar equipes.');
+
+    await act(async () => {
+      await harness.getActions().handleRetry();
+    });
+    expect(harness.getState().loadFailed).toBe(false);
+    expect(harness.getState().error).toBeNull();
 
     harness.unmount();
   });

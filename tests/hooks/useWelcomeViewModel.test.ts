@@ -171,7 +171,14 @@ describe('useWelcomeViewModel — Hook da Tela Inicial (Issue #80 / Issue #93)',
     await act(async () => {
       await harness.getActions().handleResetScoreboard();
     });
-    expect(harness.getState().error).toBe('Falha ao zerar pontuação.');
+    expect(harness.getState().error).toBeNull();
+    expect(harness.getState().actionError).toBe('Falha ao zerar pontuação.');
+    expect(harness.getState().actionErrorKind).toBe('generic');
+
+    act(() => {
+      harness.getActions().handleDismissActionError();
+    });
+    expect(harness.getState().actionError).toBeNull();
 
     await teamDs.addTeam('Nova Equipe');
     await teamDs.addScore('team-1', 25);
@@ -179,6 +186,7 @@ describe('useWelcomeViewModel — Hook da Tela Inicial (Issue #80 / Issue #93)',
       await harness.getActions().handleRetry();
     });
     expect(harness.getState().error).toBeNull();
+    expect(harness.getState().actionError).toBeNull();
     expect(harness.getState().totalTeams).toBe(3);
     expect(harness.getState().totalPoints).toBe(25);
 
