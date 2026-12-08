@@ -25,6 +25,9 @@ const createMockActions = (): QuizActions => ({
   handleGoToScoreboard: jest.fn(),
   handleGoToTeams: jest.fn(),
   handleRetry: jest.fn(async () => {}),
+  handleDismissInlineError: jest.fn(),
+  handleDismissCategoryWarning: jest.fn(),
+  handleDismissDifficultyWarning: jest.fn(),
 });
 
 const baseState: QuizState = {
@@ -70,7 +73,11 @@ const baseState: QuizState = {
   confirmingExit: false,
   loading: false,
   error: null,
+  errorVisualKind: null,
+  inlineError: null,
+  inlineErrorVisualKind: null,
   categoryWarning: null,
+  difficultyWarning: null,
 };
 
 describe('QuizScreen — Testes de Tela com Mocks de ViewModel (UC04)', () => {
@@ -105,13 +112,13 @@ describe('QuizScreen — Testes de Tela com Mocks de ViewModel (UC04)', () => {
     jest.useRealTimers();
   });
 
-  it('deve renderizar erro e oferecer botão para configurar equipes quando houver menos de 2 equipes', () => {
+  it('deve renderizar Equipes Insuficientes apenas quando houver menos de 2 equipes sem falha de carregamento', () => {
     const actions = createMockActions();
     jest.spyOn(quizVmModule, 'useQuizViewModel').mockReturnValue([
       {
         ...baseState,
         teams: [],
-        error: 'São necessárias pelo menos 2 equipes para jogar o Quiz Relâmpago.',
+        error: null,
       },
       actions,
     ]);
@@ -137,6 +144,59 @@ describe('QuizScreen — Testes de Tela com Mocks de ViewModel (UC04)', () => {
     });
     expect(actions.handleGoToTeams).toHaveBeenCalled();
     expect(actions.handleConfirmExit).toHaveBeenCalled();
+  });
+
+  it('deve renderizar ErrorStateCard em falha de carregamento mesmo com teams vazio sem exibir Equipes Insuficientes', () => {
+    const actions = createMockActions();
+    jest.spyOn(quizVmModule, 'useQuizViewModel').mockReturnValue([
+      {
+        ...baseState,
+        teams: [],
+        error: 'Não foi possível ler as equipes salvas.',
+      },
+      actions,
+    ]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<QuizScreen />);
+    });
+
+    const texts = tree.root.findAllByType('Text' as any).map((t) => t.props.children);
+    expect(texts).toContain('Não foi possível ler as equipes salvas.');
+    expect(texts).not.toContain('Equipes Insuficientes');
+
+    const retryBtn = tree.root.findByProps({ accessibilityLabel: 'Tentar novamente' });
+    const backBtn = tree.root.findByProps({ accessibilityLabel: 'Voltar aos Jogos' });
+    act(() => {
+      retryBtn.props.onPress();
+      backBtn.props.onPress();
+    });
+    expect(actions.handleRetry).toHaveBeenCalledTimes(1);
+    expect(actions.handleConfirmExit).toHaveBeenCalledTimes(1);
+  });
+
+  it('deve exibir FeedbackBanner para inlineError e difficultyWarning no Quiz', () => {
+    const actions = createMockActions();
+    jest.spyOn(quizVmModule, 'useQuizViewModel').mockReturnValue([
+      {
+        ...baseState,
+        inlineError: 'Erro ao registrar a resposta desta pergunta.',
+        difficultyWarning: 'Nenhuma pergunta neste nível de dificuldade para os pacotes escolhidos.',
+      },
+      actions,
+    ]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<QuizScreen />);
+    });
+
+    const texts = tree.root.findAllByType('Text' as any).map((t) => t.props.children);
+    expect(texts).toContain('Erro ao registrar a resposta desta pergunta.');
+    expect(texts).toContain(
+      'Nenhuma pergunta neste nível de dificuldade para os pacotes escolhidos.'
+    );
   });
 
   it('deve renderizar a fase de confirmação de saída (confirmingExit)', () => {

@@ -30,6 +30,9 @@ const createMockActions = (): ForcaActions => ({
   handleGoToTeams: jest.fn(),
   handleGoToScoreboard: jest.fn(),
   handleRetry: jest.fn(async () => {}),
+  handleDismissInlineError: jest.fn(),
+  handleDismissCategoryWarning: jest.fn(),
+  handleDismissDifficultyWarning: jest.fn(),
 });
 
 const baseState: ForcaState = {
@@ -83,7 +86,11 @@ const baseState: ForcaState = {
   canSwapWord: true,
   loading: false,
   error: null,
+  errorVisualKind: null,
+  inlineError: null,
+  inlineErrorVisualKind: null,
   categoryWarning: null,
+  difficultyWarning: null,
 };
 
 describe('ForcaScreen — Testes de Tela com Mocks de ViewModel (UC05)', () => {
@@ -132,7 +139,7 @@ describe('ForcaScreen — Testes de Tela com Mocks de ViewModel (UC05)', () => {
     jest.useRealTimers();
   });
 
-  it('deve renderizar o estado de erro com espaçamento centerScreen e acionar handleRetry (#97)', () => {
+  it('deve renderizar o ErrorStateCard com espaçamento centerScreen, tentar novamente e voltar aos jogos', () => {
     const actions = createMockActions();
     jest
       .spyOn(forcaVmModule, 'useForcaViewModel')
@@ -150,10 +157,14 @@ describe('ForcaScreen — Testes de Tela com Mocks de ViewModel (UC05)', () => {
       tokens.semantic.color.surface
     );
 
-    const errorContainer = tree.root.findByProps({
-      accessibilityLiveRegion: 'assertive',
+    const errorCard = tree.root.findByProps({
+      testID: 'forca-error-card',
     } as any);
-    expect(StyleSheet.flatten(errorContainer.props.style)).toMatchObject({
+    const alertRegion = errorCard.findByProps({
+      accessibilityRole: 'alert',
+    } as any);
+    expect(alertRegion.props.accessibilityLiveRegion).toBe('assertive');
+    expect(StyleSheet.flatten(errorCard.parent?.props.style)).toMatchObject({
       flex: 1,
       padding: tokens.semantic.space.lg,
       gap: tokens.semantic.space.md,
@@ -161,12 +172,42 @@ describe('ForcaScreen — Testes de Tela com Mocks de ViewModel (UC05)', () => {
     });
 
     const retryBtn = tree.root.findByProps({
-      accessibilityLabel: 'Tentar Novamente',
+      accessibilityLabel: 'Tentar novamente',
+    } as any);
+    const backBtn = tree.root.findByProps({
+      accessibilityLabel: 'Voltar aos Jogos',
     } as any);
     act(() => {
       retryBtn.props.onPress();
+      backBtn.props.onPress();
     });
     expect(actions.handleRetry).toHaveBeenCalledTimes(1);
+    expect(actions.handleConfirmExit).toHaveBeenCalledTimes(1);
+  });
+
+  it('deve renderizar FeedbackBanner para inlineError e difficultyWarning no Jogo da Forca', () => {
+    const actions = createMockActions();
+    jest.spyOn(forcaVmModule, 'useForcaViewModel').mockReturnValue([
+      {
+        ...baseState,
+        inlineError: 'Não foi possível salvar a pontuação desta rodada.',
+        difficultyWarning: 'Nenhuma palavra neste nível de dificuldade para os pacotes escolhidos.',
+      },
+      actions,
+    ]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<ForcaScreen />);
+    });
+
+    const texts = tree.root
+      .findAllByType('Text' as any)
+      .map((n) => n.props.children);
+    expect(texts).toContain('Não foi possível salvar a pontuação desta rodada.');
+    expect(texts).toContain(
+      'Nenhuma palavra neste nível de dificuldade para os pacotes escolhidos.'
+    );
   });
 
   it('deve renderizar o estado de equipes insuficientes com espaçamento centerScreen nos temas Claro e Escuro (#97)', () => {

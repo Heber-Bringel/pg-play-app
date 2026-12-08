@@ -36,13 +36,19 @@ const createMockActions = (): VersiculoActions => ({
   confirmExit: jest.fn(),
   goToTeams: jest.fn(),
   goToScoreboard: jest.fn(),
+  dismissError: jest.fn(),
+  dismissOfflineNotice: jest.fn(),
 });
 
 const baseState = (): VersiculoState => ({
   reduceMotion: false,
   preGameStep: null,
   loading: false,
+  loadError: null,
   error: null,
+  errorVisualKind: null,
+  inlineErrorVisualKind: null,
+  offlineNotice: null,
   phase: 'setup',
   teams: [
     { id: 't1', name: 'Alfa', score: 0 },
@@ -334,5 +340,77 @@ describe('VersiculoScreen (Mocks)', () => {
     });
     expect(actions.goToTeams).toHaveBeenCalled();
     expect(actions.confirmExit).toHaveBeenCalled();
+  });
+
+  it('renderiza ErrorStateCard em loadError mesmo com teams vazio e FeedbackBanner para offlineNotice', () => {
+    const actions = createMockActions();
+    mockUseVersiculoViewModel.mockReturnValue([
+      {
+        ...baseState(),
+        teams: [],
+        loadError: 'Falha ao acessar o armazenamento das equipes.',
+      },
+      actions,
+    ]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<VersiculoScreen />);
+    });
+
+    const texts = tree.root
+      .findAllByType('Text' as any)
+      .map((n) => n.props.children);
+    expect(texts).toContain('Falha ao acessar o armazenamento das equipes.');
+    expect(texts).not.toContain('Equipes Insuficientes');
+
+    const retryBtn = tree.root.findByProps({
+      accessibilityLabel: 'Tentar novamente',
+    });
+    const backBtn = tree.root.findByProps({
+      accessibilityLabel: 'Voltar aos Jogos',
+    });
+    act(() => {
+      retryBtn.props.onPress();
+      backBtn.props.onPress();
+    });
+    expect(actions.reloadTeams).toHaveBeenCalledTimes(1);
+    expect(actions.confirmExit).toHaveBeenCalledTimes(1);
+
+    mockUseVersiculoViewModel.mockReturnValue([
+      {
+        ...baseState(),
+        phase: 'handoff',
+        currentTeam: { id: 't1', name: 'Alfa', score: 0 },
+        passages: [
+          {
+            id: 'p1',
+            reference: 'João 3:16',
+            pack: 'Evangelhos',
+            translation: 'Bíblia Livre',
+            textWithBlanks: 'Porque Deus ___ (1) o mundo.',
+            fullText: 'Porque Deus amou o mundo.',
+            blanks: [
+              {
+                index: 1,
+                answer: 'amou',
+                options: ['amou', 'criou', 'salvou', 'guiou'],
+              },
+            ],
+          },
+        ],
+        offlineNotice: 'Sem conexão com a tradução online; partida iniciada no catálogo offline Bíblia Livre.',
+      },
+      actions,
+    ]);
+    act(() => {
+      tree.update(<VersiculoScreen />);
+    });
+    const handoffTexts = tree.root
+      .findAllByType('Text' as any)
+      .map((n) => n.props.children);
+    expect(handoffTexts).toContain(
+      'Sem conexão com a tradução online; partida iniciada no catálogo offline Bíblia Livre.'
+    );
   });
 });
