@@ -21,7 +21,7 @@ Novo componente de apresentação `AdedonhaLetterReel` (rolo horizontal) usado p
 | Camada | Arquivo | Mudança |
 | :--- | :--- | :--- |
 | `src/view/components/` | `adedonhaLetterReel.tsx` *(novo)* | Rolo horizontal: faixa com 2 voltas das letras + letra final, `translateX` com `Animated.timing` (curva *emphasized decelerate*, `4 × motion.duration.long`) passando `space.lg` do ponto e trava com `Animated.spring` (`motion.spring.spatial`); peça central pulsa e chama `onSettled`. |
-| `src/view/components/` | `adedonhaFillingSection.tsx` | Substitui o ciclo de 6 trocas pelo card *"Sorteando a letra..."* com o rolo; selo LETRA mostra `?` durante o sorteio e a letra "cai" (`translateY` + escala com mola) ao final; nova prop `availableLetters`. |
+| `src/view/components/` | `adedonhaFillingSection.tsx` | Substitui o ciclo de 6 trocas por um **modal** *"Sorteando a letra..."* (`Modal` + `SafeModalContainer`) com o rolo; selo LETRA mostra `?` durante o sorteio e a letra "cai" (`translateY` + escala com mola) ao final; nova prop `availableLetters`. |
 | `src/view/` | `adedonha.tsx` | Repassa `state.availableLetters` à seção de preenchimento. |
 
 ## 4. Inventário do Design System (`PG Play Expressive`)

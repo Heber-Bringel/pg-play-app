@@ -21,9 +21,9 @@ Como **jogador da Adedonha Bíblica**, quero ver a letra da rodada sendo sortead
 
 **Cenários de Aceitação (Dado / Quando / Então):**
 
-1. **Dado** que o Moderador girou a roleta e a rodada entrou em preenchimento, **Quando** a tela da rodada aparece, **Então** surge o card *"Sorteando a letra..."* com um rolo horizontal das **letras disponíveis da rodada**.
+1. **Dado** que o Moderador girou a roleta e a rodada entrou em preenchimento, **Quando** a tela da rodada aparece, **Então** abre por cima da tela um **modal** *"Sorteando a letra..."* (fundo escurecido) com um rolo horizontal das **letras disponíveis da rodada**.
 2. **Dado** o rolo em movimento, **Quando** ele percorre as letras (2 voltas), **Então** desacelera (curva *emphasized decelerate*), passa um pouco do ponto e **trava na letra sorteada** com `motion.spring.spatial` (~3 s no total).
-3. **Dado** o rolo travado, **Quando** a peça central pulsa, **Então** o card some e a letra **"cai"** no selo **LETRA** do cabeçalho com mola.
+3. **Dado** o rolo travado, **Quando** a peça central pulsa, **Então** o modal fecha e a letra **"cai"** no selo **LETRA** do cabeçalho com mola.
 4. **Dado** um jogador entrando no meio da rodada ou atualizando a tela, **Quando** a rodada já estava em andamento, **Então** a animação toca uma vez por rodada (mesma regra de hoje, por `rodada:letra`).
 
 ### História de Usuário 2 — Reduzir movimento (Prioridade: P1)

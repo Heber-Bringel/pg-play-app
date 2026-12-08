@@ -22,3 +22,4 @@
 
 - [x] **T005** Testes do rolo e da seção de preenchimento.
 - [x] **T006** `npm run check` com 0 violações e PR para `feat/185-ux-feedback-espera-timeout` com `Closes #209`.
+- [x] **T007** (`view`): sorteio em **modal** sobre a tela (`Modal` + `SafeModalContainer` com `color.scrim`), não fechável pelo voltar; rolo se centraliza pela largura medida para caber em telas estreitas. Protótipo da página 18 atualizado.
