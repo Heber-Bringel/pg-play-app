@@ -5,6 +5,7 @@ export type DomainErrorCode =
   | 'NOT_FOUND'
   | 'CONFLICT'
   | 'STORAGE'
+  | 'TIMEOUT'
   | 'UNKNOWN';
 
 export type DomainErrorOptions = {
@@ -49,5 +50,15 @@ export class ConflictError extends DomainError {
   constructor(message: string, options?: DomainErrorOptions) {
     super(message, { code: options?.code ?? 'CONFLICT', cause: options?.cause });
     this.name = 'ConflictError';
+  }
+}
+
+export class TimeoutError extends DataSourceError {
+  constructor(
+    message = 'O servidor demorou para responder. Verifique sua internet e tente novamente.',
+    options?: DomainErrorOptions
+  ) {
+    super(message, { code: options?.code ?? 'TIMEOUT', cause: options?.cause });
+    this.name = 'TimeoutError';
   }
 }
