@@ -15,6 +15,8 @@ import { useTheme, type AppTokens } from '@/view/theme';
 const LETTER_IMPACT_SCALE = 1.35;
 
 export type AdedonhaFillingSectionProps = {
+  /** Aviso de espera/erro do servidor (#185), exibido junto às ações da fase. */
+  feedback?: React.ReactNode;
   room: AdedonhaRoom;
   /** Letras da rodada percorridas pelo rolo da Roleta Expressiva (#209). */
   availableLetters?: string[];
@@ -54,6 +56,7 @@ export const AdedonhaFillingSection = ({
   onTriggerAdedonha,
   onFinalizeStopNow,
   onTimeOut,
+  feedback,
 }: AdedonhaFillingSectionProps) => {
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
@@ -479,6 +482,7 @@ export const AdedonhaFillingSection = ({
           />
         )}
       </View>
+      {feedback}
     </View>
   );
 };

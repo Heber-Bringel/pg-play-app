@@ -27,6 +27,8 @@ const ADEDONHA_PACK_OPTIONS: AdedonhaPack[] = [
 ];
 
 export type AdedonhaLobbySectionProps = {
+  /** Aviso de espera/erro do servidor (#185), exibido junto às ações da fase. */
+  feedback?: React.ReactNode;
   room: AdedonhaRoom;
   currentPlayerId: string | null;
   isCurrentPlayerHost: boolean;
@@ -66,6 +68,7 @@ export const AdedonhaLobbySection = ({
   onUpdateConfig,
   onCopyPin,
   onCloseSettings,
+  feedback,
 }: AdedonhaLobbySectionProps) => {
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
@@ -453,6 +456,7 @@ export const AdedonhaLobbySection = ({
           </Text>
         </View>
       )}
+      {feedback}
     </View>
   );
 };

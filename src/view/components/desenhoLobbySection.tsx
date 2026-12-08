@@ -18,6 +18,8 @@ const ROUNDS_OPTIONS: number[] = [1, 2, 3, 4, 5];
 type LobbyTab = 'play' | 'config';
 
 export type DesenhoLobbySectionProps = {
+  /** Aviso de espera/erro do servidor (#185), exibido junto às ações da fase. */
+  feedback?: React.ReactNode;
   room: DesenhoRoom;
   currentPlayerId: string | null;
   isCurrentPlayerHost: boolean;
@@ -41,6 +43,7 @@ export const DesenhoLobbySection = ({
   onToggleCategory,
   onSelectDuration,
   onSelectRounds,
+  feedback,
 }: DesenhoLobbySectionProps) => {
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
@@ -135,6 +138,7 @@ export const DesenhoLobbySection = ({
               </Text>
             </View>
           )}
+          {feedback}
         </View>
       ) : (
         <View style={styles.tabContent}>
@@ -244,6 +248,7 @@ export const DesenhoLobbySection = ({
           </View>
         </View>
       )}
+      {feedback}
     </View>
   );
 };

@@ -159,6 +159,24 @@ export const DesenhoScreen = () => {
         }
       : null;
 
+  // Aviso de espera/erro do servidor (#185): fica junto às ações da fase,
+  // logo abaixo do botão tocado, e não no topo da tela.
+  const actionFeedback = (
+    <ServerWaitBanner
+      isSlow={state.isSlow || state.isActionSlow}
+      slowMessage={
+        state.isSlow
+          ? undefined
+          : 'Sua jogada está demorando para chegar ao servidor...'
+      }
+      error={state.error}
+      onCancel={state.isSlow ? actions.handleCancelRequest : undefined}
+      onRetry={() => {
+        void actions.handleRetry();
+      }}
+    />
+  );
+
   return (
     <FadeThroughView>
       <KeyboardAvoidingView
@@ -213,22 +231,9 @@ export const DesenhoScreen = () => {
           }}
         />
 
-        <ServerWaitBanner
-          isSlow={state.isSlow || state.isActionSlow}
-          slowMessage={
-            state.isSlow
-              ? undefined
-              : 'Sua jogada está demorando para chegar ao servidor...'
-          }
-          error={state.error}
-          onCancel={state.isSlow ? actions.handleCancelRequest : undefined}
-          onRetry={() => {
-            void actions.handleRetry();
-          }}
-        />
-
         {room.phase === 'lobby' && (
           <DesenhoLobbySection
+            feedback={actionFeedback}
             room={room}
             currentPlayerId={state.currentPlayerId}
             isCurrentPlayerHost={state.isCurrentPlayerHost}
@@ -349,6 +354,8 @@ export const DesenhoScreen = () => {
               currentPlayerId={state.currentPlayerId}
               reduceMotion={state.reduceMotion}
             />
+            {/* Quem adivinha vê o aviso no painel de palpite, junto ao botão Enviar. */}
+            {!showGuessDock ? actionFeedback : null}
           </View>
         )}
 
@@ -410,11 +417,13 @@ export const DesenhoScreen = () => {
                 </Text>
               </View>
             )}
+            {actionFeedback}
           </View>
         )}
 
         {room.phase === 'finished' && (
           <DesenhoPodiumSection
+            feedback={actionFeedback}
             rankedPlayers={state.rankedPlayers}
             awards={state.awards}
             currentPlayerId={state.currentPlayerId}
@@ -520,6 +529,7 @@ export const DesenhoScreen = () => {
               </Text>
             </View>
           )}
+          {actionFeedback}
           </SafeScreenContainer>
         </View>
       )}
