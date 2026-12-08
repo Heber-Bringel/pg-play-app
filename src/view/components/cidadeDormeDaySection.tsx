@@ -35,6 +35,7 @@ export type CidadeDormeDaySectionProps = {
   room: CidadeDormeRoom;
   currentPlayer: CidadeDormePlayer | null;
   isCurrentPlayerHost: boolean;
+  hostNickname?: string | null;
   selectedVoteTargetId: string | null;
   secondsRemaining: number;
   reduceMotion?: boolean;
@@ -52,6 +53,7 @@ export const CidadeDormeDaySection = ({
   room,
   currentPlayer,
   isCurrentPlayerHost,
+  hostNickname,
   selectedVoteTargetId,
   secondsRemaining,
   reduceMotion = false,
@@ -67,6 +69,13 @@ export const CidadeDormeDaySection = ({
 }: CidadeDormeDaySectionProps) => {
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
+  const resolvedHostNickname =
+    hostNickname ??
+    room.players.find((p) => p.id === room.hostId)?.nickname ??
+    null;
+  const moderatorLabel = resolvedHostNickname
+    ? `${resolvedHostNickname} (Moderador)`
+    : 'o Moderador';
 
   const dawnSlideAnim = useRef(new Animated.Value(0)).current;
   const dawnOpacityAnim = useRef(new Animated.Value(1)).current;
@@ -302,7 +311,7 @@ export const CidadeDormeDaySection = ({
                 color={activeTokens.component.banner.info.text}
               />
               <Text allowFontScaling style={styles.waitingText}>
-                Aguardando o Moderador encerrar o debate e abrir a votação secreta.
+                {`Aguardando ${moderatorLabel} encerrar o debate e abrir a votação secreta.`}
               </Text>
             </View>
           )}
@@ -529,7 +538,7 @@ export const CidadeDormeDaySection = ({
                 color={activeTokens.component.banner.info.text}
               />
               <Text allowFontScaling style={styles.waitingText}>
-                Aguardando o Moderador iniciar a próxima noite.
+                {`Aguardando ${moderatorLabel} iniciar a próxima noite.`}
               </Text>
             </View>
           )}
@@ -657,7 +666,7 @@ export const CidadeDormeDaySection = ({
                   color={activeTokens.component.banner.info.text}
                 />
                 <Text allowFontScaling style={styles.waitingText}>
-                  Aguardando o Moderador iniciar uma revanche ou toque em Voltar aos Jogos abaixo.
+                  {`Aguardando ${moderatorLabel} iniciar uma revanche ou toque em Voltar aos Jogos abaixo.`}
                 </Text>
               </View>
             )}

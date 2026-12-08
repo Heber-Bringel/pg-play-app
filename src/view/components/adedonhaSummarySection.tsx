@@ -18,6 +18,7 @@ export type AdedonhaSummarySectionProps = {
   awards: AdedonhaAwards;
   rankedPlayers: AdedonhaPlayer[];
   isCurrentPlayerHost: boolean;
+  hostNickname?: string | null;
   pendingAction?: string | null;
   onAdvanceToNextRound: () => Promise<void>;
   onRestartMatch?: () => Promise<void>;
@@ -31,6 +32,7 @@ export const AdedonhaSummarySection = ({
   awards,
   rankedPlayers,
   isCurrentPlayerHost,
+  hostNickname,
   pendingAction = null,
   onAdvanceToNextRound,
   onRestartMatch,
@@ -45,6 +47,13 @@ export const AdedonhaSummarySection = ({
   const champion = awards.generalChampion ?? rankedPlayers[0] ?? null;
   const isAdvancingRound = pendingAction === 'next_round';
   const isRestarting = pendingAction === 'restart';
+  const resolvedHostNickname =
+    hostNickname ??
+    room.players.find((p) => p.id === room.hostId)?.nickname ??
+    null;
+  const moderatorLabel = resolvedHostNickname
+    ? `${resolvedHostNickname} (Moderador)`
+    : 'o Moderador';
 
   const buildPlayerHighlight = (player: AdedonhaPlayer): string => {
     const parts: string[] = [];
@@ -291,7 +300,7 @@ export const AdedonhaSummarySection = ({
               color={activeTokens.component.banner.info.text}
             />
             <Text allowFontScaling style={styles.waitingBannerText}>
-              Aguardando o Moderador iniciar a próxima rodada.
+              {`Aguardando ${moderatorLabel} iniciar a próxima rodada.`}
             </Text>
           </View>
         )}

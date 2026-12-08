@@ -44,6 +44,7 @@ export type CidadeDormeLobbySectionProps = {
   room: CidadeDormeRoom;
   currentPlayerId: string | null;
   isCurrentPlayerHost: boolean;
+  hostNickname?: string | null;
   isSettingsOpen?: boolean;
   pinCopied?: boolean;
   pendingAction?: string | null;
@@ -58,6 +59,7 @@ export const CidadeDormeLobbySection = ({
   room,
   currentPlayerId,
   isCurrentPlayerHost,
+  hostNickname,
   isSettingsOpen = false,
   pinCopied = false,
   pendingAction = null,
@@ -77,6 +79,13 @@ export const CidadeDormeLobbySection = ({
     0,
     room.players.length - room.config.assassinCount - 2
   );
+  const resolvedHostNickname =
+    hostNickname ??
+    room.players.find((p) => p.id === room.hostId)?.nickname ??
+    null;
+  const moderatorLabel = resolvedHostNickname
+    ? `${resolvedHostNickname} (Moderador)`
+    : 'o Moderador';
 
   if (isSettingsOpen) {
     return (
@@ -90,7 +99,7 @@ export const CidadeDormeLobbySection = ({
             <View
               style={styles.guestNoticeBanner}
               accessibilityRole="text"
-              accessibilityLabel="Somente o moderador altera as configurações da sala."
+              accessibilityLabel={`Somente ${moderatorLabel} altera as configurações da sala.`}
             >
               <MaterialCommunityIcons
                 name="information-outline"
@@ -99,7 +108,7 @@ export const CidadeDormeLobbySection = ({
               />
               <View style={styles.guestNoticeContent}>
                 <Text allowFontScaling style={styles.guestNoticeTitle}>
-                  Somente o moderador altera as configurações da sala.
+                  {`Somente ${moderatorLabel} altera as configurações da sala.`}
                 </Text>
                 <Text allowFontScaling style={styles.guestNoticeSummary}>
                   {`Atual: ${room.config.assassinCount} Assassino(s) · Debate ${room.config.dayDebateSeconds}s · Noite ${room.config.nightTurnSeconds}s`}
@@ -346,7 +355,7 @@ export const CidadeDormeLobbySection = ({
             color={activeTokens.component.banner.info.text}
           />
           <Text allowFontScaling style={styles.waitingText}>
-            Aguardando o Moderador distribuir os papéis secretos da partida.
+            {`Aguardando ${moderatorLabel} distribuir os papéis secretos da partida.`}
           </Text>
         </View>
       )}
