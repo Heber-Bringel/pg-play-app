@@ -423,9 +423,10 @@ describe('useQuizViewModel — Hook da Arena de Quiz Relâmpago (UC04)', () => {
         .getActions()
         .handleSelectQuestionCount(25 as QuizQuestionCountOption);
     });
-    expect(harness.getState().error).toBe(
+    expect(harness.getState().inlineError).toBe(
       'A quantidade de perguntas do Quiz deve ser 5, 10 ou 15.'
     );
+    expect(harness.getState().error).toBeNull();
     expect(harness.getState().configuredQuestionCount).toBe(10);
     expect(harness.getState().turnDurationSeconds).toBe(30);
 
@@ -493,5 +494,86 @@ describe('useQuizViewModel — Hook da Arena de Quiz Relâmpago (UC04)', () => {
     expect(state.categoryWarning).toBeNull();
     expect((await useCases.getMatchSettings()).quiz.difficulty).toBe('dificil');
     harness.unmount();
+  });
+
+  it('deve fechar catch em handleSelectOption e separar difficultyWarning e falha de equipes (T026)', async () => {
+    const useCases = new PgPlayUseCases(
+      new MemoryTeamDataSource(),
+      new MemoryGameCatalogDataSource(),
+      new MemoryMatchSettingsDataSource()
+    );
+    jest
+      .spyOn(useCases, 'scoreQuizAnswer')
+      .mockRejectedValueOnce(new Error('falha inesperada ao pontuar'));
+
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+
+    act(() => {
+      harness.getActions().handleStartTurn();
+    });
+    finishPreGameCountdown();
+    expect(harness.getState().phase).toBe('playing');
+
+    await act(async () => {
+      await harness.getActions().handleSelectOption('A');
+    });
+    expect(harness.getState().error).toBeNull();
+    expect(harness.getState().inlineError).toBe(
+      'Não foi possível salvar a pontuação desta resposta. Tente novamente.'
+    );
+
+    act(() => {
+      harness.getActions().handleDismissInlineError();
+    });
+    expect(harness.getState().inlineError).toBeNull();
+    harness.unmount();
+
+    const emptyDiffCatalog = new MemoryGameCatalogDataSource(undefined, undefined, [
+      {
+        id: 'q1',
+        question: 'Pergunta única?',
+        category: 'Bíblico',
+        difficulty: 'facil',
+        correctKey: 'A',
+        explanation: 'Explicação',
+        options: [
+          { key: 'A', text: 'Sim' },
+          { key: 'B', text: 'Não' },
+          { key: 'C', text: 'Talvez' },
+          { key: 'D', text: 'Nunca' },
+        ],
+      },
+    ]);
+    const diffUseCases = new PgPlayUseCases(
+      new MemoryTeamDataSource(),
+      emptyDiffCatalog,
+      new MemoryMatchSettingsDataSource()
+    );
+    const diffHarness = createHookHarness(diffUseCases);
+    await diffHarness.mount();
+
+    await act(async () => {
+      await diffHarness.getActions().handleSelectDifficulty('dificil');
+    });
+    expect(diffHarness.getState().difficulty).toBe('misto');
+    expect(diffHarness.getState().difficultyWarning).toBe(
+      'Nenhuma pergunta neste nível de dificuldade para os pacotes escolhidos.'
+    );
+    diffHarness.unmount();
+
+    const failTeamsUseCases = new PgPlayUseCases(
+      new MemoryTeamDataSource(),
+      new MemoryGameCatalogDataSource(),
+      new MemoryMatchSettingsDataSource()
+    );
+    jest.spyOn(failTeamsUseCases, 'listTeams').mockRejectedValueOnce(new Error('storage offline'));
+    const failHarness = createHookHarness(failTeamsUseCases);
+    await failHarness.mount();
+    expect(failHarness.getState().teams).toEqual([]);
+    expect(failHarness.getState().error).toBe(
+      'Não foi possível inicializar a Arena de Quiz. Tente novamente.'
+    );
+    failHarness.unmount();
   });
 });

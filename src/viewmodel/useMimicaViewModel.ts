@@ -7,9 +7,10 @@ import {
   type MatchSettings,
   type MimicaDurationOption,
 } from '@/model/entities/matchSettings';
+import type { ErrorVisualKind } from '@/model/entities/errorFeedback';
 import type { PreGameCountdownStep } from '@/model/entities/preGameCountdown';
 import type { Team } from '@/model/entities/team';
-import { DomainError } from '@/model/errors';
+import { DomainError, toErrorVisualKind } from '@/model/errors';
 import type { IPgPlayUseCases } from '@/usecase/iPgPlayUseCases';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
 
@@ -75,6 +76,9 @@ export type MimicaState = {
   confirmingExit: boolean;
   loading: boolean;
   error: string | null;
+  errorVisualKind: ErrorVisualKind | null;
+  inlineError: string | null;
+  inlineErrorVisualKind: ErrorVisualKind | null;
   categoryWarning: string | null;
 };
 
@@ -94,6 +98,8 @@ export type MimicaActions = {
   handleConfirmExit: () => void;
   handleGoToTeams: () => void;
   handleGoToScoreboard: () => void;
+  handleDismissInlineError: () => void;
+  handleDismissCategoryWarning: () => void;
   handleRetry: () => Promise<void>;
 };
 
@@ -129,9 +135,11 @@ export function useMimicaViewModel(
     const previousSeconds = previousSecondsRef.current;
     previousSecondsRef.current = secondsRemaining;
     // Mudar só o reduceMotion repete o mesmo segundo, e o UseCase ignora.
-    void gameFeedback.notifyTimerTick(previousSeconds, secondsRemaining, {
-      reduceMotion,
-    });
+    void gameFeedback
+      .notifyTimerTick(previousSeconds, secondsRemaining, {
+        reduceMotion,
+      })
+      .catch(() => {});
   }, [secondsRemaining, reduceMotion, gameFeedback]);
 
   const handleSetReduceMotion = useCallback((enabled: boolean) => {
@@ -147,6 +155,10 @@ export function useMimicaViewModel(
   const [confirmingExit, setConfirmingExit] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [errorVisualKind, setErrorVisualKind] = useState<ErrorVisualKind | null>(null);
+  const [inlineError, setInlineError] = useState<string | null>(null);
+  const [inlineErrorVisualKind, setInlineErrorVisualKind] =
+    useState<ErrorVisualKind | null>(null);
   const [categoryWarning, setCategoryWarning] = useState<string | null>(null);
   const [lastFeedback, setLastFeedback] = useState<MimicaFeedback | null>(null);
   const feedbackSeqRef = useRef<number>(0);
@@ -195,6 +207,9 @@ export function useMimicaViewModel(
     async (categoriesToLoad: MimicaCategory[]) => {
       setLoading(true);
       setError(null);
+      setErrorVisualKind(null);
+      setInlineError(null);
+      setInlineErrorVisualKind(null);
       setCategoryWarning(null);
       try {
         const [loadedTeams, loadedCards, settings] = await Promise.all([
@@ -211,8 +226,10 @@ export function useMimicaViewModel(
       } catch (err: unknown) {
         if (err instanceof DomainError) {
           setError(err.message);
+          setErrorVisualKind(toErrorVisualKind(err));
         } else {
-          setError('Não foi possível carregar a Arena de Mímica Expressiva.');
+          setError('Não foi possível carregar a Arena de Mímica Expressiva. Tente novamente.');
+          setErrorVisualKind('generic');
         }
       } finally {
         setLoading(false);
@@ -239,25 +256,28 @@ export function useMimicaViewModel(
     (currentTeamIndex + 1 >= teams.length && currentRound >= totalRounds);
 
   const handleTick = useCallback(() => {
+    if (phase !== 'playing' || inlineError || error) {
+      return;
+    }
     setSecondsRemaining((prev) => Math.max(0, prev - 1));
-  }, []);
+  }, [error, inlineError, phase]);
 
   useEffect(() => {
-    // O cronômetro pausa enquanto a confirmação de saída está aberta.
-    if (phase !== 'playing' || confirmingExit) {
+    // O cronômetro pausa enquanto a confirmação de saída ou erro inline estiverem abertos.
+    if (phase !== 'playing' || confirmingExit || inlineError || error) {
       return undefined;
     }
     const timerId = setInterval(() => {
       handleTick();
     }, 1000);
     return () => clearInterval(timerId);
-  }, [phase, confirmingExit, handleTick]);
+  }, [phase, confirmingExit, inlineError, error, handleTick]);
 
   useEffect(() => {
-    if (phase === 'playing' && !confirmingExit && secondsRemaining <= 0) {
+    if (phase === 'playing' && !confirmingExit && !inlineError && !error && secondsRemaining <= 0) {
       setPhase('turn-summary');
     }
-  }, [phase, confirmingExit, secondsRemaining]);
+  }, [phase, confirmingExit, inlineError, error, secondsRemaining]);
 
   // Contagem pré-jogo "3, 2, 1, VAI!" (issue #99): o turno só começa no fim.
   const [preGameStep, setPreGameStep] = useState<PreGameCountdownStep | null>(null);
@@ -284,14 +304,16 @@ export function useMimicaViewModel(
       return;
     }
     if (!currentTeam) {
-      setError('Cadastre pelo menos 2 equipes antes de iniciar a rodada.');
+      setInlineError('Cadastre pelo menos 2 equipes antes de iniciar a rodada.');
+      setInlineErrorVisualKind('validation');
       return;
     }
     if (!currentCard) {
       setPhase('finished');
       return;
     }
-    setError(null);
+    setInlineError(null);
+    setInlineErrorVisualKind(null);
     setCategoryWarning(null);
     cancelPreGameRef.current = gameFeedback.startPreGameCountdown({
       reduceMotion,
@@ -313,7 +335,8 @@ export function useMimicaViewModel(
       return;
     }
     try {
-      setError(null);
+      setInlineError(null);
+      setInlineErrorVisualKind(null);
       const oldScore = currentTeam.score;
       const updatedTeams = await useCases.scoreMimicaHit(
         currentTeam.id,
@@ -326,7 +349,7 @@ export function useMimicaViewModel(
       setTurnHits((prev) => prev + 1);
       setTurnPointsDelta((prev) => prev + gained);
       setWordVisible(true);
-      void gameFeedback.notifyAnswer('correct');
+      void gameFeedback.notifyAnswer('correct').catch(() => {});
       showFeedback('hit', gained);
 
       const nextFresh = freshDeck.length > 0 ? freshDeck.slice(1) : freshDeck;
@@ -343,9 +366,11 @@ export function useMimicaViewModel(
       }
     } catch (err: unknown) {
       if (err instanceof DomainError) {
-        setError(err.message);
+        setInlineError(err.message);
+        setInlineErrorVisualKind(toErrorVisualKind(err));
       } else {
-        setError('Erro ao registrar acerto na rodada.');
+        setInlineError('Não foi possível registrar o acerto na rodada. Tente novamente.');
+        setInlineErrorVisualKind('generic');
       }
     }
   }, [phase, currentTeam, currentCard, useCases, gameFeedback, showFeedback, freshDeck, skippedDeck]);
@@ -355,7 +380,8 @@ export function useMimicaViewModel(
       return;
     }
     try {
-      setError(null);
+      setInlineError(null);
+      setInlineErrorVisualKind(null);
       const oldScore = currentTeam.score;
       const updatedTeams = await useCases.scoreMimicaSkip(currentTeam.id);
       const updatedTeam = updatedTeams.find((t) => t.id === currentTeam.id);
@@ -365,7 +391,7 @@ export function useMimicaViewModel(
       setTurnSkips((prev) => prev + 1);
       setTurnPointsDelta((prev) => prev + diff);
       setWordVisible(true);
-      void gameFeedback.notifyPass();
+      void gameFeedback.notifyPass().catch(() => {});
       showFeedback('skip', diff);
 
       if (freshDeck.length > 0) {
@@ -378,9 +404,11 @@ export function useMimicaViewModel(
       }
     } catch (err: unknown) {
       if (err instanceof DomainError) {
-        setError(err.message);
+        setInlineError(err.message);
+        setInlineErrorVisualKind(toErrorVisualKind(err));
       } else {
-        setError('Erro ao pular palavra na rodada.');
+        setInlineError('Não foi possível registrar o pulo da palavra. Tente novamente.');
+        setInlineErrorVisualKind('generic');
       }
     }
   }, [phase, currentTeam, currentCard, useCases, gameFeedback, showFeedback, freshDeck, skippedDeck]);
@@ -424,15 +452,18 @@ export function useMimicaViewModel(
   // O chip responde na hora; se o UseCase rejeitar, volta ao que está salvo.
   const saveSettings = useCallback(
     async (changes: Partial<MatchSettings['mimica']>) => {
-      setError(null);
+      setInlineError(null);
+      setInlineErrorVisualKind(null);
       applySettings(changes);
       try {
         await useCases.updateMimicaSettings(changes);
       } catch (err: unknown) {
         if (err instanceof DomainError) {
-          setError(err.message);
+          setInlineError(err.message);
+          setInlineErrorVisualKind(toErrorVisualKind(err));
         } else {
-          setError('Não foi possível salvar as configurações da partida.');
+          setInlineError('Não foi possível salvar as configurações da partida. Tente novamente.');
+          setInlineErrorVisualKind('generic');
         }
         try {
           const stored = await useCases.getMatchSettings();
@@ -463,7 +494,8 @@ export function useMimicaViewModel(
         : [...selectedCategories, category];
 
       try {
-        setError(null);
+        setInlineError(null);
+        setInlineErrorVisualKind(null);
         setCategoryWarning(null);
         const cards = await useCases.listMimicaCards(nextCategories);
         setSelectedCategories(nextCategories);
@@ -501,6 +533,15 @@ export function useMimicaViewModel(
     router.push('/scoreboard');
   }, [router]);
 
+  const handleDismissInlineError = useCallback(() => {
+    setInlineError(null);
+    setInlineErrorVisualKind(null);
+  }, []);
+
+  const handleDismissCategoryWarning = useCallback(() => {
+    setCategoryWarning(null);
+  }, []);
+
   const handleRetry = useCallback(async () => {
     await loadSession(selectedCategories);
   }, [loadSession, selectedCategories]);
@@ -528,6 +569,9 @@ export function useMimicaViewModel(
     confirmingExit,
     loading,
     error,
+    errorVisualKind,
+    inlineError,
+    inlineErrorVisualKind,
     categoryWarning,
   };
 
@@ -547,6 +591,8 @@ export function useMimicaViewModel(
     handleConfirmExit,
     handleGoToTeams,
     handleGoToScoreboard,
+    handleDismissInlineError,
+    handleDismissCategoryWarning,
     handleRetry,
   };
 

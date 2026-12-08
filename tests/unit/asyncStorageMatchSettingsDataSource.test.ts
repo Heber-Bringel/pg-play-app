@@ -58,15 +58,21 @@ describe('AsyncStorageMatchSettingsDataSource — Parâmetros da Partida (RF29)'
     }
   );
 
-  it('converte falhas de leitura e de gravação em DataSourceError', async () => {
+  it('converte falhas de leitura e de gravação em DataSourceError com code STORAGE e cause', async () => {
     const dataSource = new AsyncStorageMatchSettingsDataSource();
 
-    jest.spyOn(AsyncStorage, 'getItem').mockRejectedValueOnce(new Error('falha de leitura'));
-    await expect(dataSource.getSettings()).rejects.toBeInstanceOf(DataSourceError);
+    const readErr = new Error('falha de leitura');
+    jest.spyOn(AsyncStorage, 'getItem').mockRejectedValueOnce(readErr);
+    await expect(dataSource.getSettings()).rejects.toMatchObject({
+      code: 'STORAGE',
+      cause: readErr,
+    });
 
-    jest.spyOn(AsyncStorage, 'setItem').mockRejectedValueOnce(new Error('disco cheio'));
-    await expect(dataSource.saveSettings(DEFAULT_MATCH_SETTINGS)).rejects.toBeInstanceOf(
-      DataSourceError
-    );
+    const writeErr = new Error('disco cheio');
+    jest.spyOn(AsyncStorage, 'setItem').mockRejectedValueOnce(writeErr);
+    await expect(dataSource.saveSettings(DEFAULT_MATCH_SETTINGS)).rejects.toMatchObject({
+      code: 'STORAGE',
+      cause: writeErr,
+    });
   });
 });

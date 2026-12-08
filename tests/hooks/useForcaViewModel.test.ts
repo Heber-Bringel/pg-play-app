@@ -493,10 +493,62 @@ describe('useForcaViewModel — Hook da Arena do Jogo da Forca (UC05)', () => {
 
     const state = harness.getState();
     expect(state.difficulty).toBe('misto');
-    expect(state.categoryWarning).toBe(
+    expect(state.difficultyWarning).toBe(
       'Nenhuma palavra neste nível de dificuldade para os pacotes escolhidos.'
     );
     expect(state.currentPuzzle?.word).toBe('GATO');
+    harness.unmount();
+  });
+
+  it('deve fechar catch em handleGuessLetter com inlineError e resetar fase em handleRetry (T027)', async () => {
+    const useCases = new PgPlayUseCases(
+      new MemoryTeamDataSource(),
+      new MemoryGameCatalogDataSource(),
+      new MemoryMatchSettingsDataSource()
+    );
+    jest
+      .spyOn(useCases, 'scoreForcaWord')
+      .mockRejectedValueOnce(new Error('erro inesperado'));
+
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+
+    act(() => {
+      harness.getActions().handleStartMatch();
+    });
+    act(() => {
+      harness.getActions().handleStartTurn();
+    });
+    finishPreGameCountdown();
+    expect(harness.getState().phase).toBe('playing');
+
+    const uniqueLetters = Array.from(
+      new Set(
+        harness
+          .getState()
+          .maskedWord.filter((l) => !l.isSpecial && l.normalized.trim().length > 0)
+          .map((l) => l.normalized)
+      )
+    );
+    for (let i = 0; i < uniqueLetters.length - 1; i += 1) {
+      await act(async () => {
+        await harness.getActions().handleGuessLetter(uniqueLetters[i]);
+      });
+    }
+    await act(async () => {
+      await harness.getActions().handleGuessLetter(uniqueLetters[uniqueLetters.length - 1]);
+    });
+
+    expect(harness.getState().error).toBeNull();
+    expect(harness.getState().inlineError).toBe(
+      'Não foi possível salvar a pontuação desta palavra. Tente novamente.'
+    );
+
+    await act(async () => {
+      await harness.getActions().handleRetry();
+    });
+    expect(harness.getState().phase).toBe('setup');
+    expect(harness.getState().inlineError).toBeNull();
     harness.unmount();
   });
 });

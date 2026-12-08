@@ -12,9 +12,10 @@ import {
   type ForcaAttemptsOption,
   type MatchSettings,
 } from '@/model/entities/matchSettings';
+import type { ErrorVisualKind } from '@/model/entities/errorFeedback';
 import type { PreGameCountdownStep } from '@/model/entities/preGameCountdown';
 import type { Team } from '@/model/entities/team';
-import { DomainError } from '@/model/errors';
+import { DomainError, toErrorVisualKind } from '@/model/errors';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
 import type { IPgPlayUseCases } from '@/usecase/iPgPlayUseCases';
 
@@ -82,7 +83,11 @@ export type ForcaState = {
   canSwapWord: boolean;
   loading: boolean;
   error: string | null;
+  errorVisualKind: ErrorVisualKind | null;
+  inlineError: string | null;
+  inlineErrorVisualKind: ErrorVisualKind | null;
   categoryWarning: string | null;
+  difficultyWarning: string | null;
 };
 
 export type ForcaActions = {
@@ -103,6 +108,9 @@ export type ForcaActions = {
   handleConfirmExit: () => void;
   handleGoToTeams: () => void;
   handleGoToScoreboard: () => void;
+  handleDismissInlineError: () => void;
+  handleDismissCategoryWarning: () => void;
+  handleDismissDifficultyWarning: () => void;
   handleRetry: () => Promise<void>;
 };
 
@@ -198,13 +206,22 @@ export function useForcaViewModel(
   const [usedSwapTeamIds, setUsedSwapTeamIds] = useState<string[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [errorVisualKind, setErrorVisualKind] = useState<ErrorVisualKind | null>(null);
+  const [inlineError, setInlineError] = useState<string | null>(null);
+  const [inlineErrorVisualKind, setInlineErrorVisualKind] =
+    useState<ErrorVisualKind | null>(null);
   const [categoryWarning, setCategoryWarning] = useState<string | null>(null);
+  const [difficultyWarning, setDifficultyWarning] = useState<string | null>(null);
 
   const loadSession = useCallback(
     async (categoriesToLoad: ForcaCategory[]) => {
       setLoading(true);
       setError(null);
+      setErrorVisualKind(null);
+      setInlineError(null);
+      setInlineErrorVisualKind(null);
       setCategoryWarning(null);
+      setDifficultyWarning(null);
       try {
         const [loadedTeams, settings] = await Promise.all([
           useCases.listTeams(),
@@ -221,6 +238,12 @@ export function useForcaViewModel(
         setMaxAttempts(settings.forca.maxAttempts);
         setRemainingAttempts(settings.forca.maxAttempts);
         setTotalRounds(settings.forca.totalRounds);
+        setGuessedLetters([]);
+        setWordWon(false);
+        setWordLost(false);
+        setEarnedPoints(0);
+        setBonusPoints(0);
+        setPhase('setup');
         if (shuffledPuzzles.length > 0) {
           setCurrentPuzzle(shuffledPuzzles[0]);
         } else {
@@ -229,8 +252,10 @@ export function useForcaViewModel(
       } catch (err: unknown) {
         if (err instanceof DomainError) {
           setError(err.message);
+          setErrorVisualKind(toErrorVisualKind(err));
         } else {
-          setError('Não foi possível carregar a Arena do Jogo da Forca.');
+          setError('Não foi possível carregar a Arena do Jogo da Forca. Tente novamente.');
+          setErrorVisualKind('generic');
         }
       } finally {
         setLoading(false);
@@ -288,15 +313,31 @@ export function useForcaViewModel(
   }, [maxAttempts]);
 
   const handleStartMatch = useCallback(() => {
+    setInlineError(null);
+    setInlineErrorVisualKind(null);
     setCategoryWarning(null);
+    setDifficultyWarning(null);
+    if (!currentPuzzle) {
+      setInlineError('Nenhuma palavra disponível para iniciar. Selecione outro pacote.');
+      setInlineErrorVisualKind('validation');
+      return;
+    }
     setPhase('pass-turn');
-  }, []);
+  }, [currentPuzzle]);
 
   const handleStartTurn = useCallback(() => {
     if (preGameStep !== null) {
       return;
     }
+    if (!currentPuzzle) {
+      setInlineError('Nenhuma palavra disponível para esta rodada. Tente novamente.');
+      setInlineErrorVisualKind('validation');
+      return;
+    }
+    setInlineError(null);
+    setInlineErrorVisualKind(null);
     setCategoryWarning(null);
+    setDifficultyWarning(null);
     cancelPreGameRef.current = gameFeedback.startPreGameCountdown({
       reduceMotion,
       onStep: setPreGameStep,
@@ -306,7 +347,7 @@ export function useForcaViewModel(
         beginTurn();
       },
     });
-  }, [preGameStep, gameFeedback, reduceMotion, beginTurn]);
+  }, [preGameStep, currentPuzzle, gameFeedback, reduceMotion, beginTurn]);
 
   const handleGuessLetter = useCallback(
     async (letter: string) => {
@@ -331,7 +372,8 @@ export function useForcaViewModel(
         // Feedback tátil (issue #77): letra certa não vibra; palavra completa vibra sucesso.
         void (completed
           ? gameFeedback.notifyAnswer('correct')
-          : gameFeedback.notifyLetterGuess(true));
+          : gameFeedback.notifyLetterGuess(true)
+        ).catch(() => {});
         if (completed) {
           setWordWon(true);
           const bonus = remainingAttempts * 2;
@@ -340,6 +382,8 @@ export function useForcaViewModel(
           setEarnedPoints(total);
           setPhase('word-result');
           try {
+            setInlineError(null);
+            setInlineErrorVisualKind(null);
             const updatedTeams = await useCases.scoreForcaWord(
               currentTeam.id,
               remainingAttempts
@@ -347,7 +391,13 @@ export function useForcaViewModel(
             setTeams(updatedTeams);
           } catch (err: unknown) {
             if (err instanceof DomainError) {
-              setError(err.message);
+              setInlineError(err.message);
+              setInlineErrorVisualKind(toErrorVisualKind(err));
+            } else {
+              setInlineError(
+                'Não foi possível salvar a pontuação desta palavra. Tente novamente.'
+              );
+              setInlineErrorVisualKind('generic');
             }
           }
         }
@@ -357,7 +407,8 @@ export function useForcaViewModel(
         // Letra errada vibra um toque curto; a última tentativa vibra só o erro.
         void (nextAttempts <= 0
           ? gameFeedback.notifyAnswer('wrong')
-          : gameFeedback.notifyLetterGuess(false));
+          : gameFeedback.notifyLetterGuess(false)
+        ).catch(() => {});
 
         if (nextAttempts <= 0) {
           setWordLost(true);
@@ -461,15 +512,18 @@ export function useForcaViewModel(
   // O chip responde na hora; se o UseCase rejeitar, volta ao que está salvo.
   const saveSettings = useCallback(
     async (changes: Partial<MatchSettings['forca']>) => {
-      setError(null);
+      setInlineError(null);
+      setInlineErrorVisualKind(null);
       applySettings(changes);
       try {
         await useCases.updateForcaSettings(changes);
       } catch (err: unknown) {
         if (err instanceof DomainError) {
-          setError(err.message);
+          setInlineError(err.message);
+          setInlineErrorVisualKind(toErrorVisualKind(err));
         } else {
-          setError('Não foi possível salvar as configurações da partida.');
+          setInlineError('Não foi possível salvar as configurações da partida. Tente novamente.');
+          setInlineErrorVisualKind('generic');
         }
         try {
           const stored = await useCases.getMatchSettings();
@@ -500,8 +554,10 @@ export function useForcaViewModel(
         : [...selectedCategories, category];
 
       try {
-        setError(null);
+        setInlineError(null);
+        setInlineErrorVisualKind(null);
         setCategoryWarning(null);
+        setDifficultyWarning(null);
         const loadedPuzzles = await useCases.listForcaPuzzles(updated, difficulty);
         const shuffledPuzzles = shufflePuzzles(loadedPuzzles, randomFnRef.current);
         setSelectedCategories(updated);
@@ -521,7 +577,7 @@ export function useForcaViewModel(
   // Troca o nível só se a combinação com os pacotes atuais tiver itens (RF29, Spec 042).
   const handleSelectDifficulty = useCallback(
     async (nextDifficulty: DifficultyFilter) => {
-      setCategoryWarning(null);
+      setDifficultyWarning(null);
       try {
         const loadedPuzzles = await useCases.listForcaPuzzles(
           selectedCategories,
@@ -533,9 +589,9 @@ export function useForcaViewModel(
         await saveSettings({ difficulty: nextDifficulty });
       } catch (err: unknown) {
         if (err instanceof DomainError) {
-          setCategoryWarning(err.message);
+          setDifficultyWarning(err.message);
         } else {
-          setCategoryWarning('Não foi possível trocar o nível de dificuldade.');
+          setDifficultyWarning('Não foi possível trocar o nível de dificuldade.');
         }
       }
     },
@@ -561,6 +617,19 @@ export function useForcaViewModel(
   const handleGoToScoreboard = useCallback(() => {
     router.replace('/scoreboard');
   }, [router]);
+
+  const handleDismissInlineError = useCallback(() => {
+    setInlineError(null);
+    setInlineErrorVisualKind(null);
+  }, []);
+
+  const handleDismissCategoryWarning = useCallback(() => {
+    setCategoryWarning(null);
+  }, []);
+
+  const handleDismissDifficultyWarning = useCallback(() => {
+    setDifficultyWarning(null);
+  }, []);
 
   const handleRetry = useCallback(async () => {
     await loadSession(selectedCategories);
@@ -597,7 +666,11 @@ export function useForcaViewModel(
       canSwapWord,
       loading,
       error,
+      errorVisualKind,
+      inlineError,
+      inlineErrorVisualKind,
       categoryWarning,
+      difficultyWarning,
     },
     {
       handleSetReduceMotion,
@@ -617,6 +690,9 @@ export function useForcaViewModel(
       handleConfirmExit,
       handleGoToTeams,
       handleGoToScoreboard,
+      handleDismissInlineError,
+      handleDismissCategoryWarning,
+      handleDismissDifficultyWarning,
       handleRetry,
     },
   ];

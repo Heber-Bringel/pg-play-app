@@ -4,11 +4,13 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ArenaTopBar } from '@/view/components/arenaTopBar';
 import { ConfirmModal } from '@/view/components/confirmModal';
 import { EmptyStateCard } from '@/view/components/emptyStateCard';
+import { ErrorStateCard } from '@/view/components/errorStateCard';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
+import { FeedbackBanner } from '@/view/components/feedbackBanner';
 import { ServerWaitBanner } from '@/view/components/serverWaitBanner';
 import { TurnCountdownOverlay } from '@/view/components/turnCountdownOverlay';
 import { useAppBackgroundPause } from '@/view/components/useAppBackgroundPause';
@@ -34,6 +36,7 @@ const VersiculoScreen = () => {
   useReduceMotion(actions.setReduceMotion);
   useHardwareBackGuard(
     !state.loading &&
+      !state.loadError &&
       state.phase !== 'setup' &&
       state.phase !== 'finished' &&
       !state.exitConfirmVisible,
@@ -119,14 +122,11 @@ const VersiculoScreen = () => {
 
   const subtitle = resolveSubtitle();
 
-  // Aviso de espera/erro logo abaixo da ação: no carregamento das passagens
-  // (lentidão) ou sob o botão Iniciar Partida (erro com Tentar novamente).
-  const waitBanner = (
-    <ServerWaitBanner
-      isSlow={state.isSlow}
-      error={state.error}
-    />
-  );
+  // Aviso de espera progressiva (Issue #185) junto à ação em carregamento lento.
+  // Erros e avisos semânticos usam ErrorStateCard/FeedbackBanner (Issue #187) para não duplicar banners.
+  const waitBanner = state.isSlow ? (
+    <ServerWaitBanner isSlow error={null} />
+  ) : null;
 
   return (
     <FadeThroughView>
@@ -148,6 +148,38 @@ const VersiculoScreen = () => {
             subtitle={subtitle ?? undefined}
             rightSlot={<ExpressiveTag label="1 Celular" tone="action" />}
           />
+          {!state.loading && state.loadError ? (
+            <ErrorStateCard
+              testID="versiculo-load-error-card"
+              title="Não conseguimos carregar as equipes"
+              description={state.loadError}
+              kind={state.errorVisualKind ?? 'generic'}
+              onRetry={() => {
+                void actions.reloadTeams();
+              }}
+              secondaryActionLabel="Voltar aos Jogos"
+              onSecondaryAction={actions.confirmExit}
+            />
+          ) : null}
+
+          {state.error && state.phase !== 'setup' && state.phase !== 'review' ? (
+            <FeedbackBanner
+              testID="versiculo-error-banner"
+              message={state.error}
+              kind={state.inlineErrorVisualKind ?? 'generic'}
+              onDismiss={actions.dismissError}
+            />
+          ) : null}
+
+          {state.offlineNotice && state.phase !== 'setup' && state.phase !== 'finished' ? (
+            <FeedbackBanner
+              testID="versiculo-offline-notice"
+              tone="warning"
+              kind="connection"
+              message={state.offlineNotice}
+              onDismiss={actions.dismissOfflineNotice}
+            />
+          ) : null}
           {state.loading ? (
             <View
               style={styles.centerBox}
@@ -166,7 +198,10 @@ const VersiculoScreen = () => {
             </View>
           ) : null}
 
-          {!state.loading && state.phase === 'setup' && !hasEnoughTeams ? (
+          {!state.loading &&
+          !state.loadError &&
+          state.phase === 'setup' &&
+          !hasEnoughTeams ? (
             <View style={styles.sectionStack}>
               <EmptyStateCard
                 title="Equipes Insuficientes"
@@ -191,7 +226,10 @@ const VersiculoScreen = () => {
             </View>
           ) : null}
 
-          {!state.loading && state.phase === 'setup' && hasEnoughTeams ? (
+          {!state.loading &&
+          !state.loadError &&
+          state.phase === 'setup' &&
+          hasEnoughTeams ? (
             <View style={styles.sectionStack}>
               <View style={styles.card}>
                 <Text allowFontScaling style={styles.cardTitle}>
@@ -288,6 +326,14 @@ const VersiculoScreen = () => {
                 }}
               />
               {waitBanner}
+              {state.error ? (
+                <FeedbackBanner
+                  testID="versiculo-setup-error"
+                  message={state.error}
+                  kind={state.inlineErrorVisualKind ?? 'generic'}
+                  onDismiss={actions.dismissError}
+                />
+              ) : null}
             </View>
           ) : null}
 
@@ -496,6 +542,15 @@ const VersiculoScreen = () => {
                 ))}
               </View>
 
+              {state.error ? (
+                <FeedbackBanner
+                  testID="versiculo-review-error"
+                  message={state.error}
+                  kind={state.inlineErrorVisualKind ?? 'generic'}
+                  onDismiss={actions.dismissError}
+                />
+              ) : null}
+
               <ExpressiveButton
                 label={
                   state.currentPassageIndex + 1 >= state.passages.length
@@ -627,28 +682,6 @@ const createStyles = (activeTokens: AppTokens) => {
       padding: card.padding,
       gap: space.md,
       elevation: elevation.card,
-    },
-    warningBox: {
-      backgroundColor: banner.error.bg,
-      borderColor: banner.error.border,
-      borderWidth: border.thin,
-      borderRadius: radius.md,
-      padding: space.md,
-      gap: space.sm,
-    },
-    warningHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.sm,
-    },
-    warningText: {
-      flex: 1,
-      flexShrink: 1,
-      fontFamily: font.body.family,
-      fontSize: font.body.size,
-      lineHeight: font.body.lineHeight,
-      fontWeight: font.body.weight,
-      color: banner.error.text,
     },
     cardTitle: {
       fontFamily: font.title.family,

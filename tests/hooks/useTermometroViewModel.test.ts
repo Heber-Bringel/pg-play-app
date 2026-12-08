@@ -296,4 +296,78 @@ describe('useTermometroViewModel — Hook do Termômetro de Pedidos (UC11)', () 
     );
     errHarness.unmount();
   });
+
+  it('deve fechar catches inesperados com setupError legível e ignorar pausa com tempo esgotado (T030)', async () => {
+    const useCases = new TermometroUseCases();
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+
+    await act(async () => {
+      await harness.getActions().handleAddCustomParticipant('Ana');
+      await harness.getActions().handleAddCustomParticipant('Lucas');
+      await harness.getActions().handleStartMoment();
+    });
+    expect(harness.getState().stage).toBe('turn');
+
+    jest
+      .spyOn(useCases, 'startSpeaking')
+      .mockRejectedValueOnce(new Error('erro inesperado'));
+    await act(async () => {
+      await harness.getActions().handleStartSpeaking();
+    });
+    expect(harness.getState().setupError).toBe('Não foi possível iniciar a fala.');
+
+    jest
+      .spyOn(useCases, 'togglePause')
+      .mockRejectedValueOnce(new Error('erro inesperado'));
+    await act(async () => {
+      await harness.getActions().handleTogglePause();
+    });
+    expect(harness.getState().setupError).toBe(
+      'Não foi possível pausar ou retomar o tempo.'
+    );
+
+    const currentSession = await useCases.getSession();
+    jest.spyOn(useCases, 'tickSecond').mockResolvedValueOnce({
+      ...currentSession,
+      stage: 'turn',
+      hasStartedSpeaking: true,
+      secondsRemaining: 0,
+    });
+    await act(async () => {
+      await harness.getActions().handleStartSpeaking();
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(harness.getState().secondsRemaining).toBe(0);
+
+    act(() => {
+      harness.getActions().handleClearFieldErrors();
+    });
+    const toggleSpy = jest.spyOn(useCases, 'togglePause');
+    toggleSpy.mockClear();
+    await act(async () => {
+      await harness.getActions().handleTogglePause();
+    });
+    expect(toggleSpy).not.toHaveBeenCalled();
+    expect(harness.getState().setupError).toBeNull();
+
+    jest
+      .spyOn(useCases, 'endSession')
+      .mockRejectedValueOnce(new Error('falha ao encerrar'));
+    await act(async () => {
+      await harness.getActions().handleBackToHub();
+    });
+    expect(harness.getState().setupError).toBe(
+      'Não foi possível finalizar a sessão antes de voltar.'
+    );
+    expect(mockReplace).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await harness.getActions().handleBackToHub();
+    });
+    expect(mockReplace).toHaveBeenCalledWith('/');
+    harness.unmount();
+  });
 });
