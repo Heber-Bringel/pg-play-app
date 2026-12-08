@@ -1,6 +1,7 @@
 import React, { memo, useMemo } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { ExpressiveLoadingIndicator } from '@/view/components/expressiveLoadingIndicator';
 import {
   AnimatedPressable,
   useExpressivePressMotion,
@@ -33,6 +34,11 @@ export type ExpressiveButtonProps = {
   tone?: ButtonTone;
   size?: ButtonSize;
   disabled?: boolean;
+  /**
+   * Espera do servidor (issue #185): troca o ícone pelo
+   * `ExpressiveLoadingIndicator`, bloqueia o toque e marca `busy`.
+   */
+  loading?: boolean;
   accessibilityExpanded?: boolean;
   reduceMotion?: boolean;
   themeMode?: ThemeMode;
@@ -46,7 +52,8 @@ export const ExpressiveButton = memo(({
   variant = 'primary',
   tone = 'default',
   size = 'default',
-  disabled = false,
+  disabled: disabledProp = false,
+  loading = false,
   accessibilityExpanded,
   reduceMotion,
   themeMode,
@@ -55,6 +62,8 @@ export const ExpressiveButton = memo(({
 }: ExpressiveButtonProps) => {
   const activeTokens = useTheme(themeMode);
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
+  // Carregando também bloqueia o toque e usa as cores de desabilitado.
+  const disabled = disabledProp || loading;
   const pressMotion = useExpressivePressMotion({
     restRadius: activeTokens.component.button.radius,
     pressedRadius: activeTokens.component.button.radiusPressed,
@@ -150,11 +159,13 @@ export const ExpressiveButton = memo(({
         onBlur={keyboardFocus.onBlur}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? label}
-        accessibilityState={
-          accessibilityExpanded !== undefined
-            ? { disabled, expanded: accessibilityExpanded }
-            : { disabled }
-        }
+        accessibilityState={{
+          disabled,
+          ...(loading ? { busy: true } : {}),
+          ...(accessibilityExpanded !== undefined
+            ? { expanded: accessibilityExpanded }
+            : {}),
+        }}
         style={[
           styles.base,
           {
@@ -197,12 +208,21 @@ export const ExpressiveButton = memo(({
         ]}
       >
         <View style={[styles.content, isCompact && styles.contentCompact]}>
-          {icon && (
-            <MaterialCommunityIcons
-              name={icon}
+          {loading ? (
+            <ExpressiveLoadingIndicator
               size={isCompact ? activeTokens.semantic.icon.sm : activeTokens.semantic.icon.md}
               color={contentColor}
+              reduceMotion={reduceMotion}
+              themeMode={themeMode}
             />
+          ) : (
+            icon && (
+              <MaterialCommunityIcons
+                name={icon}
+                size={isCompact ? activeTokens.semantic.icon.sm : activeTokens.semantic.icon.md}
+                color={contentColor}
+              />
+            )
           )}
           {!isIconOnly && label.length > 0 && (
             <Text
