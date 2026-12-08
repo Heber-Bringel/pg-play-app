@@ -1,7 +1,7 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import { useColorScheme } from 'react-native';
-import { Ellipse, Line } from 'react-native-svg';
+import { Ellipse, Line, Svg } from 'react-native-svg';
 import {
   getVisibleHangmanParts,
   HangmanFigure,
@@ -105,5 +105,32 @@ describe('HangmanFigure', () => {
     expect(
       tree.root.findAllByType('Text' as any).some((t) => t.props.children === '6/6 erros')
     ).toBe(true);
+  });
+
+  it('deve usar altura compacta com 0 erros e suportar prop compact para resultado (#172)', () => {
+    let tree!: renderer.ReactTestRenderer;
+
+    act(() => {
+      tree = renderer.create(
+        <HangmanFigure remainingAttempts={6} maxAttempts={6} />
+      );
+    });
+    const svgZero = tree.root.findByType(Svg);
+    expect(svgZero.props.height).toBe(28);
+    expect(svgZero.props.viewBox).toBe('0 82 130 28');
+
+    act(() => {
+      tree.update(<HangmanFigure remainingAttempts={4} maxAttempts={6} />);
+    });
+    const svgNormal = tree.root.findByType(Svg);
+    expect(svgNormal.props.height).toBe(110);
+    expect(svgNormal.props.viewBox).toBe('0 0 130 110');
+
+    act(() => {
+      tree.update(<HangmanFigure remainingAttempts={0} maxAttempts={6} compact />);
+    });
+    const svgCompact = tree.root.findByType(Svg);
+    expect(svgCompact.props.height).toBe(92);
+    expect(svgCompact.props.viewBox).toBe('0 0 130 110');
   });
 });

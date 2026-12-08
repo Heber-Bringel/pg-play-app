@@ -3,6 +3,7 @@ import { CloudflareMultiplayerRoomService } from '@/infra/services/cloudflareMul
 import { AuthError, DataSourceError, ValidationError } from '@/model/errors';
 import { AdedonhaUseCases } from '@/usecase/adedonhaUseCases';
 
+
 describe('AdedonhaUseCases — Regras de Negócio da Adedonha Bíblica (UC08)', () => {
   it('deve carregar a sala padrão, sugerir colunas bíblicas e permitir adicionar/remover colunas (RF21)', async () => {
     const roomService = new MemoryMultiplayerRoomService();

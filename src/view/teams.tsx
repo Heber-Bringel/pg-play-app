@@ -6,9 +6,8 @@ import {
   Text,
   View,
 } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import type { Team } from '@/model/entities/team';
 import { AppHeader } from '@/view/components/appHeader';
+import { EmptyStateCard } from '@/view/components/emptyStateCard';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTextField } from '@/view/components/expressiveTextField';
@@ -16,6 +15,7 @@ import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { ShortNavigationBar } from '@/view/components/shortNavigationBar';
 import { useTheme, type AppTokens } from '@/view/theme';
 import { useTeamsViewModel } from '@/viewmodel/useTeamsViewModel';
+import type { Team } from '@/model/entities/team';
 
 export const TeamsScreen = () => {
   const [state, actions] = useTeamsViewModel();
@@ -104,25 +104,11 @@ export const TeamsScreen = () => {
               </View>
 
               {state.teams.length === 0 ? (
-                <View
-                  style={styles.emptyCard}
-                  accessible
-                  accessibilityRole="summary"
-                  accessibilityLabel="Nenhuma equipe cadastrada ainda. Adicione pelo menos 2 equipes acima para liberar o botão de escolher jogo."
-                >
-                  <MaterialCommunityIcons
-                    name="account-group-outline"
-                    size={activeTokens.semantic.icon.lg}
-                    color={activeTokens.semantic.color.onSurfaceMuted}
-                  />
-                  <Text allowFontScaling style={styles.emptyTitle}>
-                    Nenhuma equipe cadastrada ainda
-                  </Text>
-                  <Text allowFontScaling style={styles.emptyDescription}>
-                    Adicione pelo menos 2 equipes acima para liberar a escolha de
-                    jogos.
-                  </Text>
-                </View>
+                <EmptyStateCard
+                  title="Nenhuma equipe cadastrada ainda"
+                  description="Adicione pelo menos 2 equipes acima para liberar a escolha de jogos."
+                  icon="account-group-outline"
+                />
               ) : (
                 state.teams.map((team: Team, index: number) => (
                   <View key={team.id} style={styles.teamCard}>
@@ -249,31 +235,6 @@ const createStyles = (activeTokens: AppTokens) => {
       color: color.onSurface,
       fontWeight: font.subtitle.weight,
       lineHeight: font.subtitle.lineHeight,
-    },
-    emptyCard: {
-      alignItems: 'center',
-      gap: space.sm,
-      padding: card.padding,
-      borderRadius: card.radius,
-      borderWidth: border.thin,
-      borderStyle: 'dashed',
-      borderColor: card.border,
-    },
-    emptyTitle: {
-      fontSize: font.subtitle.size,
-      fontFamily: font.subtitle.family,
-      fontWeight: font.subtitle.weight,
-      lineHeight: font.subtitle.lineHeight,
-      color: color.onSurface,
-      textAlign: 'center',
-    },
-    emptyDescription: {
-      fontSize: font.body.size,
-      fontFamily: font.body.family,
-      fontWeight: font.body.weight,
-      lineHeight: font.body.lineHeight,
-      color: color.onSurfaceMuted,
-      textAlign: 'center',
     },
     teamCard: {
       flexDirection: 'row',

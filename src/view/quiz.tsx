@@ -3,12 +3,14 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ArenaTopBar } from '@/view/components/arenaTopBar';
 import { ConfirmModal } from '@/view/components/confirmModal';
+import { EmptyStateCard } from '@/view/components/emptyStateCard';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
-import { GameCard } from '@/view/components/gameCard';
 import { QuizAnswerModal } from '@/view/components/quizAnswerModal';
+import { QuizQuestionCard } from '@/view/components/quizQuestionCard';
+import { StatusBannerCard } from '@/view/components/statusBannerCard';
 import { TurnCountdownOverlay } from '@/view/components/turnCountdownOverlay';
 import { QuizOption } from '@/view/components/quizOption';
 import { useAppBackgroundPause } from '@/view/components/useAppBackgroundPause';
@@ -88,13 +90,23 @@ export const QuizScreen = () => {
             ]}
             accessibilityLiveRegion="assertive"
           >
-          <GameCard
-            title={state.teams.length < 2 ? 'Equipes Insuficientes' : 'Atenção'}
-            description={state.error}
-            playersTag={state.teams.length < 2 ? 'Mínimo 2 equipes' : 'Aviso'}
-            playersTagTone="error"
-            icon={state.teams.length < 2 ? 'account-multiple-plus' : 'alert-circle'}
-          />
+          {state.teams.length < 2 ? (
+            <EmptyStateCard
+              title="Equipes Insuficientes"
+              description={state.error}
+              badgeLabel="Mínimo 2 equipes"
+              tone="warning"
+              icon="account-multiple-plus"
+            />
+          ) : (
+            <StatusBannerCard
+              title="Atenção"
+              description={state.error}
+              badgeLabel="Aviso"
+              tone="error"
+              icon="alert-circle"
+            />
+          )}
           {state.teams.length < 2 ? (
             <>
               <ExpressiveButton
@@ -147,10 +159,11 @@ export const QuizScreen = () => {
               </Text>
             </View>
 
-            <GameCard
+            <StatusBannerCard
               title="Fim de Partida"
               description="Os pontos conquistados nesta rodada já foram creditados para cada equipe participante."
-              playersTag={`${state.teams.length} equipes`}
+              badgeLabel={`${state.teams.length} equipes`}
+              tone="success"
               icon="check-decagram"
             />
           </ScrollView>
@@ -422,11 +435,9 @@ export const QuizScreen = () => {
           </View>
 
           {currentQuestion && (
-            <GameCard
-              title={currentQuestion.question}
-              description="Toque na alternativa correta antes que o tempo acabe."
-              playersTag={`Pergunta ${state.currentQuestionIndex + 1}/${state.totalQuestions}`}
-              icon="help-circle-outline"
+            <QuizQuestionCard
+              question={currentQuestion.question}
+              progressLabel={`Pergunta ${state.currentQuestionIndex + 1}/${state.totalQuestions}`}
             />
           )}
 

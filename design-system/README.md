@@ -20,12 +20,12 @@ O **PG PLAY** é um aplicativo móvel de minigames presenciais (Mímica, Quiz, F
 | Plataforma | Nativo na linguagem visual do Android, familiar no iOS e responsivo na Web com tema claro/escuro automático via `useColorScheme()`. |
 | Tecnologia | Os tokens em três níveis mapeiam diretamente para `src/view/theme.ts` (`ThemeProvider` + `useTheme()`) sem duplicatas nem valores literais. |
 
-## 3. Mapa dos arquivos (14 componentes documentados na v1.5.0)
+## 3. Mapa dos arquivos (16 componentes documentados na v1.5.0)
 
 | Arquivo | Conteúdo |
 | --- | --- |
 | [01-principios.md](01-principios.md) | Valores que guiam as decisões do sistema |
-| [02-tokens.md](02-tokens.md) | Tokens primitivos, semânticos e de componente (claro, escuro e JSON W3C — v1.3.0) |
+| [02-tokens.md](02-tokens.md) | Tokens primitivos, semânticos e de componente (claro, escuro e JSON W3C — v1.5.0) |
 | [03-fundamentos.md](03-fundamentos.md) | Regras de cor, bordas por estado, tipografia (`Plus Jakarta Sans`), espaço, ícones, elevação e movimento |
 | [04-componentes/botao.md](04-componentes/botao.md) | `ExpressiveButton` com *shape morphing*, Jumbo e variantes `text` e `icon` |
 | [04-componentes/campo-de-texto.md](04-componentes/campo-de-texto.md) | `ExpressiveTextField` para busca, cadastro de equipes e entradas de jogo |
@@ -33,18 +33,20 @@ O **PG PLAY** é um aplicativo móvel de minigames presenciais (Mímica, Quiz, F
 | [04-componentes/cronometro-expressivo.md](04-componentes/cronometro-expressivo.md) | `ExpressiveTimer` com alerta elástico nos segundos finais |
 | [04-componentes/alternativa-quiz.md](04-componentes/alternativa-quiz.md) | `QuizOption` de múltipla escolha com seleção, acerto e erro |
 | [04-componentes/teclado-forca.md](04-componentes/teclado-forca.md) | `LetterKey` com alvo mínimo `48 dp × 48 dp` e estados de tentativa |
+| [04-componentes/boneco-forca.md](04-componentes/boneco-forca.md) | `HangmanFigure` — pedestal lúdico progressivo em 6 etapas para o Jogo da Forca (`UC05`) |
+| [04-componentes/cidade-dorme-visual.md](04-componentes/cidade-dorme-visual.md) | `CidadeDormePhaseTimeline` e `CidadeDormeCityPanel` — linha do tempo e painel público de vivos/eliminados (`UC07`) |
 | [04-componentes/chip.md](04-componentes/chip.md) | `ExpressiveChip` para filtros, parâmetros e marcações de estado |
 | [04-componentes/tag.md](04-componentes/tag.md) | `ExpressiveTag` para metadados e badges em 6 tons legíveis (`14 dp`, ≥ 3:1) |
 | [04-componentes/modal-confirmacao.md](04-componentes/modal-confirmacao.md) | `ConfirmModal` com suporte a 1 botão (encerramento) ou 2 botões (confirmação) |
 | [04-componentes/item-selecionavel.md](04-componentes/item-selecionavel.md) | `SelectableOptionItem` para listas de seleção exclusiva (Noite/Dia) |
 | [04-componentes/barra-de-navegacao.md](04-componentes/barra-de-navegacao.md) | `ShortNavigationBar` oficial do M3 Expressive (2025) para destinos globais |
-| [04-componentes/tela-de-desenho.md](04-componentes/tela-de-desenho.md) | `DrawingCanvas` expandido com pincel livre, 4 formas geométricas (contorno/preenchido), 4 cores, 2 espessuras e modo `readOnly` (`UC12`) |
+| [04-componentes/tela-de-desenho.md](04-componentes/tela-de-desenho.md) | `DrawingCanvas` expandido com pincel livre, 4 formas geométricas (contorno/preenchido), 10 cores, 4 espessuras, borracha, refazer e modo `readOnly` (`UC12`) |
 | [04-componentes/cabecalho-de-arena.md](04-componentes/cabecalho-de-arena.md) | `ArenaTopBar` (Padrão 5) com saída `>= 48 dp`, título truncado sem sobreposição e `rightSlot` flexível |
 | [04-componentes/opcao-versiculo.md](04-componentes/opcao-versiculo.md) | `VersiculoOptionTile` para alternativas A–D com dica 50/50 em Complete o Versículo (`UC10`) |
-| [05-padroes.md](05-padroes.md) | Fluxos completos: Equipes, Rodada com Tempo, Busca no Hub, Lobby Multiplayer e `ArenaTopBar` (Padrões 1–5) |
+| [05-padroes.md](05-padroes.md) | Fluxos completos: Equipes, Rodada com Tempo, Filtro por Modalidade no Hub, Lobby Multiplayer e `ArenaTopBar` (Padrões 1–5) |
 | [06-acessibilidade.md](06-acessibilidade.md) | Contraste de textos (≥ 4,5:1) e componentes (≥ 3:1), alvos, foco `:focus-visible`, leitor de tela e movimento reduzido |
 | [07-teste-com-ia.md](07-teste-com-ia.md) | Validação do sistema com assistente de IA |
-| [CHANGELOG.md](CHANGELOG.md) | Histórico de versões (`1.0.0` → `1.3.0`) |
+| [CHANGELOG.md](CHANGELOG.md) | Histórico de versões (`1.0.0` → `1.5.0`) |
 
 ## 4. Instruções para assistentes de IA
 

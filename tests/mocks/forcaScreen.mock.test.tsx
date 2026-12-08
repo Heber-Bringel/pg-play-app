@@ -3,6 +3,8 @@ import renderer, { act } from 'react-test-renderer';
 import * as ReactNative from 'react-native';
 import { StyleSheet, useColorScheme } from 'react-native';
 import ForcaRoute from '@/app/forca';
+import { ExpressiveTag } from '@/view/components/expressiveTag';
+import { HangmanFigure } from '@/view/components/hangmanFigure';
 import { LetterKey } from '@/view/components/letterKey';
 import ForcaScreen from '@/view/forca';
 import { darkTokens, ThemeProvider, tokens } from '@/view/theme';
@@ -428,7 +430,7 @@ describe('ForcaScreen — Testes de Tela com Mocks de ViewModel (UC05)', () => {
           id: 'forca-ibge-pais-624',
           word: 'GUINÉ-BISSAU',
           hint: 'País do Oeste da África',
-          category: 'Países e Cidades',
+          category: 'Países e Cidades' as const,
           difficulty: 'medio',
         },
         guessedLetters: ['G'],
@@ -559,5 +561,96 @@ describe('ForcaScreen — Testes de Tela com Mocks de ViewModel (UC05)', () => {
     });
     expect(actions.handleRequestExit).toHaveBeenCalledTimes(1);
     expect(actions.handleRequestSwapWord).toHaveBeenCalledTimes(1);
+  });
+
+  it('deve centralizar ExpressiveTag em pass-turn/playing, compactar palavra de 9 letras e evitar quebra no resultado (#172)', () => {
+    const actions = createMockActions();
+    const indonesiaPuzzle = {
+      id: 'forca-indonesia',
+      word: 'INDONÉSIA',
+      hint: 'País do Sudeste Asiático',
+      category: 'Países e Cidades' as const,
+      difficulty: 'medio' as const,
+    };
+    const indonesiaMasked = 'INDONÉSIA'.split('').map((ch) => ({
+      original: ch,
+      normalized: ch === 'É' ? 'E' : ch,
+      revealed: false,
+      isSpecial: false,
+    }));
+
+    const spy = jest.spyOn(forcaVmModule, 'useForcaViewModel');
+
+    // 1. pass-turn: tag Passa-Celular centralizada
+    spy.mockReturnValue([
+      { ...baseState, phase: 'pass-turn', currentRound: 1, totalRounds: 1 },
+      actions,
+    ]);
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<ForcaScreen />);
+    });
+    const passTag = tree.root.findByType(ExpressiveTag);
+    expect(passTag.props.align).toBe('center');
+
+    // 2. playing com INDONÉSIA (9 letras): tag centralizada e slots em modo compacto
+    spy.mockReturnValue([
+      {
+        ...baseState,
+        phase: 'playing',
+        maxAttempts: 6,
+        remainingAttempts: 6,
+        currentPuzzle: indonesiaPuzzle,
+        maskedWord: indonesiaMasked,
+      },
+      actions,
+    ]);
+    act(() => {
+      tree.update(<ForcaScreen />);
+    });
+    const categoryTag = tree.root.findByType(ExpressiveTag);
+    expect(categoryTag.props.align).toBe('center');
+
+    // 3. word-result derrota com INDONÉSIA: linha única sem quebra, HangmanFigure compacto e borda card.borderError
+    spy.mockReturnValue([
+      {
+        ...baseState,
+        phase: 'word-result',
+        wordWon: false,
+        wordLost: true,
+        maxAttempts: 6,
+        remainingAttempts: 0,
+        currentPuzzle: indonesiaPuzzle,
+      },
+      actions,
+    ]);
+    act(() => {
+      tree.update(<ForcaScreen />);
+    });
+
+    const tags = tree.root.findAllByType(ExpressiveTag);
+    expect(tags.every((t) => t.props.align === 'center')).toBe(true);
+
+    const figure = tree.root.findByType(HangmanFigure);
+    expect(figure.props.compact).toBe(true);
+
+    const wordContainer = tree.root.findAllByProps({
+      accessibilityLabel: 'INDONÉSIA',
+    } as any)[0];
+    const singleLineRows = wordContainer.findAll(
+      (node) => StyleSheet.flatten(node.props?.style)?.flexWrap === 'nowrap'
+    );
+    expect(singleLineRows.length).toBeGreaterThan(0);
+
+    const heroCardsWithErrorBorder = tree.root.findAll(
+      (node) => {
+        const flat = StyleSheet.flatten(node.props?.style);
+        return (
+          flat?.borderColor === tokens.component.card.borderError &&
+          flat?.borderRadius === tokens.component.card.radius
+        );
+      }
+    );
+    expect(heroCardsWithErrorBorder.length).toBeGreaterThan(0);
   });
 });

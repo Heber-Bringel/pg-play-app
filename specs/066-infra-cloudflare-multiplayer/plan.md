@@ -2,7 +2,7 @@
 
 - **Branch:** `feat/183-infra-cloudflare-multiplayer`
 - **Data:** 2026-12-07
-- **Especificação de Origem:** `specs/063-infra-cloudflare-multiplayer/spec.md`
+- **Especificação de Origem:** `specs/066-infra-cloudflare-multiplayer/spec.md`
 - **Constituição de Referência:** `.specify/memory/constitution.md`
 
 ---

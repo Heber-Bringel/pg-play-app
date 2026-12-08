@@ -1,6 +1,6 @@
 # ✅ Lista de Tarefas (`tasks.md`): Infraestrutura Multiplayer 100% Cloudflare
 
-- **Input:** `specs/063-infra-cloudflare-multiplayer/spec.md` e `specs/063-infra-cloudflare-multiplayer/plan.md`
+- **Input:** `specs/066-infra-cloudflare-multiplayer/spec.md` e `specs/066-infra-cloudflare-multiplayer/plan.md`
 - **Issue vinculada:** `#183`
 - **Ordem de Execução:** Backend Cloudflare → Infraestrutura (`src/infra/`) → DI & ViewModels (`src/di/`, `src/viewmodel/`) → Limpeza Supabase/Config → Testes → Verificação e PR
 
@@ -43,7 +43,7 @@
 ## Fase 6: Verificação Final e Pull Request (`/commit-e-pr`)
 
 - [x] **T010** Executar `npm run check` e confirmar 0 violações de arquitetura, 0 erros de Design System, 0 erros de TypeScript e 100% dos testes Jest passando
-- [x] **T011** Realizar commits convencionais separados (Worker, `infra`, `di`/`viewmodel`, remoção Supabase, testes) e abrir PR para `develop` vinculando `Closes #183` e `specs/063-infra-cloudflare-multiplayer/`
+- [x] **T011** Realizar commits convencionais separados (Worker, `infra`, `di`/`viewmodel`, remoção Supabase, testes) e abrir PR para `develop` vinculando `Closes #183` e `specs/066-infra-cloudflare-multiplayer/`
 
 ---
 
@@ -64,3 +64,10 @@
 - [x] **T019** Remover do Worker as rotas de sinalização WebRTC e o `RoomSignalingRegistry` (migration `v3` com `deleted_classes`) e regenerar o `package-lock.json` sem `@supabase/supabase-js`
 - [x] **T020** Renomear e reescrever `docs/harness/05-infraestrutura-e-multiplayer.md` e atualizar README, harness, milestones, estratégia de testes e script de setup (specs antigas mantidas como registro histórico)
 - [x] **T021** Atualizar a Política de Privacidade (v1.3) e os Termos de Uso (v1.2) do site para a Cloudflare, sem login e com exclusão automática das salas
+
+---
+
+## Fase 9: Integração com o `develop` (modularização multiplayer — spec 063-refactor)
+
+- [x] **T022** Renumerar esta spec de `063` para `066` (o `develop` já usa `063-refactor-modularizar-multiplayer`)
+- [x] **T023** Mesclar o `develop`: manter os contratos por jogo (`IAdedonhaRoomService`, `ICidadeDormeRoomService`, `IDesenhoRoomService`, compostos em `IMultiplayerRoomService`), atendidos pelo `CloudflareMultiplayerRoomService`; remover os serviços Supabase modulares (`supabaseAdedonha/CidadeDorme/DesenhoRoomService`, `supabaseMultiplayerSessionService`), o contrato `IMultiplayerSessionService` e os testes deles; trocar `isSupabaseMultiplayerEnabled` por `isOnlineMultiplayerEnabled` no `useCidadeDormeViewModel` modularizado

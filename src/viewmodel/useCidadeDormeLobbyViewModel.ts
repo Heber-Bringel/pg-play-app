@@ -1,0 +1,348 @@
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type MutableRefObject,
+  type SetStateAction,
+} from 'react';
+import type {
+  CidadeDormeConfig,
+  CidadeDormeRole,
+  CidadeDormeRoom,
+} from '@/model/entities/multiplayerSession';
+import { DomainError } from '@/model/errors';
+import type { ICidadeDormeUseCases } from '@/usecase/iCidadeDormeUseCases';
+import type { CidadeDormePendingAction } from '@/viewmodel/useCidadeDormeRoomSyncViewModel';
+
+const PIN_COPIED_FEEDBACK_MS = 2_000;
+
+export type CidadeDormeLobbyOptions = {
+  useCase: ICidadeDormeUseCases;
+  room: CidadeDormeRoom | null;
+  isMountedRef: MutableRefObject<boolean>;
+  activeTimeoutsRef: MutableRefObject<Set<ReturnType<typeof setTimeout>>>;
+  pendingActionRef: MutableRefObject<CidadeDormePendingAction>;
+  setRoom: Dispatch<SetStateAction<CidadeDormeRoom | null>>;
+  setLoading: Dispatch<SetStateAction<boolean>>;
+  setError: Dispatch<SetStateAction<string | null>>;
+  setPendingAction: Dispatch<SetStateAction<CidadeDormePendingAction>>;
+  resetSessionRefs: () => void;
+  runWithConnectionTimeout: <T>(operation: Promise<T>) => Promise<T>;
+  applyRoomState: (loadedRoom: CidadeDormeRoom) => Promise<void>;
+  acceptRoomSnapshot: (
+    nextRoom: CidadeDormeRoom,
+    knownPlayerId?: string | null
+  ) => boolean;
+  onMatchStarted?: () => void;
+};
+
+export type CidadeDormeLobbyState = {
+  isPlayersModalVisible: boolean;
+  isLobbySettingsOpen: boolean;
+  pinCopied: boolean;
+};
+
+export type CidadeDormeLobbyActions = {
+  handleCreateRoom: (hostNickname: string) => Promise<boolean>;
+  handleJoinRoom: (code: string, nickname: string) => Promise<boolean>;
+  handleRemovePlayer: (playerId: string) => Promise<void>;
+  handleUpdateConfig: (
+    partialConfig: Partial<CidadeDormeConfig>
+  ) => Promise<void>;
+  handleOpenLobbySettings: () => void;
+  handleCloseLobbySettings: () => void;
+  handleOpenPlayersModal: () => void;
+  handleClosePlayersModal: () => void;
+  handleCopyPin: () => void;
+  handleStartMatch: (preferredRoles?: CidadeDormeRole[]) => Promise<void>;
+  resetLobbyState: () => void;
+};
+
+export function useCidadeDormeLobbyViewModel(
+  options: CidadeDormeLobbyOptions
+): [CidadeDormeLobbyState, CidadeDormeLobbyActions] {
+  const {
+    useCase,
+    room,
+    isMountedRef,
+    activeTimeoutsRef,
+    pendingActionRef,
+    setRoom,
+    setLoading,
+    setError,
+    setPendingAction,
+    resetSessionRefs,
+    runWithConnectionTimeout,
+    applyRoomState,
+    acceptRoomSnapshot,
+    onMatchStarted,
+  } = options;
+
+  const [isPlayersModalVisible, setIsPlayersModalVisible] =
+    useState<boolean>(false);
+  const [isLobbySettingsOpen, setIsLobbySettingsOpen] =
+    useState<boolean>(false);
+  const [pinCopied, setPinCopied] = useState<boolean>(false);
+
+  const pinCopiedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      pinCopiedTimeoutRef.current = null;
+    };
+  }, []);
+
+  const resetLobbyState = useCallback((): void => {
+    setIsPlayersModalVisible(false);
+    setIsLobbySettingsOpen(false);
+    setPinCopied(false);
+  }, []);
+
+  const handleCreateRoom = useCallback(
+    async (hostNickname: string): Promise<boolean> => {
+      setLoading(true);
+      setError(null);
+      resetSessionRefs();
+      try {
+        const created = await runWithConnectionTimeout(
+          useCase.createRoom(hostNickname)
+        );
+        if (!isMountedRef.current) return false;
+        await applyRoomState(created);
+        return true;
+      } catch (err: unknown) {
+        if (!isMountedRef.current) return false;
+        if (err instanceof DomainError) {
+          setError(err.message);
+        } else {
+          setError('Não foi possível criar a sala de Cidade Dorme.');
+        }
+        return false;
+      } finally {
+        if (isMountedRef.current) {
+          setLoading(false);
+        }
+      }
+    },
+    [
+      applyRoomState,
+      isMountedRef,
+      resetSessionRefs,
+      runWithConnectionTimeout,
+      setError,
+      setLoading,
+      useCase,
+    ]
+  );
+
+  const handleJoinRoom = useCallback(
+    async (code: string, nickname: string): Promise<boolean> => {
+      setLoading(true);
+      setError(null);
+      resetSessionRefs();
+      try {
+        const joined = await runWithConnectionTimeout(
+          useCase.joinRoom(code, nickname)
+        );
+        if (!isMountedRef.current) return false;
+        await applyRoomState(joined);
+        return true;
+      } catch (err: unknown) {
+        if (!isMountedRef.current) return false;
+        if (err instanceof DomainError) {
+          setError(err.message);
+        } else {
+          setError('Não foi possível entrar na sala informada.');
+        }
+        return false;
+      } finally {
+        if (isMountedRef.current) {
+          setLoading(false);
+        }
+      }
+    },
+    [
+      applyRoomState,
+      isMountedRef,
+      resetSessionRefs,
+      runWithConnectionTimeout,
+      setError,
+      setLoading,
+      useCase,
+    ]
+  );
+
+  const handleRemovePlayer = useCallback(
+    async (playerId: string): Promise<void> => {
+      if (!room || pendingActionRef.current) return;
+      pendingActionRef.current = 'remove_player';
+      setPendingAction('remove_player');
+      try {
+        setError(null);
+        const updated = await useCase.removePlayer(room.id, playerId);
+        acceptRoomSnapshot(updated);
+      } catch (err: unknown) {
+        if (err instanceof DomainError) {
+          setError(err.message);
+        } else {
+          setError('Não foi possível remover o participante.');
+        }
+      } finally {
+        pendingActionRef.current = null;
+        if (isMountedRef.current) {
+          setPendingAction(null);
+        }
+      }
+    },
+    [
+      acceptRoomSnapshot,
+      isMountedRef,
+      pendingActionRef,
+      room,
+      setError,
+      setPendingAction,
+      useCase,
+    ]
+  );
+
+  const handleUpdateConfig = useCallback(
+    async (partialConfig: Partial<CidadeDormeConfig>): Promise<void> => {
+      if (!room || pendingActionRef.current) return;
+      const previousRoom = room;
+      const optimisticRoom: CidadeDormeRoom = {
+        ...room,
+        config: {
+          ...room.config,
+          ...partialConfig,
+        },
+      };
+      pendingActionRef.current = 'config';
+      setPendingAction('config');
+      setError(null);
+      setRoom(optimisticRoom);
+      try {
+        const updated = await useCase.updateConfig(room.id, partialConfig);
+        acceptRoomSnapshot(updated);
+      } catch (err: unknown) {
+        if (isMountedRef.current) {
+          setRoom(previousRoom);
+        }
+        if (err instanceof DomainError) {
+          setError(err.message);
+        } else {
+          setError('Não foi possível atualizar as configurações da sala.');
+        }
+      } finally {
+        pendingActionRef.current = null;
+        if (isMountedRef.current) {
+          setPendingAction(null);
+        }
+      }
+    },
+    [
+      acceptRoomSnapshot,
+      isMountedRef,
+      pendingActionRef,
+      room,
+      setError,
+      setPendingAction,
+      setRoom,
+      useCase,
+    ]
+  );
+
+  const handleOpenLobbySettings = useCallback((): void => {
+    setIsLobbySettingsOpen(true);
+  }, []);
+
+  const handleCloseLobbySettings = useCallback((): void => {
+    setIsLobbySettingsOpen(false);
+  }, []);
+
+  const handleOpenPlayersModal = useCallback((): void => {
+    setIsPlayersModalVisible(true);
+  }, []);
+
+  const handleClosePlayersModal = useCallback((): void => {
+    setIsPlayersModalVisible(false);
+  }, []);
+
+  const handleCopyPin = useCallback((): void => {
+    if (pinCopiedTimeoutRef.current !== null) {
+      clearTimeout(pinCopiedTimeoutRef.current);
+      activeTimeoutsRef.current.delete(pinCopiedTimeoutRef.current);
+    }
+    setPinCopied(true);
+    const timeoutId = setTimeout(() => {
+      activeTimeoutsRef.current.delete(timeoutId);
+      if (pinCopiedTimeoutRef.current === timeoutId) {
+        pinCopiedTimeoutRef.current = null;
+      }
+      if (isMountedRef.current) {
+        setPinCopied(false);
+      }
+    }, PIN_COPIED_FEEDBACK_MS);
+    pinCopiedTimeoutRef.current = timeoutId;
+    activeTimeoutsRef.current.add(timeoutId);
+  }, [activeTimeoutsRef, isMountedRef]);
+
+  const handleStartMatch = useCallback(
+    async (preferredRoles?: CidadeDormeRole[]): Promise<void> => {
+      if (!room || pendingActionRef.current) return;
+      pendingActionRef.current = 'start_match';
+      setPendingAction('start_match');
+      try {
+        setError(null);
+        const started = await useCase.startMatch(room.id, preferredRoles);
+        onMatchStarted?.();
+        setIsLobbySettingsOpen(false);
+        acceptRoomSnapshot(started);
+      } catch (err: unknown) {
+        if (err instanceof DomainError) {
+          setError(err.message);
+        } else {
+          setError('Não foi possível distribuir os papéis da partida.');
+        }
+      } finally {
+        pendingActionRef.current = null;
+        if (isMountedRef.current) {
+          setPendingAction(null);
+        }
+      }
+    },
+    [
+      acceptRoomSnapshot,
+      isMountedRef,
+      onMatchStarted,
+      pendingActionRef,
+      room,
+      setError,
+      setPendingAction,
+      useCase,
+    ]
+  );
+
+  const state: CidadeDormeLobbyState = {
+    isPlayersModalVisible,
+    isLobbySettingsOpen,
+    pinCopied,
+  };
+
+  const actions: CidadeDormeLobbyActions = {
+    handleCreateRoom,
+    handleJoinRoom,
+    handleRemovePlayer,
+    handleUpdateConfig,
+    handleOpenLobbySettings,
+    handleCloseLobbySettings,
+    handleOpenPlayersModal,
+    handleClosePlayersModal,
+    handleCopyPin,
+    handleStartMatch,
+    resetLobbyState,
+  };
+
+  return [state, actions];
+}

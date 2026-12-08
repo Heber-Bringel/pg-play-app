@@ -119,7 +119,7 @@ export class AsyncStorageTeamDataSource implements ITeamDataSource {
 
 ## 3. Roteiro 2: Salas Multiplayer na Cloudflare (`UC07`, `UC08` e `UC12`)
 
-Para o [**Cidade Dorme**](../jogos/cidade-dorme.md), a [**Adedonha Bíblica**](../jogos/adedonha-biblica.md) e o **Desenho Relâmpago**, o backend multiplayer roda **100% na Cloudflare**: um **Worker** com **Durable Objects (SQLite)** e **Hibernatable WebSockets**, versionado em [`cloudflare/realtime-signaling/`](../../cloudflare/realtime-signaling/README.md). Não há banco de dados externo nem login (especificação: [`specs/063-infra-cloudflare-multiplayer/`](../../specs/063-infra-cloudflare-multiplayer/spec.md)).
+Para o [**Cidade Dorme**](../jogos/cidade-dorme.md), a [**Adedonha Bíblica**](../jogos/adedonha-biblica.md) e o **Desenho Relâmpago**, o backend multiplayer roda **100% na Cloudflare**: um **Worker** com **Durable Objects (SQLite)** e **Hibernatable WebSockets**, versionado em [`cloudflare/realtime-signaling/`](../../cloudflare/realtime-signaling/README.md). Não há banco de dados externo nem login (especificação: [`specs/066-infra-cloudflare-multiplayer/`](../../specs/066-infra-cloudflare-multiplayer/spec.md)).
 
 ### 3.1. Como cada requisito é atendido
 

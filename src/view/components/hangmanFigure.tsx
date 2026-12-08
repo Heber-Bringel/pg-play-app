@@ -6,6 +6,7 @@ import { useTheme, type AppTokens } from '@/view/theme';
 export type HangmanFigureProps = {
   remainingAttempts: number;
   maxAttempts: number;
+  compact?: boolean;
   testID?: string;
 };
 
@@ -47,6 +48,7 @@ export const getVisibleHangmanParts = (
 export const HangmanFigure = ({
   remainingAttempts,
   maxAttempts,
+  compact = false,
   testID = 'hangman-figure',
 }: HangmanFigureProps) => {
   const activeTokens = useTheme();
@@ -55,6 +57,9 @@ export const HangmanFigure = ({
 
   const { errors, safeMaxAttempts, safeRemaining, partsCount, isCritical } =
     getVisibleHangmanParts(remainingAttempts, maxAttempts);
+
+  const svgHeight = partsCount === 0 ? 28 : compact ? 92 : 110;
+  const svgViewBox = partsCount === 0 ? '0 82 130 28' : '0 0 130 110';
 
   const structureColor = color.outline;
   const bodyColor = isCritical ? color.error : color.action;
@@ -84,7 +89,7 @@ export const HangmanFigure = ({
       accessibilityRole="image"
       accessibilityLabel={accessibilityLabel}
     >
-      <Svg width={130} height={110} viewBox="0 0 130 110">
+      <Svg width={130} height={svgHeight} viewBox={svgViewBox}>
         {/* Pedestal / base no chão (sem poste nem corda) */}
         <Line
           x1="25"

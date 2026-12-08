@@ -1,7 +1,11 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import ScoreboardRoute from '@/app/scoreboard';
+import { EmptyStateCard } from '@/view/components/emptyStateCard';
+import { GameCard } from '@/view/components/gameCard';
+import { RankingTeamRow } from '@/view/components/rankingTeamRow';
 import { ShortNavigationBar } from '@/view/components/shortNavigationBar';
+import { StatusBannerCard } from '@/view/components/statusBannerCard';
 import ScoreboardScreen from '@/view/scoreboard';
 import { tokens } from '@/view/theme';
 import * as scoreboardVmModule from '@/viewmodel/useScoreboardViewModel';
@@ -81,6 +85,9 @@ describe('ScoreboardScreen — Testes de Tela com Mocks de ViewModel (UC06)', ()
       tree = renderer.create(<ScoreboardScreen />);
     });
 
+    expect(tree.root.findAllByType(StatusBannerCard)).toHaveLength(1);
+    expect(tree.root.findAllByType(GameCard)).toHaveLength(0);
+
     const texts = tree.root.findAllByType('Text' as any);
     expect(
       texts.some((t) => t.props.children === 'Erro ao carregar ranking do encontro.')
@@ -103,6 +110,17 @@ describe('ScoreboardScreen — Testes de Tela com Mocks de ViewModel (UC06)', ()
     act(() => {
       tree = renderer.create(<ScoreboardScreen />);
     });
+
+    expect(tree.root.findAllByType(EmptyStateCard)).toHaveLength(1);
+    expect(tree.root.findAllByType(GameCard)).toHaveLength(0);
+
+    const chooseBtn = tree.root.findByProps({
+      accessibilityLabel: 'Escolher Jogo',
+    } as any);
+    act(() => {
+      chooseBtn.props.onPress();
+    });
+    expect(actions.handleChooseAnotherGame).toHaveBeenCalledTimes(1);
 
     const texts = tree.root.findAllByType('Text' as any);
     expect(texts.some((t) => t.props.children === 'PG PLAY')).toBe(true);
@@ -140,8 +158,15 @@ describe('ScoreboardScreen — Testes de Tela com Mocks de ViewModel (UC06)', ()
       tree = renderer.create(<ScoreboardScreen />);
     });
 
+    expect(tree.root.findAllByType(GameCard)).toHaveLength(0);
+    const rankingRows = tree.root.findAllByType(RankingTeamRow);
+    expect(rankingRows).toHaveLength(2);
+    expect(rankingRows[0].props.isLeader).toBe(true);
+    expect(rankingRows[1].props.isLeader).toBe(false);
+
     const texts = tree.root.findAllByType('Text' as any);
     expect(texts.some((t) => t.props.children === 'PG PLAY')).toBe(true);
+    expect(texts.some((t) => t.props.children === 'Equipe participante')).toBe(false);
 
     const bonusButtons = tree.root.findAll(
       (node) =>
@@ -242,5 +267,34 @@ describe('ScoreboardScreen — Testes de Tela com Mocks de ViewModel (UC06)', ()
       accessibilityLabel: 'Zerar Placar do PG',
     } as any);
     expect(resetBtn.props.disabled).toBe(true);
+  });
+
+  it('deve exibir até 6 equipes em linhas compactas RankingTeamRow sem usar GameCard (#140)', () => {
+    const actions = createMockActions();
+    const sixTeams = [
+      { id: 't1', name: 'Equipe 1', score: 120 },
+      { id: 't2', name: 'Equipe 2', score: 100 },
+      { id: 't3', name: 'Equipe 3', score: 80 },
+      { id: 't4', name: 'Equipe 4', score: 60 },
+      { id: 't5', name: 'Equipe 5', score: 40 },
+      { id: 't6', name: 'Equipe 6', score: 20 },
+    ];
+    jest.spyOn(scoreboardVmModule, 'useScoreboardViewModel').mockReturnValue([
+      {
+        ...baseState,
+        teams: sixTeams,
+        leaderTeam: sixTeams[0],
+        totalPoints: 420,
+      },
+      actions,
+    ]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<ScoreboardScreen />);
+    });
+
+    expect(tree.root.findAllByType(GameCard)).toHaveLength(0);
+    expect(tree.root.findAllByType(RankingTeamRow)).toHaveLength(6);
   });
 });

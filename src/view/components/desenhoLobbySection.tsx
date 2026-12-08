@@ -9,7 +9,7 @@ import type {
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
-import { GameCard } from '@/view/components/gameCard';
+import { StatusBannerCard } from '@/view/components/statusBannerCard';
 import { useTheme, type AppTokens } from '@/view/theme';
 
 const DURATION_OPTIONS: DesenhoTurnDuration[] = [60, 90, 120];
@@ -50,14 +50,15 @@ export const DesenhoLobbySection = ({
 
   return (
     <View style={styles.container}>
-      <GameCard
+      <StatusBannerCard
         title={`Sala ${room.code} · Sala de Espera`}
         description={
           isCurrentPlayerHost
             ? 'Você é o Moderador. Compartilhe o PIN acima, ajuste os pacotes desenháveis e inicie a partida.'
             : 'Conectado à sala! Aguarde o Moderador configurar os pacotes e iniciar a partida.'
         }
-        playersTag={`${room.players.length} jogador(es)`}
+        badgeLabel={`${room.players.length} jogador(es)`}
+        tone="info"
         icon="palette"
       />
 

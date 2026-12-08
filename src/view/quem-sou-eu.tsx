@@ -9,13 +9,13 @@ import {
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ArenaTopBar } from '@/view/components/arenaTopBar';
 import { ConfirmModal } from '@/view/components/confirmModal';
+import { EmptyStateCard } from '@/view/components/emptyStateCard';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
 import { TurnCountdownOverlay } from '@/view/components/turnCountdownOverlay';
 import { FeedbackBurst } from '@/view/components/feedbackBurst';
-import { GameCard } from '@/view/components/gameCard';
 import { useAppBackgroundPause } from '@/view/components/useAppBackgroundPause';
 import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
@@ -370,10 +370,11 @@ const QuemSouEuScreen = () => {
                 state.phase === 'setup' &&
                 !hasEnoughTeams ? (
                   <View style={styles.sectionStack}>
-                    <GameCard
+                    <EmptyStateCard
                       title="Equipes Insuficientes"
                       description="Cadastre pelo menos 2 equipes para jogar Quem Sou Eu?."
-                      playersTag="Mínimo 2 equipes"
+                      badgeLabel="Mínimo 2 equipes"
+                      tone="warning"
                       icon="account-multiple-plus"
                     />
                     <ExpressiveButton
