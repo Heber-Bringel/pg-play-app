@@ -222,6 +222,12 @@ export function createTokens(
         spatial: { damping: 14, stiffness: 280 },
         effects: { damping: 22, stiffness: 300 },
       },
+      scale: {
+        rest: 1,
+        pressed: 0.96,
+        pressedSubtle: 0.98,
+      },
+      morphCeiling: semanticSpace.xl, // 32 dp — teto efetivo de pílula para shape morphing contínuo
     },
     layout: {
       maxContentWidth: 560, // 70 × 8 dp (grade de 8 pontos)
@@ -277,6 +283,7 @@ export function createTokens(
       borderPressed: semantic.color.action,
       borderFocus: semantic.color.focus,
       radius: semantic.radius.xl,
+      radiusPressed: semantic.radius.md,
       padding: semantic.space.lg,
       badgeSize: semantic.space.container,
     },
@@ -403,6 +410,7 @@ export function createTokens(
         bg: semantic.color.surfaceContainer,
         border: semantic.color.outline,
         radius: semantic.radius.lg,
+        radiusPressed: semantic.radius.md,
         correct: {
           bg: semantic.color.success,
         },
@@ -415,6 +423,7 @@ export function createTokens(
     key: {
       size: semantic.space['2xl'],
       radius: semantic.radius.md,
+      radiusPressed: semantic.radius.sm,
       hit: {
         bg: semantic.color.success,
       },
@@ -589,6 +598,14 @@ export function createTokens(
       fadeOutStart: 1700,
       dotActiveWidth: 24,
       dotSize: 8,
+    },
+    backgroundPattern: {
+      strokeColor: semantic.color.onSurface,
+      opacity: isDark ? 0.065 : 0.055,
+      strokeWidth: 1.25,
+      tileSize: 200,
+      baseTileSize: 260,
+      patternSize: 400,
     },
   };
 
@@ -815,4 +832,5 @@ export const {
   navBar,
   podium,
   splash,
+  backgroundPattern,
 } = tokens.component;

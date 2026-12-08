@@ -415,14 +415,12 @@ const createStyles = (activeTokens: AppTokens) => {
   return StyleSheet.create({
     screen: {
       flex: 1,
-      backgroundColor: color.surface,
     },
     centerScreen: {
       flex: 1,
       width: '100%',
       maxWidth: layout.maxContentWidth,
       alignSelf: 'center',
-      backgroundColor: color.surface,
       padding: space.lg,
       gap: space.md,
       justifyContent: 'center',

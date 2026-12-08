@@ -168,6 +168,10 @@ Todas as escalas utilizam a família **Plus Jakarta Sans** mapeada por peso expl
 | `motion.duration.long` | `600 ms` | Ciclo de pulsação do cronômetro nos 10s finais | Novo (Ritmo de alerta de fim de tempo) |
 | `motion.spring.spatial` | `damping: 14, stiffness: 280` | Transformação de forma, escala de toque e pódio | Herdado (M3 Expressive Spatial Spring) |
 | `motion.spring.effects` | `damping: 22, stiffness: 300` | Transições suaves de cor, borda e opacidade | Herdado (M3 Expressive Effects Spring) |
+| `motion.scale.rest` | `1` | Escala em repouso de controles interativos | Novo (M3 Expressive Spring Physics) |
+| `motion.scale.pressed` | `0.96` | Escala comprimida ao pressionar botões, chips, alternativas e teclas | Herdado (M3 Expressive Tactile Feedback) |
+| `motion.scale.pressedSubtle` | `0.98` | Escala sutil ao pressionar cards amplos (`GameCard`) | Adaptado (evita distorção excessiva em containers largos) |
+| `motion.morphCeiling` | `space.xl` (`32 dp`) | Teto efetivo de raio para interpolação contínua de pílula (`radius.full`) no *shape morphing* | Novo (evita salto visual a partir de `9999 dp`) |
 
 ### Layout e Safe Area
 
@@ -215,6 +219,7 @@ Todas as escalas utilizam a família **Plus Jakarta Sans** mapeada por peso expl
 | `card.borderPressed` | `color.action` | Adaptado (Feedback de toque em card) |
 | `card.borderFocus` | `color.focus` | Novo (v1.1.0 — foco teclado) |
 | `card.radius` | `radius.xl` (`28 dp`) | Adaptado (M3 Expressive Extra Large Shape) |
+| `card.radiusPressed` | `radius.md` (`16 dp`) | Adaptado (*Shape Morphing* ao pressionar card interativo) |
 | `card.padding` | `space.lg` (`24 dp`) | Herdado (M3 Card Internal Padding) |
 | `card.badgeSize` | `space.container` (`56 dp`) | Adaptado (Emblema geométrico) |
 | `chip.border.default` | `color.outline` | Novo (v1.1.0 — borda padrão do chip) |
@@ -252,11 +257,13 @@ Todas as escalas utilizam a família **Plus Jakarta Sans** mapeada por peso expl
 | `quiz.option.bg` | `color.surface-container` | Adaptado (Alternativa de Quiz em repouso) |
 | `quiz.option.border` | `color.outline` | Adaptado (Borda de Alternativa de Quiz) |
 | `quiz.option.radius` | `radius.lg` (`20 dp`) | Adaptado (Raio expressivo para alternativas) |
+| `quiz.option.radiusPressed` | `radius.md` (`16 dp`) | Adaptado (*Shape Morphing* ao pressionar alternativa) |
 | `quiz.option.correct.bg` | `color.success` | Novo (Alternativa correta revelada) |
 | `quiz.option.wrong.bg` | `color.error` | Novo (Alternativa incorreta selecionada) |
 | `quiz.option.minHeight` | `space.container` (`56 dp`) | Adaptado (Alvo mínimo) |
 | `key.size` | `space.2xl` (`48 dp`) | Novo (Largura e altura mínimas da tecla da Forca) |
 | `key.radius` | `radius.md` (`16 dp`) | Novo (Raio padrão da tecla da Forca) |
+| `key.radiusPressed` | `radius.sm` (`8 dp`) | Novo (*Shape Morphing* ao pressionar tecla da Forca) |
 | `key.hit.bg` | `color.success` | Novo (Fundo de letra certa na Forca) |
 | `key.miss.bg` | `color.error-container` | Novo (Fundo de letra errada na Forca) |
 | `canvas.paperBg` | `color.canvas-paper` | Novo (v1.2.0 — fundo fixo de papel claro na Tela de Desenho) |
@@ -328,6 +335,12 @@ Todas as escalas utilizam a família **Plus Jakarta Sans** mapeada por peso expl
 | `splash.ambientTop*`, `splash.ambientBottom*`, `splash.haloSize` | Formas orgânicas (`260`/`280 dp`) + halo (`210 dp`) | Novo (v1.2.0 — composição ambiente do storyboard Figma) |
 | `splash.stageWidth`, `splash.stageHeight`, `splash.orbital*`, `splash.titleSize` | Palco (`260×192 dp`), orbitais (`52`/`48`/`34 dp`) e título (`40 dp`) | Novo (v1.2.0 — orbitais com rotação e escala M3 Spring) |
 | `splash.displayDuration`, `splash.orbitDelay`, `splash.subtitleDelay`, `splash.fadeOutStart` | `2000 ms` total, orbitais em `350 ms`, subtítulo em `800 ms`, esmaecimento a partir de `1700 ms` | Novo (v1.2.0 — abertura animada de 2 segundos) |
+| `backgroundPattern.strokeColor` | `color.on-surface` | Novo (`#186` — traço line-art monocromático do fundo lúdico `PlayfulBackground`, Opção 2) |
+| `backgroundPattern.opacity` | `0.055` (claro) / `0.065` (escuro) | Novo (`#186` — opacidade calibrada mantendo contraste WCAG AA sobre `surface`) |
+| `backgroundPattern.strokeWidth` | `1.25 dp` | Novo (`#186` — espessura delicada dos doodles estilo WhatsApp) |
+| `backgroundPattern.tileSize` | `200 dp` | Novo (`#186` — dimensão do tile base em deslocamento de tijolo) |
+| `backgroundPattern.baseTileSize` | `260 dp` | Novo (`#186` — espaço lógico base de desenho dos 18 doodles temáticos) |
+| `backgroundPattern.patternSize` | `400 dp` | Novo (`#186` — dimensão `2×2` do módulo *seamless* repetido via GPU/CSS) |
 
 ---
 

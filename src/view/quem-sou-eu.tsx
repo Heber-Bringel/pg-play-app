@@ -728,7 +728,6 @@ const createStyles = (activeTokens: AppTokens) =>
   StyleSheet.create({
     root: {
       flex: 1,
-      backgroundColor: activeTokens.semantic.color.surface,
     },
     rootHitFlash: {
       backgroundColor: activeTokens.semantic.color.successContainer,

@@ -1103,8 +1103,10 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
     vmSpy.mockReturnValue([{ ...baseState, room: null }, actions]);
     const entryTree = renderWithRoot(true);
     expect(observedRootTokens).toBe(darkTokens);
-    const entryScroll = entryTree.root.findByType('ScrollView' as any);
-    expect(StyleSheet.flatten(entryScroll.props.style).backgroundColor).toBe(
+    const entrySurface = entryTree.root.findByProps({
+      testID: 'fade-through-view',
+    } as any);
+    expect(StyleSheet.flatten(entrySurface.props.style).backgroundColor).toBe(
       darkTokens.semantic.color.surface
     );
     const entryTexts = entryTree.root

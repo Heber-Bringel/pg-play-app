@@ -1,6 +1,10 @@
-import React, { memo, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import React, { memo, useMemo } from 'react';
+import { Animated, StyleSheet, Text } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import {
+  AnimatedPressable,
+  useExpressivePressMotion,
+} from '@/view/components/useExpressivePressMotion';
 import {
   getFocusRingStyle,
   useKeyboardFocus,
@@ -22,6 +26,7 @@ export type ExpressiveChipProps = {
   flexGrow?: boolean;
   singleLine?: boolean;
   role?: 'button' | 'tab';
+  reduceMotion?: boolean;
   themeMode?: ThemeMode;
   accessibilityLabel?: string;
   onPress: () => void;
@@ -38,13 +43,21 @@ export const ExpressiveChip = memo(({
   flexGrow = false,
   singleLine = false,
   role = 'button',
+  reduceMotion,
   themeMode,
   accessibilityLabel,
   onPress,
 }: ExpressiveChipProps) => {
   const activeTokens = useTheme(themeMode);
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
-  const [pressed, setPressed] = useState(false);
+  const pressMotion = useExpressivePressMotion({
+    restRadius: activeTokens.component.chip.radius,
+    pressedRadius: activeTokens.component.chip.radiusPressed,
+    pressedScale: activeTokens.semantic.motion.scale.pressed,
+    disabled,
+    reduceMotion,
+    themeMode,
+  });
   const keyboardFocus = useKeyboardFocus();
   const isCompact = size === 'compact';
 
@@ -95,7 +108,7 @@ export const ExpressiveChip = memo(({
     }
 
     return {
-      bg: pressed
+      bg: pressMotion.pressed
         ? activeTokens.component.chip.bg.pressed
         : activeTokens.component.chip.bg.default,
       border: activeTokens.component.chip.border.default,
@@ -110,56 +123,61 @@ export const ExpressiveChip = memo(({
   );
 
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      hitSlop={isCompact ? activeTokens.component.chip.compact.hitSlop : undefined}
-      onPressIn={() => {
-        setPressed(true);
-        keyboardFocus.onPressIn();
-      }}
-      onPressOut={() => {
-        setPressed(false);
-        keyboardFocus.onPressOut();
-      }}
-      onFocus={keyboardFocus.onFocus}
-      onBlur={keyboardFocus.onBlur}
-      accessibilityRole={role}
-      accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled, selected }}
+    <Animated.View
       style={[
-        styles.base,
-        isCompact && styles.compact,
         fullWidth && styles.fullWidth,
         flexGrow && styles.flexGrow,
-        flexGrow && styles.flexGrowPadding,
-        {
-          backgroundColor: palette.bg,
-          borderColor: palette.border,
-          borderWidth: activeTokens.semantic.border.thin,
-          borderRadius: pressed
-            ? activeTokens.component.chip.radiusPressed
-            : activeTokens.component.chip.radius,
-        },
-        focusRingStyle,
+        { transform: [{ scale: pressMotion.scale }] },
       ]}
     >
-      {icon && (
-        <MaterialCommunityIcons
-          name={icon}
-          size={activeTokens.semantic.icon.sm}
-          color={palette.text}
-        />
-      )}
-      <Text
-        allowFontScaling
-        numberOfLines={isCompact || singleLine ? 1 : undefined}
-        maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
-        style={[styles.label, { color: palette.text }]}
+      <AnimatedPressable
+        onPress={onPress}
+        disabled={disabled}
+        hitSlop={isCompact ? activeTokens.component.chip.compact.hitSlop : undefined}
+        onPressIn={() => {
+          pressMotion.onPressIn();
+          keyboardFocus.onPressIn();
+        }}
+        onPressOut={() => {
+          pressMotion.onPressOut();
+          keyboardFocus.onPressOut();
+        }}
+        onFocus={keyboardFocus.onFocus}
+        onBlur={keyboardFocus.onBlur}
+        accessibilityRole={role}
+        accessibilityLabel={accessibilityLabel ?? label}
+        accessibilityState={{ disabled, selected }}
+        style={[
+          styles.base,
+          isCompact && styles.compact,
+          fullWidth && styles.fullWidth,
+          flexGrow && styles.flexGrowPadding,
+          {
+            backgroundColor: palette.bg,
+            borderColor: palette.border,
+            borderWidth: activeTokens.semantic.border.thin,
+            borderRadius: pressMotion.borderRadius,
+          },
+          focusRingStyle,
+        ]}
       >
-        {label}
-      </Text>
-    </Pressable>
+        {icon && (
+          <MaterialCommunityIcons
+            name={icon}
+            size={activeTokens.semantic.icon.sm}
+            color={palette.text}
+          />
+        )}
+        <Text
+          allowFontScaling
+          numberOfLines={isCompact || singleLine ? 1 : undefined}
+          maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
+          style={[styles.label, { color: palette.text }]}
+        >
+          {label}
+        </Text>
+      </AnimatedPressable>
+    </Animated.View>
   );
 });
 

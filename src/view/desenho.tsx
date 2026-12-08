@@ -537,7 +537,6 @@ const createStyles = (activeTokens: AppTokens) => {
     },
     scroll: {
       flex: 1,
-      backgroundColor: color.surface,
     },
     entryContent: {
       width: '100%',
@@ -554,7 +553,6 @@ const createStyles = (activeTokens: AppTokens) => {
       alignSelf: 'center',
       justifyContent: 'center',
       alignItems: 'center',
-      backgroundColor: color.surface,
       padding: space.lg,
     },
     screen: {
@@ -562,7 +560,6 @@ const createStyles = (activeTokens: AppTokens) => {
       width: '100%',
       maxWidth: layout.maxContentWidth,
       alignSelf: 'center',
-      backgroundColor: color.surface,
       padding: space.md,
       paddingBottom: space['3xl'],
       gap: space.md,

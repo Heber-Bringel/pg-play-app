@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -7,8 +7,9 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { PlayfulBackground } from '@/view/components/playfulBackground';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
-import { useTheme } from '@/view/theme';
+import { useTheme, type AppTokens } from '@/view/theme';
 
 export type FadeThroughViewProps = {
   children?: React.ReactNode;
@@ -37,7 +38,9 @@ export const FadeThroughView = ({
   style,
   testID,
 }: FadeThroughViewProps) => {
-  const { motion } = useTheme().semantic;
+  const activeTokens = useTheme();
+  const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
+  const { motion } = activeTokens.semantic;
   const reduceMotion = useReduceMotion();
   const progress = useRef(new Animated.Value(0)).current;
   const [showFallback, setShowFallback] = useState<boolean>(false);
@@ -75,6 +78,7 @@ export const FadeThroughView = ({
   if (!ready) {
     return (
       <View testID={`${baseTestID}-pending`} style={[styles.fill, style]}>
+        <PlayfulBackground />
         {showFallback ? fallback : null}
       </View>
     );
@@ -94,13 +98,17 @@ export const FadeThroughView = ({
         { opacity: progress, transform: [{ scale }] },
       ]}
     >
+      <PlayfulBackground />
       {children}
     </Animated.View>
   );
 };
 
-const styles = StyleSheet.create({
-  fill: {
-    flex: 1,
-  },
-});
+const createStyles = (activeTokens: AppTokens) =>
+  StyleSheet.create({
+    fill: {
+      flex: 1,
+      backgroundColor: activeTokens.semantic.color.surface,
+      overflow: 'hidden',
+    },
+  });

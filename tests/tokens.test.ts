@@ -27,6 +27,7 @@ import {
   navBar,
   podium,
   splash,
+  backgroundPattern,
 } from '@/view/theme';
 
 function relativeLuminance(hex: string): number {
@@ -44,6 +45,17 @@ function contrastRatio(hexA: string, hexB: string): number {
   const l1 = Math.max(relativeLuminance(hexA), relativeLuminance(hexB));
   const l2 = Math.min(relativeLuminance(hexA), relativeLuminance(hexB));
   return (l1 + 0.05) / (l2 + 0.05);
+}
+
+function alphaBlend(fgHex: string, bgHex: string, alpha: number): string {
+  const channels = [1, 3, 5].map((index) => {
+    const fg = parseInt(fgHex.slice(index, index + 2), 16);
+    const bg = parseInt(bgHex.slice(index, index + 2), 16);
+    return Math.round(fg * alpha + bg * (1 - alpha))
+      .toString(16)
+      .padStart(2, '0');
+  });
+  return `#${channels.join('')}`;
 }
 
 describe('Sistema de Design PG Play Expressive v1.1.0 - Tokens (02-tokens.md)', () => {
@@ -148,6 +160,14 @@ describe('Sistema de Design PG Play Expressive v1.1.0 - Tokens (02-tokens.md)', 
     expect(typography.maxScale).toBe(1.5);
     expect(elevation.card).toBe(4);
     expect(motion.duration.short).toBe(150);
+    expect(motion.scale).toEqual({
+      rest: 1,
+      pressed: 0.96,
+      pressedSubtle: 0.98,
+    });
+    expect(motion.morphCeiling).toBe(32);
+    expect(darkTokens.semantic.motion.scale).toEqual(motion.scale);
+    expect(darkTokens.semantic.motion.morphCeiling).toBe(32);
     expect(layout.maxContentWidth).toBe(560);
     expect(layout.maxContentWidth % 8).toBe(0);
     expect(layout.modalMaxWidth).toBe(448);
@@ -169,6 +189,8 @@ describe('Sistema de Design PG Play Expressive v1.1.0 - Tokens (02-tokens.md)', 
     expect(button.jumbo.height).toBe(64);
     expect(input.minHeight).toBe(56);
     expect(card.radius).toBe(28);
+    expect(card.radiusPressed).toBe(16);
+    expect(darkTokens.component.card.radiusPressed).toBe(16);
     expect(card.borderLeader).toBe('#A16207');
     expect(card.bgSuccess).toBe(color.successContainer);
     expect(card.borderSuccess).toBe(color.success);
@@ -187,8 +209,12 @@ describe('Sistema de Design PG Play Expressive v1.1.0 - Tokens (02-tokens.md)', 
     expect(timer.bg.calm).toBe('#5B21B6');
     expect(timer.radius.normal).toBe(9999);
     expect(quiz.option.radius).toBe(20);
+    expect(quiz.option.radiusPressed).toBe(16);
+    expect(darkTokens.component.quiz.option.radiusPressed).toBe(16);
     expect(quiz.option.bg).toBe('#FFFFFF');
     expect(key.size).toBe(48);
+    expect(key.radiusPressed).toBe(8);
+    expect(darkTokens.component.key.radiusPressed).toBe(8);
     expect(key.hit.bg).toBe('#15803D');
     expect(canvas.paperBg).toBe('#FDF8FF');
     expect(canvas.minHeight).toBe(320);
@@ -252,6 +278,22 @@ describe('Sistema de Design PG Play Expressive v1.1.0 - Tokens (02-tokens.md)', 
     expect(splash.orbitDelay).toBe(350);
     expect(splash.subtitleDelay).toBe(800);
     expect(splash.fadeOutStart).toBe(1700);
+    expect(backgroundPattern).toEqual({
+      strokeColor: color.onSurface,
+      opacity: 0.055,
+      strokeWidth: 1.25,
+      tileSize: 200,
+      baseTileSize: 260,
+      patternSize: 400,
+    });
+    expect(darkTokens.component.backgroundPattern).toEqual({
+      strokeColor: darkTokens.semantic.color.onSurface,
+      opacity: 0.065,
+      strokeWidth: 1.25,
+      tileSize: 200,
+      baseTileSize: 260,
+      patternSize: 400,
+    });
   });
 
   it('deve cumprir WCAG 1.4.11 (>= 3:1) em contornos/componentes e >= 4,5:1 em textos nos modos claro e escuro', () => {
@@ -364,6 +406,12 @@ describe('Sistema de Design PG Play Expressive v1.1.0 - Tokens (02-tokens.md)', 
       expect(compactChip.paddingVertical).toBe(4);
       expect(compactChip.hitSlop).toBe(4);
       expect(compactChip.minHeight + compactChip.hitSlop * 2).toBeGreaterThanOrEqual(48);
+
+      const bgPattern = theme.component.backgroundPattern;
+      const blendedBg = alphaBlend(bgPattern.strokeColor, c.surface, bgPattern.opacity);
+      expect(contrastRatio(c.onSurface, blendedBg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(c.onSurfaceMuted, blendedBg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(c.outline, blendedBg)).toBeGreaterThanOrEqual(3);
 
       const cardTokens = theme.component.card;
       expect(cardTokens.borderSuccess).toBe(theme.semantic.color.success);

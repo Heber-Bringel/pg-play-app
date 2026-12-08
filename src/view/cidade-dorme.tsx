@@ -21,6 +21,7 @@ import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { MultiplayerEntrySection } from '@/view/components/multiplayerEntrySection';
+import { PlayfulBackground } from '@/view/components/playfulBackground';
 import { ServerWaitBanner } from '@/view/components/serverWaitBanner';
 import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
@@ -162,6 +163,7 @@ const CidadeDormeRoomContent = ({
         { backgroundColor: animatedSurfaceColor },
       ]}
     >
+      <PlayfulBackground />
       <KeyboardAvoidingView
         style={styles.flexFill}
         behavior="padding"
@@ -494,7 +496,6 @@ const createStyles = (activeTokens: AppTokens) => {
     },
     scroll: {
       flex: 1,
-      backgroundColor: color.surface,
     },
     screenContent: {
       width: '100%',
@@ -511,7 +512,6 @@ const createStyles = (activeTokens: AppTokens) => {
       alignSelf: 'center',
       justifyContent: 'center',
       alignItems: 'center',
-      backgroundColor: color.surface,
       padding: space.lg,
     },
     dotsRow: {

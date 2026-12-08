@@ -111,6 +111,13 @@ describe('ForcaScreen — Testes de Tela com Mocks de ViewModel (UC05)', () => {
       jest.advanceTimersByTime(tokens.semantic.motion.duration.medium);
     });
 
+    const surfacePending = tree.root.findByProps({
+      testID: 'fade-through-view-pending',
+    } as any);
+    expect(StyleSheet.flatten(surfacePending.props.style).backgroundColor).toBe(
+      tokens.semantic.color.surface
+    );
+
     const root = tree.root.findByProps({
       accessibilityLabel: 'Carregando Arena do Jogo da Forca',
     } as any);
@@ -118,7 +125,6 @@ describe('ForcaScreen — Testes de Tela com Mocks de ViewModel (UC05)', () => {
     const flattened = StyleSheet.flatten(root.props.style);
     expect(flattened).toMatchObject({
       flex: 1,
-      backgroundColor: tokens.semantic.color.surface,
       padding: tokens.semantic.space.lg,
       gap: tokens.semantic.space.md,
       justifyContent: 'center',
@@ -137,12 +143,18 @@ describe('ForcaScreen — Testes de Tela com Mocks de ViewModel (UC05)', () => {
       tree = renderer.create(<ForcaScreen />);
     });
 
+    const surfaceError = tree.root.findByProps({
+      testID: 'fade-through-view',
+    } as any);
+    expect(StyleSheet.flatten(surfaceError.props.style).backgroundColor).toBe(
+      tokens.semantic.color.surface
+    );
+
     const errorContainer = tree.root.findByProps({
       accessibilityLiveRegion: 'assertive',
     } as any);
     expect(StyleSheet.flatten(errorContainer.props.style)).toMatchObject({
       flex: 1,
-      backgroundColor: tokens.semantic.color.surface,
       padding: tokens.semantic.space.lg,
       gap: tokens.semantic.space.md,
       justifyContent: 'center',
@@ -176,12 +188,18 @@ describe('ForcaScreen — Testes de Tela com Mocks de ViewModel (UC05)', () => {
     const texts = tree.root.findAllByType('Text' as any);
     expect(texts.some((t) => t.props.children === 'Equipes Insuficientes')).toBe(true);
 
+    const surfaceLight = tree.root.findByProps({
+      testID: 'fade-through-view',
+    } as any);
+    expect(StyleSheet.flatten(surfaceLight.props.style).backgroundColor).toBe(
+      tokens.semantic.color.surface
+    );
+
     const containerLight = tree.root.findByProps({
       accessibilityLabel: 'Aviso de equipes insuficientes no Jogo da Forca',
     } as any);
     expect(StyleSheet.flatten(containerLight.props.style)).toMatchObject({
       flex: 1,
-      backgroundColor: tokens.semantic.color.surface,
       padding: tokens.semantic.space.lg,
       gap: tokens.semantic.space.md,
       justifyContent: 'center',
@@ -209,12 +227,18 @@ describe('ForcaScreen — Testes de Tela com Mocks de ViewModel (UC05)', () => {
         </ThemeProvider>
       );
     });
+    const surfaceDark = tree.root.findByProps({
+      testID: 'fade-through-view',
+    } as any);
+    expect(StyleSheet.flatten(surfaceDark.props.style).backgroundColor).toBe(
+      darkTokens.semantic.color.surface
+    );
+
     const containerDark = tree.root.findByProps({
       accessibilityLabel: 'Aviso de equipes insuficientes no Jogo da Forca',
     } as any);
     expect(StyleSheet.flatten(containerDark.props.style)).toMatchObject({
       flex: 1,
-      backgroundColor: darkTokens.semantic.color.surface,
       padding: darkTokens.semantic.space.lg,
       gap: darkTokens.semantic.space.md,
       justifyContent: 'center',

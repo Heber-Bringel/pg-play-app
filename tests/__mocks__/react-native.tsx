@@ -38,6 +38,7 @@ export class FlatList<ItemT = any> extends React.Component<any> {
 export const Text = (props: any) => React.createElement('Text', props, props.children);
 export const TextInput = (props: any) => React.createElement('TextInput', props, props.children);
 export const Pressable = (props: any) => React.createElement('Pressable', props, props.children);
+export const Image = (props: any) => React.createElement('Image', props, props.children);
 
 export const Platform = {
   OS: 'ios',
@@ -62,6 +63,7 @@ export const AppState = {
 export const Animated = {
   View: (props: any) => React.createElement('View', props, props.children),
   Text: (props: any) => React.createElement('Text', props, props.children),
+  createAnimatedComponent: (Component: any) => Component,
   Value: class {
     val: number;
     constructor(val: number) {
@@ -71,18 +73,30 @@ export const Animated = {
       this.val = v;
     }
     interpolate(config: { inputRange: number[]; outputRange: Array<number | string> }) {
-      const idx = this.val >= (config.inputRange[1] ?? 1) ? 1 : 0;
-      return config.outputRange[idx] ?? config.outputRange[0];
+      const { inputRange, outputRange } = config;
+      if (this.val <= inputRange[0]) return outputRange[0];
+      const lastIndex = inputRange.length - 1;
+      if (this.val >= inputRange[lastIndex]) return outputRange[lastIndex];
+      for (let i = lastIndex; i >= 0; i--) {
+        if (this.val >= inputRange[i]) return outputRange[i];
+      }
+      return outputRange[0];
     }
   },
-  spring: (_val: any, _config: any) => ({
+  spring: (val: any, config: any) => ({
     start: (cb?: any) => {
+      if (val && typeof val.setValue === 'function' && typeof config?.toValue === 'number') {
+        val.setValue(config.toValue);
+      }
       if (cb) cb({ finished: true });
     },
     stop: () => {},
   }),
-  timing: (_val: any, _config: any) => ({
+  timing: (val: any, config: any) => ({
     start: (cb?: any) => {
+      if (val && typeof val.setValue === 'function' && typeof config?.toValue === 'number') {
+        val.setValue(config.toValue);
+      }
       if (cb) cb({ finished: true });
     },
     stop: () => {},
