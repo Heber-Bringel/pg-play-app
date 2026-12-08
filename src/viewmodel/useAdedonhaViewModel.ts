@@ -103,11 +103,24 @@ export type AdedonhaActions = {
   handleCancelRequest: () => void;
 };
 
+/**
+ * Durante a revelação da letra (#209) o prazo do servidor ainda está além da
+ * duração da rodada: o cronômetro fica parado na duração cheia até a letra cair.
+ */
+function clampToRoundDuration(room: AdedonhaRoom, seconds: number): number {
+  return room.phase === 'filling'
+    ? Math.min(room.config.roundDurationSeconds, seconds)
+    : seconds;
+}
+
 function computeSecondsRemaining(room: AdedonhaRoom): number {
   if (room.phaseEndsAt) {
     const endsAtMs = Date.parse(room.phaseEndsAt);
     if (!Number.isNaN(endsAtMs)) {
-      return Math.max(0, Math.ceil((endsAtMs - Date.now()) / 1000));
+      return clampToRoundDuration(
+        room,
+        Math.max(0, Math.ceil((endsAtMs - Date.now()) / 1000))
+      );
     }
   }
   if (room.phase === 'stop_countdown') {
@@ -366,7 +379,7 @@ export function useAdedonhaViewModel(
         0,
         Math.ceil((phaseEndsAtMs - Date.now()) / 1000)
       );
-      setSecondsRemaining(initial);
+      setSecondsRemaining(clampToRoundDuration(room, initial));
       if (initial <= 0) {
         void handleTimeOutRef.current();
         return;
@@ -379,7 +392,7 @@ export function useAdedonhaViewModel(
           0,
           Math.ceil((phaseEndsAtMs - Date.now()) / 1000)
         );
-        setSecondsRemaining(remaining);
+        setSecondsRemaining(clampToRoundDuration(room, remaining));
         if (remaining <= 0) {
           clearInterval(timerId);
           void handleTimeOutRef.current();
