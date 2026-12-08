@@ -1,0 +1,24 @@
+# ✅ Lista de Tarefas (`tasks.md`): Roleta da Adedonha como rolo deitado
+
+- **Input:** `spec.md` e `plan.md` desta pasta · **Issue:** `#209`
+- **Ordem:** protótipo → `view` → `tests` → verificação
+
+---
+
+## Fase 0: Protótipo
+
+- [x] **T001** Protótipo animado no Figma (página 18 · rolo, trava, pulso e queda da letra; 4,8 s), validado por vídeo exportado.
+
+## Fases 1–4: Domínio, Infraestrutura, Caso de Uso e DI
+
+- [x] **T002** Sem alterações (letra sorteada e letras da rodada já disponíveis).
+
+## Fase 5: Apresentação (`src/view/`)
+
+- [x] **T003** Criar `src/view/components/adedonhaLetterReel.tsx` (rolo horizontal com desaceleração e trava por mola, só tokens).
+- [x] **T004** Integrar na `AdedonhaFillingSection`: card *"Sorteando a letra..."*, selo LETRA com `?` e queda da letra; nova prop `availableLetters` repassada por `src/view/adedonha.tsx`.
+
+## Fase 6: Testes e Verificação
+
+- [x] **T005** Testes do rolo e da seção de preenchimento.
+- [x] **T006** `npm run check` com 0 violações e PR para `feat/185-ux-feedback-espera-timeout` com `Closes #209`.
