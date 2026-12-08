@@ -4,6 +4,15 @@ Versões no formato `MAIOR.MENOR.CORREÇÃO` (Semantic Versioning). Mudanças qu
 
 ---
 
+## 1.6.0 · 08/12/2026
+
+- Padronização de feedback visual, acessível e textual de erros (`Issue #187` e `#198` / `specs/068-ds-feedback-erros/`):
+  - **Novo componente `FeedbackBanner` ([04-componentes/banner-de-feedback.md](04-componentes/banner-de-feedback.md)):** banner contextual para erros e avisos inline usando `banner.error.*` / `banner.warning.*`, ícone automático (`wifi-off` para conexão, `alert-circle` para validação/erro), `accessibilityRole="alert"`, `accessibilityLiveRegion="assertive"`, animação leve respeitando `useReduceMotion` (`0 ms` quando reduzido) e ações opcionais (*"Tentar novamente"*, *"Fechar"*, *"Continuar offline"*) com alvos `>= 48 dp`.
+  - **Novo componente `ErrorStateCard` ([04-componentes/card-de-erro.md](04-componentes/card-de-erro.md)):** card padronizado para estados bloqueantes com título acolhedor, descrição acionável, ícone de destaque e botões primário (`refresh`) e secundário (*"Voltar aos Jogos"* / *"Voltar ao Início"*).
+  - **Evolução de acessibilidade em `ExpressiveTextField` ([04-componentes/campo-de-texto.md](04-componentes/campo-de-texto.md)):** anúncio `assertive` e `accessibilityRole="alert"` quando `errorText` está presente, `maxFontSizeMultiplier` e ocultação decorativa de ícones.
+
+---
+
 ## 1.5.0 · 04/12/2026
 
 - Padronização do cabeçalho de arenas, extração de opção do Versículo e conformidade das 13 telas (`Issue #138` / `specs/049-ds-arena-top-bar/`):
