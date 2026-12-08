@@ -1,6 +1,6 @@
 # Especificação: Feedback Progressivo de Espera e Timeout
 
-- **Feature**: `067-ux-feedback-espera-timeout`
+- **Feature**: `068-ux-feedback-espera-timeout`
 - **Branch**: `feat/185-ux-feedback-espera-timeout`
 - **Status**: `Implementado`
 - **Casos de Uso / Requisitos**: `UC07` (Cidade Dorme), `UC08` (Adedonha Bíblica), `UC10` (Complete o Versículo), `UC12` (Desenho Relâmpago)

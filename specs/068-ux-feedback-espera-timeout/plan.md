@@ -1,7 +1,7 @@
 # Plano Técnico: Feedback Progressivo de Espera e Timeout
 
-- **Feature**: `067-ux-feedback-espera-timeout`
-- **Spec**: `specs/067-ux-feedback-espera-timeout/spec.md`
+- **Feature**: `068-ux-feedback-espera-timeout`
+- **Spec**: `specs/068-ux-feedback-espera-timeout/spec.md`
 - **Issue**: `#185`
 
 ---
