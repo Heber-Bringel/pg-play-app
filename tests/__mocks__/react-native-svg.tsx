@@ -18,4 +18,10 @@ export const Ellipse = (props: any) =>
 export const Polygon = (props: any) =>
   React.createElement('Polygon', props, props.children);
 
+export const G = (props: any) =>
+  React.createElement('G', props, props.children);
+
+export const Circle = (props: any) =>
+  React.createElement('Circle', props, props.children);
+
 export default Svg;

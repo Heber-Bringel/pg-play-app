@@ -265,28 +265,18 @@ describe('Sistema de Design PG Play Expressive v1.1.0 - Tokens (02-tokens.md)', 
     expect(splash.subtitleDelay).toBe(800);
     expect(splash.fadeOutStart).toBe(1700);
     expect(backgroundPattern).toEqual({
-      primaryColor: color.action,
-      secondaryColor: color.secondary,
-      highlightColor: color.highlight,
-      outlineColor: color.outline,
-      primaryOpacity: 0.06,
-      secondaryOpacity: 0.055,
-      highlightOpacity: 0.08,
-      strokeOpacity: 0.08,
-      strokeWidth: border.thin,
-      viewBox: '0 0 400 840',
+      strokeColor: color.onSurface,
+      opacity: 0.055,
+      strokeWidth: 1.25,
+      tileSize: 200,
+      baseTileSize: 260,
     });
     expect(darkTokens.component.backgroundPattern).toEqual({
-      primaryColor: darkTokens.semantic.color.action,
-      secondaryColor: darkTokens.semantic.color.secondary,
-      highlightColor: darkTokens.semantic.color.highlight,
-      outlineColor: darkTokens.semantic.color.outline,
-      primaryOpacity: 0.09,
-      secondaryOpacity: 0.08,
-      highlightOpacity: 0.07,
-      strokeOpacity: 0.1,
-      strokeWidth: darkTokens.semantic.border.thin,
-      viewBox: '0 0 400 840',
+      strokeColor: darkTokens.semantic.color.onSurface,
+      opacity: 0.065,
+      strokeWidth: 1.25,
+      tileSize: 200,
+      baseTileSize: 260,
     });
   });
 
@@ -402,18 +392,10 @@ describe('Sistema de Design PG Play Expressive v1.1.0 - Tokens (02-tokens.md)', 
       expect(compactChip.minHeight + compactChip.hitSlop * 2).toBeGreaterThanOrEqual(48);
 
       const bgPattern = theme.component.backgroundPattern;
-      const patternLayers: Array<[string, number]> = [
-        [bgPattern.primaryColor, bgPattern.primaryOpacity],
-        [bgPattern.secondaryColor, bgPattern.secondaryOpacity],
-        [bgPattern.highlightColor, bgPattern.highlightOpacity],
-        [bgPattern.outlineColor, bgPattern.strokeOpacity],
-      ];
-      for (const [layerColor, layerOpacity] of patternLayers) {
-        const blendedBg = alphaBlend(layerColor, c.surface, layerOpacity);
-        expect(contrastRatio(c.onSurface, blendedBg)).toBeGreaterThanOrEqual(4.5);
-        expect(contrastRatio(c.onSurfaceMuted, blendedBg)).toBeGreaterThanOrEqual(4.5);
-        expect(contrastRatio(c.outline, blendedBg)).toBeGreaterThanOrEqual(3);
-      }
+      const blendedBg = alphaBlend(bgPattern.strokeColor, c.surface, bgPattern.opacity);
+      expect(contrastRatio(c.onSurface, blendedBg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(c.onSurfaceMuted, blendedBg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(c.outline, blendedBg)).toBeGreaterThanOrEqual(3);
     }
   });
 });
