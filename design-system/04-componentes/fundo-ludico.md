@@ -1,6 +1,6 @@
 # Fundo Lúdico (`PlayfulBackground`)
 
-Origem no sistema base: Material 3 Expressive (*Expressive Shapes & Organic Framing*). Situação: **Adaptado** (`#186`). Motivo da adaptação: criação de textura geométrica e orgânica sutil com as formas características do PG PLAY para reforçar a identidade social do grupo sem prejudicar a leitura à distância (`RNF04`) nem o contraste dos textos e cards (`RNF06`).
+Origem no sistema base: Material 3 Expressive + padrão vetorial *line-art* repetitivo inspirado no papel de parede do WhatsApp, adaptado aos jogos presenciais do **PG PLAY**. Situação: **Adaptado** (`#186`, **Opção 2** aprovada na página `16 · Issue #186` do [Figma](https://www.figma.com/design/gTeNyC4aTTDBoSORZBLWG3/pg-play-app?node-id=182-1978)).
 
 ## Quando usar
 
@@ -11,23 +11,26 @@ Origem no sistema base: Material 3 Expressive (*Expressive Shapes & Organic Fram
 
 - Dentro de cards (`GameCard`, `QuizQuestionCard`), modais (`ConfirmModal`, `SafeModalContainer`) ou barras de navegação (`ShortNavigationBar`), que permanecem sobre superfícies limpas (`surfaceContainer` / `surfaceVariant`).
 
-## Anatomia e Composição
+## Anatomia e Composição (Opção 2 — Doodles Denso)
 
 1. **Superfície base:** `semantic.color.surface` (`#FDF8FF` no claro e `#141218` no escuro), acompanhando automaticamente o `ThemeProvider` (inclusive na transição Dia/Noite do *Cidade Dorme*).
-2. **Formas nas extremidades (`viewBox="0 0 400 840"`):** bolha orgânica no canto superior direito (`backgroundPattern.primaryColor`), arco/anel de contorno no topo esquerdo (`backgroundPattern.outlineColor`), estrelas arredondadas de 4 pontas M3 (*sparkle*, `backgroundPattern.highlightColor` e `backgroundPattern.primaryColor`), pílula inclinada lateral e forma orgânica na base esquerda (`backgroundPattern.secondaryColor`), preservando o miolo limpo para leitura dos cards.
+2. **Tile repetitivo com deslocamento em tijolo (*brick offset*):** módulo de `200×200 dp` (`backgroundPattern.tileSize`, escalado de `baseTileSize = 260`) deslocado horizontalmente em `-50%` nas linhas ímpares para eliminar aparência de grade rígida em qualquer tela (celular, tablet e Web).
+3. **18 doodles line-art do PG PLAY + micro-preenchedores:**
+   - **Minigames e dinâmicas:** grade de palavras cruzadas (Forca/Adedonha), cronômetro, raio, lâmpada de ideia, ponto de interrogação `?`, máscara de teatro (Mímica), lápis (Desenho), lua crescente e lupa (Cidade Dorme), livro aberto (Complete o Versículo), coração (Termômetro), troféu e coroa (Placar), balão de fala sorridente (PG).
+   - **Jogos clássicos em grupo:** dado D6, cartas, ampulheta e gamepad.
+   - **Micro-preenchedores:** estrelinhas de 4 pontas, `+`, `×`, losangos e pontinhos distribuídos nos espaços livres.
 
 ## Tokens Utilizados
 
 | Token (`component.backgroundPattern`) | Claro | Escuro | Finalidade |
 | :--- | :--- | :--- | :--- |
-| `primaryColor` / `primaryOpacity` | `color.action` (`0.06`) | `color.action` (`0.09`) | Bolha orgânica superior e estrela inferior |
-| `secondaryColor` / `secondaryOpacity` | `color.secondary` (`0.055`) | `color.secondary` (`0.08`) | Pílula lateral e onda orgânica inferior |
-| `highlightColor` / `highlightOpacity` | `color.highlight` (`0.08`) | `color.highlight` (`0.07`) | Estrela superior e elipse sutil |
-| `outlineColor` / `strokeOpacity` | `color.outline` (`0.08`) | `color.outline` (`0.10`) | Anel superior e arco inferior |
-| `strokeWidth` | `border.thin` (`2 dp`) | `border.thin` (`2 dp`) | Espessura dos contornos decorativos |
-| `viewBox` | `'0 0 400 840'` | `'0 0 400 840'` | Caixa de coordenadas do `<Svg>` |
+| `strokeColor` | `color.on-surface` (`#1D1B20`) | `color.on-surface` (`#E6E0E9`) | Cor única de traço *line-art* e pontinhos |
+| `opacity` | `0.055` (`5,5%`) | `0.065` (`6,5%`) | Opacidade sutil preservando leitura à distância (`RNF04`) |
+| `strokeWidth` | `1.25 dp` | `1.25 dp` | Espessura delicada e uniforme dos contornos |
+| `tileSize` | `200 dp` | `200 dp` | Tamanho do bloco repetido em *brick offset* |
+| `baseTileSize` | `260 dp` | `260 dp` | Espaço lógico base onde os 18 doodles são desenhados |
 
 ## Acessibilidade e Contraste (WCAG 2.1 AA)
 
 - **Puramente decorativo:** o `<Svg>` raiz declara `pointerEvents="none"`, `accessible={false}`, `accessibilityElementsHidden={true}` e `importantForAccessibility="no-hide-descendants"` para nunca interceptar toques, rolagem ou leitores de tela (*TalkBack*/*VoiceOver*).
-- **Contraste preservado:** a composição por transparência (*alpha blending*) de qualquer forma sobre `color.surface` mantém `>= 4,5:1` para `onSurface` e `onSurfaceMuted` e `>= 3,0:1` para `outline` em ambos os modos (Claro e Escuro).
+- **Contraste preservado:** a composição por transparência (*alpha blending*) do traço sobre `color.surface` mantém `>= 4,5:1` para `onSurface` e `onSurfaceMuted` e `>= 3,0:1` para `outline` em ambos os modos (Claro e Escuro).

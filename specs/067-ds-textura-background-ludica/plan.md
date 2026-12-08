@@ -61,27 +61,18 @@ tests/
 1. **Tokens em `src/view/theme.ts`:**
    ```ts
    backgroundPattern: {
-     primaryColor: semantic.color.action,
-     secondaryColor: semantic.color.secondary,
-     highlightColor: semantic.color.highlight,
-     outlineColor: semantic.color.outline,
-     primaryOpacity: isDark ? 0.09 : 0.06,
-     secondaryOpacity: isDark ? 0.08 : 0.055,
-     highlightOpacity: isDark ? 0.07 : 0.08,
-     strokeOpacity: isDark ? 0.1 : 0.08,
-     strokeWidth: semantic.border.thin,
-     viewBox: '0 0 400 840',
+     strokeColor: semantic.color.onSurface,
+     opacity: isDark ? 0.065 : 0.055,
+     strokeWidth: 1.25,
+     tileSize: 200,
+     baseTileSize: 260,
    }
    ```
-2. **Estrutura limpa em `PlayfulBackground` (`playfulBackground.tsx`):**
-   - Retorna diretamente `<Svg>` com `StyleSheet.absoluteFill` (`preserveAspectRatio="xMidYMid slice"`), sem `<View>` wrapper extra — preservando o comportamento de índices de `<View>` nos testes existentes (como `cidadeDormeScreen.mock.test.tsx`).
+2. **Estrutura limpa em `PlayfulBackground` (`playfulBackground.tsx` — Opção 2 validada no Figma):**
+   - Retorna diretamente `<Svg>` com `position: 'absolute', top: 0, right: 0, bottom: 0, left: 0` (`preserveAspectRatio="xMidYMid slice"`), sem `<View>` wrapper extra — preservando o comportamento de índices de `<View>` nos testes existentes (como `cidadeDormeScreen.mock.test.tsx`).
    - Props restritas a `themeMode?: ThemeMode` e `testID?: string` (sem prop de desativar).
    - Acessibilidade: `pointerEvents="none"`, `accessible={false}`, `accessibilityElementsHidden`, `importantForAccessibility="no-hide-descendants"`.
-   - Formas M3 Expressive distribuídas nas extremidades da tela (`viewBox="0 0 400 840"`), deixando o miolo respirar para leitura confortável de cards e textos:
-     - Bolha orgânica suave no canto superior direito (`primaryColor` / `primaryOpacity`);
-     - Arco/anel geométrico sutil próximo ao topo esquerdo (`outlineColor` / `strokeOpacity`);
-     - Estrelas/diamantes arredondados de 4 pontas M3 (*sparkle*) sutis nos cantos laterais (`highlightColor` / `highlightOpacity`);
-     - Pílula inclinada arredondada e forma orgânica na base esquerda (`secondaryColor` / `secondaryOpacity`) e contorno no canto inferior direito (`outlineColor` / `strokeOpacity`).
+   - Repete um tile `DoodleTile` (`200×200 dp`, escalado de `260×260`) com deslocamento horizontal em tijolo (`-tileSize * 0.5` nas linhas ímpares) cobrindo `useWindowDimensions()`, contendo os 18 doodles *line-art* do PG PLAY (palavras cruzadas, dado D6, cronômetro, raio, lâmpada, coroa, lápis, lua crescente, lupa, balão sorridente, troféu, livro aberto, coração, gamepad, ampulheta, cartas, `?`, máscara de teatro) e micro-preenchedores.
 3. **Integração global via `FadeThroughView` (`fadeThroughView.tsx`) e ajuste das telas:**
    - Em `FadeThroughView`, ambos os estados (`!ready` e `ready`) aplicam `backgroundColor: activeTokens.semantic.color.surface` e renderizam `<PlayfulBackground />` como primeiro elemento de fundo, garantindo que todas as telas que usam `FadeThroughView` exibam a textura desde o carregamento até o conteúdo final, sem prop de opt-out.
    - Nas telas onde há um container imediatamente interno ao `<FadeThroughView>` (ex.: `styles.screen`, `styles.scroll`, `styles.root`) definindo `backgroundColor: color.surface`, esse fundo sólido duplicado será removido (ou mantido apenas quando houver flash semântico temporário, como `rootHitFlash`/`rootPassFlash` em `quem-sou-eu.tsx`, ou no root externo de erro em `index.tsx` e `scoreboard.tsx`, que também receberão `<PlayfulBackground />`).
@@ -93,7 +84,7 @@ tests/
 
 | Elemento da Tela | Componente (`@/view/components/`) | Tokens Semânticos / Componente (`@/view/theme`) |
 | :--- | :--- | :--- |
-| Textura decorativa de fundo | `PlayfulBackground` | `component.backgroundPattern.{primaryColor, secondaryColor, highlightColor, outlineColor, primaryOpacity, secondaryOpacity, highlightOpacity, strokeOpacity, strokeWidth, viewBox}` |
+| Textura decorativa de fundo | `PlayfulBackground` | `component.backgroundPattern.{strokeColor, opacity, strokeWidth, tileSize, baseTileSize}` |
 | Fundo de superfície em transições | `FadeThroughView` | `semantic.color.surface`, `PlayfulBackground` |
 
 ---

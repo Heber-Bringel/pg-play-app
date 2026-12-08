@@ -12,7 +12,7 @@
 
 ### História de Usuário 1 — Textura lúdica e sutil em todas as telas do app (Prioridade: P1)
 
-Como participante de um Pequeno Grupo usando o **PG PLAY**, quero que todas as telas do aplicativo exibam uma textura de fundo lúdica e sutil com formas geométricas/orgânicas inspiradas no Material 3 Expressive, sem opção de desativar, reforçando a identidade divertida de jogos em grupo sem distrair da leitura principal.
+Como participante de um Pequeno Grupo usando o **PG PLAY**, quero que todas as telas do aplicativo exibam uma textura de fundo lúdica e sutil em estilo *line-art* repetitivo (referência papel de parede do WhatsApp, **Opção 2** validada no Figma), com ícones temáticos dos minigames do app e sem opção de desativar, reforçando a identidade divertida de jogos em grupo sem distrair da leitura principal.
 
 **Por que esta prioridade:** Entrega identidade visual consistente do **PG Play Expressive** (Princípio 1) em 100% da jornada do usuário, sem lacunas entre telas de hub, configuração e arenas.
 
@@ -68,8 +68,8 @@ Como pessoa usuária de leitor de tela (*TalkBack* / *VoiceOver*) ou interagindo
 
 ### Requisitos Funcionais e Não Funcionais (`RF` / `RNF`)
 
-- **`RF-01` (Tokens do background lúdico):** Definir `component.backgroundPattern` (e export nomeado `backgroundPattern`) em `src/view/theme.ts`, com cores derivadas de `semantic.color` (`action`, `secondary`, `highlight`, `outline`), `viewBox` e opacidades calibradas para os modos Claro e Escuro.
-- **`RF-02` (Componente `PlayfulBackground`):** Criar `src/view/components/playfulBackground.tsx` usando `react-native-svg` (`Svg`, `Path`, `Rect`, `Ellipse`), posicionamento absoluto (`StyleSheet.absoluteFill`), formas orgânicas/geométricas sutis do M3 Expressive nos cantos/bordas e sem opção/prop de desativação.
+- **`RF-01` (Tokens do background lúdico):** Definir `component.backgroundPattern` (e export nomeado `backgroundPattern`) em `src/view/theme.ts`, com `strokeColor` (`semantic.color.onSurface`), `opacity` (`0.055` claro / `0.065` escuro), `strokeWidth` (`1.25`), `tileSize` (`200`) e `baseTileSize` (`260`).
+- **`RF-02` (Componente `PlayfulBackground`):** Criar `src/view/components/playfulBackground.tsx` usando `react-native-svg` (`Svg`, `G`, `Path`, `Rect`, `Circle`), posicionamento absoluto (`position: 'absolute'`, `top/right/bottom/left: 0`), repetição em deslocamento de tijolo com 18 doodles temáticos do PG PLAY + micro-preenchedores (Opção 2 aprovada na página `16 · Issue #186` do Figma) e sem opção/prop de desativação.
 - **`RF-03` (Cobertura em todas as 13 telas):** Integrar `PlayfulBackground` de forma padronizada no `FadeThroughView` (estados `ready` e `!ready`) e nos pontos raiz fora dele (`index.tsx` em erro, `scoreboard.tsx` em erro e `CidadeDormeRoomContent` em `cidade-dorme.tsx`), garantindo visibilidade sem fundos sólidos internos bloqueando a textura.
 - **`RNF-01` (Decorativo e acessível — `RNF08`):** Garantir `pointerEvents="none"`, `accessible={false}`, `accessibilityElementsHidden` e `importantForAccessibility="no-hide-descendants"` no elemento raiz SVG.
 - **`RNF-02` (Contraste WCAG 2.1 AA — `RNF04`/`RNF06`):** Garantir contraste composto `>= 4,5:1` para textos (`onSurface`, `onSurfaceMuted`) e `>= 3,0:1` para contornos (`outline`) sobre todas as camadas semitransparentes do fundo nos modos Claro e Escuro.

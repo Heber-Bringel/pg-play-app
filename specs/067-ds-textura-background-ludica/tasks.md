@@ -11,7 +11,7 @@
 ## Fase 1: Tokens do Design System e Documentação (`src/view/theme.ts` e `design-system/`)
 *Objetivo: Definir os tokens de textura em `theme.ts` (Claro/Escuro) e documentar o novo componente no Design System.*
 
-- [x] **T001** Adicionar `component.backgroundPattern` (e export nomeado `backgroundPattern`) em `src/view/theme.ts` com cores semânticas e opacidades calibradas para Claro e Escuro
+- [x] **T001** Definir `component.backgroundPattern` (`strokeColor`, `opacity`, `strokeWidth`, `tileSize`, `baseTileSize`) e export nomeado `backgroundPattern` em `src/view/theme.ts` para Claro e Escuro (Opção 2 aprovada no Figma)
 - [x] **T002** Atualizar `design-system/02-tokens.md` documentando os tokens `backgroundPattern.*`
 - [x] **T003** Criar `design-system/04-componentes/fundo-ludico.md` e atualizar o mapa/inventário em `design-system/README.md`
 
@@ -20,7 +20,7 @@
 ## Fase 2: Componente `PlayfulBackground` (`src/view/components/`)
 *Objetivo: Construir a textura SVG decorativa usando `react-native-svg` e tokens exclusivos do tema.*
 
-- [x] **T004** Criar `src/view/components/playfulBackground.tsx` renderizando `<Svg>` com `StyleSheet.absoluteFill`, `pointerEvents="none"`, ocultação completa para acessibilidade (`accessible={false}`, `accessibilityElementsHidden`, `importantForAccessibility="no-hide-descendants"`), formas geométricas/orgânicas M3 Expressive nas bordas e sem opção de desativação
+- [x] **T004** Implementar `src/view/components/playfulBackground.tsx` renderizando `<Svg>` com posicionamento absoluto, `pointerEvents="none"`, ocultação completa para acessibilidade (`accessible={false}`, `accessibilityElementsHidden`, `importantForAccessibility="no-hide-descendants"`), tile `200×200 dp` em deslocamento de tijolo com os 18 doodles PG PLAY + micro-preenchedores (Opção 2) e sem opção de desativação
 
 ---
 
