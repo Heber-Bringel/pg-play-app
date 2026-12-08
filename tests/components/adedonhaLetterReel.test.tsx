@@ -114,6 +114,23 @@ describe('Roleta da Adedonha · rolo deitado (Issue #209)', () => {
       expect(screen.getByLabelText('Sorteando a letra da rodada')).toBeTruthy();
     });
 
+    it('em janela estreita (modal em tela pequena) mantém a moldura no centro', async () => {
+      await render(<AdedonhaLetterReel availableLetters={LETTERS} finalLetter="M" reduceMotion />);
+      const reel = screen.getByTestId('adedonha-letter-reel');
+
+      await act(async () => {
+        reel.props.onLayout({ nativeEvent: { layout: { width: 300, height: 62, x: 0, y: 0 } } });
+      });
+
+      const { space, border } = tokens.semantic;
+      const frame = screen.getByTestId('adedonha-letter-reel-center-frame', { includeHiddenElements: true });
+      const left = [].concat(frame.props.style).reduce(
+        (acc: number | undefined, style: { left?: number } | null) => style?.left ?? acc,
+        undefined
+      );
+      expect(left).toBe(300 / 2 - space.container / 2 - border.focus);
+    });
+
     it('com "Reduzir movimento" já aparece parado na letra sorteada', async () => {
       const timingSpy = jest.spyOn(Animated, 'timing');
       const springSpy = jest.spyOn(Animated, 'spring');
@@ -141,6 +158,8 @@ describe('Roleta da Adedonha · rolo deitado (Issue #209)', () => {
         />
       );
 
+      // O sorteio abre em modal, por cima da tela.
+      expect(screen.getByTestId('adedonha-roulette-modal')).toBeTruthy();
       expect(screen.getByTestId('adedonha-roulette-animation')).toBeTruthy();
       expect(screen.getByText('Sorteando a letra...')).toBeTruthy();
       expect(screen.getByLabelText('Sorteando a letra da rodada')).toBeTruthy();
@@ -152,6 +171,7 @@ describe('Roleta da Adedonha · rolo deitado (Issue #209)', () => {
         jest.advanceTimersByTime(tokens.semantic.motion.duration.medium);
       });
 
+      expect(screen.queryByTestId('adedonha-roulette-modal')).toBeNull();
       expect(screen.queryByTestId('adedonha-roulette-animation')).toBeNull();
       expect(screen.getByLabelText('Letra sorteada: M')).toBeTruthy();
     });
