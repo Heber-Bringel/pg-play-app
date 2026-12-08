@@ -31,3 +31,4 @@
 - [x] **T013** (`viewmodel`): Versículo ignora toques repetidos em iniciar enquanto a preparação roda (`isRunning`), antes do loading visível.
 - [x] **T014** (`view`): `ServerWaitBanner` passa a compor o `StatusBannerCard` em vez de estilos próprios.
 - [x] **T015** (`tests`): cenários de `onLateSuccess`, falha no `onSuccess`, ações estáveis, `useSlowPendingFlag`, compensação na Adedonha e no timeout do Cidade Dorme, e banner sobre `StatusBannerCard`.
+- [x] **T016** (`view`): entrada do `ServerWaitBanner` com mola M3 Expressive — escala (`motion.scale.pressed` → `rest`) e deslocamento (`-space.sm` → `0`) com `motion.spring.spatial`, opacidade com `motion.spring.effects`; reanima a cada troca de estado e respeita "Reduzir movimento". Botões Cancelar/Tentar novamente herdam a mola de toque do `ExpressiveButton` (#204).
