@@ -296,6 +296,9 @@ export const AdedonhaScreen = () => {
             <AdedonhaFillingSection
               room={room}
               availableLetters={state.availableLetters}
+              onRouletteTick={actions.handleRouletteTick}
+              onRouletteLock={actions.handleRouletteLock}
+              onLetterReveal={actions.handleLetterReveal}
               currentPlayerId={state.currentPlayerId}
               answers={state.answers}
               fieldErrors={state.fieldErrors}

@@ -18,6 +18,8 @@ const REEL_CENTER_INDEX = Math.floor(REEL_VISIBLE_TILES / 2);
 const REEL_RUN_DURATION_FACTOR = 4;
 /** Escala do pulso da peça sorteada ao travar. */
 export const REEL_PULSE_SCALE = 1.15;
+/** Intervalo mínimo entre "tiques": `motion.duration.short / 3` (50 ms). */
+const REEL_TICK_INTERVAL_FACTOR = 3;
 /** Curva *emphasized decelerate* do Material 3. */
 const EMPHASIZED_DECELERATE = Easing.bezier(0.05, 0.7, 0.1, 1);
 
@@ -59,6 +61,10 @@ export type AdedonhaLetterReelProps = {
   availableLetters: string[];
   finalLetter: string;
   reduceMotion?: boolean;
+  /** Uma letra cruzou o centro do rolo (som de caça-níquel). */
+  onTick?: () => void;
+  /** O rolo acabou de travar na letra sorteada (antes do pulso). */
+  onLocked?: () => void;
   /** Chamado quando o rolo trava na letra sorteada (e o pulso termina). */
   onSettled?: () => void;
   themeMode?: ThemeMode;
@@ -75,6 +81,8 @@ export const AdedonhaLetterReel = memo(
     availableLetters,
     finalLetter,
     reduceMotion = false,
+    onTick,
+    onLocked,
     onSettled,
     themeMode,
   }: AdedonhaLetterReelProps) => {
@@ -100,6 +108,10 @@ export const AdedonhaLetterReel = memo(
     const pulse = useRef(new Animated.Value(1)).current;
     const onSettledRef = useRef(onSettled);
     onSettledRef.current = onSettled;
+    const onTickRef = useRef(onTick);
+    onTickRef.current = onTick;
+    const onLockedRef = useRef(onLocked);
+    onLockedRef.current = onLocked;
 
     useEffect(() => {
       if (reduceMotion) {
@@ -116,7 +128,24 @@ export const AdedonhaLetterReel = memo(
       };
       translateX.setValue(startX);
       pulse.setValue(1);
-      const spin = Animated.sequence([
+
+      // "Tique" a cada letra que cruza o centro, com intervalo mínimo: rápido no
+      // começo e cada vez mais espaçado conforme o rolo desacelera.
+      const tickIntervalMs = motion.duration.short / REEL_TICK_INTERVAL_FACTOR;
+      let lastIndex = 0;
+      let lastTickAt = 0;
+      const listenerId = translateX.addListener(({ value }) => {
+        const index = Math.round((startX - value) / step);
+        if (index === lastIndex) return;
+        lastIndex = index;
+        const now = Date.now();
+        if (now - lastTickAt >= tickIntervalMs) {
+          lastTickAt = now;
+          onTickRef.current?.();
+        }
+      });
+
+      const run = Animated.sequence([
         // Corre de lado por todas as letras e passa um pouco do ponto...
         Animated.timing(translateX, {
           toValue: finalX - space.lg,
@@ -124,17 +153,28 @@ export const AdedonhaLetterReel = memo(
           easing: EMPHASIZED_DECELERATE,
           useNativeDriver: true,
         }),
-        // ...trava na letra sorteada com mola...
+        // ...e trava na letra sorteada com mola.
         Animated.spring(translateX, { toValue: finalX, ...spatial }),
-        // ...e a peça sorteada pulsa.
-        Animated.spring(pulse, { toValue: REEL_PULSE_SCALE, ...spatial }),
-        Animated.spring(pulse, { toValue: 1, ...spatial }),
       ]);
-      spin.start(({ finished }) => {
-        if (finished) onSettledRef.current?.();
+      let settle: Animated.CompositeAnimation | null = null;
+      run.start(({ finished }) => {
+        if (!finished) return;
+        onLockedRef.current?.();
+        // A peça sorteada pulsa.
+        settle = Animated.sequence([
+          Animated.spring(pulse, { toValue: REEL_PULSE_SCALE, ...spatial }),
+          Animated.spring(pulse, { toValue: 1, ...spatial }),
+        ]);
+        settle.start(({ finished: pulsed }) => {
+          if (pulsed) onSettledRef.current?.();
+        });
       });
-      return () => spin.stop();
-    }, [finalX, motion, pulse, reduceMotion, space.lg, startX, translateX]);
+      return () => {
+        translateX.removeListener(listenerId);
+        run.stop();
+        settle?.stop();
+      };
+    }, [finalX, motion, pulse, reduceMotion, space.lg, startX, step, translateX]);
 
     const handleLayout = (event: LayoutChangeEvent) => {
       const measured = Math.round(event.nativeEvent.layout.width);
@@ -153,6 +193,7 @@ export const AdedonhaLetterReel = memo(
         style={styles.window}
       >
         <Animated.View
+          testID="adedonha-letter-reel-strip"
           importantForAccessibility="no-hide-descendants"
           style={[styles.strip, { transform: [{ translateX }] }]}
         >

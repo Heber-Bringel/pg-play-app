@@ -18,6 +18,10 @@ export type AdedonhaFillingSectionProps = {
   room: AdedonhaRoom;
   /** Letras da rodada percorridas pelo rolo da Roleta Expressiva (#209). */
   availableLetters?: string[];
+  /** Sons/vibração da roleta (#209): letra passando, trava e revelação. */
+  onRouletteTick?: () => void;
+  onRouletteLock?: () => void;
+  onLetterReveal?: () => void;
   currentPlayerId?: string | null;
   answers: Record<string, string>;
   fieldErrors: Record<string, string | null>;
@@ -35,6 +39,9 @@ export type AdedonhaFillingSectionProps = {
 export const AdedonhaFillingSection = ({
   room,
   availableLetters = [],
+  onRouletteTick,
+  onRouletteLock,
+  onLetterReveal,
   currentPlayerId = null,
   answers,
   fieldErrors,
@@ -73,6 +80,8 @@ export const AdedonhaFillingSection = ({
   const letterDrop = useRef(new Animated.Value(0)).current;
   const reelEntrance = useRef(new Animated.Value(1)).current;
   const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onLetterRevealRef = useRef(onLetterReveal);
+  onLetterRevealRef.current = onLetterReveal;
   const stopImpactScale = useRef(new Animated.Value(1)).current;
   const stopIconScale = useRef(new Animated.Value(1)).current;
 
@@ -92,6 +101,8 @@ export const AdedonhaFillingSection = ({
       setIsRouletteAnimating(false);
       letterScale.setValue(1);
       letterDrop.setValue(0);
+      // Sem animação, mas o início da rodada ainda é marcado com som/vibração.
+      onLetterRevealRef.current?.();
       return;
     }
 
@@ -118,6 +129,7 @@ export const AdedonhaFillingSection = ({
   // O rolo travou: a letra ganha destaque, salta e explode em partículas.
   const handleReelSettled = useCallback(() => {
     setIsCelebrating(true);
+    onLetterRevealRef.current?.();
   }, []);
 
   // Fim da celebração: segura um instante, o modal fecha e a letra "cai" no selo LETRA.
@@ -407,6 +419,8 @@ export const AdedonhaFillingSection = ({
                   availableLetters={availableLetters}
                   finalLetter={room.currentLetter}
                   reduceMotion={reduceMotion}
+                  onTick={onRouletteTick}
+                  onLocked={onRouletteLock}
                   onSettled={handleReelSettled}
                 />
                 {isCelebrating ? (
