@@ -5,7 +5,7 @@ Todos os arquivos de áudio deste diretório foram sintetizados matematicamente 
 - **Autor / Origem:** Equipe PG PLAY (síntese procedural própria no repositório, zero amostras de terceiros)
 - **Licença:** [CC0 1.0 Universal (Public Domain)](https://creativecommons.org/publicdomain/zero/1.0/) — livre de direitos autorais para qualquer uso.
 
-## Catálogo de Sons (`Issues #84 e #92` · `specs/027-ds-sons-de-jogo/` e `specs/028-ds-som-contagem-regressiva/` e `specs/034-ds-tique-cronometro/` e `specs/035-ds-contagem-pre-jogo/`)
+## Catálogo de Sons (`Issues #84 e #92` · `specs/027-ds-sons-de-jogo/` e `specs/028-ds-som-contagem-regressiva/` e `specs/034-ds-tique-cronometro/` e `specs/035-ds-contagem-pre-jogo/` e `specs/070-adedonha-roleta-slot/`)
 
 | Arquivo | Evento | Descrição Acústica | Duração | Tamanho | Licença |
 | :--- | :--- | :--- | :---: | :---: | :---: |
@@ -19,3 +19,8 @@ Todos os arquivos de áudio deste diretório foram sintetizados matematicamente 
 | `contagem.wav` | Contagem pré-jogo "3, 2, 1" (`playCountdownStep`) | Bipe curto em `D5` (`587 Hz` + harmônico), decaimento suave | `0,15 s` | `~6,7 KB` | CC0 1.0 |
 | `largada.wav` | "VAI!" da contagem pré-jogo (`playGameStart`) | Arpejo alegre `D6 → A6` (`1.175 Hz → 1.760 Hz`) sustentado | `0,42 s` | `~18,6 KB` | CC0 1.0 |
 | `tempo-esgotado.wav` | Tempo esgotado em 0s (`playTimerExpired`) | Apito trinado de árbitro/juiz (*"piriiririm"*, dupla cavidade `2.760 Hz / 2.945 Hz` com modulação de ervilha a `36 Hz`) | `0,68 s` | `~30,0 KB` | CC0 1.0 |
+| `roleta-tique.wav` | Letra passando no rolo da Roleta da Adedonha (`playRouletteTick`, #209) | Clique mecânico de caça-níquel (ruído com decaimento de `4 ms` + ressonância `2.400 Hz` / `1.200 Hz`), pico `-10 dBFS` | `0,045 s` | `~2,0 KB` | CC0 1.0 |
+| `roleta-trava.wav` | Rolo travando na letra sorteada (`playRouletteLock`, #209) | *"Clac"* grave (`160 Hz → 80 Hz`) + sino curto em `A5` (`880 Hz` + harmônicos) | `0,45 s` | `~19,4 KB` | CC0 1.0 |
+| `letra-revelada.wav` | Letra salta e explode em partículas (`playLetterReveal`, #209) | *"Pop"* (ruído suavizado + varredura `600 → 120 Hz`) + arpejo `C6–E6–G6–C7` + cintilância modulada a `22 Hz` | `0,80 s` | `~34,5 KB` | CC0 1.0 |
+
+Os três sons da roleta são gerados de forma reproduzível por `node scripts/gerar-sons-roleta.mjs`.
