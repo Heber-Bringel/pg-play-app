@@ -82,5 +82,6 @@ Esta especificação define o comportamento de **feedback progressivo de espera 
 - **RNF1**: Nenhuma cor literal fora de `src/view/theme.ts`; o aviso reaproveita o `StatusBannerCard` do Design System (tons `warning` e `error`) com `ExpressiveButton`.
 - **RNF1.1 (Movimento)**: O banner entra com mola M3 Expressive (`motion.spring.spatial` para escala/posição e `motion.spring.effects` para opacidade) e aparece sem animação quando "Reduzir movimento" estiver ativo.
 - **RNF1.2 (Carregamento)**: Botões em espera exibem o `ExpressiveLoadingIndicator` no lugar do ícone, com mola `motion.spring.spatial`, `accessibilityState.busy` e forma parada com "Reduzir movimento".
+- **RNF1.3 (Posição)**: O aviso de lentidão/erro aparece **logo abaixo do botão tocado** (Criar/Entrar sala, partida de exemplo, Iniciar Partida do Versículo, ações de cada fase das arenas e painel de palpite do Desenho), nunca isolado no topo da tela.
 - **RNF2**: Respeitar estritamente as 7 camadas do MVVM (`model` puro, `infra` isolada no `di`, lógica de temporização na `viewmodel`, `view` apenas renderizando).
 - **RNF3**: `npm run check` e suíte `npm test` devem passar com zero violações.
