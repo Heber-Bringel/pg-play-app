@@ -23,3 +23,6 @@
 - [x] **T005** Testes do rolo e da seção de preenchimento.
 - [x] **T006** `npm run check` com 0 violações e PR para `feat/185-ux-feedback-espera-timeout` com `Closes #209`.
 - [x] **T007** (`view`): sorteio em **modal** sobre a tela (`Modal` + `SafeModalContainer` com `color.scrim`), não fechável pelo voltar; rolo se centraliza pela largura medida para caber em telas estreitas. Protótipo da página 18 atualizado.
+- [x] **T008** (`model`/`infra`/`cloudflare`/`viewmodel`): `ADEDONHA_LETTER_REVEAL_SECONDS` (5 s) no domínio e no Worker; `openRoundFilling` marca `phaseEndsAt` depois da revelação (Worker e `MemoryMultiplayerRoomService`); `useAdedonhaViewModel` limita o cronômetro exibido à duração da rodada.
+- [x] **T009** (`view`): `AdedonhaLetterCelebration` — letra salta no centro, onda de choque e 14 partículas com mola/desaceleração; integrada entre a trava do rolo e o fechamento do modal. Protótipo da página 18 atualizado (5,6 s).
+- [x] **T010** (`tests`/`design-system`): testes da celebração, do prazo com revelação (Worker e memória) e do cronômetro parado; documentação atualizada.

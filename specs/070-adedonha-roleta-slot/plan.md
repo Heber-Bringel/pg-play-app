@@ -6,7 +6,7 @@
 
 ## 1. Resumo Técnico
 
-Novo componente de apresentação `AdedonhaLetterReel` (rolo horizontal) usado pela `AdedonhaFillingSection` no início de cada rodada, no lugar do ciclo atual de 6 trocas. Nenhuma mudança em `model`, `infra`, `usecase` ou `di`: a letra sorteada já vem em `AdedonhaRoom.currentLetter` e as letras da rodada já são expostas pela ViewModel (`availableLetters`).
+Novo componente de apresentação `AdedonhaLetterReel` (rolo horizontal) usado pela `AdedonhaFillingSection` no início de cada rodada, no lugar do ciclo atual de 6 trocas. Mudanças de regra só no prazo da rodada (`ADEDONHA_LETTER_REVEAL_SECONDS` em `model`, aplicado no Worker e no `MemoryMultiplayerRoomService`; cronômetro limitado na ViewModel). Fora isso, a letra sorteada já vem em `AdedonhaRoom.currentLetter` e as letras da rodada já são expostas pela ViewModel (`availableLetters`).
 
 ## 2. Verificação Constitucional (*Constitution Check*)
 
