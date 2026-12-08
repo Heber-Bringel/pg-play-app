@@ -166,7 +166,11 @@ describe('Roleta da Adedonha · rolo deitado (Issue #209)', () => {
       expect(screen.getByLabelText('Letra da rodada: aguardando a roleta')).toBeTruthy();
       expect(screen.getByText('?')).toBeTruthy();
 
-      // O rolo trava (no mock, na hora) e segura motion.duration.medium antes de sumir.
+      // O rolo trava (no mock, na hora) e a letra ganha destaque com explosão de partículas.
+      expect(
+        screen.getByTestId('adedonha-letter-celebration', { includeHiddenElements: true })
+      ).toBeTruthy();
+      // Depois da celebração, segura motion.duration.medium antes de o modal fechar.
       await act(async () => {
         jest.advanceTimersByTime(tokens.semantic.motion.duration.medium);
       });
