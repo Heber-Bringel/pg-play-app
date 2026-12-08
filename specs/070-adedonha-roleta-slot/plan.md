@@ -6,11 +6,11 @@
 
 ## 1. Resumo Técnico
 
-Novo componente de apresentação `AdedonhaLetterReel` (rolo horizontal) usado pela `AdedonhaFillingSection` no início de cada rodada, no lugar do ciclo atual de 6 trocas. Mudanças de regra só no prazo da rodada (`ADEDONHA_LETTER_REVEAL_SECONDS` em `model`, aplicado no Worker e no `MemoryMultiplayerRoomService`; cronômetro limitado na ViewModel). Fora isso, a letra sorteada já vem em `AdedonhaRoom.currentLetter` e as letras da rodada já são expostas pela ViewModel (`availableLetters`).
+O componente `AdedonhaLetterReel` (rolo horizontal) e `AdedonhaLetterCelebration` (salto + onda de choque + 14 partículas) são exibidos pela `AdedonhaFillingSection` em modal no início de cada rodada. O prazo da rodada no servidor reserva `ADEDONHA_LETTER_REVEAL_SECONDS` (`5 s`) em `model`, aplicado no Worker (`adedonhaEngine.ts`) e no `MemoryMultiplayerRoomService`, com cronômetro limitado na ViewModel. Os 3 sons (`roleta-giro.wav`, `roleta-trava.wav` e `letra-revelada.wav`) passam pelo contrato `ISoundService` e `IGameFeedbackUseCases`, e o sorteio da letra em `AdedonhaUseCases.spinRoulette` é aleatório sobre as disponíveis (`randomFn = Math.random`).
 
 ## 2. Verificação Constitucional (*Constitution Check*)
 
-- [x] **MVVM 7 camadas:** só `src/view/` (componente + seção) e repasse de prop já existente da ViewModel.
+- [x] **MVVM 7 camadas:** `model` (`ADEDONHA_LETTER_REVEAL_SECONDS` e `ISoundService`), `infra` (`ExpoAudioSoundService`, `MemorySoundService`, `MemoryMultiplayerRoomService` e Worker), `usecase` (`GameFeedbackUseCases` e sorteio aleatório em `AdedonhaUseCases`), `viewmodel` (`useAdedonhaViewModel`) e `view` (`AdedonhaLetterReel`, `AdedonhaLetterCelebration`, `AdedonhaFillingSection`, `adedonha.tsx`).
 - [x] **View burra:** a animação é estado visual local (sem regra de negócio, sem `expo-router`, sem `try/catch`).
 - [x] **Design System:** só tokens de `@/view/theme`; sem cores ou medidas literais.
 - [x] **RNF09:** caminho sem animação com "Reduzir movimento".
@@ -20,9 +20,13 @@ Novo componente de apresentação `AdedonhaLetterReel` (rolo horizontal) usado p
 
 | Camada | Arquivo | Mudança |
 | :--- | :--- | :--- |
-| `src/view/components/` | `adedonhaLetterReel.tsx` *(novo)* | Rolo horizontal: faixa com 2 voltas das letras + letra final, `translateX` com `Animated.timing` (curva *emphasized decelerate*, `4 × motion.duration.long`) passando `space.lg` do ponto e trava com `Animated.spring` (`motion.spring.spatial`); peça central pulsa e chama `onSettled`. |
-| `src/view/components/` | `adedonhaFillingSection.tsx` | Substitui o ciclo de 6 trocas por um **modal** *"Sorteando a letra..."* (`Modal` + `SafeModalContainer`) com o rolo; selo LETRA mostra `?` durante o sorteio e a letra "cai" (`translateY` + escala com mola) ao final; nova prop `availableLetters`. |
-| `src/view/` | `adedonha.tsx` | Repassa `state.availableLetters` à seção de preenchimento. |
+| `src/model/` | `multiplayerSession.ts`, `iSoundService.ts` | Constante `ADEDONHA_LETTER_REVEAL_SECONDS = 5` e métodos `playRouletteSpin`/`playRouletteLock`/`playLetterReveal`. |
+| `src/infra/` & `cloudflare/` | `expoAudioSoundService.ts`, `memorySoundService.ts`, `memoryMultiplayerRoomService.ts`, `adedonhaEngine.ts` | Áudios CC0 (`roleta-giro.wav`, `roleta-trava.wav`, `letra-revelada.wav`) e prazo da rodada (`5 s` + duração). |
+| `src/usecase/` | `adedonhaUseCases.ts`, `gameFeedbackUseCases.ts`, `iGameFeedbackUseCases.ts` | Sorteio aleatório em `spinRoulette` (`randomFn = Math.random`) e `notifyRouletteSpin`/`notifyRouletteLock`/`notifyLetterReveal`. |
+| `src/viewmodel/` | `useAdedonhaViewModel.ts` | Limita cronômetro durante a revelação e expõe `handleRouletteSpin`/`handleRouletteLock`/`handleLetterReveal`. |
+| `src/view/components/` | `adedonhaLetterReel.tsx`, `adedonhaLetterCelebration.tsx` *(novos)* | Rolo horizontal (2 voltas + trava com mola, sem duplicar som em tela estreita) e celebração com salto, onda de choque e 14 partículas. |
+| `src/view/components/` | `adedonhaFillingSection.tsx` | Modal *"Sorteando a letra..."* (`Modal` + `SafeModalContainer`), selo `?` durante o sorteio e queda da letra ao final. |
+| `src/view/` | `adedonha.tsx` | Repassa `state.availableLetters` e callbacks de som da roleta à seção de preenchimento. |
 
 ## 4. Inventário do Design System (`PG Play Expressive`)
 
@@ -36,5 +40,7 @@ Novo componente de apresentação `AdedonhaLetterReel` (rolo horizontal) usado p
 
 ## 5. Estratégia de Testes (`tests/`)
 
-- `tests/components/adedonhaLetterReel.test.tsx`: sequência de peças (2 voltas + letra final, inclui a letra mesmo fora da lista), deslocamento final centrado, tokens de mola/curva, `onSettled`, "Reduzir movimento".
-- `tests/components/adedonhaFillingSection*.test.tsx` (ou mocks da tela): card do sorteio aparece com o rolo e some ao terminar; selo LETRA com `?` durante o sorteio.
+- `tests/components/adedonhaLetterReel.test.tsx`: sequência de peças, deslocamento final centrado (inclusive tela estreita sem repetir `onSpinStart`), tokens de mola/curva, `onSettled`, "Reduzir movimento" e modal na `AdedonhaFillingSection`.
+- `tests/components/adedonhaLetterCelebration.test.tsx`: destaque da letra, onda de choque e 14 partículas.
+- `tests/unit/adedonhaLetterReveal.test.ts`, `tests/unit/adedonhaUseCases.test.ts` e `tests/hooks/useAdedonhaViewModel.test.ts`: prazo de revelação (memória e Worker), sorteio aleatório da letra e cronômetro limitado.
+- `tests/unit/rouletteFeedback.test.ts`, `tests/unit/gameFeedbackUseCases.test.ts` e `tests/unit/expoAudioSoundService.test.ts`: sons da roleta e preferência de áudio.

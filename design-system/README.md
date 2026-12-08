@@ -20,7 +20,7 @@ O **PG PLAY** é um aplicativo móvel de minigames presenciais (Mímica, Quiz, F
 | Plataforma | Nativo na linguagem visual do Android, familiar no iOS e responsivo na Web com tema claro/escuro automático via `useColorScheme()`. |
 | Tecnologia | Os tokens em três níveis mapeiam diretamente para `src/view/theme.ts` (`ThemeProvider` + `useTheme()`) sem duplicatas nem valores literais. |
 
-## 3. Mapa dos arquivos (17 componentes documentados na v1.5.0)
+## 3. Mapa dos arquivos (18 componentes documentados na v1.5.0)
 
 | Arquivo | Conteúdo |
 | --- | --- |

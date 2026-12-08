@@ -2,10 +2,10 @@
 
 - **Branch da Feature:** `feat/209-adedonha-roleta-slot`
 - **Criado em:** 2026-12-08
-- **Status:** Aprovado
+- **Status:** Implementado
 - **Caso(s) de Uso / Requisito(s):** `UC08` (`RF21`, `RNF09`) — Ref.: `docs/requisitos/requisitos-e-casos-de-uso-pg-play.md`
 - **Issue vinculada:** `#209`
-- **Protótipo (Figma):** [18 · Issue #209 · Adedonha · Roleta caça-níquel](https://www.figma.com/design/gTeNyC4aTTDBoSORZBLWG3/pg-play-app?node-id=224-3) (animado, 4,8 s)
+- **Protótipo (Figma):** [18 · Issue #209 · Adedonha · Roleta caça-níquel](https://www.figma.com/design/gTeNyC4aTTDBoSORZBLWG3/pg-play-app?node-id=224-3) (animado, 5,6 s)
 
 ---
 
@@ -37,7 +37,7 @@ Como **jogador da Adedonha Bíblica**, quero ver a letra da rodada sendo sortead
 
 ### História de Usuário 5 — Sons da roleta (Prioridade: P2)
 
-1. **Dado** o rolo correndo, **Quando** cada letra cruza o centro, **Então** toca um clique de caça-níquel (rápido no começo, espaçando conforme desacelera).
+1. **Dado** o rolo arrancando, **Quando** a animação começa, **Então** toca um único som de giro (`roleta-giro.wav`) com cliques espaçados no mesmo ritmo de desaceleração do rolo.
 2. **Dado** o rolo travando, **Quando** ele para na letra, **Então** toca um "clac" com sino (e pulso leve, exceto com "Reduzir movimento").
 3. **Dado** a letra saltando, **Quando** as partículas explodem, **Então** toca um "pop" com arpejo brilhante e o aparelho vibra; com o som desligado nas preferências, só vibra.
 
@@ -49,6 +49,6 @@ Como **jogador da Adedonha Bíblica**, quero ver a letra da rodada sendo sortead
 
 ## 2. Requisitos
 
-- **RF21:** o rolo para **exatamente** em `room.currentLetter` (a letra vem do servidor; a animação é só visual e igual para todos).
+- **RF21:** o rolo para **exatamente** em `room.currentLetter` (a letra é sorteada aleatoriamente em `AdedonhaUseCases.spinRoulette` sobre as disponíveis, respeitando `usedLetters` e `excludeHardLetters`; a animação é só visual e igual para todos).
 - **RNF09:** sem animação com "Reduzir movimento".
 - **RNF (Design System):** apenas tokens de `@/view/theme` (`space.container` para a peça, `space.sm` entre peças, `radius.md`, `border.thin`/`border.focus`, `color.action`, `motion.spring.spatial`/`effects`, `motion.duration.*`).
