@@ -35,6 +35,12 @@ Como **jogador da Adedonha Bíblica**, quero ver a letra da rodada sendo sortead
 1. **Dado** que o Moderador girou a roleta, **Quando** o servidor abre o preenchimento, **Então** o prazo da rodada (`phaseEndsAt`) é marcado **5 s depois** (`ADEDONHA_LETTER_REVEAL_SECONDS`), o tempo da revelação.
 2. **Dado** a revelação em andamento, **Quando** o jogador olha o cronômetro, **Então** ele fica parado na duração cheia e só começa a contar quando a letra cai no selo — igual para todos.
 
+### História de Usuário 5 — Sons da roleta (Prioridade: P2)
+
+1. **Dado** o rolo correndo, **Quando** cada letra cruza o centro, **Então** toca um clique de caça-níquel (rápido no começo, espaçando conforme desacelera).
+2. **Dado** o rolo travando, **Quando** ele para na letra, **Então** toca um "clac" com sino (e pulso leve, exceto com "Reduzir movimento").
+3. **Dado** a letra saltando, **Quando** as partículas explodem, **Então** toca um "pop" com arpejo brilhante e o aparelho vibra; com o som desligado nas preferências, só vibra.
+
 ### História de Usuário 2 — Reduzir movimento (Prioridade: P1)
 
 1. **Dado** "Reduzir movimento" ativo no aparelho, **Quando** a rodada começa, **Então** não há rolo nem queda: a letra aparece direto no selo (`RNF09`).

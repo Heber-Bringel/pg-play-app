@@ -32,6 +32,16 @@ Rolo de caça-níquel **deitado** que sorteia visualmente a letra da rodada da *
 
 Protótipo animado: Figma `pg-play-app`, página *18 · Issue #209 · Adedonha · Roleta caça-níquel*.
 
+## Som e vibração
+
+| Momento | Som (`assets/sons/`, CC0) | Vibração |
+| --- | --- | --- |
+| Cada letra que cruza o centro (intervalo mínimo `motion.duration.short / 3`) | `roleta-tique.wav` — clique de caça-níquel | — |
+| Rolo trava na letra | `roleta-trava.wav` — "clac" + sino `A5` | pulso leve (sem com *Reduzir movimento*) |
+| Letra salta e explode | `letra-revelada.wav` — "pop" + arpejo `C6–E6–G6–C7` | acerto |
+
+Respeita a preferência de som do jogador (`SoundPreference`); com o som desligado, só vibra.
+
 ## Cronômetro da rodada
 
 O servidor marca o prazo da rodada (`phaseEndsAt`) **depois** de uma pausa de `ADEDONHA_LETTER_REVEAL_SECONDS` (`5 s`, em `src/model/entities/multiplayerSession.ts` e no Worker). Durante a revelação o `ExpressiveTimer` fica parado na duração cheia e só começa a contar quando a letra cai no selo — igual para todos.
