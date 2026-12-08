@@ -26,6 +26,9 @@ import {
 import type { IAdedonhaUseCases } from '@/usecase/iAdedonhaUseCases';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
 import {
+  useHostModerationViewModel,
+} from '@/viewmodel/useHostModerationViewModel';
+import {
   useProgressiveRequestViewModel,
   useSlowPendingFlag,
 } from '@/viewmodel/useProgressiveRequestViewModel';
@@ -52,6 +55,10 @@ export type AdedonhaState = {
   room: AdedonhaRoom | null;
   currentPlayerId: string | null;
   isCurrentPlayerHost: boolean;
+  hostNickname: string | null;
+  nextHostNickname: string | null;
+  hostTransferNotice: string | null;
+  exitConfirmDescription: string;
   isRealtimeEnabled: boolean;
   loading: boolean;
   isLoadingVisible: boolean;
@@ -112,6 +119,7 @@ export type AdedonhaActions = {
   handleCancelExit: () => void;
   handleExitArena: () => void;
   handleDismissError: () => void;
+  handleDismissHostTransferNotice: () => void;
   handleRetry: () => Promise<void>;
   handleCancelRequest: () => void;
   /** Roleta (issue #209): o rolo começou a girar. */
@@ -1128,6 +1136,13 @@ export function useAdedonhaViewModel(
   const isCurrentPlayerHost = Boolean(
     room && (!currentPlayerId || room.hostId === currentPlayerId)
   );
+  const [hostModerationState, hostModerationActions] =
+    useHostModerationViewModel({
+      room,
+      isCurrentPlayerHost,
+      defaultExitDescription:
+        'A rodada continua para os outros jogadores da sala.',
+    });
 
   const fieldErrors: Record<string, string | null> = {};
   if (room) {
@@ -1177,6 +1192,10 @@ export function useAdedonhaViewModel(
     room,
     currentPlayerId,
     isCurrentPlayerHost,
+    hostNickname: hostModerationState.hostNickname,
+    nextHostNickname: hostModerationState.nextHostNickname,
+    hostTransferNotice: hostModerationState.hostTransferNotice,
+    exitConfirmDescription: hostModerationState.exitConfirmDescription,
     isRealtimeEnabled: isOnlineMultiplayerEnabled,
     loading: requestState.isRunning,
     isLoadingVisible: requestState.isLoadingVisible,
@@ -1231,6 +1250,8 @@ export function useAdedonhaViewModel(
     handleCancelExit,
     handleExitArena,
     handleDismissError: clearError,
+    handleDismissHostTransferNotice:
+      hostModerationActions.handleDismissHostTransferNotice,
     handleRetry,
     handleCancelRequest,
     handleRouletteSpin,

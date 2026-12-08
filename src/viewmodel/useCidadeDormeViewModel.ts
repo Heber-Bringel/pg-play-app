@@ -23,6 +23,9 @@ import {
   type CidadeDormeTimelineStepId,
 } from '@/viewmodel/useCidadeDormePhaseTimerViewModel';
 import {
+  useHostModerationViewModel,
+} from '@/viewmodel/useHostModerationViewModel';
+import {
   useCidadeDormeRoomSyncViewModel,
   type CidadeDormePendingAction,
 } from '@/viewmodel/useCidadeDormeRoomSyncViewModel';
@@ -43,6 +46,10 @@ export type CidadeDormeState = {
   currentPlayer: CidadeDormePlayer | null;
   currentRoleMeta: CidadeDormeRoleMetadata | null;
   isCurrentPlayerHost: boolean;
+  hostNickname: string | null;
+  nextHostNickname: string | null;
+  hostTransferNotice: string | null;
+  exitConfirmDescription: string;
   isRealtimeEnabled: boolean;
   isNightPhase: boolean;
   isRoleVisible: boolean;
@@ -112,6 +119,7 @@ export type CidadeDormeActions = {
   handleCancelExit: () => void;
   handleExitArena: () => void;
   handleDismissError: () => void;
+  handleDismissHostTransferNotice: () => void;
   handleRetry: () => Promise<void>;
   handleCancelRequest: () => void;
 };
@@ -168,6 +176,13 @@ export function useCidadeDormeViewModel(
   const isCurrentPlayerHost = Boolean(
     room && (!currentPlayerId || room.hostId === currentPlayerId)
   );
+  const [hostModerationState, hostModerationActions] =
+    useHostModerationViewModel({
+      room,
+      isCurrentPlayerHost,
+      defaultExitDescription:
+        'A sessão continua para os demais jogadores da roda.',
+    });
 
   const [lobbyState, lobbyActions] = useCidadeDormeLobbyViewModel({
     useCase,
@@ -666,6 +681,10 @@ export function useCidadeDormeViewModel(
     currentPlayer,
     currentRoleMeta,
     isCurrentPlayerHost,
+    hostNickname: hostModerationState.hostNickname,
+    nextHostNickname: hostModerationState.nextHostNickname,
+    hostTransferNotice: hostModerationState.hostTransferNotice,
+    exitConfirmDescription: hostModerationState.exitConfirmDescription,
     isRealtimeEnabled: isOnlineMultiplayerEnabled,
     isNightPhase: phaseState.isNightPhase,
     isRoleVisible: phaseState.isRoleVisible,
@@ -726,6 +745,8 @@ export function useCidadeDormeViewModel(
     handleCancelExit: syncActions.handleCancelExit,
     handleExitArena: syncActions.handleExitArena,
     handleDismissError: clearError,
+    handleDismissHostTransferNotice:
+      hostModerationActions.handleDismissHostTransferNotice,
     handleRetry: syncActions.handleRetry,
     handleCancelRequest: syncActions.handleCancelRequest,
   };
