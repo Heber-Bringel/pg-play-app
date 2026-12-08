@@ -4,6 +4,7 @@ import {
   versiculoUseCases as defaultVersiculoUseCases,
   gameFeedbackUseCases,
 } from '@/di/container';
+import type { ErrorVisualKind } from '@/model/entities/errorFeedback';
 import type { PreGameCountdownStep } from '@/model/entities/preGameCountdown';
 import type { Team } from '@/model/entities/team';
 import type {
@@ -14,7 +15,7 @@ import type {
   VersePassage,
   VerseTranslationId,
 } from '@/model/entities/versePassage';
-import { DomainError } from '@/model/errors';
+import { DomainError, toErrorVisualKind } from '@/model/errors';
 import type { IVersiculoUseCases } from '@/usecase/iVersiculoUseCases';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
 
@@ -48,7 +49,11 @@ export type VersiculoState = {
   reduceMotion: boolean;
   preGameStep: PreGameCountdownStep | null;
   loading: boolean;
+  loadError: string | null;
+  errorVisualKind: ErrorVisualKind | null;
   error: string | null;
+  inlineErrorVisualKind: ErrorVisualKind | null;
+  offlineNotice: string | null;
   phase: VersiculoPhase;
   teams: Team[];
   selectedPacks: VersePack[];
@@ -73,6 +78,8 @@ export type VersiculoState = {
 export type VersiculoActions = {
   setReduceMotion: (enabled: boolean) => void;
   reloadTeams: () => Promise<void>;
+  dismissError: () => void;
+  dismissOfflineNotice: () => void;
   togglePack: (pack: VersePack) => void;
   selectTranslation: (translationId: VerseTranslationId) => void;
   selectDuration: (seconds: VerseDurationOption) => void;
@@ -103,7 +110,12 @@ export function useVersiculoViewModel(
   const router = useRouter();
 
   const [loading, setLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [errorVisualKind, setErrorVisualKind] = useState<ErrorVisualKind | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [inlineErrorVisualKind, setInlineErrorVisualKind] =
+    useState<ErrorVisualKind | null>(null);
+  const [offlineNotice, setOfflineNotice] = useState<string | null>(null);
   const [phase, setPhase] = useState<VersiculoPhase>('setup');
   const [teams, setTeams] = useState<Team[]>([]);
   const [selectedPacks, setSelectedPacks] =
@@ -126,9 +138,11 @@ export function useVersiculoViewModel(
     const previousSeconds = previousSecondsRef.current;
     previousSecondsRef.current = secondsRemaining;
     // Mudar só o reduceMotion repete o mesmo segundo, e o UseCase ignora.
-    void gameFeedback.notifyTimerTick(previousSeconds, secondsRemaining, {
-      reduceMotion,
-    });
+    void gameFeedback
+      .notifyTimerTick(previousSeconds, secondsRemaining, {
+        reduceMotion,
+      })
+      .catch(() => {});
   }, [secondsRemaining, reduceMotion, gameFeedback]);
 
   const setReduceMotionValue = useCallback((enabled: boolean) => {
@@ -148,15 +162,20 @@ export function useVersiculoViewModel(
 
   const reloadTeams = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
+    setErrorVisualKind(null);
     setError(null);
+    setInlineErrorVisualKind(null);
     try {
       const loadedTeams = await useCase.listTeams();
       setTeams(loadedTeams);
     } catch (err) {
       if (err instanceof DomainError) {
-        setError(err.message);
+        setLoadError(err.message);
+        setErrorVisualKind(toErrorVisualKind(err));
       } else {
-        setError('Não foi possível carregar as equipes.');
+        setLoadError('Não foi possível carregar as equipes. Tente novamente.');
+        setErrorVisualKind('generic');
       }
     } finally {
       setLoading(false);
@@ -248,9 +267,20 @@ export function useVersiculoViewModel(
     setPassagesPerTeam(count);
   }, []);
 
+  const dismissError = useCallback(() => {
+    setError(null);
+    setInlineErrorVisualKind(null);
+  }, []);
+
+  const dismissOfflineNotice = useCallback(() => {
+    setOfflineNotice(null);
+  }, []);
+
   const startMatch = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setInlineErrorVisualKind(null);
+    setOfflineNotice(null);
     try {
       const prepared = await useCase.prepareMatch({
         packs: selectedPacks,
@@ -266,6 +296,7 @@ export function useVersiculoViewModel(
 
       setTeams(prepared.teams);
       setPassages(prepared.passages);
+      setOfflineNotice(prepared.offlineNotice ?? null);
       setCurrentPassageIndex(0);
       setSecondsRemaining(durationSeconds);
       setAnswersByIndex({});
@@ -277,8 +308,10 @@ export function useVersiculoViewModel(
     } catch (err) {
       if (err instanceof DomainError) {
         setError(err.message);
+        setInlineErrorVisualKind(toErrorVisualKind(err));
       } else {
-        setError('Não foi possível iniciar Complete o Versículo.');
+        setError('Não foi possível iniciar Complete o Versículo. Tente novamente.');
+        setInlineErrorVisualKind('generic');
       }
     } finally {
       setLoading(false);
@@ -365,7 +398,7 @@ export function useVersiculoViewModel(
     const evaluated = evaluateCurrentTurn(currentPassage, answersByIndex, usedHint);
     // Só o envio da equipe vibra acerto/erro; o tempo esgotado já tem a vibração própria.
     const allCorrect = evaluated.every((result) => result.isCorrect);
-    void gameFeedback.notifyAnswer(allCorrect ? 'correct' : 'wrong');
+    void gameFeedback.notifyAnswer(allCorrect ? 'correct' : 'wrong').catch(() => {});
   }, [answersByIndex, currentPassage, evaluateCurrentTurn, gameFeedback, phase, usedHint]);
 
   const nextTurn = useCallback(async () => {
@@ -409,8 +442,10 @@ export function useVersiculoViewModel(
     } catch (err) {
       if (err instanceof DomainError) {
         setError(err.message);
+        setInlineErrorVisualKind(toErrorVisualKind(err));
       } else {
-        setError('Não foi possível salvar a pontuação da equipe.');
+        setError('Não foi possível salvar a pontuação da equipe. Tente novamente.');
+        setInlineErrorVisualKind('generic');
       }
     }
   }, [
@@ -424,6 +459,8 @@ export function useVersiculoViewModel(
 
   const restartMatch = useCallback(() => {
     setError(null);
+    setInlineErrorVisualKind(null);
+    setOfflineNotice(null);
     setPassages([]);
     setCurrentPassageIndex(0);
     setAnswersByIndex({});
@@ -460,7 +497,11 @@ export function useVersiculoViewModel(
       reduceMotion,
       preGameStep,
       loading,
+      loadError,
+      errorVisualKind,
       error,
+      inlineErrorVisualKind,
+      offlineNotice,
       phase,
       teams,
       selectedPacks,
@@ -484,6 +525,8 @@ export function useVersiculoViewModel(
     {
       setReduceMotion: setReduceMotionValue,
       reloadTeams,
+      dismissError,
+      dismissOfflineNotice,
       togglePack,
       selectTranslation,
       selectDuration,

@@ -7,7 +7,8 @@ import type {
   TermometroParticipantMode,
   TermometroStage,
 } from '@/model/entities/termometro';
-import { DomainError } from '@/model/errors';
+import type { ErrorVisualKind } from '@/model/entities/errorFeedback';
+import { DomainError, toErrorVisualKind } from '@/model/errors';
 import type { ITermometroUseCases } from '@/usecase/iTermometroUseCases';
 
 export type TermometroState = {
@@ -29,8 +30,10 @@ export type TermometroState = {
   confirmingEndWithoutPrayer: boolean;
   loading: boolean;
   error: string | null;
+  errorVisualKind: ErrorVisualKind | null;
   fieldError: string | null;
   setupError: string | null;
+  setupErrorVisualKind: ErrorVisualKind | null;
 };
 
 export type TermometroActions = {
@@ -86,8 +89,11 @@ export function useTermometroViewModel(
     useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [errorVisualKind, setErrorVisualKind] = useState<ErrorVisualKind | null>(null);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [setupError, setSetupError] = useState<string | null>(null);
+  const [setupErrorVisualKind, setSetupErrorVisualKind] =
+    useState<ErrorVisualKind | null>(null);
 
   const syncSessionState = useCallback(
     (session: Awaited<ReturnType<ITermometroUseCases['getSession']>>) => {
@@ -109,19 +115,33 @@ export function useTermometroViewModel(
     []
   );
 
+  const applySetupError = useCallback((err: unknown, fallback: string) => {
+    if (err instanceof DomainError) {
+      setSetupError(err.message);
+      setSetupErrorVisualKind(toErrorVisualKind(err));
+    } else {
+      setSetupError(fallback);
+      setSetupErrorVisualKind('generic');
+    }
+  }, []);
+
   const loadSession = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setErrorVisualKind(null);
     setFieldError(null);
     setSetupError(null);
+    setSetupErrorVisualKind(null);
     try {
       const session = await useCases.getSession();
       syncSessionState(session);
     } catch (err: unknown) {
       if (err instanceof DomainError) {
         setError(err.message);
+        setErrorVisualKind(toErrorVisualKind(err));
       } else {
-        setError('Não foi possível preparar o Termômetro de Pedidos.');
+        setError('Não foi possível preparar o Termômetro de Pedidos. Tente novamente.');
+        setErrorVisualKind('generic');
       }
     } finally {
       setLoading(false);
@@ -141,11 +161,9 @@ export function useTermometroViewModel(
       const updated = await useCases.tickSecond();
       syncSessionState(updated);
     } catch (err: unknown) {
-      if (err instanceof DomainError) {
-        setSetupError(err.message);
-      }
+      applySetupError(err, 'Não foi possível atualizar o cronômetro da roda.');
     }
-  }, [useCases, syncSessionState]);
+  }, [applySetupError, useCases, syncSessionState]);
 
   const hasTimeRemaining = secondsRemaining > 0;
 
@@ -177,6 +195,7 @@ export function useTermometroViewModel(
   const handleClearFieldErrors = useCallback(() => {
     setFieldError(null);
     setSetupError(null);
+    setSetupErrorVisualKind(null);
   }, []);
 
   const handleSelectParticipantMode = useCallback(
@@ -184,45 +203,42 @@ export function useTermometroViewModel(
       try {
         setFieldError(null);
         setSetupError(null);
+        setSetupErrorVisualKind(null);
         const updated = await useCases.setParticipantMode(mode);
         syncSessionState(updated);
       } catch (err: unknown) {
-        if (err instanceof DomainError) {
-          setSetupError(err.message);
-        }
+        applySetupError(err, 'Não foi possível alterar o modo de participantes.');
       }
     },
-    [useCases, syncSessionState]
+    [applySetupError, useCases, syncSessionState]
   );
 
   const handleSelectDuration = useCallback(
     async (minutes: TermometroDurationMinutes) => {
       try {
         setSetupError(null);
+        setSetupErrorVisualKind(null);
         const updated = await useCases.setDurationMinutes(minutes);
         syncSessionState(updated);
       } catch (err: unknown) {
-        if (err instanceof DomainError) {
-          setSetupError(err.message);
-        }
+        applySetupError(err, 'Não foi possível alterar o tempo de fala.');
       }
     },
-    [useCases, syncSessionState]
+    [applySetupError, useCases, syncSessionState]
   );
 
   const handleSelectOrderMode = useCallback(
     async (order: TermometroOrderMode) => {
       try {
         setSetupError(null);
+        setSetupErrorVisualKind(null);
         const updated = await useCases.setOrderMode(order);
         syncSessionState(updated);
       } catch (err: unknown) {
-        if (err instanceof DomainError) {
-          setSetupError(err.message);
-        }
+        applySetupError(err, 'Não foi possível alterar a ordem de participação.');
       }
     },
-    [useCases, syncSessionState]
+    [applySetupError, useCases, syncSessionState]
   );
 
   const handleAddCustomParticipant = useCallback(
@@ -230,6 +246,7 @@ export function useTermometroViewModel(
       try {
         setFieldError(null);
         setSetupError(null);
+        setSetupErrorVisualKind(null);
         const updated = await useCases.addCustomParticipant(name);
         syncSessionState(updated);
         return true;
@@ -250,104 +267,104 @@ export function useTermometroViewModel(
       try {
         setFieldError(null);
         setSetupError(null);
+        setSetupErrorVisualKind(null);
         const updated = await useCases.removeCustomParticipant(name);
         syncSessionState(updated);
       } catch (err: unknown) {
-        if (err instanceof DomainError) {
-          setSetupError(err.message);
-        }
+        applySetupError(err, 'Não foi possível remover o participante.');
       }
     },
-    [useCases, syncSessionState]
+    [applySetupError, useCases, syncSessionState]
   );
 
   const handleStartMoment = useCallback(async () => {
     try {
       setFieldError(null);
       setSetupError(null);
+      setSetupErrorVisualKind(null);
       const updated = await useCases.startMoment();
       syncSessionState(updated);
     } catch (err: unknown) {
-      if (err instanceof DomainError) {
-        setSetupError(err.message);
-      } else {
-        setSetupError('Não foi possível iniciar o momento de pedidos.');
-      }
+      applySetupError(err, 'Não foi possível iniciar o momento de pedidos.');
     }
-  }, [useCases, syncSessionState]);
+  }, [applySetupError, useCases, syncSessionState]);
 
   const handleStartSpeaking = useCallback(async () => {
     try {
       setSetupError(null);
+      setSetupErrorVisualKind(null);
       const updated = await useCases.startSpeaking();
       syncSessionState(updated);
     } catch (err: unknown) {
-      if (err instanceof DomainError) {
-        setSetupError(err.message);
-      }
+      applySetupError(err, 'Não foi possível iniciar a fala.');
     }
-  }, [useCases, syncSessionState]);
+  }, [applySetupError, useCases, syncSessionState]);
 
   const handleTogglePause = useCallback(async () => {
+    if (stage === 'turn' && hasStartedSpeaking && secondsRemaining <= 0) {
+      return;
+    }
     try {
       setSetupError(null);
+      setSetupErrorVisualKind(null);
       const updated = await useCases.togglePause();
       syncSessionState(updated);
     } catch (err: unknown) {
-      if (err instanceof DomainError) {
-        setSetupError(err.message);
-      }
+      applySetupError(err, 'Não foi possível pausar ou retomar o tempo.');
     }
-  }, [useCases, syncSessionState]);
+  }, [
+    applySetupError,
+    hasStartedSpeaking,
+    secondsRemaining,
+    stage,
+    useCases,
+    syncSessionState,
+  ]);
 
   const handleNextSpeaker = useCallback(async () => {
     try {
       setSetupError(null);
+      setSetupErrorVisualKind(null);
       const updated = await useCases.nextSpeaker();
       syncSessionState(updated);
     } catch (err: unknown) {
-      if (err instanceof DomainError) {
-        setSetupError(err.message);
-      }
+      applySetupError(err, 'Não foi possível avançar para a próxima pessoa.');
     }
-  }, [useCases, syncSessionState]);
+  }, [applySetupError, useCases, syncSessionState]);
 
   const handleSkipSpeaker = useCallback(async () => {
     try {
       setSetupError(null);
+      setSetupErrorVisualKind(null);
       const updated = await useCases.skipSpeaker();
       syncSessionState(updated);
     } catch (err: unknown) {
-      if (err instanceof DomainError) {
-        setSetupError(err.message);
-      }
+      applySetupError(err, 'Não foi possível pular a vez.');
     }
-  }, [useCases, syncSessionState]);
+  }, [applySetupError, useCases, syncSessionState]);
 
   const handleFinishFreeMode = useCallback(async () => {
     try {
       setSetupError(null);
+      setSetupErrorVisualKind(null);
       const updated = await useCases.finishFreeMode();
       syncSessionState(updated);
     } catch (err: unknown) {
-      if (err instanceof DomainError) {
-        setSetupError(err.message);
-      }
+      applySetupError(err, 'Não foi possível encerrar a roda agora.');
     }
-  }, [useCases, syncSessionState]);
+  }, [applySetupError, useCases, syncSessionState]);
 
   const handleOpenPrayerMoment = useCallback(async () => {
     try {
       setSetupError(null);
+      setSetupErrorVisualKind(null);
       setConfirmingEndWithoutPrayer(false);
       const updated = await useCases.openPrayerMoment();
       syncSessionState(updated);
     } catch (err: unknown) {
-      if (err instanceof DomainError) {
-        setSetupError(err.message);
-      }
+      applySetupError(err, 'Não foi possível abrir o momento de oração.');
     }
-  }, [useCases, syncSessionState]);
+  }, [applySetupError, useCases, syncSessionState]);
 
   const handleRequestEndFromSummary = useCallback(() => {
     setConfirmingEndWithoutPrayer(true);
@@ -362,21 +379,27 @@ export function useTermometroViewModel(
     setConfirmingExit(false);
     setConfirmingEndWithoutPrayer(false);
     try {
+      setSetupError(null);
+      setSetupErrorVisualKind(null);
       const updated = await useCases.closeEncounter();
       syncSessionState(updated);
     } catch (err: unknown) {
-      if (err instanceof DomainError) {
-        setSetupError(err.message);
-      }
+      applySetupError(err, 'Não foi possível encerrar o encontro agora.');
     }
-  }, [useCases, syncSessionState]);
+  }, [applySetupError, useCases, syncSessionState]);
 
   const handleBackToHub = useCallback(async () => {
     setConfirmingExit(false);
     setConfirmingEndWithoutPrayer(false);
-    await useCases.endSession();
-    router.replace('/');
-  }, [useCases, router]);
+    try {
+      setSetupError(null);
+      setSetupErrorVisualKind(null);
+      await useCases.endSession();
+      router.replace('/');
+    } catch (err: unknown) {
+      applySetupError(err, 'Não foi possível finalizar a sessão antes de voltar.');
+    }
+  }, [applySetupError, useCases, router]);
 
   const handleRequestExit = useCallback(() => {
     setConfirmingExit(true);
@@ -389,9 +412,15 @@ export function useTermometroViewModel(
   const handleConfirmExit = useCallback(async () => {
     setConfirmingExit(false);
     setConfirmingEndWithoutPrayer(false);
-    await useCases.endSession();
-    router.replace('/');
-  }, [useCases, router]);
+    try {
+      setSetupError(null);
+      setSetupErrorVisualKind(null);
+      await useCases.endSession();
+      router.replace('/');
+    } catch (err: unknown) {
+      applySetupError(err, 'Não foi possível encerrar a sessão antes de sair.');
+    }
+  }, [applySetupError, useCases, router]);
 
   const state: TermometroState = {
     stage,
@@ -412,8 +441,10 @@ export function useTermometroViewModel(
     confirmingEndWithoutPrayer,
     loading,
     error,
+    errorVisualKind,
     fieldError,
     setupError,
+    setupErrorVisualKind,
   };
 
   const actions: TermometroActions = {
