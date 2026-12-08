@@ -2,15 +2,26 @@ name = "pg-play-realtime-signaling"
 main = "src/index.ts"
 compatibility_date = "2025-04-01"
 
-[vars]
-CLOUDFLARE_REALTIME_APP_ID = "97b16fc8264435fc47cf27c41b555957"
-CLOUDFLARE_REALTIME_BASE_URL = "https://rtc.live.cloudflare.com/v1"
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true
 
 [durable_objects]
 bindings = [
-  { name = "ROOM_REGISTRY", class_name = "RoomSignalingRegistry" }
+  { name = "MULTIPLAYER_ROOM", class_name = "MultiplayerRoomDO" }
 ]
 
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["RoomSignalingRegistry"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["MultiplayerRoomDO"]
+
+# Remove a antiga sinalização WebRTC (RoomSignalingRegistry), substituída pelas salas com WebSocket.
+[[migrations]]
+tag = "v3"
+deleted_classes = ["RoomSignalingRegistry"]

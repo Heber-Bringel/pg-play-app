@@ -1,7 +1,11 @@
-import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useMemo } from 'react';
+import { Animated, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ExpressiveTag, type TagTone } from '@/view/components/expressiveTag';
+import {
+  AnimatedPressable,
+  useExpressivePressMotion,
+} from '@/view/components/useExpressivePressMotion';
 import {
   getFocusRingStyle,
   useKeyboardFocus,
@@ -16,6 +20,7 @@ export type GameCardProps = {
   icon: keyof typeof MaterialCommunityIcons.glyphMap;
   highlightLeader?: boolean;
   disabled?: boolean;
+  reduceMotion?: boolean;
   themeMode?: ThemeMode;
   onPress?: () => void;
 };
@@ -28,12 +33,21 @@ export const GameCard = ({
   icon,
   highlightLeader = false,
   disabled = false,
+  reduceMotion,
   themeMode,
   onPress,
 }: GameCardProps) => {
   const activeTokens = useTheme(themeMode);
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
-  const [pressed, setPressed] = useState(false);
+  const isInteractive = !disabled && Boolean(onPress);
+  const pressMotion = useExpressivePressMotion({
+    restRadius: activeTokens.component.card.radius,
+    pressedRadius: activeTokens.component.card.radiusPressed,
+    pressedScale: activeTokens.semantic.motion.scale.pressedSubtle,
+    disabled: !isInteractive,
+    reduceMotion,
+    themeMode,
+  });
   const keyboardFocus = useKeyboardFocus();
 
   const resolvedTagTone: TagTone =
@@ -44,82 +58,82 @@ export const GameCard = ({
   );
 
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled || !onPress}
-      onPressIn={() => {
-        setPressed(true);
-        keyboardFocus.onPressIn();
-      }}
-      onPressOut={() => {
-        setPressed(false);
-        keyboardFocus.onPressOut();
-      }}
-      onFocus={keyboardFocus.onFocus}
-      onBlur={keyboardFocus.onBlur}
-      accessible
-      accessibilityRole={onPress ? 'button' : 'summary'}
-      accessibilityLabel={`${title}. ${playersTag}. ${description}`}
-      accessibilityState={{ disabled }}
-      style={[
-        styles.card,
-        {
-          backgroundColor: disabled
-            ? activeTokens.semantic.color.disabledBg
-            : activeTokens.component.card.bg,
-          borderColor: highlightLeader
-            ? activeTokens.component.card.borderLeader
-            : pressed
-              ? activeTokens.component.card.borderPressed
-              : activeTokens.component.card.border,
-          borderRadius: pressed
-            ? activeTokens.semantic.radius.md
-            : activeTokens.component.card.radius,
-          elevation: disabled
-            ? activeTokens.semantic.elevation.none
-            : highlightLeader
-              ? activeTokens.semantic.elevation.floating
-              : activeTokens.semantic.elevation.card,
-        },
-        focusRingStyle,
-      ]}
-    >
-      <View style={styles.header}>
-        <View style={styles.badge}>
-          <MaterialCommunityIcons
-            name={icon}
-            size={activeTokens.semantic.icon.lg}
-            color={activeTokens.semantic.color.onActionContainer}
+    <Animated.View style={{ transform: [{ scale: pressMotion.scale }] }}>
+      <AnimatedPressable
+        onPress={onPress}
+        disabled={!isInteractive}
+        onPressIn={() => {
+          pressMotion.onPressIn();
+          keyboardFocus.onPressIn();
+        }}
+        onPressOut={() => {
+          pressMotion.onPressOut();
+          keyboardFocus.onPressOut();
+        }}
+        onFocus={keyboardFocus.onFocus}
+        onBlur={keyboardFocus.onBlur}
+        accessible
+        accessibilityRole={onPress ? 'button' : 'summary'}
+        accessibilityLabel={`${title}. ${playersTag}. ${description}`}
+        accessibilityState={{ disabled }}
+        style={[
+          styles.card,
+          {
+            backgroundColor: disabled
+              ? activeTokens.semantic.color.disabledBg
+              : activeTokens.component.card.bg,
+            borderColor: highlightLeader
+              ? activeTokens.component.card.borderLeader
+              : pressMotion.pressed
+                ? activeTokens.component.card.borderPressed
+                : activeTokens.component.card.border,
+            borderRadius: pressMotion.borderRadius,
+            elevation: disabled
+              ? activeTokens.semantic.elevation.none
+              : highlightLeader
+                ? activeTokens.semantic.elevation.floating
+                : activeTokens.semantic.elevation.card,
+          },
+          focusRingStyle,
+        ]}
+      >
+        <View style={styles.header}>
+          <View style={styles.badge}>
+            <MaterialCommunityIcons
+              name={icon}
+              size={activeTokens.semantic.icon.lg}
+              color={activeTokens.semantic.color.onActionContainer}
+            />
+          </View>
+          <ExpressiveTag
+            label={playersTag}
+            tone={resolvedTagTone}
+            themeMode={themeMode}
           />
         </View>
-        <ExpressiveTag
-          label={playersTag}
-          tone={resolvedTagTone}
-          themeMode={themeMode}
-        />
-      </View>
 
-      <View style={styles.body}>
-        <Text
-          allowFontScaling
-          style={[
-            styles.title,
-            disabled && { color: activeTokens.semantic.color.disabledText },
-          ]}
-        >
-          {title}
-        </Text>
-        <Text
-          allowFontScaling
-          style={[
-            styles.description,
-            disabled && { color: activeTokens.semantic.color.disabledText },
-          ]}
-        >
-          {description}
-        </Text>
-      </View>
-    </Pressable>
+        <View style={styles.body}>
+          <Text
+            allowFontScaling
+            style={[
+              styles.title,
+              disabled && { color: activeTokens.semantic.color.disabledText },
+            ]}
+          >
+            {title}
+          </Text>
+          <Text
+            allowFontScaling
+            style={[
+              styles.description,
+              disabled && { color: activeTokens.semantic.color.disabledText },
+            ]}
+          >
+            {description}
+          </Text>
+        </View>
+      </AnimatedPressable>
+    </Animated.View>
   );
 };
 

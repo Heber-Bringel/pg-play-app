@@ -1,6 +1,6 @@
 # Tokens
 
-Os tokens do **PG Play Expressive (v1.4.0)** organizam todas as decisões visuais em três níveis: **Primitivo** (o valor bruto), **Semântico** (o propósito no tema claro e escuro) e **Componente** (onde o token é aplicado). Os componentes de código em React Native nunca referenciam valores literais ou tokens primitivos diretamente — apenas tokens semânticos e de componente, consumidos via `useTheme()` de `@/view/theme`.
+Os tokens do **PG Play Expressive (v1.5.0)** organizam todas as decisões visuais em três níveis: **Primitivo** (o valor bruto), **Semântico** (o propósito no tema claro e escuro) e **Componente** (onde o token é aplicado). Os componentes de código em React Native nunca referenciam valores literais ou tokens primitivos diretamente — apenas tokens semânticos e de componente, consumidos via `useTheme()` de `@/view/theme`.
 
 ---
 
@@ -168,6 +168,18 @@ Todas as escalas utilizam a família **Plus Jakarta Sans** mapeada por peso expl
 | `motion.duration.long` | `600 ms` | Ciclo de pulsação do cronômetro nos 10s finais | Novo (Ritmo de alerta de fim de tempo) |
 | `motion.spring.spatial` | `damping: 14, stiffness: 280` | Transformação de forma, escala de toque e pódio | Herdado (M3 Expressive Spatial Spring) |
 | `motion.spring.effects` | `damping: 22, stiffness: 300` | Transições suaves de cor, borda e opacidade | Herdado (M3 Expressive Effects Spring) |
+| `motion.scale.rest` | `1` | Escala em repouso de controles interativos | Novo (M3 Expressive Spring Physics) |
+| `motion.scale.pressed` | `0.96` | Escala comprimida ao pressionar botões, chips, alternativas e teclas | Herdado (M3 Expressive Tactile Feedback) |
+| `motion.scale.pressedSubtle` | `0.98` | Escala sutil ao pressionar cards amplos (`GameCard`) | Adaptado (evita distorção excessiva em containers largos) |
+| `motion.morphCeiling` | `space.xl` (`32 dp`) | Teto efetivo de raio para interpolação contínua de pílula (`radius.full`) no *shape morphing* | Novo (evita salto visual a partir de `9999 dp`) |
+
+### Layout e Safe Area
+
+| Token | Valor | Uso | Origem |
+| --- | --- | --- | --- |
+| `layout.maxContentWidth` | `560 dp` (`70 × 8 dp`) | Largura máxima centralizada de conteúdo em telas amplas e Web | Adaptado (`#160` — Grade de 8 pontos e Safe Area) |
+| `layout.modalMaxWidth` | `448 dp` (`56 × 8 dp`) | Largura máxima centralizada de modais (`SafeModalContainer`, `ConfirmModal`) | Adaptado (`#160` — `space['3xl'] * 7`) |
+| `layout.safeBottomGap` | `space.md` (`16 dp`) | Folga inferior adicional somada ao inset do sistema (`useSafeAreaInsetsSafe`) | Adaptado (`#160` — Proteção contra barra de gestos/botões do sistema) |
 
 ---
 
@@ -201,10 +213,13 @@ Todas as escalas utilizam a família **Plus Jakarta Sans** mapeada por peso expl
 | `input.minHeight` | `space.container` (`56 dp`) | Herdado (M3 Text Field Height `56 dp`) |
 | `card.bg` | `color.surface-container` | Herdado (M3 Card Container) |
 | `card.border` | `color.outline` | Herdado (M3 Outlined Card Border) |
+| `card.borderSuccess` | `color.success` | Novo (v1.5.0 — borda de card de sucesso/vitória) |
+| `card.borderError` | `color.error` | Novo (v1.5.1 — borda de card de erro/derrota, Issue #176) |
 | `card.borderLeader` | `color.highlight-border` | Novo (v1.1.0 — contraste ≥ 4,70:1 para líder) |
 | `card.borderPressed` | `color.action` | Adaptado (Feedback de toque em card) |
 | `card.borderFocus` | `color.focus` | Novo (v1.1.0 — foco teclado) |
 | `card.radius` | `radius.xl` (`28 dp`) | Adaptado (M3 Expressive Extra Large Shape) |
+| `card.radiusPressed` | `radius.md` (`16 dp`) | Adaptado (*Shape Morphing* ao pressionar card interativo) |
 | `card.padding` | `space.lg` (`24 dp`) | Herdado (M3 Card Internal Padding) |
 | `card.badgeSize` | `space.container` (`56 dp`) | Adaptado (Emblema geométrico) |
 | `chip.border.default` | `color.outline` | Novo (v1.1.0 — borda padrão do chip) |
@@ -242,11 +257,13 @@ Todas as escalas utilizam a família **Plus Jakarta Sans** mapeada por peso expl
 | `quiz.option.bg` | `color.surface-container` | Adaptado (Alternativa de Quiz em repouso) |
 | `quiz.option.border` | `color.outline` | Adaptado (Borda de Alternativa de Quiz) |
 | `quiz.option.radius` | `radius.lg` (`20 dp`) | Adaptado (Raio expressivo para alternativas) |
+| `quiz.option.radiusPressed` | `radius.md` (`16 dp`) | Adaptado (*Shape Morphing* ao pressionar alternativa) |
 | `quiz.option.correct.bg` | `color.success` | Novo (Alternativa correta revelada) |
 | `quiz.option.wrong.bg` | `color.error` | Novo (Alternativa incorreta selecionada) |
 | `quiz.option.minHeight` | `space.container` (`56 dp`) | Adaptado (Alvo mínimo) |
 | `key.size` | `space.2xl` (`48 dp`) | Novo (Largura e altura mínimas da tecla da Forca) |
 | `key.radius` | `radius.md` (`16 dp`) | Novo (Raio padrão da tecla da Forca) |
+| `key.radiusPressed` | `radius.sm` (`8 dp`) | Novo (*Shape Morphing* ao pressionar tecla da Forca) |
 | `key.hit.bg` | `color.success` | Novo (Fundo de letra certa na Forca) |
 | `key.miss.bg` | `color.error-container` | Novo (Fundo de letra errada na Forca) |
 | `canvas.paperBg` | `color.canvas-paper` | Novo (v1.2.0 — fundo fixo de papel claro na Tela de Desenho) |

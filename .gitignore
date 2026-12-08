@@ -24,3 +24,12 @@ web-build/
 .dev.vars
 cloudflare/**/node_modules/
 cloudflare/**/.wrangler/
+
+# Assinatura Android / EAS (keystores, credenciais e pacotes gerados — nunca versionar)
+*.jks
+*.keystore
+credentials.json
+credentials-*.json
+credentials/
+*.aab
+*.apk

@@ -7,6 +7,7 @@
  *   DS-ALVO-TOQUE         (erro)  Pressable/Touchable* com minHeight ou height (48 dp)
  *   DS-ACESSIBILIDADE     (erro)  Pressable/Touchable* com papel e rótulo acessíveis
  *   DS-NUMERO-MAGICO      (erro)  sem números literais em estilos (use tokens)
+ *   DS-BORDA-ESTADO       (erro)  sem borderColor direto com color.{success,error,secondary,focus,highlight} em telas
  *   DS-COMPONENTE-PADRAO  (aviso) Pressable/Touchable* fora de src/view/components/
  *
  * Exceção justificada (motivo obrigatório), na linha anterior:
@@ -115,6 +116,24 @@ const TOKEN_HINT = {
   height: "space.* ou component.<nome>.minHeight",
 };
 
+const BORDER_COLOR_PROPS = new Set([
+  "borderColor",
+  "borderTopColor",
+  "borderBottomColor",
+  "borderLeftColor",
+  "borderRightColor",
+  "borderStartColor",
+  "borderEndColor",
+]);
+
+const FORBIDDEN_STATE_BORDER_COLORS = new Set([
+  "success",
+  "error",
+  "secondary",
+  "focus",
+  "highlight",
+]);
+
 // ---------------------------------------------------------------------------
 // Coleta de arquivos
 // ---------------------------------------------------------------------------
@@ -206,6 +225,27 @@ function propName(name) {
 
 function lineOf(sourceFile, node) {
   return sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
+}
+
+function findDirectSemanticStateBorder(expr) {
+  if (!expr) return null;
+  if (ts.isParenthesizedExpression(expr) || ts.isAsExpression(expr) || ts.isNonNullExpression(expr)) {
+    return findDirectSemanticStateBorder(expr.expression);
+  }
+  if (ts.isConditionalExpression(expr)) {
+    return findDirectSemanticStateBorder(expr.whenTrue) ?? findDirectSemanticStateBorder(expr.whenFalse);
+  }
+  if (ts.isPropertyAccessExpression(expr)) {
+    const tokenName = expr.name.text;
+    if (FORBIDDEN_STATE_BORDER_COLORS.has(tokenName)) {
+      const base = expr.expression;
+      const baseIsColor =
+        (ts.isIdentifier(base) && base.text === "color") ||
+        (ts.isPropertyAccessExpression(base) && base.name.text === "color");
+      if (baseIsColor) return expr.getText();
+    }
+  }
+  return null;
 }
 
 function magicValue(expr) {
@@ -391,12 +431,29 @@ function analyzeFile({ rel, text }) {
     );
   }
 
-  // DS-NUMERO-MAGICO
+  // DS-NUMERO-MAGICO e DS-BORDA-ESTADO
+  const isComponentFile = rel.startsWith(COMPONENTS_DIR);
   for (const obj of styleObjects) {
     for (const prop of obj.properties) {
       if (!ts.isPropertyAssignment(prop)) continue;
       const key = propName(prop.name);
-      if (!key || !MAGIC_NUMBER_PROPS.has(key)) continue;
+      if (!key) continue;
+
+      if (!isComponentFile && BORDER_COLOR_PROPS.has(key)) {
+        const directBorder = findDirectSemanticStateBorder(prop.initializer);
+        if (directBorder) {
+          report(
+            "erro",
+            "DS-BORDA-ESTADO",
+            lineOf(sourceFile, prop),
+            `Borda de estado definida diretamente com "${key}: ${directBorder}" na tela.`,
+            "Use um token de componente de @/view/theme: card.borderSuccess, card.borderError, card.borderLeader, banner.*.border, option.border.* ou chip.border.*.",
+            "design-system/03-fundamentos.md (Cor e Bordas por Estado)"
+          );
+        }
+      }
+
+      if (!MAGIC_NUMBER_PROPS.has(key)) continue;
       const value = magicValue(prop.initializer);
       if (value === null) continue;
       const hintKey = Object.keys(TOKEN_HINT).find((k) => key.startsWith(k)) ?? key;
@@ -412,7 +469,6 @@ function analyzeFile({ rel, text }) {
   }
 
   // Regras dos alvos interativos
-  const isComponentFile = rel.startsWith(COMPONENTS_DIR);
   for (const node of pressables) {
     const name = tagName(node);
     const line = lineOf(sourceFile, node);

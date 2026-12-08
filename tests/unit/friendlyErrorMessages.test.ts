@@ -4,42 +4,10 @@ import { AsyncStorageTeamDataSource } from '@/infra/datasources/asyncStorageTeam
 import { AsyncStorageThemePreferenceDataSource } from '@/infra/datasources/asyncStorageThemePreferenceDataSource';
 import { HelloAoVerseDataSource } from '@/infra/datasources/helloAoVerseDataSource';
 import { MemoryGameCatalogDataSource } from '@/infra/datasources/memoryGameCatalogDataSource';
-import type { SupabaseClient } from '@supabase/supabase-js';
 import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayerRoomService';
-import { SupabaseAdedonhaRoomService } from '@/infra/services/supabaseAdedonhaRoomService';
-import { SupabaseCidadeDormeRoomService } from '@/infra/services/supabaseCidadeDormeRoomService';
-import { SupabaseDesenhoRoomService } from '@/infra/services/supabaseDesenhoRoomService';
-import {
-  SupabaseMultiplayerRoomService,
-  type SupabaseServiceConfig,
-} from '@/infra/services/supabaseMultiplayerRoomService';
-import { SupabaseMultiplayerSessionService } from '@/infra/services/supabaseMultiplayerSessionService';
-import type { IMultiplayerRoomService } from '@/model/services/iMultiplayerRoomService';
+import { CloudflareMultiplayerRoomService } from '@/infra/services/cloudflareMultiplayerRoomService';
 import { DomainError } from '@/model/errors';
 
-function createSupabaseRoomService(
-  config: SupabaseServiceConfig,
-  delegateService?: IMultiplayerRoomService,
-  customClient?: SupabaseClient
-): SupabaseMultiplayerRoomService {
-  const sessionService = new SupabaseMultiplayerSessionService(
-    config,
-    customClient
-  );
-  const getClient = () => sessionService.getClient();
-  return new SupabaseMultiplayerRoomService(
-    {
-      sessionService,
-      adedonhaService: new SupabaseAdedonhaRoomService(sessionService, getClient),
-      cidadeDormeService: new SupabaseCidadeDormeRoomService(
-        sessionService,
-        getClient
-      ),
-      desenhoService: new SupabaseDesenhoRoomService(sessionService, getClient),
-    },
-    delegateService
-  );
-}
 
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(),
@@ -84,61 +52,40 @@ describe('Mensagens de erro amigáveis e sem jargões técnicos (Spec 060 / #153
     jest.restoreAllMocks();
   });
 
-  it('SupabaseMultiplayerRoomService não expõe termos técnicos ao falhar credenciais, auth anônima ou RPC', async () => {
-    const noCreds = createSupabaseRoomService({
-      supabaseUrl: '',
-      supabaseAnonKey: '',
+  it('CloudflareMultiplayerRoomService não expõe termos técnicos ao falhar credenciais, rede ou HTTP 500', async () => {
+    const noCreds = new CloudflareMultiplayerRoomService({
+      baseUrl: '',
     });
     const noCredsErr = await captureDomainError(() =>
       noCreds.createAdedonhaRoom('Ana')
     );
     expectFriendlyMessage(noCredsErr.message);
 
-    const fakeClient = {
-      auth: {
-        getSession: async () => ({ data: { session: null }, error: null }),
-        signInAnonymously: async () => ({
-          data: { user: null },
-          error: { message: 'Supabase anon signIn failed' },
-        }),
-      },
-      rpc: async () => ({
-        data: null,
-        error: { code: '42501', message: 'Supabase RLS stack error' },
-      }),
-    };
+    const failNetwork = new CloudflareMultiplayerRoomService(
+      { baseUrl: 'https://example.invalid' },
+      (async () => {
+        throw new Error('Cloudflare Worker Durable Object stack error');
+      }) as unknown as typeof fetch
+    );
+    const netErr = await captureDomainError(() =>
+      failNetwork.createCidadeDormeRoom('Lucas')
+    );
+    expectFriendlyMessage(netErr.message);
 
-    const failAuth = createSupabaseRoomService(
-      { supabaseUrl: 'https://example.invalid', supabaseAnonKey: 'k' },
-      undefined,
-      fakeClient as never
-    );
-    const authErr = await captureDomainError(() =>
-      failAuth.createCidadeDormeRoom('Lucas')
-    );
-    expectFriendlyMessage(authErr.message);
-
-    const fakeRpcFailClient = {
-      auth: {
-        getSession: async () => ({
-          data: { session: { user: { id: 'u1' } } },
-          error: null,
+    const failHttp = new CloudflareMultiplayerRoomService(
+      { baseUrl: 'https://example.invalid' },
+      (async () => ({
+        ok: false,
+        status: 500,
+        json: async () => ({
+          error: 'Cloudflare Durable Object RPC internal stack error',
         }),
-      },
-      rpc: async () => ({
-        data: null,
-        error: { code: 'XX000', message: 'postgres RPC internal stack error' },
-      }),
-    };
-    const failRpc = createSupabaseRoomService(
-      { supabaseUrl: 'https://example.invalid', supabaseAnonKey: 'k' },
-      undefined,
-      fakeRpcFailClient as never
+      })) as unknown as typeof fetch
     );
-    const rpcErr = await captureDomainError(() =>
-      failRpc.getAdedonhaRoom('room-1')
+    const httpErr = await captureDomainError(() =>
+      failHttp.getAdedonhaRoom('room-1')
     );
-    expectFriendlyMessage(rpcErr.message);
+    expectFriendlyMessage(httpErr.message);
   });
 
   it('AsyncStorage DataSources preservam erro em cause sem vazar err.message cru ou "armazenamento"', async () => {

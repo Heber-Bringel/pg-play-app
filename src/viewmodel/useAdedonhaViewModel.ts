@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import {
   adedonhaUseCases,
-  isSupabaseMultiplayerEnabled,
+  isOnlineMultiplayerEnabled,
 } from '@/di/container';
 import type {
   AdedonhaAwards,
@@ -1054,7 +1054,7 @@ export function useAdedonhaViewModel(
     room,
     currentPlayerId,
     isCurrentPlayerHost,
-    isRealtimeEnabled: isSupabaseMultiplayerEnabled,
+    isRealtimeEnabled: isOnlineMultiplayerEnabled,
     loading,
     pendingAction,
     isLobbySettingsOpen,

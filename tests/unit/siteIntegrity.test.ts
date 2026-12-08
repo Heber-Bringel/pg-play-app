@@ -167,7 +167,7 @@ describe('Política de Privacidade (Google Play Console e LGPD)', () => {
 
   it.each([
     'Armazenamento Local',
-    'Modo Multiplayer e Supabase',
+    'Modo Multiplayer e Cloudflare',
     'Permissões de Dispositivo (Sensores, Vibração e Áudio)',
     'Público-Alvo e Proteção a Menores',
     'LGPD e Direitos dos Titulares',
@@ -178,11 +178,15 @@ describe('Política de Privacidade (Google Play Console e LGPD)', () => {
 
   it('declara o que o app usa de fato', () => {
     expect(html).toContain('AsyncStorage');
-    expect(html).toContain('login anônimo');
+    expect(html).toContain('código de sessão aleatório');
     expect(html).toContain('bible.helloao.org');
     expect(html).toContain('Acelerômetro');
-    // Salas não são apagadas automaticamente: a política não pode prometer o contrário.
-    expect(html).toContain('não são apagados automaticamente');
+    // O servidor das salas é a Cloudflare e as salas são apagadas por inatividade (alarm de 6 h).
+    expect(html).toContain('Cloudflare');
+    expect(html).toContain('apagada automaticamente');
+    expect(html).toContain('6 horas depois da última jogada');
+    expect(html).not.toContain('Supabase');
+    expect(html).not.toContain('login anônimo');
   });
 
   it('identifica o responsável e o canal de contato', () => {
