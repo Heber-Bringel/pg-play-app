@@ -143,4 +143,46 @@ describe('ArenaTopBar (Padrão 5 · Issue #138)', () => {
     await fireEvent.press(hubBtn);
     expect(onExit).toHaveBeenCalledTimes(1);
   });
+
+  it('iguala a largura do espaçador direito à largura medida do leftSlot para centralizar o título (#172)', async () => {
+    await render(
+      <ArenaTopBar testID="arena-top" onExit={jest.fn()} title="Jogo da Forca" />
+    );
+
+    const leftMeasure = screen.getByTestId('arena-top-left-measure');
+    await fireEvent(leftMeasure, 'layout', {
+      nativeEvent: { layout: { width: 108, height: 48, x: 0, y: 0 } },
+    });
+
+    const spacer = screen.getByTestId('arena-top-right-spacer', {
+      includeHiddenElements: true,
+    });
+    const spacerStyle = StyleSheet.flatten(spacer.props.style);
+    expect(spacerStyle.width).toBe(108);
+  });
+
+  it('equilibra minWidth entre leftSlot e rightSlot compacto para manter centralização real (#172)', async () => {
+    await render(
+      <ArenaTopBar
+        testID="arena-top"
+        onExit={jest.fn()}
+        title="Equipe 1"
+        subtitle="Rodada 1 de 1"
+        rightSlot={<ExpressiveTag label="↻" tone="neutral" />}
+      />
+    );
+
+    const leftMeasure = screen.getByTestId('arena-top-left-measure');
+    const rightMeasure = screen.getByTestId('arena-top-right-measure');
+    await fireEvent(leftMeasure, 'layout', {
+      nativeEvent: { layout: { width: 108, height: 48, x: 0, y: 0 } },
+    });
+    await fireEvent(rightMeasure, 'layout', {
+      nativeEvent: { layout: { width: 48, height: 48, x: 0, y: 0 } },
+    });
+
+    const rightContainer = screen.getByTestId('arena-top-right');
+    const rightStyle = StyleSheet.flatten(rightContainer.props.style);
+    expect(rightStyle.minWidth).toBe(108);
+  });
 });

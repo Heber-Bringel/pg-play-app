@@ -1,6 +1,6 @@
 # Fundamentos
 
-Este documento define as regras obrigatórias de aplicação dos tokens de [02-tokens.md](02-tokens.md) na versão **1.1.0**. Todas as regras são verificáveis e devem ser seguidas por desenvolvedores e assistentes de IA.
+Este documento define as regras obrigatórias de aplicação dos tokens de [02-tokens.md](02-tokens.md) na versão **1.5.0**. Todas as regras são verificáveis e devem ser seguidas por desenvolvedores e assistentes de IA.
 
 ---
 

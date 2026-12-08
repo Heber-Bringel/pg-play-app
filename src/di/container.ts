@@ -15,7 +15,11 @@ import { ExpoSensorsTiltSensorService } from '@/infra/services/expoSensorsTiltSe
 import { ExpoSpeechNarratorAudioService } from '@/infra/services/expoSpeechNarratorAudioService';
 import { CloudflareRealtimeChannelClient } from '@/infra/services/cloudflareRealtimeChannelClient';
 import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayerRoomService';
+import { SupabaseAdedonhaRoomService } from '@/infra/services/supabaseAdedonhaRoomService';
+import { SupabaseCidadeDormeRoomService } from '@/infra/services/supabaseCidadeDormeRoomService';
+import { SupabaseDesenhoRoomService } from '@/infra/services/supabaseDesenhoRoomService';
 import { SupabaseMultiplayerRoomService } from '@/infra/services/supabaseMultiplayerRoomService';
+import { SupabaseMultiplayerSessionService } from '@/infra/services/supabaseMultiplayerSessionService';
 import type { IHapticService } from '@/model/services/iHapticService';
 import type { IMultiplayerRoomService } from '@/model/services/iMultiplayerRoomService';
 import type { INarratorAudioService } from '@/model/services/iNarratorAudioService';
@@ -82,17 +86,35 @@ const cloudflareRealtimeClient = cloudflareSignalingUrl
     })
   : undefined;
 
+const createSupabaseMultiplayerRoomService = (): IMultiplayerRoomService => {
+  const sessionService = new SupabaseMultiplayerSessionService({
+    supabaseUrl,
+    supabaseAnonKey,
+  });
+  const getClient = () => sessionService.getClient();
+  return new SupabaseMultiplayerRoomService({
+    sessionService,
+    adedonhaService: new SupabaseAdedonhaRoomService(
+      sessionService,
+      getClient,
+      cloudflareRealtimeClient
+    ),
+    cidadeDormeService: new SupabaseCidadeDormeRoomService(
+      sessionService,
+      getClient,
+      cloudflareRealtimeClient
+    ),
+    desenhoService: new SupabaseDesenhoRoomService(
+      sessionService,
+      getClient,
+      cloudflareRealtimeClient
+    ),
+  });
+};
+
 const multiplayerRoomService: IMultiplayerRoomService =
   supabaseUrl && supabaseAnonKey
-    ? new SupabaseMultiplayerRoomService(
-        {
-          supabaseUrl,
-          supabaseAnonKey,
-        },
-        undefined,
-        undefined,
-        cloudflareRealtimeClient
-      )
+    ? createSupabaseMultiplayerRoomService()
     : new MemoryMultiplayerRoomService();
 
 export const isSupabaseMultiplayerEnabled: boolean = Boolean(

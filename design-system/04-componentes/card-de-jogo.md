@@ -4,12 +4,15 @@ Origem no sistema base: Material 3 Expressive, Outlined + Elevated Card com *Sha
 
 ## Quando usar
 
-- No Hub de Jogos (Home) para apresentar cada minigame disponível ou o resumo do Placar.
-- Na tela de Placar do PG para listar cada equipe no pódio com destaque para o 1º lugar (`highlightLeader`).
-- Em estados informativos (erro ou vazio) com título, tag e descrição concisa.
+- No Hub de Jogos (Home) para apresentar cada minigame disponível.
+- Na tela de entrada das salas multiplayer (`MultiplayerEntrySection`) para apresentar o minigame selecionado.
 
 ## Quando não usar
 
+- Para linhas de ranking no Placar (use `RankingTeamRow`).
+- Para estados vazios ou avisos de equipes insuficientes (use `EmptyStateCard`).
+- Para mensagens de erro, conclusão ou banners de status (use `StatusBannerCard`).
+- Para o enunciado de perguntas do Quiz Relâmpago (use `QuizQuestionCard`).
 - Para botões de ação isolados (use [Botão](botao.md)).
 - Para alternativas clicáveis de lista/Quiz (use [Alternativa de Quiz](alternativa-quiz.md) ou [Item Selecionável](item-selecionavel.md)).
 

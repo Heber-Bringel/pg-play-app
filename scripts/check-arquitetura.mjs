@@ -454,7 +454,8 @@ function checkFileRules(absFile) {
     for (const imp of imports) {
       if (
         imp.source === "react-native" ||
-        imp.source.startsWith("@/view") ||
+        imp.source === "@/view" ||
+        imp.source.startsWith("@/view/") ||
         imp.source.startsWith("@/infra")
       ) {
         erros.push(

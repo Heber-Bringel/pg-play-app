@@ -3,10 +3,12 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { AppHeader } from '@/view/components/appHeader';
 import { ConfirmModal } from '@/view/components/confirmModal';
+import { EmptyStateCard } from '@/view/components/emptyStateCard';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
-import { GameCard } from '@/view/components/gameCard';
+import { RankingTeamRow } from '@/view/components/rankingTeamRow';
 import { ShortNavigationBar } from '@/view/components/shortNavigationBar';
+import { StatusBannerCard } from '@/view/components/statusBannerCard';
 import { useSafeAreaInsetsSafe } from '@/view/components/useSafeAreaInsetsSafe';
 import { useTheme, type AppTokens } from '@/view/theme';
 import { useScoreboardViewModel } from '@/viewmodel/useScoreboardViewModel';
@@ -44,11 +46,11 @@ export const ScoreboardScreen = () => {
           ]}
           accessibilityLiveRegion="assertive"
         >
-          <GameCard
+          <StatusBannerCard
             title="Erro no Placar"
             description={state.error}
-            playersTag="Erro"
-            playersTagTone="error"
+            badgeLabel="Erro"
+            tone="error"
             icon="alert-circle"
           />
           <ExpressiveButton
@@ -74,14 +76,14 @@ export const ScoreboardScreen = () => {
             showsVerticalScrollIndicator={false}
           >
             <AppHeader />
-            <GameCard
+            <EmptyStateCard
               title="Nenhuma Equipe no Placar"
               description="Cadastre equipes e jogue uma rodada para visualizar o Ranking do Encontro."
-              playersTag="0 equipes"
+              badgeLabel="0 equipes"
               icon="account-group-outline"
             />
             <ExpressiveButton
-              label="Escolher Outro Jogo"
+              label="Escolher Jogo"
               variant="primaryJumbo"
               icon="gamepad-variant"
               onPress={actions.handleChooseAnotherGame}
@@ -145,15 +147,12 @@ export const ScoreboardScreen = () => {
               {state.teams.map((team, index) => {
                 const isLeader = state.leaderTeam?.id === team.id;
                 return (
-                  <GameCard
+                  <RankingTeamRow
                     key={team.id}
-                    title={`${index + 1}º · ${team.name} — ${team.score} pts`}
-                    playersTag={isLeader ? 'Líder' : `${index + 1}º lugar`}
-                    description={
-                      isLeader ? 'Equipe na liderança do encontro' : 'Equipe participante'
-                    }
-                    icon={isLeader ? 'crown' : 'account-group'}
-                    highlightLeader={isLeader}
+                    position={index + 1}
+                    teamName={team.name}
+                    score={team.score}
+                    isLeader={isLeader}
                   />
                 );
               })}
@@ -289,7 +288,7 @@ const createStyles = (activeTokens: AppTokens) => {
       textAlign: 'center',
     },
     list: {
-      gap: space.lg,
+      gap: space.sm,
     },
     actions: {
       gap: space.md,

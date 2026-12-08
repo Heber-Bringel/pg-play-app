@@ -172,6 +172,8 @@ describe('Sistema de Design PG Play Expressive v1.1.0 - Tokens (02-tokens.md)', 
     expect(card.borderLeader).toBe('#A16207');
     expect(card.bgSuccess).toBe(color.successContainer);
     expect(card.borderSuccess).toBe(color.success);
+    expect(card.borderError).toBe(color.error);
+    expect(darkTokens.component.card.borderError).toBe(darkTokens.semantic.color.error);
     expect(card.bgHighlight).toBe(color.highlightContainer);
     expect(card.borderHighlight).toBe(color.highlightBorder);
     expect(chip.border.default).toBe(color.outline);

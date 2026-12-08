@@ -1,7 +1,35 @@
 import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayerRoomService';
-import { SupabaseMultiplayerRoomService } from '@/infra/services/supabaseMultiplayerRoomService';
+import { SupabaseAdedonhaRoomService } from '@/infra/services/supabaseAdedonhaRoomService';
+import { SupabaseCidadeDormeRoomService } from '@/infra/services/supabaseCidadeDormeRoomService';
+import { SupabaseDesenhoRoomService } from '@/infra/services/supabaseDesenhoRoomService';
+import {
+  SupabaseMultiplayerRoomService,
+  type SupabaseServiceConfig,
+} from '@/infra/services/supabaseMultiplayerRoomService';
+import { SupabaseMultiplayerSessionService } from '@/infra/services/supabaseMultiplayerSessionService';
+import type { IMultiplayerRoomService } from '@/model/services/iMultiplayerRoomService';
 import { AuthError, DataSourceError, ValidationError } from '@/model/errors';
 import { AdedonhaUseCases } from '@/usecase/adedonhaUseCases';
+
+function createSupabaseRoomService(
+  config: SupabaseServiceConfig,
+  delegateService?: IMultiplayerRoomService
+): SupabaseMultiplayerRoomService {
+  const sessionService = new SupabaseMultiplayerSessionService(config);
+  const getClient = () => sessionService.getClient();
+  return new SupabaseMultiplayerRoomService(
+    {
+      sessionService,
+      adedonhaService: new SupabaseAdedonhaRoomService(sessionService, getClient),
+      cidadeDormeService: new SupabaseCidadeDormeRoomService(
+        sessionService,
+        getClient
+      ),
+      desenhoService: new SupabaseDesenhoRoomService(sessionService, getClient),
+    },
+    delegateService
+  );
+}
 
 describe('AdedonhaUseCases — Regras de Negócio da Adedonha Bíblica (UC08)', () => {
   it('deve carregar a sala padrão, sugerir colunas bíblicas e permitir adicionar/remover colunas (RF21)', async () => {
@@ -201,7 +229,7 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha Bíblica (UC08)', 
     );
     expect(timedOut.phase).toBe('tally');
 
-    const unconfiguredSupabase = new SupabaseMultiplayerRoomService({
+    const unconfiguredSupabase = createSupabaseRoomService({
       supabaseUrl: '',
       supabaseAnonKey: '',
     });
@@ -209,7 +237,7 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha Bíblica (UC08)', 
       AuthError
     );
 
-    const configuredWithoutTransport = new SupabaseMultiplayerRoomService({
+    const configuredWithoutTransport = createSupabaseRoomService({
       supabaseUrl: 'https://example.supabase.co',
       supabaseAnonKey: 'anon-key',
     });
@@ -217,7 +245,7 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha Bíblica (UC08)', 
       DataSourceError
     );
 
-    const configuredWithTransport = new SupabaseMultiplayerRoomService(
+    const configuredWithTransport = createSupabaseRoomService(
       {
         supabaseUrl: 'https://example.supabase.co',
         supabaseAnonKey: 'anon-key',

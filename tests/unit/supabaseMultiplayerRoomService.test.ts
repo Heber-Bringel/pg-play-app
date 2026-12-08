@@ -1,6 +1,49 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { SupabaseMultiplayerRoomService } from '@/infra/services/supabaseMultiplayerRoomService';
+import { SupabaseAdedonhaRoomService } from '@/infra/services/supabaseAdedonhaRoomService';
+import { SupabaseCidadeDormeRoomService } from '@/infra/services/supabaseCidadeDormeRoomService';
+import { SupabaseDesenhoRoomService } from '@/infra/services/supabaseDesenhoRoomService';
+import {
+  SupabaseMultiplayerRoomService,
+  type SupabaseServiceConfig,
+} from '@/infra/services/supabaseMultiplayerRoomService';
+import { SupabaseMultiplayerSessionService } from '@/infra/services/supabaseMultiplayerSessionService';
 import { AuthError, DataSourceError, ValidationError } from '@/model/errors';
+import type { IMultiplayerRoomService } from '@/model/services/iMultiplayerRoomService';
+import type { IRealtimeChannelService } from '@/model/services/iRealtimeChannelService';
+
+function createSupabaseRoomService(
+  config: SupabaseServiceConfig,
+  delegateService?: IMultiplayerRoomService,
+  customClient?: SupabaseClient,
+  realtimeClient?: IRealtimeChannelService
+): SupabaseMultiplayerRoomService {
+  const sessionService = new SupabaseMultiplayerSessionService(
+    config,
+    customClient
+  );
+  const getClient = () => sessionService.getClient();
+  return new SupabaseMultiplayerRoomService(
+    {
+      sessionService,
+      adedonhaService: new SupabaseAdedonhaRoomService(
+        sessionService,
+        getClient,
+        realtimeClient
+      ),
+      cidadeDormeService: new SupabaseCidadeDormeRoomService(
+        sessionService,
+        getClient,
+        realtimeClient
+      ),
+      desenhoService: new SupabaseDesenhoRoomService(
+        sessionService,
+        getClient,
+        realtimeClient
+      ),
+    },
+    delegateService
+  );
+}
 
 type MockTableState = {
   rooms: Record<string, unknown>[];
@@ -521,7 +564,7 @@ function createFakeSupabaseClient(
 describe('SupabaseMultiplayerRoomService — Integração Postgres, Auth Anônima e Realtime', () => {
   it('deve autenticar anonimamente, criar sala e registrar o Moderador', async () => {
     const fake = createFakeSupabaseClient();
-    const service = new SupabaseMultiplayerRoomService(
+    const service = createSupabaseRoomService(
       {
         supabaseUrl: 'https://proj.supabase.co',
         supabaseAnonKey: 'anon-key',
@@ -578,7 +621,7 @@ describe('SupabaseMultiplayerRoomService — Integração Postgres, Auth Anônim
       ],
     });
 
-    const service = new SupabaseMultiplayerRoomService(
+    const service = createSupabaseRoomService(
       {
         supabaseUrl: 'https://proj.supabase.co',
         supabaseAnonKey: 'anon-key',
@@ -616,7 +659,7 @@ describe('SupabaseMultiplayerRoomService — Integração Postgres, Auth Anônim
 
   it('deve assinar mudanças Realtime da sala e cancelar inscrição ao limpar', () => {
     const fake = createFakeSupabaseClient();
-    const service = new SupabaseMultiplayerRoomService(
+    const service = createSupabaseRoomService(
       {
         supabaseUrl: 'https://proj.supabase.co',
         supabaseAnonKey: 'anon-key',
@@ -643,7 +686,7 @@ describe('SupabaseMultiplayerRoomService — Integração Postgres, Auth Anônim
       error: { message: 'Anonymous sign-ins disabled' } as unknown as null,
     }));
 
-    const serviceFailAuth = new SupabaseMultiplayerRoomService(
+    const serviceFailAuth = createSupabaseRoomService(
       {
         supabaseUrl: 'https://proj.supabase.co',
         supabaseAnonKey: 'anon-key',
@@ -656,7 +699,7 @@ describe('SupabaseMultiplayerRoomService — Integração Postgres, Auth Anônim
     );
 
     const fakeEmpty = createFakeSupabaseClient();
-    const serviceMissingRoom = new SupabaseMultiplayerRoomService(
+    const serviceMissingRoom = createSupabaseRoomService(
       {
         supabaseUrl: 'https://proj.supabase.co',
         supabaseAnonKey: 'anon-key',
@@ -671,7 +714,7 @@ describe('SupabaseMultiplayerRoomService — Integração Postgres, Auth Anônim
 
   it('deve permitir sair e reentrar no mesmo lobby com o mesmo nome sem erro e bloquear apelido duplicado de outro usuário', async () => {
     const fake = createFakeSupabaseClient();
-    const hostService = new SupabaseMultiplayerRoomService(
+    const hostService = createSupabaseRoomService(
       {
         supabaseUrl: 'https://proj.supabase.co',
         supabaseAnonKey: 'anon-key',
@@ -692,7 +735,7 @@ describe('SupabaseMultiplayerRoomService — Integração Postgres, Auth Anônim
       data: { user: { id: 'user-anon-2' } },
       error: null,
     }));
-    const player2Service = new SupabaseMultiplayerRoomService(
+    const player2Service = createSupabaseRoomService(
       {
         supabaseUrl: 'https://proj.supabase.co',
         supabaseAnonKey: 'anon-key',
@@ -735,7 +778,7 @@ describe('SupabaseMultiplayerRoomService — Integração Postgres, Auth Anônim
       data: { user: { id: 'user-anon-3' } },
       error: null,
     }));
-    const player3Service = new SupabaseMultiplayerRoomService(
+    const player3Service = createSupabaseRoomService(
       {
         supabaseUrl: 'https://proj.supabase.co',
         supabaseAnonKey: 'anon-key',
@@ -763,7 +806,7 @@ describe('SupabaseMultiplayerRoomService — Integração Postgres, Auth Anônim
 
   it('deve suportar 3+ jogadores no Cidade Dorme via room_players sem sobrescrever o último logado e manter status lobby', async () => {
     const fake = createFakeSupabaseClient();
-    const hostService = new SupabaseMultiplayerRoomService(
+    const hostService = createSupabaseRoomService(
       {
         supabaseUrl: 'https://proj.supabase.co',
         supabaseAnonKey: 'anon-key',
@@ -785,7 +828,7 @@ describe('SupabaseMultiplayerRoomService — Integração Postgres, Auth Anônim
         data: { user: { id: uid } },
         error: null,
       }));
-      const svc = new SupabaseMultiplayerRoomService(
+      const svc = createSupabaseRoomService(
         {
           supabaseUrl: 'https://proj.supabase.co',
           supabaseAnonKey: 'anon-key',
@@ -833,7 +876,7 @@ describe('SupabaseMultiplayerRoomService — Integração Postgres, Auth Anônim
 
   it('deve assinar rooms, room_players e broadcast no Cidade Dorme, isolar segredos de rooms.config (RNF11) e usar RPCs atômicas (#38, #40)', async () => {
     const fake = createFakeSupabaseClient({ authUserId: 'host-uuid' });
-    const hostService = new SupabaseMultiplayerRoomService(
+    const hostService = createSupabaseRoomService(
       {
         supabaseUrl: 'https://proj.supabase.co',
         supabaseAnonKey: 'anon-key',
@@ -882,7 +925,7 @@ describe('SupabaseMultiplayerRoomService — Integração Postgres, Auth Anônim
         cidade_dorme_actions: fake.db.cidade_dorme_actions,
         authUserId: uid,
       });
-      const svc = new SupabaseMultiplayerRoomService(
+      const svc = createSupabaseRoomService(
         {
           supabaseUrl: 'https://proj.supabase.co',
           supabaseAnonKey: 'anon-key',
@@ -995,7 +1038,7 @@ describe('SupabaseMultiplayerRoomService — Integração Postgres, Auth Anônim
         }
       );
 
-      const service = new SupabaseMultiplayerRoomService(
+      const service = createSupabaseRoomService(
         {
           supabaseUrl: 'https://proj.supabase.co',
           supabaseAnonKey: 'anon-key',
@@ -1070,7 +1113,7 @@ describe('SupabaseMultiplayerRoomService — Integração Postgres, Auth Anônim
       return builder;
     });
 
-    const hostService = new SupabaseMultiplayerRoomService(
+    const hostService = createSupabaseRoomService(
       {
         supabaseUrl: 'https://proj.supabase.co',
         supabaseAnonKey: 'anon-key',
@@ -1092,7 +1135,7 @@ describe('SupabaseMultiplayerRoomService — Integração Postgres, Auth Anônim
         cidade_dorme_actions: fake.db.cidade_dorme_actions,
         authUserId: uid,
       });
-      const svc = new SupabaseMultiplayerRoomService(
+      const svc = createSupabaseRoomService(
         {
           supabaseUrl: 'https://proj.supabase.co',
           supabaseAnonKey: 'anon-key',
@@ -1169,7 +1212,7 @@ describe('SupabaseMultiplayerRoomService — Integração Postgres, Auth Anônim
 
   it('deve rotacionar sessão anônima em aba duplicada ao entrar com outro apelido no Cidade Dorme e Adedonha sem sobrescrever o Moderador', async () => {
     const fakeCd = createFakeSupabaseClient({ authUserId: 'host-cd-1' });
-    const hostCdService = new SupabaseMultiplayerRoomService(
+    const hostCdService = createSupabaseRoomService(
       {
         supabaseUrl: 'https://proj.supabase.co',
         supabaseAnonKey: 'anon-key',
@@ -1194,7 +1237,7 @@ describe('SupabaseMultiplayerRoomService — Integração Postgres, Auth Anônim
       data: { user: { id: 'guest-cd-new' } },
       error: null,
     }));
-    const dupCdService = new SupabaseMultiplayerRoomService(
+    const dupCdService = createSupabaseRoomService(
       {
         supabaseUrl: 'https://proj.supabase.co',
         supabaseAnonKey: 'anon-key',
@@ -1226,7 +1269,7 @@ describe('SupabaseMultiplayerRoomService — Integração Postgres, Auth Anônim
 
     // Mesmo fluxo no Adedonha
     const fakeAd = createFakeSupabaseClient({ authUserId: 'host-ad-1' });
-    const hostAdService = new SupabaseMultiplayerRoomService(
+    const hostAdService = createSupabaseRoomService(
       {
         supabaseUrl: 'https://proj.supabase.co',
         supabaseAnonKey: 'anon-key',
@@ -1249,7 +1292,7 @@ describe('SupabaseMultiplayerRoomService — Integração Postgres, Auth Anônim
       data: { user: { id: 'guest-ad-new' } },
       error: null,
     }));
-    const dupAdService = new SupabaseMultiplayerRoomService(
+    const dupAdService = createSupabaseRoomService(
       {
         supabaseUrl: 'https://proj.supabase.co',
         supabaseAnonKey: 'anon-key',
@@ -1378,7 +1421,7 @@ describe('SupabaseMultiplayerRoomService — Integração Postgres, Auth Anônim
       };
     });
 
-    const service = new SupabaseMultiplayerRoomService(
+    const service = createSupabaseRoomService(
       {
         supabaseUrl: 'https://proj.supabase.co',
         supabaseAnonKey: 'anon-key',
@@ -1507,7 +1550,7 @@ describe('SupabaseMultiplayerRoomService — Integração Postgres, Auth Anônim
       return baseRpc(fnName, params);
     });
 
-    const service = new SupabaseMultiplayerRoomService(
+    const service = createSupabaseRoomService(
       {
         supabaseUrl: 'https://proj.supabase.co',
         supabaseAnonKey: 'anon-key',
@@ -1625,7 +1668,7 @@ describe('SupabaseMultiplayerRoomService — Integração Postgres, Auth Anônim
       return baseRpc(fnName, params);
     });
 
-    const service = new SupabaseMultiplayerRoomService(
+    const service = createSupabaseRoomService(
       {
         supabaseUrl: 'https://proj.supabase.co',
         supabaseAnonKey: 'anon-key',
