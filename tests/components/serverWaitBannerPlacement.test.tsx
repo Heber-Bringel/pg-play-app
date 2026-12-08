@@ -12,7 +12,7 @@ const orderOf = (labels: string[]) => {
   return labels.map((label) => json.indexOf(label));
 };
 
-const SLOW = 'O servidor está demorando mais que o normal...';
+const SLOW = 'O servidor está demorando mais que o normal para responder.';
 
 function makeRoom(phase: AdedonhaRoom['phase']): AdedonhaRoom {
   return {

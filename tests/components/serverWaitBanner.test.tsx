@@ -1,6 +1,6 @@
 import React from 'react';
-import { Animated } from 'react-native';
-import { fireEvent, render } from '@testing-library/react-native';
+import { Animated, StyleSheet } from 'react-native';
+import { render } from '@testing-library/react-native';
 import { tokens } from '@/view/theme';
 import { ServerWaitBanner } from '@/view/components/serverWaitBanner';
 
@@ -10,69 +10,77 @@ describe('ServerWaitBanner (Issue #185)', () => {
     expect(screen.toJSON()).toBeNull();
   });
 
-  it('renderiza aviso progressivo de lentidão com botão Cancelar', async () => {
-    const onCancel = jest.fn();
-    const screen = await render(
-      <ServerWaitBanner isSlow error={null} onCancel={onCancel} />
-    );
+  it('renderiza card tonal de lentidão com spinner, título, barra de progresso e sem botões', async () => {
+    const screen = await render(<ServerWaitBanner isSlow error={null} />);
 
+    const slowCard = screen.getByTestId('server-wait-banner-slow');
+    const flatStyle = StyleSheet.flatten(slowCard.props.style);
+    expect(flatStyle.borderRadius).toBe(tokens.semantic.radius.xl);
+    expect(flatStyle.backgroundColor).toBe(tokens.component.banner.warning.bg);
+    expect(flatStyle.borderWidth).toBeUndefined();
+
+    expect(screen.getByTestId('expressive-loading-indicator')).toBeTruthy();
+    expect(screen.getByText('Conexão lenta...')).toBeTruthy();
     expect(
-      screen.getByText('O servidor está demorando mais que o normal...')
+      screen.getByText('O servidor está demorando mais que o normal para responder.')
+    ).toBeTruthy();
+    expect(screen.getByTestId('expressive-linear-progress')).toBeTruthy();
+    expect(
+      screen.getByLabelText(
+        'Conexão lenta... O servidor está demorando mais que o normal para responder.'
+      )
     ).toBeTruthy();
 
-    await fireEvent.press(screen.getByLabelText('Cancelar'));
-    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(screen.queryByLabelText('Cancelar')).toBeNull();
+    expect(screen.queryByLabelText('Tentar novamente')).toBeNull();
   });
 
-  it('renderiza banner de erro com botão Tentar novamente quando onRetry é fornecido', async () => {
-    const onRetry = jest.fn();
+  it('renderiza card tonal de erro com título Não deu certo e sem botão Tentar novamente', async () => {
     const screen = await render(
       <ServerWaitBanner
         isSlow={false}
         error="O servidor demorou para responder. Verifique sua internet e tente novamente."
-        onRetry={onRetry}
       />
     );
 
+    const errorCard = screen.getByTestId('server-wait-banner-error');
+    const flatStyle = StyleSheet.flatten(errorCard.props.style);
+    expect(flatStyle.borderRadius).toBe(tokens.semantic.radius.xl);
+    expect(flatStyle.backgroundColor).toBe(tokens.component.banner.error.bg);
+    expect(flatStyle.borderWidth).toBeUndefined();
+
+    expect(screen.getByText('Não deu certo')).toBeTruthy();
     expect(
       screen.getByText(
         'O servidor demorou para responder. Verifique sua internet e tente novamente.'
       )
     ).toBeTruthy();
-
-    await fireEvent.press(screen.getByLabelText('Tentar novamente'));
-    expect(onRetry).toHaveBeenCalledTimes(1);
-  });
-  it('usa o StatusBannerCard do Design System com título em cada estado', async () => {
-    const slow = await render(<ServerWaitBanner isSlow error={null} />);
-    expect(slow.getByText('Aguardando o servidor')).toBeTruthy();
     expect(
-      slow.getByLabelText(
-        'Aguardando o servidor. O servidor está demorando mais que o normal...'
+      screen.getByLabelText(
+        'Não deu certo. O servidor demorou para responder. Verifique sua internet e tente novamente.'
       )
     ).toBeTruthy();
-
-    const failed = await render(
-      <ServerWaitBanner isSlow={false} error="Sala não encontrada." />
-    );
-    expect(failed.getByText('Não deu certo')).toBeTruthy();
-    expect(failed.getByLabelText('Não deu certo. Sala não encontrada.')).toBeTruthy();
+    expect(screen.queryByLabelText('Tentar novamente')).toBeNull();
   });
 
-  it('em jogada lenta mostra a mensagem própria e omite Cancelar quando não há onCancel', async () => {
+  it('na variante compacta (arena) renderiza pílula de linha única sem barra de progresso', async () => {
     const screen = await render(
       <ServerWaitBanner
         isSlow
-        slowMessage="Sua jogada está demorando para chegar ao servidor..."
+        slowMessage="Enviando sua jogada..."
         error={null}
+        variant="compact"
       />
     );
 
-    expect(
-      screen.getByText('Sua jogada está demorando para chegar ao servidor...')
-    ).toBeTruthy();
-    expect(screen.queryByLabelText('Cancelar')).toBeNull();
+    expect(screen.getByTestId('server-wait-banner-compact')).toBeTruthy();
+    expect(screen.getByTestId('expressive-loading-indicator')).toBeTruthy();
+    expect(screen.getByText('Enviando sua jogada...')).toBeTruthy();
+    expect(screen.getByLabelText('Enviando sua jogada...')).toBeTruthy();
+    expect(screen.queryByText('Conexão lenta...')).toBeNull();
+    expect(screen.queryByTestId('expressive-linear-progress')).toBeNull();
   });
+
   describe('animação de mola M3 Expressive', () => {
     afterEach(() => {
       jest.restoreAllMocks();
@@ -92,7 +100,7 @@ describe('ServerWaitBanner (Issue #185)', () => {
       };
     };
 
-    it('entra com mola spatial (escala e posição) e mola effects (opacidade)', async () => {
+    it('entra com mola spatial (escala e posição de baixo para cima) e mola effects (opacidade)', async () => {
       const springSpy = jest.spyOn(Animated, 'spring');
       const screen = await render(
         <ServerWaitBanner isSlow error={null} reduceMotion={false} />
@@ -101,7 +109,11 @@ describe('ServerWaitBanner (Issue #185)', () => {
       const { spatial, effects } = tokens.semantic.motion.spring;
       expect(springSpy).toHaveBeenCalledWith(
         expect.anything(),
-        expect.objectContaining({ toValue: tokens.semantic.motion.scale.rest, ...spatial, useNativeDriver: true })
+        expect.objectContaining({
+          toValue: tokens.semantic.motion.scale.rest,
+          ...spatial,
+          useNativeDriver: true,
+        })
       );
       expect(springSpy).toHaveBeenCalledWith(
         expect.anything(),
@@ -111,12 +123,12 @@ describe('ServerWaitBanner (Issue #185)', () => {
         expect.anything(),
         expect.objectContaining({ toValue: 1, ...effects, useNativeDriver: true })
       );
-      expect(springSpy).toHaveBeenCalledTimes(3);
+      expect(springSpy.mock.calls.length).toBeGreaterThanOrEqual(3);
       // Ponto de partida da entrada (o mock de Animated.parallel não executa as molas):
-      // invisível, levemente comprimido e acima da posição final.
+      // invisível, levemente comprimido e abaixo da posição final (+space.sm → 0).
       expect(motionStyle(screen)).toEqual({
         opacity: 0,
-        translateY: -tokens.semantic.space.sm,
+        translateY: tokens.semantic.space.sm,
         scale: tokens.semantic.motion.scale.pressed,
       });
     });
@@ -136,7 +148,8 @@ describe('ServerWaitBanner (Issue #185)', () => {
       const screen = await render(
         <ServerWaitBanner isSlow error={null} reduceMotion={false} />
       );
-      expect(springSpy).toHaveBeenCalledTimes(3);
+      const countAfterSlow = springSpy.mock.calls.length;
+      expect(countAfterSlow).toBeGreaterThanOrEqual(3);
 
       await screen.rerender(
         <ServerWaitBanner
@@ -145,7 +158,7 @@ describe('ServerWaitBanner (Issue #185)', () => {
           reduceMotion={false}
         />
       );
-      expect(springSpy).toHaveBeenCalledTimes(6);
+      expect(springSpy).toHaveBeenCalledTimes(countAfterSlow + 3);
       expect(screen.getByText('O servidor demorou para responder.')).toBeTruthy();
     });
   });

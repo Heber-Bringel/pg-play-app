@@ -374,10 +374,7 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
     expect(onRemovePlayer).toHaveBeenCalledWith('p2');
   });
 
-  it('MultiplayerEntrySection evita flash antes de 300ms, exibe banner de lentidão com Cancelar e erro com Tentar novamente', async () => {
-    const onCancelRequest = jest.fn();
-    const onRetry = jest.fn();
-
+  it('MultiplayerEntrySection evita flash antes de 300ms, exibe aviso tonal de lentidão com barra de progresso e erro sem botões extras', async () => {
     const screen = await render(
       <MultiplayerEntrySection
         gameTitle="Adedonha Bíblica · Sala Multiplayer"
@@ -392,8 +389,6 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
         onExitArena={jest.fn()}
         onCreateRoom={jest.fn().mockResolvedValue(true)}
         onJoinRoom={jest.fn().mockResolvedValue(true)}
-        onCancelRequest={onCancelRequest}
-        onRetry={onRetry}
       />
     );
 
@@ -417,20 +412,19 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
         onExitArena={jest.fn()}
         onCreateRoom={jest.fn().mockResolvedValue(true)}
         onJoinRoom={jest.fn().mockResolvedValue(true)}
-        onCancelRequest={onCancelRequest}
-        onRetry={onRetry}
       />
     );
 
-    expect(screen.getByTestId('expressive-loading-indicator')).toBeTruthy();
+    expect(screen.getAllByTestId('expressive-loading-indicator').length).toBeGreaterThanOrEqual(1);
     expect(
       screen.getByLabelText('Conectando...').props.accessibilityState
     ).toEqual({ disabled: true, busy: true });
+    expect(screen.getByText('Conexão lenta...')).toBeTruthy();
     expect(
-      screen.getByText('O servidor está demorando mais que o normal...')
+      screen.getByText('O servidor está demorando mais que o normal para responder.')
     ).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Cancelar'));
-    expect(onCancelRequest).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('expressive-linear-progress')).toBeTruthy();
+    expect(screen.queryByLabelText('Cancelar')).toBeNull();
 
     await screen.rerender(
       <MultiplayerEntrySection
@@ -446,12 +440,15 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
         onExitArena={jest.fn()}
         onCreateRoom={jest.fn().mockResolvedValue(true)}
         onJoinRoom={jest.fn().mockResolvedValue(true)}
-        onCancelRequest={onCancelRequest}
-        onRetry={onRetry}
       />
     );
 
-    await fireEvent.press(screen.getByLabelText('Tentar novamente'));
-    expect(onRetry).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Não deu certo')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'O servidor demorou para responder. Verifique sua internet e tente novamente.'
+      )
+    ).toBeTruthy();
+    expect(screen.queryByLabelText('Tentar novamente')).toBeNull();
   });
 });

@@ -124,14 +124,6 @@ export const DesenhoScreen = () => {
               onCreateRoom={actions.handleCreateRoom}
               onJoinRoom={actions.handleJoinRoom}
               onJoinDemoRoom={actions.handleJoinDemoRoom}
-              onCancelRequest={actions.handleCancelRequest}
-              onRetry={
-                state.canRetry
-                  ? () => {
-                      void actions.handleRetry();
-                    }
-                  : undefined
-              }
             />
           </ScrollView>
         </KeyboardAvoidingView>
@@ -167,13 +159,10 @@ export const DesenhoScreen = () => {
       slowMessage={
         state.isSlow
           ? undefined
-          : 'Sua jogada está demorando para chegar ao servidor...'
+          : 'Enviando sua jogada...'
       }
       error={state.error}
-      onCancel={state.isSlow ? actions.handleCancelRequest : undefined}
-      onRetry={() => {
-        void actions.handleRetry();
-      }}
+      variant={state.isSlow ? 'card' : 'compact'}
     />
   );
 

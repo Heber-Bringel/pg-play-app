@@ -31,8 +31,6 @@ export type MultiplayerEntrySectionProps = {
   onCreateRoom: (nickname: string) => Promise<boolean>;
   onJoinRoom: (code: string, nickname: string) => Promise<boolean>;
   onJoinDemoRoom?: () => Promise<boolean>;
-  onCancelRequest?: () => void;
-  onRetry?: () => void;
 };
 
 export const MultiplayerEntrySection = ({
@@ -53,8 +51,6 @@ export const MultiplayerEntrySection = ({
   onCreateRoom,
   onJoinRoom,
   onJoinDemoRoom,
-  onCancelRequest,
-  onRetry,
 }: MultiplayerEntrySectionProps) => {
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
@@ -68,8 +64,6 @@ export const MultiplayerEntrySection = ({
     <ServerWaitBanner
       isSlow={isSlow}
       error={error}
-      onCancel={onCancelRequest}
-      onRetry={onRetry}
     />
   );
 

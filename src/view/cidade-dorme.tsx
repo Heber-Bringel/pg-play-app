@@ -164,13 +164,10 @@ const CidadeDormeRoomContent = ({
       slowMessage={
         state.isSlow
           ? undefined
-          : 'Sua jogada está demorando para chegar ao servidor...'
+          : 'Enviando sua jogada...'
       }
       error={state.error}
-      onCancel={state.isSlow ? actions.handleCancelRequest : undefined}
-      onRetry={() => {
-        void actions.handleRetry();
-      }}
+      variant={state.isSlow ? 'card' : 'compact'}
       themeMode={state.isNightPhase ? 'dark' : 'light'}
     />
   );
@@ -465,14 +462,6 @@ export const CidadeDormeScreen = () => {
               onExitArena={actions.handleExitArena}
               onCreateRoom={actions.handleCreateRoom}
               onJoinRoom={actions.handleJoinRoom}
-              onCancelRequest={actions.handleCancelRequest}
-              onRetry={
-                state.canRetry
-                  ? () => {
-                      void actions.handleRetry();
-                    }
-                  : undefined
-              }
             />
           </ScrollView>
         </KeyboardAvoidingView>

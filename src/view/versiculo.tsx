@@ -125,14 +125,6 @@ const VersiculoScreen = () => {
     <ServerWaitBanner
       isSlow={state.isSlow}
       error={state.error}
-      onCancel={actions.cancelRequest}
-      onRetry={
-        state.canRetry
-          ? () => {
-              void actions.retryRequest();
-            }
-          : undefined
-      }
     />
   );
 
