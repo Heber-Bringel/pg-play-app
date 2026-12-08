@@ -10,8 +10,13 @@ import {
 import { useRouter } from 'expo-router';
 import { cidadeDormeUseCases } from '@/di/container';
 import type { CidadeDormeRoom } from '@/model/entities/multiplayerSession';
-import { DataSourceError, DomainError } from '@/model/errors';
+import { DomainError, TimeoutError } from '@/model/errors';
 import type { ICidadeDormeUseCases } from '@/usecase/iCidadeDormeUseCases';
+import {
+  useProgressiveRequestViewModel,
+  useSlowPendingFlag,
+  type ProgressiveRequestActions,
+} from '@/viewmodel/useProgressiveRequestViewModel';
 
 const CONNECTION_TIMEOUT_MS = 10_000;
 
@@ -38,6 +43,11 @@ export type CidadeDormeRoomSyncState = {
   room: CidadeDormeRoom | null;
   currentPlayerId: string | null;
   loading: boolean;
+  isLoadingVisible: boolean;
+  isSlow: boolean;
+  /** Jogada durante a partida passou de 4 s sem resposta do servidor. */
+  isActionSlow: boolean;
+  canRetry: boolean;
   pendingAction: CidadeDormePendingAction;
   error: string | null;
   confirmingExit: boolean;
@@ -62,6 +72,8 @@ export type CidadeDormeRoomSyncActions = {
   handleCancelExit: () => void;
   handleExitArena: () => void;
   handleRetry: () => Promise<void>;
+  runProgressiveRequest: ProgressiveRequestActions['run'];
+  handleCancelRequest: () => void;
 };
 
 export function useCidadeDormeRoomSyncViewModel(
@@ -77,8 +89,10 @@ export function useCidadeDormeRoomSyncViewModel(
   const [room, setRoom] = useState<CidadeDormeRoom | null>(null);
   const [currentPlayerId, setCurrentPlayerId] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
+  const [requestState, requestActions] = useProgressiveRequestViewModel();
   const [pendingAction, setPendingAction] =
     useState<CidadeDormePendingAction>(null);
+  const isActionSlow = useSlowPendingFlag(pendingAction !== null);
   const [error, setError] = useState<string | null>(null);
   const [confirmingExit, setConfirmingExit] = useState<boolean>(false);
 
@@ -118,7 +132,7 @@ export function useCidadeDormeRoomSyncViewModel(
         const timeoutId = setTimeout(() => {
           activeTimeoutsRef.current.delete(timeoutId);
           reject(
-            new DataSourceError(
+            new TimeoutError(
               'Tempo limite de conexão excedido (10s). Verifique sua rede e tente novamente.'
             )
           );
@@ -212,6 +226,7 @@ export function useCidadeDormeRoomSyncViewModel(
   }, []);
 
   const handleExitArena = useCallback((): void => {
+    requestActions.cancel();
     setConfirmingExit(false);
     resetSessionRefs();
     onSessionClearedRef.current?.();
@@ -229,33 +244,47 @@ export function useCidadeDormeRoomSyncViewModel(
     setPendingAction(null);
     pendingActionRef.current = null;
     router.replace('/');
-  }, [activePlayerId, resetSessionRefs, room?.id, router, useCase]);
+  }, [activePlayerId, requestActions, resetSessionRefs, room?.id, router, useCase]);
+
+  const handleCancelRequest = useCallback((): void => {
+    requestActions.cancel();
+    setLoading(false);
+    setError(null);
+  }, [requestActions]);
 
   const handleRetry = useCallback(async (): Promise<void> => {
     if (!room) {
+      if (requestState.canRetry) {
+        setError(null);
+        await requestActions.retry();
+        return;
+      }
       setError(null);
       return;
     }
-    setLoading(true);
     setError(null);
-    try {
-      const refreshed = await useCase.getRoom(room.id);
-      await applyRoomState(refreshed);
-    } catch (err: unknown) {
-      if (err instanceof DomainError) {
-        setError(err.message);
-      } else {
-        setError('Não foi possível reconectar à sala de Cidade Dorme.');
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, [applyRoomState, room, useCase]);
+    await requestActions.run(() => useCase.getRoom(room.id), {
+      onSuccess: async (refreshed) => {
+        await applyRoomState(refreshed);
+      },
+      onError: (err) => {
+        if (err instanceof DomainError) {
+          setError(err.message);
+        } else {
+          setError('Não foi possível reconectar à sala de Cidade Dorme.');
+        }
+      },
+    });
+  }, [applyRoomState, requestActions, requestState.canRetry, room, useCase]);
 
   const state: CidadeDormeRoomSyncState = {
     room,
     currentPlayerId,
-    loading,
+    loading: loading || requestState.isRunning,
+    isLoadingVisible: requestState.isLoadingVisible,
+    isSlow: requestState.isSlow,
+    isActionSlow,
+    canRetry: requestState.canRetry,
     pendingAction,
     error,
     confirmingExit,
@@ -277,6 +306,8 @@ export function useCidadeDormeRoomSyncViewModel(
     handleCancelExit,
     handleExitArena,
     handleRetry,
+    runProgressiveRequest: requestActions.run,
+    handleCancelRequest,
   };
 
   return [state, actions];

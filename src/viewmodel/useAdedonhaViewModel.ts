@@ -15,6 +15,10 @@ import type {
 } from '@/model/entities/multiplayerSession';
 import { DomainError } from '@/model/errors';
 import type { IAdedonhaUseCases } from '@/usecase/iAdedonhaUseCases';
+import {
+  useProgressiveRequestViewModel,
+  useSlowPendingFlag,
+} from '@/viewmodel/useProgressiveRequestViewModel';
 
 const ADEDONHA_STOP_COUNTDOWN_SECONDS = 5;
 const PIN_COPIED_FEEDBACK_MS = 2_000;
@@ -40,6 +44,11 @@ export type AdedonhaState = {
   isCurrentPlayerHost: boolean;
   isRealtimeEnabled: boolean;
   loading: boolean;
+  isLoadingVisible: boolean;
+  isSlow: boolean;
+  /** Jogada durante a partida passou de 4 s sem resposta do servidor. */
+  isActionSlow: boolean;
+  canRetry: boolean;
   pendingAction: AdedonhaPendingAction;
   isLobbySettingsOpen: boolean;
   pinCopied: boolean;
@@ -91,6 +100,7 @@ export type AdedonhaActions = {
   handleCancelExit: () => void;
   handleExitArena: () => void;
   handleRetry: () => Promise<void>;
+  handleCancelRequest: () => void;
 };
 
 function computeSecondsRemaining(room: AdedonhaRoom): number {
@@ -114,9 +124,10 @@ export function useAdedonhaViewModel(
   const [reduceMotion, setReduceMotionState] = useState<boolean>(false);
   const [room, setRoom] = useState<AdedonhaRoom | null>(null);
   const [currentPlayerId, setCurrentPlayerId] = useState<string | null>(null);
-  const [loading, setLoading] = useState<boolean>(false);
+  const [requestState, requestActions] = useProgressiveRequestViewModel();
   const [pendingAction, setPendingAction] =
     useState<AdedonhaPendingAction>(null);
+  const isActionSlow = useSlowPendingFlag(pendingAction !== null);
   const [isLobbySettingsOpen, setIsLobbySettingsOpen] =
     useState<boolean>(false);
   const [pinCopied, setPinCopied] = useState<boolean>(false);
@@ -160,68 +171,82 @@ export function useAdedonhaViewModel(
     [useCase]
   );
 
-  const handleCreateRoom = useCallback(
-    async (hostNickname: string): Promise<boolean> => {
-      setLoading(true);
-      setError(null);
-      try {
-        const created = await useCase.createRoom(hostNickname);
-        await applyRoomState(created);
-        return true;
-      } catch (err: unknown) {
-        if (err instanceof DomainError) {
-          setError(err.message);
-        } else {
-          setError('Não foi possível criar a sala da Adedonha Bíblica.');
-        }
-        return false;
-      } finally {
-        setLoading(false);
+  // Desfaz no servidor uma criação/entrada que a tela abandonou (Cancelar ou
+  // timeout), evitando jogador "fantasma" e apelido bloqueado ao tentar de novo.
+  const leaveAbandonedRoom = useCallback(
+    async (abandonedRoom: AdedonhaRoom): Promise<void> => {
+      const playerId = await useCase.getLocalPlayerId(abandonedRoom.id);
+      if (playerId) {
+        await useCase.leaveRoom(abandonedRoom.id, playerId);
       }
     },
-    [applyRoomState, useCase]
+    [useCase]
+  );
+
+  const handleCreateRoom = useCallback(
+    async (hostNickname: string): Promise<boolean> => {
+      setError(null);
+      const outcome = await requestActions.run(
+        () => useCase.createRoom(hostNickname),
+        {
+          onLateSuccess: leaveAbandonedRoom,
+          onSuccess: async (created) => {
+            await applyRoomState(created);
+          },
+          onError: (err) => {
+            if (err instanceof DomainError) {
+              setError(err.message);
+            } else {
+              setError('Não foi possível criar a sala da Adedonha Bíblica.');
+            }
+          },
+        }
+      );
+      return outcome.status === 'success';
+    },
+    [applyRoomState, leaveAbandonedRoom, requestActions, useCase]
   );
 
   const handleJoinRoom = useCallback(
     async (code: string, nickname: string): Promise<boolean> => {
-      setLoading(true);
       setError(null);
-      try {
-        const joined = await useCase.joinRoom(code, nickname);
-        await applyRoomState(joined);
-        return true;
-      } catch (err: unknown) {
-        if (err instanceof DomainError) {
-          setError(err.message);
-        } else {
-          setError('Não foi possível entrar na sala informada.');
+      const outcome = await requestActions.run(
+        () => useCase.joinRoom(code, nickname),
+        {
+          onLateSuccess: leaveAbandonedRoom,
+          onSuccess: async (joined) => {
+            await applyRoomState(joined);
+          },
+          onError: (err) => {
+            if (err instanceof DomainError) {
+              setError(err.message);
+            } else {
+              setError('Não foi possível entrar na sala informada.');
+            }
+          },
         }
-        return false;
-      } finally {
-        setLoading(false);
-      }
+      );
+      return outcome.status === 'success';
     },
-    [applyRoomState, useCase]
+    [applyRoomState, leaveAbandonedRoom, requestActions, useCase]
   );
 
   const handleJoinDemoRoom = useCallback(async (): Promise<boolean> => {
-    setLoading(true);
     setError(null);
-    try {
-      const demoRoom = await useCase.getRoom();
-      await applyRoomState(demoRoom);
-      return true;
-    } catch (err: unknown) {
-      if (err instanceof DomainError) {
-        setError(err.message);
-      } else {
-        setError('Não foi possível carregar a partida de exemplo.');
-      }
-      return false;
-    } finally {
-      setLoading(false);
-    }
-  }, [applyRoomState, useCase]);
+    const outcome = await requestActions.run(() => useCase.getRoom(), {
+      onSuccess: async (demoRoom) => {
+        await applyRoomState(demoRoom);
+      },
+      onError: (err) => {
+        if (err instanceof DomainError) {
+          setError(err.message);
+        } else {
+          setError('Não foi possível carregar a partida de exemplo.');
+        }
+      },
+    });
+    return outcome.status === 'success';
+  }, [applyRoomState, requestActions, useCase]);
 
   useEffect(() => {
     if (!room?.id) return;
@@ -960,6 +985,7 @@ export function useAdedonhaViewModel(
   }, []);
 
   const handleExitArena = useCallback((): void => {
+    requestActions.cancel();
     setConfirmingExit(false);
     if (room?.id && activePlayerId) {
       void useCase.leaveRoom(room.id, activePlayerId).catch(() => {
@@ -973,28 +999,37 @@ export function useAdedonhaViewModel(
     setError(null);
     setAnswers({});
     router.replace('/');
-  }, [activePlayerId, room?.id, router, setPending, useCase]);
+  }, [activePlayerId, requestActions, room?.id, router, setPending, useCase]);
+
+  const handleCancelRequest = useCallback((): void => {
+    requestActions.cancel();
+    setError(null);
+  }, [requestActions]);
 
   const handleRetry = useCallback(async (): Promise<void> => {
     if (!room) {
+      if (requestState.canRetry) {
+        setError(null);
+        await requestActions.retry();
+        return;
+      }
       setError(null);
       return;
     }
-    setLoading(true);
     setError(null);
-    try {
-      const refreshed = await useCase.getRoom(room.id);
-      await applyRoomState(refreshed);
-    } catch (err: unknown) {
-      if (err instanceof DomainError) {
-        setError(err.message);
-      } else {
-        setError('Não foi possível reconectar à sala da Adedonha Bíblica.');
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, [applyRoomState, room, useCase]);
+    await requestActions.run(() => useCase.getRoom(room.id), {
+      onSuccess: async (refreshed) => {
+        await applyRoomState(refreshed);
+      },
+      onError: (err) => {
+        if (err instanceof DomainError) {
+          setError(err.message);
+        } else {
+          setError('Não foi possível reconectar à sala da Adedonha Bíblica.');
+        }
+      },
+    });
+  }, [applyRoomState, requestActions, requestState.canRetry, room, useCase]);
 
   const selectedPacks: AdedonhaPack[] =
     room?.config.selectedPacks && room.config.selectedPacks.length > 0
@@ -1055,7 +1090,11 @@ export function useAdedonhaViewModel(
     currentPlayerId,
     isCurrentPlayerHost,
     isRealtimeEnabled: isOnlineMultiplayerEnabled,
-    loading,
+    loading: requestState.isRunning,
+    isLoadingVisible: requestState.isLoadingVisible,
+    isSlow: requestState.isSlow,
+    isActionSlow,
+    canRetry: requestState.canRetry,
     pendingAction,
     isLobbySettingsOpen,
     pinCopied,
@@ -1102,6 +1141,7 @@ export function useAdedonhaViewModel(
     handleCancelExit,
     handleExitArena,
     handleRetry,
+    handleCancelRequest,
   };
 
   return [state, actions];

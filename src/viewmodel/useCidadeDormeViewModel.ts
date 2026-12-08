@@ -53,6 +53,11 @@ export type CidadeDormeState = {
   aliveCount: number;
   eliminatedCount: number;
   loading: boolean;
+  isLoadingVisible: boolean;
+  isSlow: boolean;
+  /** Jogada durante a partida passou de 4 s sem resposta do servidor. */
+  isActionSlow: boolean;
+  canRetry: boolean;
   pendingAction: CidadeDormePendingAction;
   isPlayersModalVisible: boolean;
   isLobbySettingsOpen: boolean;
@@ -102,6 +107,7 @@ export type CidadeDormeActions = {
   handleCancelExit: () => void;
   handleExitArena: () => void;
   handleRetry: () => Promise<void>;
+  handleCancelRequest: () => void;
 };
 
 export function useCidadeDormeViewModel(
@@ -126,8 +132,18 @@ export function useCidadeDormeViewModel(
     onSessionCleared: () => onSessionClearedRef.current(),
   });
 
-  const { room, currentPlayerId, loading, pendingAction, error, confirmingExit } =
-    syncState;
+  const {
+    room,
+    currentPlayerId,
+    loading,
+    isLoadingVisible,
+    isSlow,
+    isActionSlow,
+    canRetry,
+    pendingAction,
+    error,
+    confirmingExit,
+  } = syncState;
   const {
     setRoom,
     setError,
@@ -155,6 +171,7 @@ export function useCidadeDormeViewModel(
     setPendingAction,
     resetSessionRefs: syncActions.resetSessionRefs,
     runWithConnectionTimeout: syncActions.runWithConnectionTimeout,
+    runProgressiveRequest: syncActions.runProgressiveRequest,
     applyRoomState: syncActions.applyRoomState,
     acceptRoomSnapshot,
     onMatchStarted: () => onMatchStartedRef.current(),
@@ -653,6 +670,10 @@ export function useCidadeDormeViewModel(
     aliveCount,
     eliminatedCount,
     loading,
+    isLoadingVisible,
+    isSlow,
+    isActionSlow,
+    canRetry,
     pendingAction,
     isPlayersModalVisible: lobbyState.isPlayersModalVisible,
     isLobbySettingsOpen: lobbyState.isLobbySettingsOpen,
@@ -694,6 +715,7 @@ export function useCidadeDormeViewModel(
     handleCancelExit: syncActions.handleCancelExit,
     handleExitArena: syncActions.handleExitArena,
     handleRetry: syncActions.handleRetry,
+    handleCancelRequest: syncActions.handleCancelRequest,
   };
 
   return [state, actions];
