@@ -4,10 +4,12 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ArenaTopBar } from '@/view/components/arenaTopBar';
 import { ConfirmModal } from '@/view/components/confirmModal';
 import { EmptyStateCard } from '@/view/components/emptyStateCard';
+import { ErrorStateCard } from '@/view/components/errorStateCard';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
+import { FeedbackBanner } from '@/view/components/feedbackBanner';
 import { QuizAnswerModal } from '@/view/components/quizAnswerModal';
 import { QuizQuestionCard } from '@/view/components/quizQuestionCard';
 import { StatusBannerCard } from '@/view/components/statusBannerCard';
@@ -36,6 +38,7 @@ export const QuizScreen = () => {
   useReduceMotion(actions.handleSetReduceMotion);
   useHardwareBackGuard(
     !state.loading &&
+      !state.error &&
       state.teams.length >= 2 &&
       state.phase !== 'finished' &&
       !state.confirmingExit,
@@ -88,50 +91,56 @@ export const QuizScreen = () => {
                   activeTokens.semantic.space.lg + insets.bottom,
               },
             ]}
-            accessibilityLiveRegion="assertive"
           >
-          {state.teams.length < 2 ? (
+            <ErrorStateCard
+              testID="quiz-error-card"
+              title="Não conseguimos carregar o Quiz"
+              description={state.error}
+              kind={state.errorVisualKind ?? 'generic'}
+              onRetry={() => {
+                void actions.handleRetry();
+              }}
+              secondaryActionLabel="Voltar aos Jogos"
+              onSecondaryAction={actions.handleConfirmExit}
+            />
+          </ScrollView>
+        </View>
+      </FadeThroughView>
+    );
+  }
+
+  if (state.teams.length < 2) {
+    return (
+      <FadeThroughView>
+        <View style={styles.screen}>
+          <ScrollView
+            contentContainerStyle={[
+              styles.stackContent,
+              {
+                paddingBottom:
+                  activeTokens.semantic.space.lg + insets.bottom,
+              },
+            ]}
+          >
             <EmptyStateCard
               title="Equipes Insuficientes"
-              description={state.error}
+              description="São necessárias pelo menos 2 equipes para jogar o Quiz Relâmpago."
               badgeLabel="Mínimo 2 equipes"
               tone="warning"
               icon="account-multiple-plus"
             />
-          ) : (
-            <StatusBannerCard
-              title="Atenção"
-              description={state.error}
-              badgeLabel="Aviso"
-              tone="error"
-              icon="alert-circle"
-            />
-          )}
-          {state.teams.length < 2 ? (
-            <>
-              <ExpressiveButton
-                label="Configurar Equipes"
-                variant="primaryJumbo"
-                icon="account-group"
-                onPress={actions.handleGoToTeams}
-              />
-              <ExpressiveButton
-                label="Voltar aos Jogos"
-                variant="outlined"
-                icon="arrow-left"
-                onPress={actions.handleConfirmExit}
-              />
-            </>
-          ) : (
             <ExpressiveButton
-              label="Tentar Novamente"
-              variant="primary"
-              icon="refresh"
-              onPress={() => {
-                void actions.handleRetry();
-              }}
+              label="Configurar Equipes"
+              variant="primaryJumbo"
+              icon="account-group"
+              onPress={actions.handleGoToTeams}
             />
-          )}
+            <ExpressiveButton
+              label="Voltar aos Jogos"
+              variant="outlined"
+              icon="arrow-left"
+              onPress={actions.handleConfirmExit}
+            />
           </ScrollView>
         </View>
       </FadeThroughView>
@@ -266,11 +275,13 @@ export const QuizScreen = () => {
                     })}
                   </View>
                   {state.categoryWarning && (
-                    <View style={styles.warningBanner} accessibilityLiveRegion="polite">
-                      <Text allowFontScaling style={styles.warningText}>
-                        {state.categoryWarning}
-                      </Text>
-                    </View>
+                    <FeedbackBanner
+                      testID="quiz-category-warning"
+                      tone="warning"
+                      kind="validation"
+                      message={state.categoryWarning}
+                      onDismiss={actions.handleDismissCategoryWarning}
+                    />
                   )}
                 </View>
               )}
@@ -319,6 +330,15 @@ export const QuizScreen = () => {
                       );
                     })}
                   </View>
+                  {state.difficultyWarning && (
+                    <FeedbackBanner
+                      testID="quiz-difficulty-warning"
+                      tone="warning"
+                      kind="validation"
+                      message={state.difficultyWarning}
+                      onDismiss={actions.handleDismissDifficultyWarning}
+                    />
+                  )}
                   <Text allowFontScaling style={styles.settingsLabel}>
                     Tempo por pergunta
                   </Text>
@@ -337,6 +357,15 @@ export const QuizScreen = () => {
                       );
                     })}
                   </View>
+                  {state.difficultyWarning && (
+                    <FeedbackBanner
+                      testID="quiz-difficulty-warning"
+                      tone="warning"
+                      kind="validation"
+                      message={state.difficultyWarning}
+                      onDismiss={actions.handleDismissDifficultyWarning}
+                    />
+                  )}
                   <Text allowFontScaling style={styles.settingsLabel}>
                     Quantidade de perguntas
                   </Text>
@@ -373,6 +402,14 @@ export const QuizScreen = () => {
                 </View>
               ) : null}
 
+              {state.inlineError && (
+                <FeedbackBanner
+                  testID="quiz-inline-error"
+                  message={state.inlineError}
+                  kind={state.inlineErrorVisualKind ?? 'generic'}
+                  onDismiss={actions.handleDismissInlineError}
+                />
+              )}
               <Text allowFontScaling style={styles.instructionNotice}>
                 {`A equipe terá ${state.turnDurationSeconds} segundos para responder após tocar no botão abaixo.`}
               </Text>
@@ -433,6 +470,15 @@ export const QuizScreen = () => {
               reduceMotion={state.reduceMotion}
             />
           </View>
+
+          {state.inlineError && (
+            <FeedbackBanner
+              testID="quiz-inline-error-playing"
+              message={state.inlineError}
+              kind={state.inlineErrorVisualKind ?? 'generic'}
+              onDismiss={actions.handleDismissInlineError}
+            />
+          )}
 
           {currentQuestion && (
             <QuizQuestionCard
@@ -584,19 +630,6 @@ const createStyles = (activeTokens: AppTokens) => {
       flexDirection: 'row',
       flexWrap: 'wrap',
       gap: space.sm,
-    },
-    warningBanner: {
-      backgroundColor: color.errorContainer,
-      borderRadius: radius.md,
-      paddingHorizontal: space.md,
-      paddingVertical: space.sm,
-    },
-    warningText: {
-      fontFamily: font.tag.family,
-      fontSize: font.tag.size,
-      fontWeight: font.tag.weight,
-      lineHeight: font.tag.lineHeight,
-      color: color.onErrorContainer,
     },
     passTurnCard: {
       backgroundColor: activeTokens.component.card.bg,

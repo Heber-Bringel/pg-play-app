@@ -3,10 +3,12 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ArenaTopBar } from '@/view/components/arenaTopBar';
 import { ConfirmModal } from '@/view/components/confirmModal';
 import { EmptyStateCard } from '@/view/components/emptyStateCard';
+import { ErrorStateCard } from '@/view/components/errorStateCard';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
+import { FeedbackBanner } from '@/view/components/feedbackBanner';
 import { FeedbackBurst } from '@/view/components/feedbackBurst';
 import { StatusBannerCard } from '@/view/components/statusBannerCard';
 import { TurnCountdownOverlay } from '@/view/components/turnCountdownOverlay';
@@ -60,13 +62,17 @@ export const MimicaScreen = () => {
   useReduceMotion(actions.handleSetReduceMotion);
   useHardwareBackGuard(
     !state.loading &&
+      !state.error &&
       state.teams.length >= 2 &&
       state.phase !== 'finished' &&
       !state.confirmingExit,
     actions.handleRequestExit
   );
   useAppBackgroundPause(
-    !state.loading && state.phase === 'playing' && !state.confirmingExit,
+    !state.loading &&
+      !state.error &&
+      state.phase === 'playing' &&
+      !state.confirmingExit,
     actions.handleRequestExit
   );
   const activeTokens = useTheme();
@@ -112,22 +118,17 @@ export const MimicaScreen = () => {
                   activeTokens.semantic.space.lg + insets.bottom,
               },
             ]}
-            accessibilityLiveRegion="assertive"
           >
-            <StatusBannerCard
-              title="Atenção na Arena"
+            <ErrorStateCard
+              testID="mimica-error-card"
+              title="Não conseguimos carregar a Mímica"
               description={state.error}
-              badgeLabel="Erro"
-              tone="error"
-              icon="alert-circle"
-            />
-            <ExpressiveButton
-              label="Tentar Novamente"
-              variant="primary"
-              icon="play"
-              onPress={() => {
+              kind={state.errorVisualKind ?? 'generic'}
+              onRetry={() => {
                 void actions.handleRetry();
               }}
+              secondaryActionLabel="Voltar aos Jogos"
+              onSecondaryAction={actions.handleConfirmExit}
             />
           </View>
         </View>
@@ -264,13 +265,23 @@ export const MimicaScreen = () => {
                   })}
                 </View>
                 {state.categoryWarning && (
-                  <View style={styles.warningBanner} accessibilityLiveRegion="polite">
-                    <Text allowFontScaling style={styles.warningText}>
-                      {state.categoryWarning}
-                    </Text>
-                  </View>
+                  <FeedbackBanner
+                    testID="mimica-category-warning"
+                    tone="warning"
+                    kind="validation"
+                    message={state.categoryWarning}
+                    onDismiss={actions.handleDismissCategoryWarning}
+                  />
                 )}
               </View>
+            )}
+            {state.inlineError && (
+              <FeedbackBanner
+                testID="mimica-inline-error"
+                message={state.inlineError}
+                kind={state.inlineErrorVisualKind ?? 'generic'}
+                onDismiss={actions.handleDismissInlineError}
+              />
             )}
             <StatusBannerCard
               title="Passe o celular ao representante"
@@ -384,6 +395,15 @@ export const MimicaScreen = () => {
               icon={state.wordVisible ? 'eye-off' : 'eye'}
               onPress={actions.handleToggleWordVisibility}
             />
+
+            {state.inlineError && (
+              <FeedbackBanner
+                testID="mimica-inline-error-playing"
+                message={state.inlineError}
+                kind={state.inlineErrorVisualKind ?? 'generic'}
+                onDismiss={actions.handleDismissInlineError}
+              />
+            )}
 
             <View style={styles.actionGroup}>
               <ExpressiveButton
@@ -535,19 +555,6 @@ const createStyles = (activeTokens: AppTokens) => {
       flexDirection: 'row',
       flexWrap: 'wrap',
       gap: space.sm,
-    },
-    warningBanner: {
-      backgroundColor: color.errorContainer,
-      borderRadius: radius.md,
-      paddingHorizontal: space.md,
-      paddingVertical: space.sm,
-    },
-    warningText: {
-      fontFamily: font.tag.family,
-      fontSize: font.tag.size,
-      fontWeight: font.tag.weight,
-      lineHeight: font.tag.lineHeight,
-      color: color.onErrorContainer,
     },
     wordCard: {
       backgroundColor: card.bg,

@@ -10,10 +10,12 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ArenaTopBar } from '@/view/components/arenaTopBar';
 import { ConfirmModal } from '@/view/components/confirmModal';
 import { EmptyStateCard } from '@/view/components/emptyStateCard';
+import { ErrorStateCard } from '@/view/components/errorStateCard';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
+import { FeedbackBanner } from '@/view/components/feedbackBanner';
 import { TurnCountdownOverlay } from '@/view/components/turnCountdownOverlay';
 import { FeedbackBurst } from '@/view/components/feedbackBurst';
 import { useAppBackgroundPause } from '@/view/components/useAppBackgroundPause';
@@ -40,6 +42,7 @@ const QuemSouEuScreen = () => {
   useReduceMotion(actions.setReduceMotion);
   useHardwareBackGuard(
     !state.loading &&
+      !state.loadError &&
       state.phase !== 'setup' &&
       state.phase !== 'finished' &&
       !state.exitConfirmVisible,
@@ -136,6 +139,26 @@ const QuemSouEuScreen = () => {
               }
             />
 
+            {state.sensorError ? (
+              <FeedbackBanner
+                testID="quem-sou-eu-sensor-error"
+                message={state.sensorError}
+                kind="generic"
+                primaryActionLabel="Usar Modo Botões"
+                onPrimaryAction={actions.switchToButtonsMode}
+                onDismiss={actions.dismissSensorError}
+              />
+            ) : null}
+
+            {state.error ? (
+              <FeedbackBanner
+                testID="quem-sou-eu-playing-error"
+                message={state.error}
+                kind={state.inlineErrorVisualKind ?? 'generic'}
+                onDismiss={actions.dismissError}
+              />
+            ) : null}
+
             {!isLandscape ? (
               <View style={styles.playingTeamRow}>
                 <ExpressiveTag
@@ -156,7 +179,27 @@ const QuemSouEuScreen = () => {
               accessible
               accessibilityLabel={`Carta atual: ${state.currentCard.name}. Tema: ${state.currentCard.pack}`}
             >
-              {!isLandscape ? (
+              {state.sensorError ? (
+              <FeedbackBanner
+                testID="quem-sou-eu-sensor-error"
+                message={state.sensorError}
+                kind="generic"
+                primaryActionLabel="Usar Modo Botões"
+                onPrimaryAction={actions.switchToButtonsMode}
+                onDismiss={actions.dismissSensorError}
+              />
+            ) : null}
+
+            {state.error ? (
+              <FeedbackBanner
+                testID="quem-sou-eu-playing-error"
+                message={state.error}
+                kind={state.inlineErrorVisualKind ?? 'generic'}
+                onDismiss={actions.dismissError}
+              />
+            ) : null}
+
+            {!isLandscape ? (
                 <View
                   style={[
                     styles.centeredTagWrap,
@@ -281,6 +324,14 @@ const QuemSouEuScreen = () => {
                     },
                   ]}
                 >
+                {state.error ? (
+                  <FeedbackBanner
+                    testID="quem-sou-eu-compact-error"
+                    message={state.error}
+                    kind={state.inlineErrorVisualKind ?? 'generic'}
+                    onDismiss={actions.dismissError}
+                  />
+                ) : null}
                 {state.phase === 'handoff' && state.currentTeam ? (
                   <View style={styles.handoffCardLandscape}>
                     <View style={styles.centeredTagWrap}>
@@ -332,21 +383,26 @@ const QuemSouEuScreen = () => {
               >
                 {defaultTopBar}
                 {state.error ? (
-                  <View
-                    style={styles.errorBanner}
-                    accessible
-                    accessibilityRole="alert"
-                    accessibilityLabel={state.error}
-                  >
-                    <MaterialCommunityIcons
-                      name="alert-circle"
-                      size={activeTokens.semantic.icon.md}
-                      color={activeTokens.component.banner.error.text}
-                    />
-                    <Text allowFontScaling style={styles.errorText}>
-                      {state.error}
-                    </Text>
-                  </View>
+                  <FeedbackBanner
+                    testID="quem-sou-eu-error-banner"
+                    message={state.error}
+                    kind={state.inlineErrorVisualKind ?? 'generic'}
+                    onDismiss={actions.dismissError}
+                  />
+                ) : null}
+
+                {!state.loading && state.loadError ? (
+                  <ErrorStateCard
+                    testID="quem-sou-eu-load-error-card"
+                    title="Não conseguimos carregar as equipes"
+                    description={state.loadError}
+                    kind={state.errorVisualKind ?? 'generic'}
+                    onRetry={() => {
+                      void actions.reloadTeams();
+                    }}
+                    secondaryActionLabel="Voltar aos Jogos"
+                    onSecondaryAction={actions.confirmExit}
+                  />
                 ) : null}
 
                 {state.loading ? (
@@ -367,6 +423,7 @@ const QuemSouEuScreen = () => {
                 ) : null}
 
                 {!state.loading &&
+                !state.loadError &&
                 state.phase === 'setup' &&
                 !hasEnoughTeams ? (
                   <View style={styles.sectionStack}>
@@ -393,6 +450,7 @@ const QuemSouEuScreen = () => {
                 ) : null}
 
                 {!state.loading &&
+                !state.loadError &&
                 state.phase === 'setup' &&
                 hasEnoughTeams ? (
                   <View style={styles.sectionStack}>
@@ -490,6 +548,15 @@ const QuemSouEuScreen = () => {
                         </Text>
                       ) : null}
                     </View>
+
+                    {state.error ? (
+                      <FeedbackBanner
+                        testID="quem-sou-eu-setup-error"
+                        message={state.error}
+                        kind={state.inlineErrorVisualKind ?? 'generic'}
+                        onDismiss={actions.dismissError}
+                      />
+                    ) : null}
 
                     <ExpressiveButton
                       label="Iniciar Partida"
@@ -642,6 +709,15 @@ const QuemSouEuScreen = () => {
                           })}
                         </View>
                       )}
+
+                      {state.error ? (
+                        <FeedbackBanner
+                          testID="quem-sou-eu-summary-error"
+                          message={state.error}
+                          kind={state.inlineErrorVisualKind ?? 'generic'}
+                          onDismiss={actions.dismissError}
+                        />
+                      ) : null}
 
                       <ExpressiveButton
                         label="Próxima Equipe"
@@ -857,40 +933,6 @@ const createStyles = (activeTokens: AppTokens) =>
     },
     fullWidthAction: {
       width: '100%',
-    },
-    errorBanner: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: activeTokens.semantic.space.sm,
-      backgroundColor: activeTokens.component.banner.error.bg,
-      borderColor: activeTokens.component.banner.error.border,
-      borderWidth: activeTokens.semantic.border.thin,
-      borderRadius: activeTokens.semantic.radius.md,
-      padding: activeTokens.semantic.space.md,
-    },
-    errorText: {
-      flex: 1,
-      fontFamily: activeTokens.semantic.font.body.family,
-      fontSize: activeTokens.semantic.font.body.size,
-      fontWeight: activeTokens.semantic.font.body.weight,
-      lineHeight: activeTokens.semantic.font.body.lineHeight,
-      color: activeTokens.component.banner.error.text,
-    },
-    warningBox: {
-      backgroundColor: activeTokens.component.banner.error.bg,
-      borderColor: activeTokens.component.banner.error.border,
-      borderWidth: activeTokens.semantic.border.thin,
-      borderRadius: activeTokens.semantic.radius.md,
-      padding: activeTokens.semantic.space.md,
-      gap: activeTokens.semantic.space.sm,
-      alignItems: 'flex-start',
-    },
-    warningText: {
-      fontFamily: activeTokens.semantic.font.body.family,
-      fontSize: activeTokens.semantic.font.body.size,
-      fontWeight: activeTokens.semantic.font.body.weight,
-      lineHeight: activeTokens.semantic.font.body.lineHeight,
-      color: activeTokens.component.banner.error.text,
     },
     handoffCard: {
       backgroundColor: activeTokens.component.card.bg,
