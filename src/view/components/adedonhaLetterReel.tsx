@@ -1,5 +1,12 @@
-import React, { memo, useEffect, useMemo, useRef } from 'react';
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Animated,
+  Easing,
+  StyleSheet,
+  Text,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
 import { useTheme, type AppTokens, type ThemeMode } from '@/view/theme';
 
 /** Voltas completas pelas letras antes de parar na letra sorteada. */
@@ -73,17 +80,23 @@ export const AdedonhaLetterReel = memo(
   }: AdedonhaLetterReelProps) => {
     const activeTokens = useTheme(themeMode);
     const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
-    const { motion, space } = activeTokens.semantic;
+    const { motion, space, border } = activeTokens.semantic;
     const tileSize = space.container;
     const step = tileSize + space.sm;
+    const maxWindowWidth = REEL_VISIBLE_TILES * step - space.sm + border.focus * 2;
+    // Em telas estreitas (ex.: dentro de um modal) a janela encolhe; o rolo
+    // se centraliza pela largura real medida.
+    const [windowWidth, setWindowWidth] = useState<number>(maxWindowWidth);
+    const centerOffset = windowWidth / 2 - (border.focus + tileSize / 2);
 
     const { letters, targetIndex } = useMemo(
       () => buildAdedonhaReelSequence(availableLetters, finalLetter),
       [availableLetters, finalLetter]
     );
-    const finalX = -(targetIndex - REEL_CENTER_INDEX) * step;
+    const finalX = centerOffset - targetIndex * step;
+    const startX = centerOffset - REEL_CENTER_INDEX * step;
 
-    const translateX = useRef(new Animated.Value(reduceMotion ? finalX : 0)).current;
+    const translateX = useRef(new Animated.Value(reduceMotion ? finalX : startX)).current;
     const pulse = useRef(new Animated.Value(1)).current;
     const onSettledRef = useRef(onSettled);
     onSettledRef.current = onSettled;
@@ -101,7 +114,7 @@ export const AdedonhaLetterReel = memo(
         stiffness: motion.spring.spatial.stiffness,
         useNativeDriver: true,
       };
-      translateX.setValue(0);
+      translateX.setValue(startX);
       pulse.setValue(1);
       const spin = Animated.sequence([
         // Corre de lado por todas as letras e passa um pouco do ponto...
@@ -121,7 +134,14 @@ export const AdedonhaLetterReel = memo(
         if (finished) onSettledRef.current?.();
       });
       return () => spin.stop();
-    }, [finalX, motion, pulse, reduceMotion, space.lg, translateX]);
+    }, [finalX, motion, pulse, reduceMotion, space.lg, startX, translateX]);
+
+    const handleLayout = (event: LayoutChangeEvent) => {
+      const measured = Math.round(event.nativeEvent.layout.width);
+      if (measured > 0 && measured !== Math.round(windowWidth)) {
+        setWindowWidth(measured);
+      }
+    };
 
     return (
       <View
@@ -129,6 +149,7 @@ export const AdedonhaLetterReel = memo(
         accessible
         accessibilityRole="text"
         accessibilityLabel="Sorteando a letra da rodada"
+        onLayout={handleLayout}
         style={styles.window}
       >
         <Animated.View
@@ -153,7 +174,11 @@ export const AdedonhaLetterReel = memo(
             </Animated.View>
           ))}
         </Animated.View>
-        <View pointerEvents="none" style={styles.centerFrame} />
+        <View
+          testID="adedonha-letter-reel-center-frame"
+          pointerEvents="none"
+          style={[styles.centerFrame, { left: windowWidth / 2 - tileSize / 2 - border.focus }]}
+        />
       </View>
     );
   }
@@ -170,6 +195,7 @@ const createStyles = (activeTokens: AppTokens) => {
   return StyleSheet.create({
     window: {
       width: windowWidth,
+      maxWidth: '100%',
       height: tileSize + border.focus * 2,
       overflow: 'hidden',
       alignSelf: 'center',
@@ -200,7 +226,6 @@ const createStyles = (activeTokens: AppTokens) => {
     centerFrame: {
       position: 'absolute',
       top: 0,
-      left: REEL_CENTER_INDEX * step,
       width: tileSize + border.focus * 2,
       height: tileSize + border.focus * 2,
       borderRadius: radius.md + border.focus,

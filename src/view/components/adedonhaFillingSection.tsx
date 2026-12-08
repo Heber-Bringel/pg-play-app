@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, StyleSheet, Text, View } from 'react-native';
+import { Animated, Modal, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { AdedonhaRoom } from '@/model/entities/multiplayerSession';
 import { AdedonhaLetterReel } from '@/view/components/adedonhaLetterReel';
@@ -7,6 +7,7 @@ import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTextField } from '@/view/components/expressiveTextField';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
+import { SafeModalContainer } from '@/view/components/safeModalContainer';
 import { useTheme, type AppTokens } from '@/view/theme';
 
 /** Escala de impacto da letra ao "cair" no selo LETRA. */
@@ -350,47 +351,58 @@ export const AdedonhaFillingSection = ({
         />
       </View>
 
-      {isRouletteAnimating && room.currentLetter ? (
-        <Animated.View
-          testID="adedonha-roulette-animation"
-          style={[
-            styles.rouletteCard,
-            {
-              opacity: reelEntrance,
-              transform: [
-                {
-                  scale: reelEntrance.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [motion.scale.pressed, motion.scale.rest],
-                  }),
-                },
-              ],
-            },
-          ]}
-          accessibilityLiveRegion="polite"
-        >
-          <View style={styles.rouletteHeader}>
-            <MaterialCommunityIcons
-              name="rotate-3d-variant"
-              size={activeTokens.semantic.icon.md}
-              color={activeTokens.component.banner.info.text}
-            />
-            <Text
-              allowFontScaling
-              maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
-              style={styles.rouletteTitle}
-            >
-              Sorteando a letra...
-            </Text>
-          </View>
-          <AdedonhaLetterReel
-            availableLetters={availableLetters}
-            finalLetter={room.currentLetter}
-            reduceMotion={reduceMotion}
-            onSettled={handleReelSettled}
-          />
-        </Animated.View>
-      ) : null}
+      <Modal
+        visible={isRouletteAnimating && Boolean(room.currentLetter)}
+        transparent
+        statusBarTranslucent
+        animationType="fade"
+        // O sorteio termina sozinho em ~3 s; o botão voltar não fecha a roleta.
+        onRequestClose={() => undefined}
+      >
+        <SafeModalContainer variant="dialog" testID="adedonha-roulette-modal">
+          <Animated.View
+            testID="adedonha-roulette-animation"
+            style={[
+              styles.rouletteCard,
+              {
+                opacity: reelEntrance,
+                transform: [
+                  {
+                    scale: reelEntrance.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [motion.scale.pressed, motion.scale.rest],
+                    }),
+                  },
+                ],
+              },
+            ]}
+            accessibilityLiveRegion="polite"
+          >
+            <View style={styles.rouletteHeader}>
+              <MaterialCommunityIcons
+                name="rotate-3d-variant"
+                size={activeTokens.semantic.icon.md}
+                color={activeTokens.component.banner.info.text}
+              />
+              <Text
+                allowFontScaling
+                maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
+                style={styles.rouletteTitle}
+              >
+                Sorteando a letra...
+              </Text>
+            </View>
+            {room.currentLetter ? (
+              <AdedonhaLetterReel
+                availableLetters={availableLetters}
+                finalLetter={room.currentLetter}
+                reduceMotion={reduceMotion}
+                onSettled={handleReelSettled}
+              />
+            ) : null}
+          </Animated.View>
+        </SafeModalContainer>
+      </Modal>
 
       <View style={styles.fieldsList}>
         {room.config.columns.map((columnName) => (
@@ -440,7 +452,7 @@ export const AdedonhaFillingSection = ({
 };
 
 const createStyles = (activeTokens: AppTokens) => {
-  const { color, font, radius, space, border, elevation } =
+  const { color, font, radius, space, border, elevation, layout } =
     activeTokens.semantic;
   const { banner, card } = activeTokens.component;
   return StyleSheet.create({
@@ -505,10 +517,14 @@ const createStyles = (activeTokens: AppTokens) => {
       justifyContent: 'center',
     },
     rouletteCard: {
+      width: '100%',
+      maxWidth: layout.modalMaxWidth,
       alignItems: 'center',
       gap: space.md,
-      padding: space.md,
+      paddingVertical: space.lg,
+      paddingHorizontal: space.sm,
       borderRadius: banner.radius,
+      elevation: elevation.card,
       borderWidth: border.thin,
       borderColor: banner.info.border,
       backgroundColor: banner.info.bg,
