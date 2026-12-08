@@ -596,6 +596,7 @@ export function createTokens(
       strokeWidth: 1.25,
       tileSize: 200,
       baseTileSize: 260,
+      patternSize: 400,
     },
   };
 
