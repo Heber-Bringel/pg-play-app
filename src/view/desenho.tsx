@@ -131,6 +131,10 @@ export const DesenhoScreen = () => {
   const { room } = state;
   const showGuessDock =
     room.phase === 'drawing' && !state.isCurrentPlayerDrawer;
+  const isTurnTimeExpired =
+    room.phase === 'drawing' && state.secondsRemaining <= 0;
+  const isGuessInputDisabled =
+    state.pendingAction === 'submitting_guess' || isTurnTimeExpired;
   const drawerName = state.currentDrawer?.nickname ?? 'Desenhista';
   const showInitialThemeCard =
     room.phase === 'drawing' &&
@@ -447,25 +451,41 @@ export const DesenhoScreen = () => {
             <View style={styles.guessForm}>
               <ExpressiveTextField
                 label="Qual é o desenho?"
-                placeholder="Digite seu palpite..."
+                placeholder={
+                  isTurnTimeExpired
+                    ? 'Tempo esgotado — aguardando próximo turno...'
+                    : 'Digite seu palpite...'
+                }
+                helperText={
+                  isTurnTimeExpired
+                    ? 'O tempo deste turno acabou. Os palpites estão encerrados.'
+                    : undefined
+                }
                 value={state.guessDraft}
                 maxLength={40}
+                disabled={isGuessInputDisabled}
                 onChangeText={actions.handleChangeGuessDraft}
                 onSubmitEditing={() => {
-                  void actions.handleSubmitGuess();
+                  if (!isGuessInputDisabled) {
+                    void actions.handleSubmitGuess();
+                  }
                 }}
               />
               <ExpressiveButton
                 label={
-                  state.pendingAction === 'submitting_guess'
-                    ? 'Enviando...'
-                    : 'Enviar Palpite'
+                  isTurnTimeExpired
+                    ? 'Tempo Esgotado'
+                    : state.pendingAction === 'submitting_guess'
+                      ? 'Enviando...'
+                      : 'Enviar Palpite'
                 }
                 variant="primaryJumbo"
-                icon="send"
-                disabled={state.pendingAction === 'submitting_guess'}
+                icon={isTurnTimeExpired ? 'timer-off-outline' : 'send'}
+                disabled={isGuessInputDisabled}
                 onPress={() => {
-                  void actions.handleSubmitGuess();
+                  if (!isGuessInputDisabled) {
+                    void actions.handleSubmitGuess();
+                  }
                 }}
               />
             </View>

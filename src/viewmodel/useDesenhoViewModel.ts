@@ -823,14 +823,29 @@ export function useDesenhoViewModel(
     setThemeBannerSecondsLeft(DESENHO_THEME_PEEK_SECONDS);
   }, [room, isCurrentPlayerDrawer]);
 
-  const handleChangeGuessDraft = useCallback((text: string) => {
-    setGuessDraft(text);
-    setGuessFeedback(null);
-    setGuessFeedbackTone(null);
-  }, []);
+  const handleChangeGuessDraft = useCallback(
+    (text: string) => {
+      if (room?.phase === 'drawing' && secondsRemaining <= 0) {
+        return;
+      }
+      setGuessDraft(text);
+      setGuessFeedback(null);
+      setGuessFeedbackTone(null);
+    },
+    [room?.phase, secondsRemaining]
+  );
 
   const handleSubmitGuess = useCallback(async () => {
     if (!room || !currentPlayerId || room.phase !== 'drawing') return;
+    const isPhaseExpired =
+      secondsRemaining <= 0 ||
+      (room.phaseEndsAt !== null &&
+        Date.now() >= new Date(room.phaseEndsAt).getTime());
+    if (isPhaseExpired) {
+      setGuessFeedback('Tempo esgotado! Aguarde o próximo turno.');
+      setGuessFeedbackTone('info');
+      return;
+    }
     if (!startPendingAction('submitting_guess')) return;
     const draftToSend = guessDraft;
     setError(null);
@@ -874,6 +889,7 @@ export function useDesenhoViewModel(
   }, [
     room,
     currentPlayerId,
+    secondsRemaining,
     guessDraft,
     useCase,
     startPendingAction,
