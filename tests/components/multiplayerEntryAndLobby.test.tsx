@@ -1,5 +1,27 @@
 import React from 'react';
 import { fireEvent, render } from '@testing-library/react-native';
+
+type JsonNode = {
+  type?: string;
+  props?: Record<string, unknown>;
+  children?: unknown[];
+};
+
+const hasMaterialIcon = (node: unknown, iconName: string): boolean => {
+  if (Array.isArray(node)) {
+    return node.some((child) => hasMaterialIcon(child, iconName));
+  }
+  if (!node || typeof node !== 'object') {
+    return false;
+  }
+  const json = node as JsonNode;
+  if (json.type === 'MaterialCommunityIcons' && json.props?.name === iconName) {
+    return true;
+  }
+  return Array.isArray(json.children)
+    ? json.children.some((child) => hasMaterialIcon(child, iconName))
+    : false;
+};
 import type { DesenhoCategory } from '@/model/entities/drawingChallenge';
 import type {
   AdedonhaRoom,
@@ -372,5 +394,71 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
     expect(cdHost.getByText('Líder (Você)')).toBeTruthy();
     await fireEvent.press(cdHost.getByLabelText('Remover participante Ana'));
     expect(onRemovePlayer).toHaveBeenCalledWith('p2');
+  });
+
+  it('MultiplayerEntrySection destaca erro inline em Seu Apelido no apelido duplicado mantendo o PIN e limpa ao editar (#198)', async () => {
+    const onJoinRoom = jest.fn().mockResolvedValue(false);
+    const onClearError = jest.fn();
+    const screen = await render(
+      <MultiplayerEntrySection
+        gameTitle="Desenho Relâmpago · Sala Multiplayer"
+        gameDescription="Desenhe em grupo"
+        playersTag="2 a 16 jogadores"
+        gameIcon="palette"
+        isRealtimeEnabled
+        error='O apelido "Ana" já está em uso nesta sala. Escolha outro apelido e tente novamente.'
+        errorVisualKind="conflict"
+        errorFieldTarget="nickname"
+        onExitArena={jest.fn()}
+        onCreateRoom={jest.fn().mockResolvedValue(false)}
+        onJoinRoom={onJoinRoom}
+        onClearError={onClearError}
+      />
+    );
+
+    await fireEvent.press(screen.getByLabelText('Modo Entrar com Código PIN'));
+    expect(onClearError).toHaveBeenCalled();
+
+    const nicknameInput = screen.getByLabelText('Seu Apelido');
+    const pinInput = screen.getByLabelText('Código PIN da Sala');
+    await fireEvent.changeText(nicknameInput, 'Ana');
+    await fireEvent.changeText(pinInput, '8NJRQC');
+
+    expect(pinInput.props.value).toBe('8NJRQC');
+    expect(nicknameInput.props.accessibilityHint).toContain('já está em uso');
+    expect(
+      screen.getByTestId('multiplayer-entry-error-banner')
+    ).toBeTruthy();
+
+    await fireEvent.press(screen.getByLabelText('Entrar na Sala'));
+    expect(onJoinRoom).toHaveBeenCalledWith('8NJRQC', 'Ana');
+
+    onClearError.mockClear();
+    await fireEvent.changeText(nicknameInput, 'Ana2');
+    expect(onClearError).toHaveBeenCalledTimes(1);
+  });
+
+  it('MultiplayerEntrySection oferece Continuar offline quando o erro for de conexão (#187)', async () => {
+    const onJoinDemoRoom = jest.fn().mockResolvedValue(true);
+    const screen = await render(
+      <MultiplayerEntrySection
+        gameTitle="Adedonha Bíblica · Sala Multiplayer"
+        gameDescription="Jogo bíblico"
+        playersTag="2 a 16 jogadores"
+        gameIcon="alphabetical-variant"
+        isRealtimeEnabled={false}
+        error="Não foi possível conectar com a sala online agora. Verifique sua internet e tente novamente."
+        errorVisualKind="connection"
+        errorFieldTarget="general"
+        onExitArena={jest.fn()}
+        onCreateRoom={jest.fn().mockResolvedValue(false)}
+        onJoinRoom={jest.fn().mockResolvedValue(false)}
+        onJoinDemoRoom={onJoinDemoRoom}
+      />
+    );
+
+    expect(hasMaterialIcon(screen.toJSON(), 'wifi-off')).toBe(true);
+    await fireEvent.press(screen.getByLabelText('Continuar offline'));
+    expect(onJoinDemoRoom).toHaveBeenCalledTimes(1);
   });
 });

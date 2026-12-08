@@ -39,7 +39,10 @@ describe('ExpressiveTextField (RNTL)', () => {
     );
 
     expect(screen.getByText('Nome obrigatório')).toBeTruthy();
+    const alertText = screen.getByRole('alert');
+    expect(alertText.props.children).toBe('Nome obrigatório');
     const input = screen.getByLabelText('Nome da Equipe');
+    expect(input.props.accessibilityHint).toBe('Nome obrigatório');
     expect(input.props.accessibilityState).toEqual({ disabled: true });
     expect(input.props.editable).toBe(false);
   });
