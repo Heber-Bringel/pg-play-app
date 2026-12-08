@@ -41,7 +41,7 @@ O **PG PLAY** é um aplicativo móvel de minigames presenciais (Mímica, Quiz, F
 | [04-componentes/tela-de-desenho.md](04-componentes/tela-de-desenho.md) | `DrawingCanvas` expandido com pincel livre, 4 formas geométricas (contorno/preenchido), 4 cores, 2 espessuras e modo `readOnly` (`UC12`) |
 | [04-componentes/cabecalho-de-arena.md](04-componentes/cabecalho-de-arena.md) | `ArenaTopBar` (Padrão 5) com saída `>= 48 dp`, título truncado sem sobreposição e `rightSlot` flexível |
 | [04-componentes/opcao-versiculo.md](04-componentes/opcao-versiculo.md) | `VersiculoOptionTile` para alternativas A–D com dica 50/50 em Complete o Versículo (`UC10`) |
-| [05-padroes.md](05-padroes.md) | Fluxos completos: Equipes, Rodada com Tempo, Busca no Hub, Lobby Multiplayer e `ArenaTopBar` (Padrões 1–5) |
+| [05-padroes.md](05-padroes.md) | Fluxos completos: Equipes, Rodada com Tempo, Filtro por Modalidade no Hub, Lobby Multiplayer e `ArenaTopBar` (Padrões 1–5) |
 | [06-acessibilidade.md](06-acessibilidade.md) | Contraste de textos (≥ 4,5:1) e componentes (≥ 3:1), alvos, foco `:focus-visible`, leitor de tela e movimento reduzido |
 | [07-teste-com-ia.md](07-teste-com-ia.md) | Validação do sistema com assistente de IA |
 | [CHANGELOG.md](CHANGELOG.md) | Histórico de versões (`1.0.0` → `1.3.0`) |

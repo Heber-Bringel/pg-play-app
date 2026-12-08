@@ -50,25 +50,25 @@ Este documento descreve os fluxos completos de interação do **PG PLAY**, conec
 
 ---
 
-## Padrão 3: Busca e Seleção de Minigames no Hub (Busca com Filtro)
+## Padrão 3: Filtro por Modalidade e Seleção de Minigames no Hub
 
-- **Objetivo do usuário:** encontrar rapidamente a dinâmica desejada para o momento do encontro (ex.: buscar por *"Mímica"* ou *"Forca"*).
-- **Componentes usados:** [Campo de Texto](04-componentes/campo-de-texto.md) (variante `Busca`), [Card de Minigame](04-componentes/card-de-jogo.md), [Botão](04-componentes/botao.md) (`Tonal`).
+- **Objetivo do usuário:** encontrar rapidamente a dinâmica desejada para o momento do encontro filtrando pela modalidade disponível (*"Todos"*, *"1 Celular"* ou *"Multi-Celular"*).
+- **Componentes usados:** [Chip](04-componentes/chip.md) (`ExpressiveChip`), [Card de Minigame](04-componentes/card-de-jogo.md) (`GameCard`), [Botão](04-componentes/botao.md) (`Tonal` e `Primário`), [Barra de Navegação](04-componentes/barra-de-navegacao.md) (`ShortNavigationBar`).
 - **Passos:**
-  1. Na tela inicial (**Hub de Jogos**), o usuário visualiza o banner da equipe líder no topo e a lista de cards de minigames.
-  2. Ao digitar no [Campo de Texto](04-componentes/campo-de-texto.md) de busca, a lista de [Card de Minigame](04-componentes/card-de-jogo.md) é filtrada em tempo real a cada letra digitada.
-  3. Ao tocar em qualquer card, o card executa *shape morphing* (`28 dp` para `16 dp`) e abre a arena do jogo correspondente.
+  1. Na tela de jogos (**Hub de Jogos** — `src/view/index.tsx`), o topo exibe o cabeçalho global (`AppHeader`), o título *"Jogos do Encontro"* (`font.title`) e a linha de chips de modalidade (*"Todos"*, *"1 Celular"* e *"Multi-Celular"*).
+  2. Ao tocar em qualquer [Chip](04-componentes/chip.md), o chip ativo assume o estado selecionado (ícone `check-circle`, fundo `chip.bg.selected` e borda `chip.border.selected`) e a lista de [Card de Minigame](04-componentes/card-de-jogo.md) é filtrada instantaneamente.
+  3. Ao tocar em um card disponível, o componente executa *shape morphing* (`28 dp` para `16 dp`) e navega para a arena correspondente.
 - **Estados que precisam de tela:**
 
 | Situação | O que o usuário vê | Componentes e tokens |
 | --- | --- | --- |
-| Carregando | Filtro instantâneo em memória local (`0 ms`); não exibe *spinner* bloqueante | [Campo de Texto](04-componentes/campo-de-texto.md) |
-| Erro | Não há estado de erro destrutivo na busca; caracteres especiais são ignorados silenciosamente | [Campo de Texto](04-componentes/campo-de-texto.md) |
-| Vazio | Container com borda tracejada em `color.outline`, ícone `magnify-close`, título *"Nenhum minigame encontrado"* e botão `Tonal` *"Limpar busca"* | [Botão](04-componentes/botao.md) `Tonal`, `color.on-surface-muted` |
-| Sucesso | Exibe os [Card de Minigame](04-componentes/card-de-jogo.md) correspondentes com emblema geométrico expressivo e tag de jogadores | [Card de Minigame](04-componentes/card-de-jogo.md) |
+| Carregando | Área central dentro de `FadeThroughView` (`accessibilityRole="progressbar"`, texto *"Carregando Jogos do PG..."* exibido apenas se a leitura ultrapassar `300 ms`), mantendo a `ShortNavigationBar` montada | `FadeThroughView`, `ShortNavigationBar`, `font.subtitle` |
+| Erro | Card de erro com ícone `alert-circle`, `ExpressiveTag` `tone="error"`, `accessibilityLiveRegion="assertive"` e [Botão](04-componentes/botao.md) `Primário` *"Tentar Novamente"* (ícone `refresh`) | [Card de Minigame](04-componentes/card-de-jogo.md), [Botão](04-componentes/botao.md) `Primário` |
+| Vazio | Container com borda tracejada em `card.border` (`color.outline`), fundo `card.bg`, ícone `magnify-close`, título *"Nenhum minigame encontrado"*, descrição *"Nenhum jogo disponível para esta modalidade."* e [Botão](04-componentes/botao.md) `Tonal` *"Limpar filtros"* (ícone `filter-remove`) | [Botão](04-componentes/botao.md) `Tonal`, `card.border`, `card.bg`, `color.on-surface-muted` |
+| Sucesso | Exibe a lista de [Card de Minigame](04-componentes/card-de-jogo.md) correspondentes com emblema geométrico expressivo e `ExpressiveTag` de modalidade/jogadores | [Card de Minigame](04-componentes/card-de-jogo.md), [Chip](04-componentes/chip.md) |
 
-- **Faça:** inclua sempre um botão *"Limpar busca"* visível no estado vazio para restaurar a lista completa com um único toque.
-- **Evite:** exigir que o usuário pressione *"Enter"* no teclado para filtrar uma lista curta de minigames.
+- **Faça:** inclua sempre o chip *"Todos"* como padrão inicial e o botão *"Limpar filtros"* no estado vazio para restaurar o catálogo completo com um único toque.
+- **Evite:** exigir digitação em teclado virtual para escolher entre um catálogo enxuto de dinâmicas de PG ou desmontar a barra de navegação inferior durante o carregamento.
 
 ---
 
