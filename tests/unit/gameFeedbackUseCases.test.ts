@@ -304,4 +304,21 @@ describe('GameFeedbackUseCases — contagem pré-jogo "3, 2, 1, VAI!" (#99)', ()
     expect(steps).toEqual([3, 2]);
     expect(onDone).not.toHaveBeenCalled();
   });
+
+  it('não assume som ligado quando falha a leitura de soundPreferenceDataSource (#187)', async () => {
+    const haptic = new MemoryHapticService();
+    const sound = new MemorySoundService();
+    const failingPref = {
+      getSoundPreference: async () => {
+        throw new Error('storage read fail');
+      },
+      setSoundPreference: async () => {},
+    };
+    const useCases = new GameFeedbackUseCases(haptic, sound, failingPref);
+
+    await useCases.notifyAnswer('correct');
+
+    expect(haptic.getCounts().hits).toBe(1);
+    expect(sound.getSoundCounts().correct).toBe(0);
+  });
 });
