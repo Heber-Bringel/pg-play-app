@@ -5,6 +5,7 @@
 - **Status**: `Implementado`
 - **Casos de Uso / Requisitos**: `UC07` (Cidade Dorme), `UC08` (Adedonha Bíblica), `UC10` (Complete o Versículo), `UC12` (Desenho Relâmpago)
 - **Issue vinculada**: `#185`
+- **Protótipo (Figma)**: [17 · Issue #185 · Feedback de Espera e Timeout](https://www.figma.com/design/gTeNyC4aTTDBoSORZBLWG3/pg-play-app?node-id=207-54) — biblioteca (`StatusBannerCard / Warning`, `ServerWaitBanner` Lento / Jogada lenta / Erro, `MultiplayerEntry / Card`) e fluxo com os 5 estados
 
 ---
 
