@@ -504,4 +504,50 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
 
     harness.unmount();
   });
+  it('ao cancelar uma entrada lenta, sai da sala se o servidor concluir depois (#185)', async () => {
+    const service = new MemoryMultiplayerRoomService();
+    const base = new AdedonhaUseCases(service);
+    const hostRoom = await base.createRoom('Moderador');
+
+    let resolveJoin!: (room: typeof hostRoom) => void;
+    const pendingJoin = new Promise<typeof hostRoom>((resolve) => {
+      resolveJoin = resolve;
+    });
+    const leaveRoom = jest.fn(async () => undefined);
+    const useCases: IAdedonhaUseCases = Object.assign(Object.create(base), {
+      joinRoom: () => pendingJoin,
+      getLocalPlayerId: async () => 'player-fantasma',
+      leaveRoom,
+    });
+
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+
+    let joinPromise!: Promise<boolean>;
+    act(() => {
+      joinPromise = harness.getActions().handleJoinRoom(hostRoom.code, 'Rebeca');
+    });
+
+    act(() => {
+      jest.advanceTimersByTime(4_000);
+    });
+    expect(harness.getState().isSlow).toBe(true);
+
+    act(() => {
+      harness.getActions().handleCancelRequest();
+    });
+    expect(harness.getState().isSlow).toBe(false);
+    expect(harness.getState().loading).toBe(false);
+
+    let joined: boolean | undefined;
+    await act(async () => {
+      resolveJoin(hostRoom);
+      joined = await joinPromise;
+    });
+
+    expect(joined).toBe(false);
+    expect(harness.getState().room).toBeNull();
+    expect(leaveRoom).toHaveBeenCalledWith(hostRoom.id, 'player-fantasma');
+    harness.unmount();
+  });
 });
