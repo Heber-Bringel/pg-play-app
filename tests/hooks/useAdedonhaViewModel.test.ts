@@ -1,6 +1,7 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayerRoomService';
+import { ADEDONHA_LETTER_REVEAL_SECONDS } from '@/model/entities/multiplayerSession';
 import { ValidationError } from '@/model/errors';
 import { AdedonhaUseCases } from '@/usecase/adedonhaUseCases';
 import type { IAdedonhaUseCases } from '@/usecase/iAdedonhaUseCases';
@@ -471,11 +472,18 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
       await harness.getActions().handleSpinRoulette('D');
     });
     const initialRemaining = harness.getState().secondsRemaining;
-    expect(initialRemaining).toBeGreaterThan(80);
+    const roundDuration = harness.getState().room!.config.roundDurationSeconds;
+    // Durante a revelação da letra pela roleta (#209) o cronômetro fica parado na duração cheia.
+    expect(initialRemaining).toBe(roundDuration);
     act(() => {
-      jest.advanceTimersByTime(5000);
+      jest.advanceTimersByTime(ADEDONHA_LETTER_REVEAL_SECONDS * 1000 - 1000);
     });
-    expect(harness.getState().secondsRemaining).toBeLessThan(initialRemaining);
+    expect(harness.getState().secondsRemaining).toBe(roundDuration);
+    // Depois da revelação, a rodada começa a contar.
+    act(() => {
+      jest.advanceTimersByTime(4000);
+    });
+    expect(harness.getState().secondsRemaining).toBeLessThan(roundDuration);
 
     // Encerrar por tempo, julgar e reiniciar (revanche)
     await act(async () => {
