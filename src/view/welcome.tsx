@@ -4,10 +4,11 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { AppHeader } from '@/view/components/appHeader';
 import { ConfirmModal } from '@/view/components/confirmModal';
 import { EncounterPodium } from '@/view/components/encounterPodium';
+import { ErrorStateCard } from '@/view/components/errorStateCard';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
-import { StatusBannerCard } from '@/view/components/statusBannerCard';
-import { WelcomeSplashOverlay } from '@/view/components/welcomeSplashOverlay';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
+import { FeedbackBanner } from '@/view/components/feedbackBanner';
+import { WelcomeSplashOverlay } from '@/view/components/welcomeSplashOverlay';
 import { useSafeAreaInsetsSafe } from '@/view/components/useSafeAreaInsetsSafe';
 import { useTheme, type AppTokens } from '@/view/theme';
 import { useWelcomeViewModel } from '@/viewmodel/useWelcomeViewModel';
@@ -65,19 +66,13 @@ const WelcomeScreen = () => {
               </Text>
             </View>
           ) : state.error ? (
-            <View style={styles.errorBlock} accessibilityLiveRegion="assertive">
-              <StatusBannerCard
-                title="Erro ao Carregar Encontro"
+            <View style={styles.errorBlock}>
+              <ErrorStateCard
+                testID="welcome-error-card"
+                title="Não conseguimos carregar o encontro"
                 description={state.error}
-                badgeLabel="Erro"
-                tone="error"
-                icon="alert-circle"
-              />
-              <ExpressiveButton
-                label="Tentar Novamente"
-                variant="primary"
-                icon="refresh"
-                onPress={() => {
+                kind={state.errorVisualKind ?? 'generic'}
+                onRetry={() => {
                   void actions.handleRetry();
                 }}
               />
@@ -113,12 +108,26 @@ const WelcomeScreen = () => {
               </View>
             </View>
           ) : (
-            <EncounterPodium
-              teams={state.podiumTeams}
-              totalPoints={state.totalPoints}
-              onOpenScoreboard={actions.handleOpenScoreboard}
-              onRequestReset={actions.handleRequestReset}
-            />
+            <View style={styles.errorBlock}>
+              {state.actionError ? (
+                <FeedbackBanner
+                  testID="welcome-action-error-banner"
+                  message={state.actionError}
+                  kind={state.actionErrorKind ?? 'generic'}
+                  onDismiss={actions.handleDismissActionError}
+                  primaryActionLabel="Tentar novamente"
+                  onPrimaryAction={() => {
+                    void actions.handleResetScoreboard();
+                  }}
+                />
+              ) : null}
+              <EncounterPodium
+                teams={state.podiumTeams}
+                totalPoints={state.totalPoints}
+                onOpenScoreboard={actions.handleOpenScoreboard}
+                onRequestReset={actions.handleRequestReset}
+              />
+            </View>
           )}
 
           <View style={styles.ctaGroup}>

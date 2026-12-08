@@ -4,21 +4,20 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { AppHeader } from '@/view/components/appHeader';
 import { ConfirmModal } from '@/view/components/confirmModal';
 import { EmptyStateCard } from '@/view/components/emptyStateCard';
+import { ErrorStateCard } from '@/view/components/errorStateCard';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
-import { PlayfulBackground } from '@/view/components/playfulBackground';
+import { FeedbackBanner } from '@/view/components/feedbackBanner';
 import { RankingTeamRow } from '@/view/components/rankingTeamRow';
 import { ShortNavigationBar } from '@/view/components/shortNavigationBar';
-import { StatusBannerCard } from '@/view/components/statusBannerCard';
-import { useSafeAreaInsetsSafe } from '@/view/components/useSafeAreaInsetsSafe';
 import { useTheme, type AppTokens } from '@/view/theme';
 import { useScoreboardViewModel } from '@/viewmodel/useScoreboardViewModel';
 
 export const ScoreboardScreen = () => {
   const [state, actions] = useScoreboardViewModel();
   const activeTokens = useTheme();
-  const insets = useSafeAreaInsetsSafe();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
+  const maxScale = activeTokens.semantic.typography.maxScale;
 
   // Estado de carregamento dentro da área de conteúdo: a barra inferior
   // fica montada e o texto só aparece se a leitura passar de 300 ms (#114).
@@ -28,7 +27,11 @@ export const ScoreboardScreen = () => {
       accessibilityRole="progressbar"
       accessibilityLabel="Carregando Placar e Ranking do Encontro"
     >
-      <Text allowFontScaling style={styles.title}>
+      <Text
+        allowFontScaling
+        maxFontSizeMultiplier={maxScale}
+        style={styles.title}
+      >
         Calculando o Ranking do Encontro...
       </Text>
     </View>
@@ -37,33 +40,32 @@ export const ScoreboardScreen = () => {
   if (state.error) {
     return (
       <View style={styles.root}>
-        <PlayfulBackground />
-        <View
-          style={[
-            styles.centerScreen,
-            {
-              paddingBottom:
-                activeTokens.semantic.space.md + insets.bottom,
-            },
-          ]}
-          accessibilityLiveRegion="assertive"
-        >
-          <StatusBannerCard
-            title="Erro no Placar"
-            description={state.error}
-            badgeLabel="Erro"
-            tone="error"
-            icon="alert-circle"
-          />
-          <ExpressiveButton
-            label="Tentar Novamente"
-            variant="primary"
-            icon="refresh"
-            onPress={() => {
-              void actions.handleRetry();
-            }}
-          />
-        </View>
+        <FadeThroughView ready={!state.loading} fallback={loadingFallback}>
+          <ScrollView
+            style={styles.screen}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+          >
+            <AppHeader />
+            <ErrorStateCard
+              testID="scoreboard-error-card"
+              title="Não conseguimos carregar o placar"
+              description={state.error}
+              kind={state.errorVisualKind ?? 'generic'}
+              onRetry={() => {
+                void actions.handleRetry();
+              }}
+              secondaryActionLabel="Escolher Jogo"
+              secondaryActionIcon="gamepad-variant"
+              onSecondaryAction={actions.handleChooseAnotherGame}
+            />
+          </ScrollView>
+        </FadeThroughView>
+
+        <ShortNavigationBar
+          activeKey="scoreboard"
+          onSelect={actions.handleSelectNav}
+        />
       </View>
     );
   }
@@ -128,13 +130,35 @@ export const ScoreboardScreen = () => {
                   color={activeTokens.semantic.color.onHighlight}
                 />
               </View>
-              <Text allowFontScaling style={styles.title}>
+              <Text
+                allowFontScaling
+                maxFontSizeMultiplier={maxScale}
+                accessibilityRole="header"
+                style={styles.title}
+              >
                 Ranking do Encontro
               </Text>
-              <Text allowFontScaling style={styles.subtitle}>
+              <Text
+                allowFontScaling
+                maxFontSizeMultiplier={maxScale}
+                style={styles.subtitle}
+              >
                 Pontuação oficial das dinâmicas de hoje!
               </Text>
             </View>
+
+            {state.actionError ? (
+              <FeedbackBanner
+                testID="scoreboard-action-error-banner"
+                message={state.actionError}
+                kind={state.actionErrorKind ?? 'generic'}
+                onDismiss={actions.handleDismissActionError}
+                primaryActionLabel="Tentar novamente"
+                onPrimaryAction={() => {
+                  void actions.handleResetScoreboard();
+                }}
+              />
+            ) : null}
 
             <View style={styles.summaryCard}>
               <Text allowFontScaling style={styles.summaryMetric}>

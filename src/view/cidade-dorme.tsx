@@ -7,7 +7,6 @@ import {
   Text,
   View,
 } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { CidadeDormeRoom } from '@/model/entities/multiplayerSession';
 import { ArenaTopBar } from '@/view/components/arenaTopBar';
 import { CidadeDormeDaySection } from '@/view/components/cidadeDormeDaySection';
@@ -20,6 +19,7 @@ import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
+import { FeedbackBanner } from '@/view/components/feedbackBanner';
 import { MultiplayerEntrySection } from '@/view/components/multiplayerEntrySection';
 import { PlayfulBackground } from '@/view/components/playfulBackground';
 import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
@@ -282,16 +282,24 @@ const CidadeDormeRoomContent = ({
           />
 
           {state.error && (
-            <View style={styles.errorBanner} accessibilityLiveRegion="assertive">
-              <MaterialCommunityIcons
-                name="alert-circle"
-                size={activeTokens.semantic.icon.md}
-                color={activeTokens.component.banner.error.text}
-              />
-              <Text allowFontScaling style={styles.errorBannerText}>
-                {state.error}
-              </Text>
-            </View>
+            <FeedbackBanner
+              message={state.error}
+              kind={state.errorVisualKind ?? 'generic'}
+              onDismiss={actions.handleDismissError}
+              primaryActionLabel={
+                state.errorVisualKind === 'connection'
+                  ? 'Tentar novamente'
+                  : undefined
+              }
+              onPrimaryAction={
+                state.errorVisualKind === 'connection'
+                  ? () => {
+                      void actions.handleRetry();
+                    }
+                  : undefined
+              }
+              themeMode={state.isNightPhase ? 'dark' : 'light'}
+            />
           )}
 
           {room.phase === 'lobby' && (
@@ -394,6 +402,12 @@ export const CidadeDormeScreen = () => {
         ready={false}
         fallback={
           <View style={styles.scroll}>
+            <View style={styles.screenContent}>
+              <ArenaTopBar
+                exitLabel="Voltar"
+                onExit={actions.handleExitArena}
+              />
+            </View>
             <View
               style={[
                 styles.centerScreen,
@@ -446,12 +460,15 @@ export const CidadeDormeScreen = () => {
               isRealtimeEnabled={state.isRealtimeEnabled}
               loading={state.loading}
               error={state.error}
+              errorVisualKind={state.errorVisualKind}
+              errorFieldTarget={state.errorFieldTarget}
               nicknamePlaceholder="Ex.: Ana ou Lucas"
               nicknameHelperText="Mínimo de 2 letras para entrar na roda"
               pinPlaceholder="Ex.: A1B2C3"
               onExitArena={actions.handleExitArena}
               onCreateRoom={actions.handleCreateRoom}
               onJoinRoom={actions.handleJoinRoom}
+              onClearError={actions.handleDismissError}
             />
           </ScrollView>
         </KeyboardAvoidingView>
@@ -473,8 +490,7 @@ export const CidadeDormeScreen = () => {
 };
 
 const createStyles = (activeTokens: AppTokens) => {
-  const { color, font, radius, space, border, layout } = activeTokens.semantic;
-  const { banner } = activeTokens.component;
+  const { color, font, radius, space, layout } = activeTokens.semantic;
   return StyleSheet.create({
     animatedSurface: {
       flex: 1,
@@ -533,24 +549,6 @@ const createStyles = (activeTokens: AppTokens) => {
       height: space.xs,
       borderRadius: radius.full,
       backgroundColor: color.action,
-    },
-    errorBanner: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.sm,
-      padding: space.md,
-      borderRadius: radius.md,
-      borderWidth: border.thin,
-      borderColor: banner.error.border,
-      backgroundColor: banner.error.bg,
-    },
-    errorBannerText: {
-      flexShrink: 1,
-      fontFamily: font.body.family,
-      fontSize: font.body.size,
-      fontWeight: font.body.weight,
-      lineHeight: font.body.lineHeight,
-      color: banner.error.text,
     },
     title: {
       fontFamily: font.title.family,
