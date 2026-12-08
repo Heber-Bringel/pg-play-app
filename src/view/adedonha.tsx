@@ -243,7 +243,12 @@ export const AdedonhaScreen = () => {
             onConfirm={actions.handleExitArena}
           />
 
-          {state.error && (
+          {state.error &&
+            !(
+              room.phase === 'filling' &&
+              state.secondsRemaining > 0 &&
+              state.error === 'O tempo de envio desta rodada acabou.'
+            ) && (
             <View style={styles.errorBanner} accessibilityLiveRegion="assertive">
               <MaterialCommunityIcons
                 name="alert-circle"

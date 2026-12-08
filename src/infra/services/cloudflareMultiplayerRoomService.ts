@@ -80,13 +80,16 @@ function isSessionEntry(value: unknown): value is SessionEntry {
 }
 
 const TECHNICAL_JARGON_REGEX =
-  /supabase|cloudflare|durable\s*object|\brpc\b|\banon\b|sess[ãa]o\s+an[ôo]nima|\bapi\b|em\s+mem[óo]ria|armazenamento|submiss[ãa]o|banco\s+de|\bstack\b|http\s*\d+|network\s*request\s*failed|failed\s*to\s*fetch|econnrefused/i;
+  /supabase|cloudflare|durable\s*object|\brpc\b|\banon\b|sess[ãa]o\s+an[ôo]nima|\bapi\b|em\s+mem[óo]ria|armazenamento|submiss[ãa]o|banco\s+de|\bstack\b|http\s*\d+|network\s*request\s*failed|failed\s*to\s*fetch|econnrefused|\b[A-Z]{2,}(?:_[A-Z0-9]+)+\b/;
 
 function toFriendlyErrorMessage(
   rawMessage: string | undefined,
   status: number
 ): string {
   const cleaned = (rawMessage ?? '').trim();
+  if (/conflict_phase/i.test(cleaned) || (status === 409 && /envio.*encerrado/i.test(cleaned))) {
+    return 'O tempo de envio desta rodada acabou.';
+  }
   if (cleaned && !TECHNICAL_JARGON_REGEX.test(cleaned)) {
     return cleaned;
   }

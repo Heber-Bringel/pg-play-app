@@ -8,16 +8,39 @@ import type {
   AdedonhaAwards,
   AdedonhaConfig,
   AdedonhaPack,
+  AdedonhaPhase,
   AdedonhaPlayer,
   AdedonhaRoom,
   AdedonhaSubmission,
   AdedonhaTallyVerdict,
 } from '@/model/entities/multiplayerSession';
-import { DomainError } from '@/model/errors';
+import { ConflictError, DomainError } from '@/model/errors';
 import type { IAdedonhaUseCases } from '@/usecase/iAdedonhaUseCases';
 
 const ADEDONHA_STOP_COUNTDOWN_SECONDS = 5;
 const PIN_COPIED_FEEDBACK_MS = 2_000;
+const TECHNICAL_CODE_REGEX = /\b[A-Z]{2,}(?:_[A-Z0-9]+)+\b/;
+const ROUND_SUBMISSION_CLOSED_MESSAGE = 'O tempo de envio desta rodada acabou.';
+
+function formatAdedonhaError(err: unknown, fallback: string): string {
+  if (!(err instanceof DomainError)) {
+    return fallback;
+  }
+  const raw = err.message.trim();
+  if (
+    /conflict_phase/i.test(raw) ||
+    (err instanceof ConflictError && /envio.*encerrado|outra fase/i.test(raw))
+  ) {
+    return ROUND_SUBMISSION_CLOSED_MESSAGE;
+  }
+  const withoutPrefix = raw
+    .replace(/^\s*[A-Z]{2,}(?:_[A-Z0-9]+)+\s*:\s*/g, '')
+    .trim();
+  if (!withoutPrefix || TECHNICAL_CODE_REGEX.test(withoutPrefix)) {
+    return fallback;
+  }
+  return withoutPrefix;
+}
 
 export type AdedonhaPendingAction =
   | 'config'
@@ -129,6 +152,7 @@ export function useAdedonhaViewModel(
   const pinCopiedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastRoundKeyRef = useRef<string | null>(null);
   const lastStopKeyRef = useRef<string | null>(null);
+  const lastPhaseRef = useRef<AdedonhaPhase | null>(null);
   const lastVersionRef = useRef<number>(-1);
   const answersRef = useRef<Record<string, string>>({});
   answersRef.current = answers;
@@ -230,6 +254,10 @@ export function useAdedonhaViewModel(
         return;
       }
       lastVersionRef.current = updatedRoom.version;
+      if (lastPhaseRef.current !== updatedRoom.phase) {
+        lastPhaseRef.current = updatedRoom.phase;
+        setError(null);
+      }
       const roundKey = `${updatedRoom.currentRound}:${updatedRoom.currentLetter ?? ''}`;
       if (
         updatedRoom.phase === 'filling' &&
@@ -292,11 +320,15 @@ export function useAdedonhaViewModel(
         setRoom(updated);
       }
     } catch (err: unknown) {
-      if (err instanceof DomainError) {
-        setError(err.message);
-      } else {
-        setError('Não foi possível encerrar o tempo da rodada.');
+      if (
+        err instanceof ConflictError &&
+        roomRef.current?.phase !== 'filling'
+      ) {
+        return;
       }
+      setError(
+        formatAdedonhaError(err, 'Não foi possível encerrar o tempo da rodada.')
+      );
     }
   }, [activePlayerId, currentPlayerId, useCase]);
 
@@ -315,11 +347,12 @@ export function useAdedonhaViewModel(
       lastVersionRef.current = Math.max(lastVersionRef.current, updated.version);
       setRoom(updated);
     } catch (err: unknown) {
-      if (err instanceof DomainError) {
-        setError(err.message);
-      } else {
-        setError('Não foi possível iniciar a apuração da rodada.');
-      }
+      setError(
+        formatAdedonhaError(
+          err,
+          'Não foi possível iniciar a apuração da rodada.'
+        )
+      );
     } finally {
       setPending(null);
     }
@@ -401,8 +434,19 @@ export function useAdedonhaViewModel(
             setRoom(updated);
           }
         } catch (err: unknown) {
+          if (
+            err instanceof ConflictError &&
+            roomRef.current?.phase !== 'stop_countdown'
+          ) {
+            return;
+          }
           if (err instanceof DomainError) {
-            setError(err.message);
+            setError(
+              formatAdedonhaError(
+                err,
+                'Não foi possível finalizar o envio desta rodada.'
+              )
+            );
           }
         }
       })();
@@ -748,11 +792,9 @@ export function useAdedonhaViewModel(
       setSecondsRemaining(computeSecondsRemaining(updated));
       setRoom(updated);
     } catch (err: unknown) {
-      if (err instanceof DomainError) {
-        setError(err.message);
-      } else {
-        setError('Não foi possível acionar o botão ADEDONHA!');
-      }
+      setError(
+        formatAdedonhaError(err, 'Não foi possível acionar o botão ADEDONHA!')
+      );
     } finally {
       setPending(null);
     }
@@ -800,11 +842,12 @@ export function useAdedonhaViewModel(
         setRoom(updated);
       } catch (err: unknown) {
         setRoom(prevRoom);
-        if (err instanceof DomainError) {
-          setError(err.message);
-        } else {
-          setError('Não foi possível levantar dúvida sobre a resposta.');
-        }
+        setError(
+          formatAdedonhaError(
+            err,
+            'Não foi possível levantar dúvida sobre a resposta.'
+          )
+        );
       } finally {
         setPending(null);
       }
