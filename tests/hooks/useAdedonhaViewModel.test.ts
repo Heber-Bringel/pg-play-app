@@ -1,7 +1,7 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayerRoomService';
-import { ValidationError } from '@/model/errors';
+import { DomainError, ValidationError } from '@/model/errors';
 import { AdedonhaUseCases } from '@/usecase/adedonhaUseCases';
 import type { IAdedonhaUseCases } from '@/usecase/iAdedonhaUseCases';
 import {
@@ -502,6 +502,58 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
     expect(harness.getState().suggestedColumns).toContain('CEP / Lugar');
     expect(harness.getState().room?.config.columns).toContain('CEP / Lugar');
 
+    harness.unmount();
+  });
+
+  it('deve mapear CONFLICT_PHASE para mensagem amigável e limpar erro ao mudar de fase (Issue #201)', async () => {
+    const baseUseCases = new AdedonhaUseCases(new MemoryMultiplayerRoomService());
+    let subscriberCallback:
+      | ((room: Awaited<ReturnType<IAdedonhaUseCases['getRoom']>>) => void)
+      | null = null;
+    const created = await baseUseCases.createRoom('Host');
+    const demoRoom = await baseUseCases.joinRoom(created.code, 'Ana');
+
+    jest
+      .spyOn(baseUseCases, 'getLocalPlayerId')
+      .mockResolvedValue(demoRoom.players[1].id);
+    jest
+      .spyOn(baseUseCases, 'subscribeToRoom')
+      .mockImplementation((_roomId, cb) => {
+        subscriberCallback = cb;
+        return () => {};
+      });
+    jest.spyOn(baseUseCases, 'joinRoom').mockResolvedValue(demoRoom);
+    jest.spyOn(baseUseCases, 'getRoom').mockResolvedValue(demoRoom);
+    jest.spyOn(baseUseCases, 'submitAnswers').mockResolvedValue(demoRoom);
+    jest.spyOn(baseUseCases, 'finalizeStopCountdown').mockRejectedValue(
+      new DomainError(
+        'CONFLICT_PHASE: Envio de respostas encerrado para esta rodada.'
+      )
+    );
+
+    const harness = createHookHarness(baseUseCases);
+    await harness.mount();
+
+    await act(async () => {
+      await harness.getActions().handleJoinRoom(demoRoom.code, 'Ana');
+    });
+
+    await act(async () => {
+      await harness.getActions().handleFinalizeStopNow();
+    });
+
+    expect(harness.getState().error).toBe('O tempo de envio desta rodada acabou.');
+    expect(harness.getState().error).not.toContain('CONFLICT_PHASE');
+
+    act(() => {
+      subscriberCallback?.({
+        ...demoRoom,
+        version: demoRoom.version + 1,
+        phase: 'round_summary',
+      });
+    });
+
+    expect(harness.getState().error).toBeNull();
     harness.unmount();
   });
 });

@@ -558,4 +558,27 @@ describe('AdedonhaScreen — Testes de Tela com Mocks de ViewModel (UC08)', () =
       scrolls.some((node) => node.props.automaticallyAdjustKeyboardInsets === true)
     ).toBe(true);
   });
+
+  it('não deve exibir banner de envio encerrado enquanto a fase filling ainda aceita respostas (Issue #201)', () => {
+    const actions = createMockActions();
+    jest.spyOn(adedonhaVmModule, 'useAdedonhaViewModel').mockReturnValue([
+      {
+        ...baseState,
+        room: { ...baseRoom, phase: 'filling', currentLetter: 'D' },
+        secondsRemaining: 45,
+        error: 'O tempo de envio desta rodada acabou.',
+      },
+      actions,
+    ]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<AdedonhaScreen />);
+    });
+
+    const texts = tree.root
+      .findAllByType('Text' as any)
+      .map((t) => String(t.props.children));
+    expect(texts).not.toContain('O tempo de envio desta rodada acabou.');
+  });
 });

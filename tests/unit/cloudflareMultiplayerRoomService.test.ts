@@ -462,4 +462,27 @@ describe('CloudflareMultiplayerRoomService — sessão persistida, RNF11 e encer
     await jest.advanceTimersByTimeAsync(30_000);
     expect(sockets).toHaveLength(2);
   });
+
+  it('deve sanitizar CONFLICT_PHASE para mensagem amigável em resposta 409 da Adedonha (Issue #201)', async () => {
+    const fetchMock = (async () => ({
+      ok: false,
+      status: 409,
+      json: async () => ({
+        error: 'CONFLICT_PHASE: Envio de respostas encerrado para esta rodada.',
+        code: 'conflict',
+      }),
+    })) as unknown as typeof fetch;
+
+    const service = new CloudflareMultiplayerRoomService(
+      { baseUrl: BASE_URL },
+      fetchMock,
+      undefined,
+      undefined,
+      null
+    );
+
+    await expect(service.triggerAdedonhaStop('PG9999', 'p1')).rejects.toThrow(
+      'O tempo de envio desta rodada acabou.'
+    );
+  });
 });
