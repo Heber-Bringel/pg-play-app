@@ -447,9 +447,10 @@ export class MemoryQuemSouEuDataSource implements IQuemSouEuDataSource {
       return merged
         .filter((card) => allowed === null || allowed.has(card.pack))
         .map((card) => ({ ...card }));
-    } catch {
+    } catch (err: unknown) {
       throw new DataSourceError(
-        'Não foi possível carregar as cartas de Quem Sou Eu?.'
+        'Não foi possível carregar as cartas de Quem Sou Eu?. Tente novamente.',
+        { code: 'STORAGE', cause: err }
       );
     }
   }

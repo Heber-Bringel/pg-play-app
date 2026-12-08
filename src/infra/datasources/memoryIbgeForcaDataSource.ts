@@ -1363,8 +1363,11 @@ export class MemoryIbgeForcaDataSource implements IIbgeForcaDataSource {
   async listForcaPuzzles(): Promise<ForcaPuzzle[]> {
     try {
       return this.puzzles.map((puzzle) => ({ ...puzzle }));
-    } catch {
-      throw new DataSourceError('Não foi possível carregar as localidades do IBGE para a Forca.');
+    } catch (err: unknown) {
+      throw new DataSourceError(
+        'Não foi possível carregar as localidades do IBGE para a Forca. Tente novamente.',
+        { code: 'STORAGE', cause: err }
+      );
     }
   }
 }

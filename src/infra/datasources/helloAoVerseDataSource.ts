@@ -1,4 +1,7 @@
-import type { IVerseDataSource } from '@/model/datasources/iVerseDataSource';
+import type {
+  IVerseDataSource,
+  VerseOfflineFallbackInfo,
+} from '@/model/datasources/iVerseDataSource';
 import type {
   VerseBlank,
   VersePack,
@@ -332,12 +335,29 @@ export class HelloAoVerseDataSource implements IVerseDataSource {
       );
       if (!response.ok) {
         throw new DataSourceError(
-          'Não foi possível carregar as passagens bíblicas agora. Verifique sua conexão e tente novamente.'
+          'Não foi possível carregar as passagens bíblicas agora. Verifique sua conexão e tente novamente.',
+          { code: 'CONNECTION' }
         );
       }
       const data = (await response.json()) as HelloAoChapterResponse;
       this.chapterCache.set(key, data);
       return data;
+    } catch (err: unknown) {
+      if (err instanceof DataSourceError) {
+        throw err;
+      }
+      const isNetworkOrTimeout =
+        err instanceof TypeError ||
+        (err instanceof Error && err.name === 'AbortError');
+      throw new DataSourceError(
+        isNetworkOrTimeout
+          ? 'Sem conexão com a internet para buscar passagens bíblicas online.'
+          : 'Não foi possível carregar as passagens bíblicas online agora.',
+        {
+          code: isNetworkOrTimeout ? 'CONNECTION' : 'UNKNOWN',
+          cause: err,
+        }
+      );
     } finally {
       clearTimeout(timeoutId);
     }
@@ -345,7 +365,8 @@ export class HelloAoVerseDataSource implements IVerseDataSource {
 
   async listPassages(
     packs?: VersePack[],
-    translationId: VerseTranslationId = 'por_onbv'
+    translationId: VerseTranslationId = 'por_onbv',
+    onFallbackToOffline?: (info: VerseOfflineFallbackInfo) => void
   ): Promise<VersePassage[]> {
     if (packs && packs.length === 0) {
       return [];
@@ -420,7 +441,17 @@ export class HelloAoVerseDataSource implements IVerseDataSource {
     }
 
     if (this.fallbackDataSource) {
-      return this.fallbackDataSource.listPassages(packs, translationId);
+      const offlinePassages = await this.fallbackDataSource.listPassages(
+        packs,
+        translationId
+      );
+      if (offlinePassages.length > 0) {
+        onFallbackToOffline?.({
+          requestedTranslationId: translationId,
+          actualTranslationLabel: TRANSLATION_LABELS.por_blj,
+        });
+      }
+      return offlinePassages;
     }
 
     return [];

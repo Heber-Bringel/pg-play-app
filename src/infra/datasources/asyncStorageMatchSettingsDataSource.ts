@@ -43,9 +43,10 @@ export class AsyncStorageMatchSettingsDataSource
     let raw: string | null;
     try {
       raw = await AsyncStorage.getItem(MATCH_SETTINGS_STORAGE_KEY);
-    } catch {
+    } catch (err: unknown) {
       throw new DataSourceError(
-        'Não foi possível carregar os parâmetros da partida.'
+        'Não foi possível carregar os parâmetros da partida.',
+        { code: 'STORAGE', cause: err }
       );
     }
     return mergeWithDefaults(raw ? parseStoredSettings(raw) : null);
@@ -57,9 +58,10 @@ export class AsyncStorageMatchSettingsDataSource
         MATCH_SETTINGS_STORAGE_KEY,
         JSON.stringify(settings)
       );
-    } catch {
+    } catch (err: unknown) {
       throw new DataSourceError(
-        'Não foi possível salvar os parâmetros da partida.'
+        'Não foi possível salvar os parâmetros da partida.',
+        { code: 'STORAGE', cause: err }
       );
     }
   }
