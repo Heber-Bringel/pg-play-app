@@ -15,7 +15,7 @@ docs/
 │   ├── 02-convencoes-de-codigo.md                   # Nomes, type vs interface, erros de domínio e testes
 │   ├── 03-expo-e-react-native.md                    # Expo Router, rotas finas e navegação na ViewModel
 │   ├── 04-views-e-design-system.md                  # Consumo de tokens (@/view/theme) e componentes M3
-│   ├── 05-infraestrutura-e-supabase.md              # Roteiro 1 (Memory/AsyncStorage) e Roteiro 2 (Supabase Realtime/RLS)
+│   ├── 05-infraestrutura-e-multiplayer.md           # Roteiro 1 (Memory/AsyncStorage) e Roteiro 2 (Cloudflare Durable Objects)
 │   └── 06-testes-e-qualidade-es3.md                 # As 7 categorias de testes, cobertura >= 80% e 3 fluxos E2E
 ├── qualidade-e-testes/
 │   └── estrategia-testes-e-iso25010.md              # Qualidade ISO/IEC 25010, Suíte de Testes e Guia de Defesa Oral (ES III)
@@ -35,7 +35,7 @@ docs/
 ## 🔗 Acesso Rápido
 
 1. 🛡️ **[Arquitetura e Harness MVVM Sofisticado (`harness/README.md`)](harness/README.md)**
-   - Regras de separação em 7 camadas (`app`, `view`, `viewmodel`, `usecase`, `model`, `infra`, `di`), convenções de TypeScript/React Native, rotas finas do Expo Router, infraestrutura Supabase e testes automatizados.
+   - Regras de separação em 7 camadas (`app`, `view`, `viewmodel`, `usecase`, `model`, `infra`, `di`), convenções de TypeScript/React Native, rotas finas do Expo Router, infraestrutura multiplayer na Cloudflare e testes automatizados.
 2. 🧪 **[Estratégia de Testes Automatizados e Qualidade ISO/IEC 25010 (`qualidade-e-testes/estrategia-testes-e-iso25010.md`)](qualidade-e-testes/estrategia-testes-e-iso25010.md)**
    - Características da **ISO/IEC 25010** no PG PLAY, mapeamento das 7 categorias obrigatórias de testes (Unitários, Componentes RNTL, Mocks, Hooks, Cobertura `>= 80%`, Integração e 3 Fluxos E2E Maestro), regras de histórico Git e **Respostas às 18 Perguntas da Defesa Oral**.
 3. 🗺️ **[Planejamento de Milestones, Labels e Issues (`planejamento/milestones-e-issues.md`)](planejamento/milestones-e-issues.md)** e **[Guia de Contribuição (`../CONTRIBUTING.md`)](../CONTRIBUTING.md)**

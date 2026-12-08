@@ -88,7 +88,7 @@ const MILESTONES = [
   {
     title: 'v1.0.0 — Jogos em Sala Multiplayer (UC07–UC08)',
     description:
-      'Serviço de salas multiplayer (Supabase Realtime/RLS + Memory*), Cidade Dorme com Narrador por áudio expo-av (UC07) e Adedonha Bíblica com Roleta Expressiva e botão Levantar Dúvida (UC08).',
+      'Serviço de salas multiplayer (Cloudflare Workers + Durable Objects + Memory*), Cidade Dorme com Narrador por voz expo-speech (UC07) e Adedonha Bíblica com Roleta Expressiva e botão Levantar Dúvida (UC08).',
   },
 ];
 
@@ -215,13 +215,13 @@ Exibir ranking ordenado por pontuação, destaque de equipe líder, bônus e aç
     milestone: MILESTONES[2].title,
     labels: ['camada:model', 'camada:infra', 'camada:usecase', 'camada:viewmodel', 'camada:view', 'modo:multiplayer', 'tests'],
     body: `## 🎯 Caso de Uso: UC07 — Jogar Cidade Dorme em Sala Multiplayer
-Referência: \`docs/jogos/cidade-dorme.md\` e \`docs/harness/05-infraestrutura-e-supabase.md\`.
-Sorteio de papéis secretos (\`Cidadão\`, \`Assassino\`, \`Anjo\`, \`Detetive\`), transição de fases (\`Noite\` ↔ \`Dia\` ↔ \`Votação\`) com Narrador por áudio clonado (\`expo-av\`) e apuração automática de vitória via **Supabase Realtime/RLS**.
+Referência: \`docs/jogos/cidade-dorme.md\` e \`docs/harness/05-infraestrutura-e-multiplayer.md\`.
+Sorteio de papéis secretos (\`Cidadão\`, \`Assassino\`, \`Anjo\`, \`Detetive\`), transição de fases (\`Noite\` ↔ \`Dia\` ↔ \`Votação\`) com Narrador (\`expo-speech\`) e apuração automática de vitória no servidor das salas (**Cloudflare Durable Objects**).
 
 ## 🏗️ Camadas MVVM
 - [ ] \`CidadeDormeRoom\` e \`CidadeDormePlayer\` em \`src/model/entities/multiplayerSession.ts\`
 - [ ] \`src/model/services/iMultiplayerRoomService.ts\` e \`src/model/services/iNarratorAudioService.ts\`
-- [ ] \`src/infra/services/memoryMultiplayerRoomService.ts\` e \`src/infra/services/supabaseMultiplayerRoomService.ts\`
+- [ ] \`src/infra/services/memoryMultiplayerRoomService.ts\` e \`src/infra/services/cloudflareMultiplayerRoomService.ts\`
 - [ ] \`src/infra/services/memoryNarratorAudioService.ts\` e \`src/infra/services/expoAvNarratorAudioService.ts\`
 - [ ] \`src/viewmodel/useCidadeDormeViewModel.ts\`
 - [ ] \`src/view/cidade-dorme.tsx\` e rota fina \`src/app/cidade-dorme.tsx\``,
@@ -231,12 +231,12 @@ Sorteio de papéis secretos (\`Cidadão\`, \`Assassino\`, \`Anjo\`, \`Detetive\`
     milestone: MILESTONES[2].title,
     labels: ['camada:model', 'camada:infra', 'camada:usecase', 'camada:viewmodel', 'camada:view', 'modo:multiplayer', 'tests'],
     body: `## 🎯 Caso de Uso: UC08 — Jogar Adedonha Bíblica em Sala Multiplayer
-Referência: \`docs/jogos/adedonha-biblica.md\` e \`docs/harness/05-infraestrutura-e-supabase.md\`.
-Sorteio da letra da rodada na Roleta Expressiva M3, preenchimento de categorias bíblicas/temáticas, botão Jumbo **ADEDONHA!** e apuração assistida com botão *"Levantar Dúvida ✋"* via **Supabase Realtime**.
+Referência: \`docs/jogos/adedonha-biblica.md\` e \`docs/harness/05-infraestrutura-e-multiplayer.md\`.
+Sorteio da letra da rodada na Roleta Expressiva M3, preenchimento de categorias bíblicas/temáticas, botão Jumbo **ADEDONHA!** e apuração assistida com botão *"Levantar Dúvida ✋"* via **WebSocket (Cloudflare Durable Objects)**.
 
 ## 🏗️ Camadas MVVM
 - [ ] \`AdedonhaRoom\` e \`AdedonhaSubmission\` em \`src/model/entities/multiplayerSession.ts\`
-- [ ] \`src/infra/services/memoryMultiplayerRoomService.ts\` e \`src/infra/services/supabaseMultiplayerRoomService.ts\`
+- [ ] \`src/infra/services/memoryMultiplayerRoomService.ts\` e \`src/infra/services/cloudflareMultiplayerRoomService.ts\`
 - [ ] \`src/viewmodel/useAdedonhaViewModel.ts\`
 - [ ] \`src/view/adedonha.tsx\` e rota fina \`src/app/adedonha.tsx\``,
   },

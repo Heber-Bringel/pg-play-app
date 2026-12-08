@@ -12,7 +12,7 @@ jest.mock('@/di/container', () => ({
   get desenhoUseCases() {
     return mockDesenhoUseCases;
   },
-  isSupabaseMultiplayerEnabled: false,
+  isOnlineMultiplayerEnabled: false,
   gameFeedbackUseCases: {
     notifyTimerTick: jest.fn().mockResolvedValue(undefined),
     notifyAnswerHit: jest.fn().mockResolvedValue(undefined),

@@ -1,7 +1,7 @@
 import { useCallback, useRef } from 'react';
 import {
   cidadeDormeUseCases,
-  isSupabaseMultiplayerEnabled,
+  isOnlineMultiplayerEnabled,
 } from '@/di/container';
 import type {
   CidadeDormePhase,
@@ -640,7 +640,7 @@ export function useCidadeDormeViewModel(
     currentPlayer,
     currentRoleMeta,
     isCurrentPlayerHost,
-    isRealtimeEnabled: isSupabaseMultiplayerEnabled,
+    isRealtimeEnabled: isOnlineMultiplayerEnabled,
     isNightPhase: phaseState.isNightPhase,
     isRoleVisible: phaseState.isRoleVisible,
     isNightCardRevealed: phaseState.isNightCardRevealed,

@@ -8,18 +8,13 @@ import { MemoryIbgeForcaDataSource } from '@/infra/datasources/memoryIbgeForcaDa
 import { MemoryOpenContentDataSource } from '@/infra/datasources/memoryOpenContentDataSource';
 import { MemoryQuemSouEuDataSource } from '@/infra/datasources/memoryQuemSouEuDataSource';
 import { MemoryVerseDataSource } from '@/infra/datasources/memoryVerseDataSource';
+import { CloudflareMultiplayerRoomService } from '@/infra/services/cloudflareMultiplayerRoomService';
 import { ExpoAudioSoundService } from '@/infra/services/expoAudioSoundService';
 import { ExpoHapticService } from '@/infra/services/expoHapticService';
 import { ExpoScreenOrientationService } from '@/infra/services/expoScreenOrientationService';
 import { ExpoSensorsTiltSensorService } from '@/infra/services/expoSensorsTiltSensorService';
 import { ExpoSpeechNarratorAudioService } from '@/infra/services/expoSpeechNarratorAudioService';
-import { CloudflareRealtimeChannelClient } from '@/infra/services/cloudflareRealtimeChannelClient';
 import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayerRoomService';
-import { SupabaseAdedonhaRoomService } from '@/infra/services/supabaseAdedonhaRoomService';
-import { SupabaseCidadeDormeRoomService } from '@/infra/services/supabaseCidadeDormeRoomService';
-import { SupabaseDesenhoRoomService } from '@/infra/services/supabaseDesenhoRoomService';
-import { SupabaseMultiplayerRoomService } from '@/infra/services/supabaseMultiplayerRoomService';
-import { SupabaseMultiplayerSessionService } from '@/infra/services/supabaseMultiplayerSessionService';
 import type { IHapticService } from '@/model/services/iHapticService';
 import type { IMultiplayerRoomService } from '@/model/services/iMultiplayerRoomService';
 import type { INarratorAudioService } from '@/model/services/iNarratorAudioService';
@@ -72,53 +67,20 @@ const soundService: ISoundService = new ExpoAudioSoundService();
 const narratorAudioService: INarratorAudioService =
   new ExpoSpeechNarratorAudioService();
 
-const supabaseUrl = (process.env.EXPO_PUBLIC_SUPABASE_URL ?? '').trim();
-const supabaseAnonKey = (
-  process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? ''
-).trim();
-const cloudflareSignalingUrl = (
-  process.env.EXPO_PUBLIC_CLOUDFLARE_SIGNALING_URL ?? ''
-).trim();
+// `||` (e não `??`) para que uma variável vazia no .env caia na URL alternativa.
+const cloudflareMultiplayerUrl =
+  process.env.EXPO_PUBLIC_CLOUDFLARE_MULTIPLAYER_URL?.trim() ||
+  process.env.EXPO_PUBLIC_CLOUDFLARE_SIGNALING_URL?.trim() ||
+  '';
 
-const cloudflareRealtimeClient = cloudflareSignalingUrl
-  ? new CloudflareRealtimeChannelClient({
-      signalingUrl: cloudflareSignalingUrl,
+const multiplayerRoomService: IMultiplayerRoomService = cloudflareMultiplayerUrl
+  ? new CloudflareMultiplayerRoomService({
+      baseUrl: cloudflareMultiplayerUrl,
     })
-  : undefined;
+  : new MemoryMultiplayerRoomService();
 
-const createSupabaseMultiplayerRoomService = (): IMultiplayerRoomService => {
-  const sessionService = new SupabaseMultiplayerSessionService({
-    supabaseUrl,
-    supabaseAnonKey,
-  });
-  const getClient = () => sessionService.getClient();
-  return new SupabaseMultiplayerRoomService({
-    sessionService,
-    adedonhaService: new SupabaseAdedonhaRoomService(
-      sessionService,
-      getClient,
-      cloudflareRealtimeClient
-    ),
-    cidadeDormeService: new SupabaseCidadeDormeRoomService(
-      sessionService,
-      getClient,
-      cloudflareRealtimeClient
-    ),
-    desenhoService: new SupabaseDesenhoRoomService(
-      sessionService,
-      getClient,
-      cloudflareRealtimeClient
-    ),
-  });
-};
-
-const multiplayerRoomService: IMultiplayerRoomService =
-  supabaseUrl && supabaseAnonKey
-    ? createSupabaseMultiplayerRoomService()
-    : new MemoryMultiplayerRoomService();
-
-export const isSupabaseMultiplayerEnabled: boolean = Boolean(
-  supabaseUrl && supabaseAnonKey
+export const isOnlineMultiplayerEnabled: boolean = Boolean(
+  cloudflareMultiplayerUrl
 );
 
 export const pgPlayUseCases: IPgPlayUseCases = new PgPlayUseCases(

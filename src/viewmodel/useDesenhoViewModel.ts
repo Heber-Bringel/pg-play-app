@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import {
   desenhoUseCases,
   gameFeedbackUseCases,
-  isSupabaseMultiplayerEnabled,
+  isOnlineMultiplayerEnabled,
 } from '@/di/container';
 import type {
   DesenhoCategory,
@@ -1028,7 +1028,7 @@ export function useDesenhoViewModel(
     currentDrawer,
     isCurrentPlayerHost,
     isCurrentPlayerDrawer,
-    isRealtimeEnabled: isSupabaseMultiplayerEnabled,
+    isRealtimeEnabled: isOnlineMultiplayerEnabled,
     reduceMotion,
     secondsRemaining,
     themeBannerSecondsLeft,
