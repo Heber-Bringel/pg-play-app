@@ -335,6 +335,12 @@ Todas as escalas utilizam a família **Plus Jakarta Sans** mapeada por peso expl
 | `splash.ambientTop*`, `splash.ambientBottom*`, `splash.haloSize` | Formas orgânicas (`260`/`280 dp`) + halo (`210 dp`) | Novo (v1.2.0 — composição ambiente do storyboard Figma) |
 | `splash.stageWidth`, `splash.stageHeight`, `splash.orbital*`, `splash.titleSize` | Palco (`260×192 dp`), orbitais (`52`/`48`/`34 dp`) e título (`40 dp`) | Novo (v1.2.0 — orbitais com rotação e escala M3 Spring) |
 | `splash.displayDuration`, `splash.orbitDelay`, `splash.subtitleDelay`, `splash.fadeOutStart` | `2000 ms` total, orbitais em `350 ms`, subtítulo em `800 ms`, esmaecimento a partir de `1700 ms` | Novo (v1.2.0 — abertura animada de 2 segundos) |
+| `backgroundPattern.strokeColor` | `color.on-surface` | Novo (`#186` — traço line-art monocromático do fundo lúdico `PlayfulBackground`, Opção 2) |
+| `backgroundPattern.opacity` | `0.055` (claro) / `0.065` (escuro) | Novo (`#186` — opacidade calibrada mantendo contraste WCAG AA sobre `surface`) |
+| `backgroundPattern.strokeWidth` | `1.25 dp` | Novo (`#186` — espessura delicada dos doodles estilo WhatsApp) |
+| `backgroundPattern.tileSize` | `200 dp` | Novo (`#186` — dimensão do tile base em deslocamento de tijolo) |
+| `backgroundPattern.baseTileSize` | `260 dp` | Novo (`#186` — espaço lógico base de desenho dos 18 doodles temáticos) |
+| `backgroundPattern.patternSize` | `400 dp` | Novo (`#186` — dimensão `2×2` do módulo *seamless* repetido via GPU/CSS) |
 
 ---
 

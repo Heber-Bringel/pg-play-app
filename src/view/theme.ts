@@ -599,6 +599,14 @@ export function createTokens(
       dotActiveWidth: 24,
       dotSize: 8,
     },
+    backgroundPattern: {
+      strokeColor: semantic.color.onSurface,
+      opacity: isDark ? 0.065 : 0.055,
+      strokeWidth: 1.25,
+      tileSize: 200,
+      baseTileSize: 260,
+      patternSize: 400,
+    },
   };
 
   return {
@@ -824,4 +832,5 @@ export const {
   navBar,
   podium,
   splash,
+  backgroundPattern,
 } = tokens.component;

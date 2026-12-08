@@ -224,8 +224,10 @@ describe('HubScreen — Testes de Tela com Mocks de ViewModel (UC01)', () => {
       );
     });
 
-    const scroll = tree.root.findByType('ScrollView' as any);
-    expect(StyleSheet.flatten(scroll.props.style).backgroundColor).toBe(
+    const surface = tree.root.findByProps({
+      testID: 'fade-through-view',
+    } as any);
+    expect(StyleSheet.flatten(surface.props.style).backgroundColor).toBe(
       tokens.semantic.color.surface
     );
 
@@ -236,8 +238,9 @@ describe('HubScreen — Testes de Tela com Mocks de ViewModel (UC01)', () => {
       toDarkBtn.props.onPress();
     });
     expect(
-      StyleSheet.flatten(tree.root.findByType('ScrollView' as any).props.style)
-        .backgroundColor
+      StyleSheet.flatten(
+        tree.root.findByProps({ testID: 'fade-through-view' } as any).props.style
+      ).backgroundColor
     ).toBe(darkTokens.semantic.color.surface);
 
     const toLightBtn = tree.root.findByProps({
@@ -247,8 +250,9 @@ describe('HubScreen — Testes de Tela com Mocks de ViewModel (UC01)', () => {
       toLightBtn.props.onPress();
     });
     expect(
-      StyleSheet.flatten(tree.root.findByType('ScrollView' as any).props.style)
-        .backgroundColor
+      StyleSheet.flatten(
+        tree.root.findByProps({ testID: 'fade-through-view' } as any).props.style
+      ).backgroundColor
     ).toBe(tokens.semantic.color.surface);
   });
 

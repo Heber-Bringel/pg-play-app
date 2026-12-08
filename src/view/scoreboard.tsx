@@ -6,6 +6,7 @@ import { ConfirmModal } from '@/view/components/confirmModal';
 import { EmptyStateCard } from '@/view/components/emptyStateCard';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
+import { PlayfulBackground } from '@/view/components/playfulBackground';
 import { RankingTeamRow } from '@/view/components/rankingTeamRow';
 import { ShortNavigationBar } from '@/view/components/shortNavigationBar';
 import { StatusBannerCard } from '@/view/components/statusBannerCard';
@@ -35,7 +36,8 @@ export const ScoreboardScreen = () => {
 
   if (state.error) {
     return (
-      <View style={styles.screen}>
+      <View style={styles.root}>
+        <PlayfulBackground />
         <View
           style={[
             styles.centerScreen,
@@ -208,14 +210,12 @@ const createStyles = (activeTokens: AppTokens) => {
     },
     screen: {
       flex: 1,
-      backgroundColor: color.surface,
     },
     centerScreen: {
       flex: 1,
       width: '100%',
       maxWidth: layout.maxContentWidth,
       alignSelf: 'center',
-      backgroundColor: color.surface,
       padding: space.md,
       justifyContent: 'center',
       gap: space.md,

@@ -605,7 +605,6 @@ const createStyles = (activeTokens: AppTokens) => {
   return StyleSheet.create({
     root: {
       flex: 1,
-      backgroundColor: color.surface,
     },
     scrollContent: {
       width: '100%',

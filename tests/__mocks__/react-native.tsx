@@ -38,6 +38,7 @@ export class FlatList<ItemT = any> extends React.Component<any> {
 export const Text = (props: any) => React.createElement('Text', props, props.children);
 export const TextInput = (props: any) => React.createElement('TextInput', props, props.children);
 export const Pressable = (props: any) => React.createElement('Pressable', props, props.children);
+export const Image = (props: any) => React.createElement('Image', props, props.children);
 
 export const Platform = {
   OS: 'ios',

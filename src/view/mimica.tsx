@@ -455,14 +455,12 @@ const createStyles = (activeTokens: AppTokens) => {
   return StyleSheet.create({
     scroll: {
       flex: 1,
-      backgroundColor: color.surface,
     },
     screen: {
       flexGrow: 1,
       width: '100%',
       maxWidth: layout.maxContentWidth,
       alignSelf: 'center',
-      backgroundColor: color.surface,
       padding: space.md,
       gap: space.md,
     },
