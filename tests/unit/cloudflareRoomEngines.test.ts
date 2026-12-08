@@ -148,4 +148,26 @@ describe('Cloudflare Durable Object Room Engines', () => {
     const afterLeave = leaveDesenhoState(state, 'p1');
     expect(afterLeave?.room.phase).toBe('turn_summary');
   });
+
+  it('deve rejeitar palpite no desenhoEngine quando phaseEndsAt já expirou (Issue #197)', () => {
+    let state = createDesenhoState('DR9999', 'p1', 'Desenhista');
+    state = joinDesenhoState(state, 'p2', 'Adivinhador').state;
+    state = startDesenhoTurnState(state, {
+      drawerId: 'p1',
+      drawerOrder: ['p1', 'p2'],
+      currentDrawerIndex: 0,
+      currentRound: 1,
+      cardId: 'card-1',
+      secretWord: 'Girafa',
+      category: 'Animais',
+      usedCardIds: ['card-1'],
+      phaseEndsAt: new Date(Date.now() - 1000).toISOString(),
+      expectedPhase: 'lobby',
+    });
+
+    expect(() =>
+      submitDesenhoGuessState(state, 'p2', 'Girafa')
+    ).toThrow('O tempo do turno já esgotou.');
+    expect(state.room.guesses).toHaveLength(0);
+  });
 });

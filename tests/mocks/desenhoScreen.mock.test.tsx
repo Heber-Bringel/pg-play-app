@@ -559,4 +559,42 @@ describe('DesenhoScreen — Testes de Tela com Mock (UC12 Multiplayer)', () => {
     expect(scroll.props.keyboardShouldPersistTaps).toBe('handled');
     expect(scroll.props.automaticallyAdjustKeyboardInsets).toBe(true);
   });
+
+  it('deve desabilitar campo de palpite e botão de envio quando o tempo esgotar (Issue #197)', async () => {
+    const actions = createMockActions();
+    const guesserRoom = createMockRoom({
+      phase: 'drawing',
+      currentSecretWord: null,
+    });
+
+    mockUseDesenhoViewModel.mockReturnValue([
+      createMockState({
+        room: guesserRoom,
+        currentPlayerId: 'p2',
+        currentPlayer: guesserRoom.players[1],
+        currentDrawer: guesserRoom.players[0],
+        isCurrentPlayerHost: false,
+        isCurrentPlayerDrawer: false,
+        secondsRemaining: 0,
+        guessDraft: 'Arca',
+      }),
+      actions,
+    ]);
+
+    const screen = await render(<DesenhoScreen />);
+    const input = screen.getByLabelText('Qual é o desenho?');
+    expect(input.props.editable).toBe(false);
+    expect(
+      screen.getByText(
+        'O tempo deste turno acabou. Os palpites estão encerrados.'
+      )
+    ).toBeTruthy();
+
+    const expiredButton = screen.getByLabelText('Tempo Esgotado');
+    expect(expiredButton.props.accessibilityState).toEqual({ disabled: true });
+
+    await fireEvent(input, 'submitEditing');
+    await fireEvent.press(expiredButton);
+    expect(actions.handleSubmitGuess).not.toHaveBeenCalled();
+  });
 });
