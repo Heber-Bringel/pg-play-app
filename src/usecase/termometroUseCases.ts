@@ -16,6 +16,7 @@ const VALID_MODES: ReadonlySet<TermometroParticipantMode> = new Set([
 const VALID_DURATIONS: ReadonlySet<TermometroDurationMinutes> = new Set([1, 2, 3]);
 
 const VALID_ORDERS: ReadonlySet<TermometroOrderMode> = new Set(['list', 'random']);
+const MAX_PARTICIPANTS = 30;
 
 function shuffleNames(names: string[], randomFn: () => number): string[] {
   const copy = [...names];
@@ -135,6 +136,11 @@ export class TermometroUseCases implements ITermometroUseCases {
     if (cleanName.length > 24) {
       throw new ValidationError(
         'O nome do participante deve ter no máximo 24 caracteres.'
+      );
+    }
+    if (this.customParticipants.length >= MAX_PARTICIPANTS) {
+      throw new ValidationError(
+        `Limite máximo de ${MAX_PARTICIPANTS} participantes atingido para a roda.`
       );
     }
     const exists = this.customParticipants.some(

@@ -49,7 +49,7 @@ export class GameFeedbackUseCases implements IGameFeedbackUseCases {
         await this.soundPreferenceDataSource.getSoundPreference();
       return Boolean(preference?.enabled);
     } catch {
-      return true;
+      return false;
     }
   }
 
@@ -166,12 +166,12 @@ export class GameFeedbackUseCases implements IGameFeedbackUseCases {
       }
       onStep(step);
       if (step > 0) {
-        void this.notifyCountdownStep({ reduceMotion });
+        void this.notifyCountdownStep({ reduceMotion }).catch(() => {});
         const next = (step - 1) as PreGameCountdownStep;
         timer = setTimeout(() => runStep(next), PRE_GAME_STEP_MS);
         return;
       }
-      void this.notifyGameStart();
+      void this.notifyGameStart().catch(() => {});
       timer = setTimeout(() => {
         timer = null;
         if (!cancelled) {
