@@ -1,9 +1,10 @@
 import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { pgPlayUseCases } from '@/di/container';
+import type { ErrorVisualKind } from '@/model/entities/errorFeedback';
 import type { GameModalityFilter, Minigame } from '@/model/entities/minigame';
 import type { Team } from '@/model/entities/team';
-import { DomainError } from '@/model/errors';
+import { DomainError, toErrorVisualKind } from '@/model/errors';
 import type { IPgPlayUseCases } from '@/usecase/iPgPlayUseCases';
 
 export type HubNavKey = 'games' | 'teams' | 'scoreboard';
@@ -17,6 +18,8 @@ export type HubState = {
   totalTeams: number;
   loading: boolean;
   error: string | null;
+  errorVisualKind: ErrorVisualKind | null;
+  filterError: string | null;
 };
 
 export type HubActions = {
@@ -27,6 +30,7 @@ export type HubActions = {
   handleOpenTeams: () => void;
   handleOpenScoreboard: () => void;
   handleSelectNav: (key: HubNavKey) => void;
+  handleDismissFilterError: () => void;
   handleRetry: () => Promise<void>;
 };
 
@@ -49,34 +53,54 @@ export function useHubViewModel(
   const [totalTeams, setTotalTeams] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [errorVisualKind, setErrorVisualKind] =
+    useState<ErrorVisualKind | null>(null);
+  const [filterError, setFilterError] = useState<string | null>(null);
 
   const filterRequestRef = useRef<number>(0);
   const hasLoadedRef = useRef<boolean>(false);
+  const activeQueryRef = useRef<string>(searchQuery);
+  activeQueryRef.current = searchQuery;
+  const activeModalityRef = useRef<GameModalityFilter>(selectedModality);
+  activeModalityRef.current = selectedModality;
 
   const loadHub = useCallback(
-    async (showLoading = false) => {
+    async (showLoading = false, modalityOverride?: GameModalityFilter) => {
       if (showLoading || !hasLoadedRef.current) {
         setLoading(true);
       }
       setError(null);
+      setErrorVisualKind(null);
+      setFilterError(null);
+      const targetModality = modalityOverride ?? initialModality;
+      const targetQuery = modalityOverride ? activeQueryRef.current : '';
       try {
-        const [allCatalog, filteredCatalog, scoreboard] = await Promise.all([
+        const [allCatalog, filteredCatalog] = await Promise.all([
           useCase.listMinigames('', 'Todos'),
-          initialModality === 'Todos'
+          targetModality === 'Todos' && targetQuery === ''
             ? Promise.resolve(null)
-            : useCase.listMinigames('', initialModality),
-          useCase.getScoreboard(),
+            : useCase.listMinigames(targetQuery, targetModality),
         ]);
         hasLoadedRef.current = true;
         setGames(filteredCatalog ?? allCatalog);
         setAllGamesCount(allCatalog.length);
-        setTotalTeams(scoreboard.length);
-        setLeaderTeam(scoreboard.length > 0 ? scoreboard[0] : null);
+
+        try {
+          const scoreboard = await useCase.getScoreboard();
+          setTotalTeams(scoreboard.length);
+          setLeaderTeam(scoreboard.length > 0 ? scoreboard[0] : null);
+        } catch {
+          // Falha ao ler equipes/placar não bloqueia o catálogo de minigames.
+        }
       } catch (err: unknown) {
         if (err instanceof DomainError) {
           setError(err.message);
+          setErrorVisualKind(toErrorVisualKind(err));
         } else {
-          setError('Não foi possível carregar o catálogo de jogos do PG.');
+          setError(
+            'Não foi possível carregar o catálogo de jogos agora. Tente novamente.'
+          );
+          setErrorVisualKind('generic');
         }
       } finally {
         setLoading(false);
@@ -87,7 +111,10 @@ export function useHubViewModel(
 
   useFocusEffect(
     useCallback(() => {
-      void loadHub(false);
+      void loadHub(
+        false,
+        hasLoadedRef.current ? activeModalityRef.current : undefined
+      );
     }, [loadHub])
   );
 
@@ -98,14 +125,16 @@ export function useHubViewModel(
         const filtered = await useCase.listMinigames(query, modality);
         if (requestId === filterRequestRef.current) {
           setGames(filtered);
-          setError(null);
+          setFilterError(null);
         }
       } catch (err: unknown) {
         if (requestId === filterRequestRef.current) {
           if (err instanceof DomainError) {
-            setError(err.message);
+            setFilterError(err.message);
           } else {
-            setError('Não foi possível filtrar os minigames.');
+            setFilterError(
+              'Não foi possível filtrar os minigames agora. Tente novamente.'
+            );
           }
         }
       }
@@ -169,8 +198,12 @@ export function useHubViewModel(
     [router]
   );
 
+  const handleDismissFilterError = useCallback(() => {
+    setFilterError(null);
+  }, []);
+
   const handleRetry = useCallback(async () => {
-    await loadHub(true);
+    await loadHub(true, activeModalityRef.current);
   }, [loadHub]);
 
   const state: HubState = {
@@ -182,6 +215,8 @@ export function useHubViewModel(
     totalTeams,
     loading,
     error,
+    errorVisualKind,
+    filterError,
   };
 
   const actions: HubActions = {
@@ -192,6 +227,7 @@ export function useHubViewModel(
     handleOpenTeams,
     handleOpenScoreboard,
     handleSelectNav,
+    handleDismissFilterError,
     handleRetry,
   };
 

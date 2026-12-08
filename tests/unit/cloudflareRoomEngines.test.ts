@@ -170,4 +170,37 @@ describe('Cloudflare Durable Object Room Engines', () => {
     ).toThrow('O tempo do turno já esgotou.');
     expect(state.room.guesses).toHaveLength(0);
   });
+
+  it('Rejeita apelido duplicado com code duplicate_nickname nos 3 engines (#198)', () => {
+    const adedonha = createAdedonhaRoom('AD1981', 'p1', 'Ana');
+    expect(() => joinAdedonhaRoom(adedonha, 'p2', 'ána')).toThrow(RoomEngineError);
+    try {
+      joinAdedonhaRoom(adedonha, 'p2', 'ána');
+    } catch (err: unknown) {
+      expect(err).toBeInstanceOf(RoomEngineError);
+      expect((err as RoomEngineError).code).toBe('duplicate_nickname');
+      expect((err as RoomEngineError).status).toBe(409);
+      expect((err as RoomEngineError).message).toContain('Escolha outro apelido');
+    }
+
+    const cd = createCidadeDormeState('CD1981', 'p1', 'Ana');
+    try {
+      joinCidadeDormeState(cd, 'p2', 'ANA');
+      throw new Error('Deveria falhar');
+    } catch (err: unknown) {
+      expect(err).toBeInstanceOf(RoomEngineError);
+      expect((err as RoomEngineError).code).toBe('duplicate_nickname');
+      expect((err as RoomEngineError).message).toContain('Escolha outro apelido');
+    }
+
+    const desenho = createDesenhoState('DR1981', 'p1', 'Ana');
+    try {
+      joinDesenhoState(desenho, 'p2', 'Ana');
+      throw new Error('Deveria falhar');
+    } catch (err: unknown) {
+      expect(err).toBeInstanceOf(RoomEngineError);
+      expect((err as RoomEngineError).code).toBe('duplicate_nickname');
+      expect((err as RoomEngineError).message).toContain('Escolha outro apelido');
+    }
+  });
 });

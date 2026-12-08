@@ -18,7 +18,9 @@ import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTextField } from '@/view/components/expressiveTextField';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
+import { FeedbackBanner } from '@/view/components/feedbackBanner';
 import { MultiplayerEntrySection } from '@/view/components/multiplayerEntrySection';
+import { ServerWaitBanner } from '@/view/components/serverWaitBanner';
 import { StatusBannerCard } from '@/view/components/statusBannerCard';
 import { SafeScreenContainer } from '@/view/components/safeScreenContainer';
 import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
@@ -63,6 +65,14 @@ export const DesenhoScreen = () => {
         ready={false}
         fallback={
           <View style={styles.scroll}>
+            <View style={styles.screen}>
+              <ArenaTopBar
+                exitLabel="Voltar"
+                onExit={() => {
+                  void actions.handleConfirmExit();
+                }}
+              />
+            </View>
             <View
               style={[
                 styles.centerScreen,
@@ -74,7 +84,11 @@ export const DesenhoScreen = () => {
               accessibilityRole="progressbar"
               accessibilityLabel="Carregando Sala de Desenho Relâmpago"
             >
-              <Text allowFontScaling style={styles.titleText}>
+              <Text
+                allowFontScaling
+                maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
+                style={styles.titleText}
+              >
                 Preparando a Sala de Desenho Relâmpago...
               </Text>
             </View>
@@ -110,7 +124,11 @@ export const DesenhoScreen = () => {
               gameIcon="palette"
               isRealtimeEnabled={state.isRealtimeEnabled}
               loading={state.loading}
+              isLoadingVisible={state.isLoadingVisible}
+              isSlow={state.isSlow}
               error={state.error}
+              errorVisualKind={state.errorVisualKind}
+              errorFieldTarget={state.errorFieldTarget}
               nicknamePlaceholder="Ex.: Ana ou Lucas"
               nicknameHelperText="Mínimo de 2 letras para aparecer no placar"
               pinPlaceholder="Ex.: A1B2C3"
@@ -121,6 +139,7 @@ export const DesenhoScreen = () => {
               onCreateRoom={actions.handleCreateRoom}
               onJoinRoom={actions.handleJoinRoom}
               onJoinDemoRoom={actions.handleJoinDemoRoom}
+              onClearError={actions.handleDismissError}
             />
           </ScrollView>
         </KeyboardAvoidingView>
@@ -151,6 +170,36 @@ export const DesenhoScreen = () => {
           secondsLeft: state.themeBannerSecondsLeft,
         }
       : null;
+
+  // Aviso de espera/erro do servidor (#185 / #187): fica junto às ações da fase,
+  // logo abaixo do botão tocado, e não no topo da tela.
+  const actionFeedback =
+    state.isSlow || state.isActionSlow ? (
+      <ServerWaitBanner
+        isSlow
+        slowMessage={state.isSlow ? undefined : 'Enviando sua jogada...'}
+        error={null}
+        variant={state.isSlow ? 'card' : 'compact'}
+      />
+    ) : state.error ? (
+      <FeedbackBanner
+        message={state.error}
+        kind={state.errorVisualKind ?? 'generic'}
+        onDismiss={actions.handleDismissError}
+        primaryActionLabel={
+          state.errorVisualKind === 'connection'
+            ? 'Tentar novamente'
+            : undefined
+        }
+        onPrimaryAction={
+          state.errorVisualKind === 'connection'
+            ? () => {
+                void actions.handleRetry();
+              }
+            : undefined
+        }
+      />
+    ) : null;
 
   return (
     <FadeThroughView>
@@ -206,30 +255,9 @@ export const DesenhoScreen = () => {
           }}
         />
 
-        {state.error && (
-          <View style={styles.errorBanner} accessibilityLiveRegion="assertive">
-            <View style={styles.errorRow}>
-              <MaterialCommunityIcons
-                name="alert-circle"
-                size={activeTokens.semantic.icon.md}
-                color={activeTokens.component.banner.error.text}
-              />
-              <Text allowFontScaling style={styles.errorText}>
-                {state.error}
-              </Text>
-            </View>
-            <ExpressiveButton
-              label="Tentar Novamente"
-              variant="outlined"
-              onPress={() => {
-                void actions.handleRetry();
-              }}
-            />
-          </View>
-        )}
-
         {room.phase === 'lobby' && (
           <DesenhoLobbySection
+            feedback={actionFeedback}
             room={room}
             currentPlayerId={state.currentPlayerId}
             isCurrentPlayerHost={state.isCurrentPlayerHost}
@@ -350,6 +378,8 @@ export const DesenhoScreen = () => {
               currentPlayerId={state.currentPlayerId}
               reduceMotion={state.reduceMotion}
             />
+            {/* Quem adivinha vê o aviso no painel de palpite, junto ao botão Enviar. */}
+            {!showGuessDock ? actionFeedback : null}
           </View>
         )}
 
@@ -398,6 +428,7 @@ export const DesenhoScreen = () => {
                 }
                 variant="primaryJumbo"
                 icon="play"
+                loading={state.pendingAction === 'advancing_turn'}
                 disabled={state.pendingAction === 'advancing_turn'}
                 onPress={() => {
                   void actions.handleAdvanceTurn();
@@ -410,11 +441,13 @@ export const DesenhoScreen = () => {
                 </Text>
               </View>
             )}
+            {actionFeedback}
           </View>
         )}
 
         {room.phase === 'finished' && (
           <DesenhoPodiumSection
+            feedback={actionFeedback}
             rankedPlayers={state.rankedPlayers}
             awards={state.awards}
             currentPlayerId={state.currentPlayerId}
@@ -481,6 +514,7 @@ export const DesenhoScreen = () => {
                 }
                 variant="primaryJumbo"
                 icon={isTurnTimeExpired ? 'timer-off-outline' : 'send'}
+                loading={state.pendingAction === 'submitting_guess'}
                 disabled={isGuessInputDisabled}
                 onPress={() => {
                   if (!isGuessInputDisabled) {
@@ -491,50 +525,61 @@ export const DesenhoScreen = () => {
             </View>
           )}
 
-          {state.guessFeedback && (
-            <View
-              testID="desenho-guess-feedback-banner"
-              style={[
-                styles.feedbackBannerBase,
-                state.guessFeedbackTone === 'warning'
-                  ? styles.warningFeedbackBanner
-                  : state.guessFeedbackTone === 'success'
-                    ? styles.successFeedbackBanner
-                    : styles.infoFeedbackBanner,
-              ]}
-              accessibilityLiveRegion="polite"
-            >
-              <MaterialCommunityIcons
-                name={
-                  state.guessFeedbackTone === 'warning'
-                    ? 'fire'
-                    : state.guessFeedbackTone === 'success'
-                      ? 'check-circle'
-                      : 'information-outline'
-                }
-                size={activeTokens.semantic.icon.sm}
-                color={
-                  state.guessFeedbackTone === 'warning'
-                    ? activeTokens.component.banner.warning.text
-                    : state.guessFeedbackTone === 'success'
-                      ? activeTokens.component.banner.success.text
-                      : activeTokens.component.banner.info.text
-                }
+          {state.guessFeedback &&
+            (state.guessFeedbackTone === 'error' ? (
+              <FeedbackBanner
+                testID="desenho-guess-feedback-banner"
+                message={state.guessFeedback}
+                kind={state.errorVisualKind ?? 'generic'}
               />
-              <Text
-                allowFontScaling
-                style={
+            ) : (
+              <View
+                testID="desenho-guess-feedback-banner"
+                style={[
+                  styles.feedbackBannerBase,
                   state.guessFeedbackTone === 'warning'
-                    ? styles.warningFeedbackText
+                    ? styles.warningFeedbackBanner
                     : state.guessFeedbackTone === 'success'
-                      ? styles.successFeedbackText
-                      : styles.infoFeedbackText
-                }
+                      ? styles.successFeedbackBanner
+                      : styles.infoFeedbackBanner,
+                ]}
+                accessibilityLiveRegion="polite"
               >
-                {state.guessFeedback}
-              </Text>
-            </View>
-          )}
+                <MaterialCommunityIcons
+                  name={
+                    state.guessFeedbackTone === 'warning'
+                      ? 'fire'
+                      : state.guessFeedbackTone === 'success'
+                        ? 'check-circle'
+                        : 'information-outline'
+                  }
+                  size={activeTokens.semantic.icon.sm}
+                  color={
+                    state.guessFeedbackTone === 'warning'
+                      ? activeTokens.component.banner.warning.text
+                      : state.guessFeedbackTone === 'success'
+                        ? activeTokens.component.banner.success.text
+                        : activeTokens.component.banner.info.text
+                  }
+                />
+                <Text
+                  allowFontScaling
+                  maxFontSizeMultiplier={
+                    activeTokens.semantic.typography.maxScale
+                  }
+                  style={
+                    state.guessFeedbackTone === 'warning'
+                      ? styles.warningFeedbackText
+                      : state.guessFeedbackTone === 'success'
+                        ? styles.successFeedbackText
+                        : styles.infoFeedbackText
+                  }
+                >
+                  {state.guessFeedback}
+                </Text>
+              </View>
+            ))}
+          {actionFeedback}
           </SafeScreenContainer>
         </View>
       )}
@@ -719,27 +764,6 @@ const createStyles = (activeTokens: AppTokens) => {
       fontWeight: font.subtitle.weight,
       lineHeight: font.subtitle.lineHeight,
       color: color.onSurface,
-    },
-    errorBanner: {
-      backgroundColor: banner.error.bg,
-      borderColor: banner.error.border,
-      borderWidth: border.thin,
-      borderRadius: radius.md,
-      padding: space.md,
-      gap: space.sm,
-    },
-    errorRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.sm,
-    },
-    errorText: {
-      flexShrink: 1,
-      fontFamily: font.body.family,
-      fontSize: font.body.size,
-      fontWeight: font.body.weight,
-      lineHeight: font.body.lineHeight,
-      color: banner.error.text,
     },
     infoBanner: {
       backgroundColor: banner.info.bg,

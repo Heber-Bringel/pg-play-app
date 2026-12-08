@@ -96,6 +96,16 @@ describe('useThemePreferenceViewModel', () => {
     expect(saved).toBe(false);
     expect(harness.getState().error).toBe('Erro ao salvar tema.');
 
+    act(() => {
+      harness.getActions().handleDismissError();
+    });
+    expect(harness.getState().error).toBeNull();
+
+    await act(async () => {
+      await harness.getActions().handleRetry();
+    });
+    expect(harness.getState().error).toBe('Erro ao ler tema salvo.');
+
     harness.unmount();
   });
 

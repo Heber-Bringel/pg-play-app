@@ -9,7 +9,7 @@ import type {
   TiltGesture,
 } from '@/model/entities/quemSouEuCard';
 import type { Team } from '@/model/entities/team';
-import { ValidationError } from '@/model/errors';
+import { type DomainError, ValidationError } from '@/model/errors';
 import type { IHapticService } from '@/model/services/iHapticService';
 import type { IScreenOrientationService } from '@/model/services/iScreenOrientationService';
 import type { ITiltSensorService } from '@/model/services/iTiltSensorService';
@@ -121,13 +121,14 @@ export class QuemSouEuUseCases implements IQuemSouEuUseCases {
 
   subscribeTiltSensor(
     onGesture: (gesture: TiltGesture) => void,
-    cooldownMs: number = DEFAULT_TILT_COOLDOWN_MS
+    cooldownMs: number = DEFAULT_TILT_COOLDOWN_MS,
+    onError?: (error: DomainError) => void
   ): () => void {
     const safeCooldown =
       cooldownMs >= DEFAULT_TILT_COOLDOWN_MS
         ? cooldownMs
         : DEFAULT_TILT_COOLDOWN_MS;
-    return this.tiltSensorService.subscribe(onGesture, safeCooldown);
+    return this.tiltSensorService.subscribe(onGesture, safeCooldown, onError);
   }
 
   recordCardOutcome(
@@ -136,9 +137,9 @@ export class QuemSouEuUseCases implements IQuemSouEuUseCases {
   ): QuemSouEuCardResult {
     if (this.hapticService) {
       if (outcome === 'hit') {
-        void this.hapticService.triggerHit();
+        void this.hapticService.triggerHit().catch(() => {});
       } else {
-        void this.hapticService.triggerPass();
+        void this.hapticService.triggerPass().catch(() => {});
       }
     }
 

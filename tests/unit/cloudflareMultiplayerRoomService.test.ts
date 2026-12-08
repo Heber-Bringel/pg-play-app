@@ -6,6 +6,7 @@ import {
   AuthError,
   ConflictError,
   DataSourceError,
+  TimeoutError,
   ValidationError,
 } from '@/model/errors';
 import type {
@@ -461,5 +462,150 @@ describe('CloudflareMultiplayerRoomService — sessão persistida, RNF11 e encer
     sockets[1].onclose?.({ code: 1006 });
     await jest.advanceTimersByTimeAsync(30_000);
     expect(sockets).toHaveLength(2);
+  });
+
+  it('deve lançar TimeoutError com código TIMEOUT quando a requisição exceder o tempo limite', async () => {
+    const fetchMock = (async (_url: string, init?: RequestInit) => {
+      return new Promise((_, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          const abortErr = new Error('The operation was aborted.');
+          abortErr.name = 'AbortError';
+          reject(abortErr);
+        });
+      });
+    }) as unknown as typeof fetch;
+
+    const service = new CloudflareMultiplayerRoomService(
+      { baseUrl: 'https://pg-play.example.workers.dev' },
+      fetchMock,
+      undefined,
+      20,
+      null
+    );
+
+    let captured: unknown;
+    try {
+      await service.createAdedonhaRoom('Douglas');
+    } catch (err: unknown) {
+      captured = err;
+    }
+
+    expect(captured).toBeInstanceOf(TimeoutError);
+    expect(captured).toBeInstanceOf(DataSourceError);
+    expect((captured as TimeoutError).code).toBe('TIMEOUT');
+  });
+
+  it('mapeia duplicate_nickname (inclusive com palavra técnica), wrong_game e player_kicked (#187/#198)', async () => {
+    const dupFetch = (async () => ({
+      ok: false,
+      status: 409,
+      json: async () => ({
+        error: 'O apelido "Api" já está em uso nesta sala. Escolha outro apelido e tente novamente.',
+        code: 'duplicate_nickname',
+      }),
+    })) as unknown as typeof fetch;
+
+    const dupService = new CloudflareMultiplayerRoomService(
+      { baseUrl: BASE_URL },
+      dupFetch,
+      createSocketFactory().factory,
+      undefined,
+      null
+    );
+
+    await expect(
+      dupService.joinDesenhoRoom('8NJRQC', 'Api')
+    ).rejects.toMatchObject({
+      name: 'ConflictError',
+      code: 'DUPLICATE_NICKNAME',
+    });
+    try {
+      await dupService.joinDesenhoRoom('8NJRQC', 'Api');
+    } catch (err: unknown) {
+      expect(err).toBeInstanceOf(ConflictError);
+      expect((err as ConflictError).message).toContain('apelido');
+      expect((err as ConflictError).message).not.toContain(
+        'Outra pessoa atualizou a sala'
+      );
+    }
+
+    const wrongGameFetch = (async () => ({
+      ok: false,
+      status: 409,
+      json: async () => ({
+        error:
+          'Este código PIN pertence a uma sala de Adedonha Bíblica. Abra esse jogo e entre por lá.',
+        code: 'wrong_game',
+        actualGameType: 'adedonha',
+      }),
+    })) as unknown as typeof fetch;
+
+    const wrongGameService = new CloudflareMultiplayerRoomService(
+      { baseUrl: BASE_URL },
+      wrongGameFetch,
+      createSocketFactory().factory,
+      undefined,
+      null
+    );
+
+    try {
+      await wrongGameService.joinDesenhoRoom('AD1234', 'Ana');
+      throw new Error('Deveria falhar');
+    } catch (err: unknown) {
+      expect(err).toBeInstanceOf(ConflictError);
+      expect((err as ConflictError).code).toBe('WRONG_GAME');
+      expect((err as ConflictError).message).toContain('Adedonha Bíblica');
+    }
+
+    const { sockets, factory } = createSocketFactory();
+    const kickedFetch = (async (url: string) => {
+      if (url.endsWith('/join')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            room: createSampleAdedonhaRoom('KK1234'),
+            playerId: 'p2',
+            playerToken: 'tok-kicked',
+          }),
+        };
+      }
+      return {
+        ok: false,
+        status: 403,
+        json: async () => ({
+          error: 'Você foi removido da sala pelo Moderador.',
+          code: 'player_kicked',
+        }),
+      };
+    }) as unknown as typeof fetch;
+
+    const kickedService = new CloudflareMultiplayerRoomService(
+      { baseUrl: BASE_URL },
+      kickedFetch,
+      factory,
+      undefined,
+      null
+    );
+    await kickedService.joinAdedonhaRoom('KK1234', 'Ana');
+    expect(await kickedService.getLocalPlayerId('KK1234')).toBe('p2');
+
+    await expect(
+      kickedService.submitPlayerAnswers('KK1234', 'p2', {})
+    ).rejects.toMatchObject({
+      name: 'AuthError',
+      code: 'PLAYER_KICKED',
+    });
+    expect(await kickedService.getLocalPlayerId('KK1234')).toBeNull();
+
+    // WebSocket recebendo player_kicked também encerra sem reconectar
+    kickedService.subscribeToRoom('KK1234', () => {});
+    sockets[0].onmessage?.({
+      data: JSON.stringify({
+        type: 'player_kicked',
+        reason: 'Você foi removido da sala pelo Moderador.',
+      }),
+    });
+    expect(sockets[0].close).toHaveBeenCalled();
   });
 });

@@ -49,7 +49,7 @@ export class GameFeedbackUseCases implements IGameFeedbackUseCases {
         await this.soundPreferenceDataSource.getSoundPreference();
       return Boolean(preference?.enabled);
     } catch {
-      return true;
+      return false;
     }
   }
 
@@ -152,6 +152,37 @@ export class GameFeedbackUseCases implements IGameFeedbackUseCases {
     }
   }
 
+  async notifyRouletteSpin(): Promise<void> {
+    // Giro do rolo: só som (a vibração fica para a trava e a revelação).
+    if (this.soundService && (await this.isSoundEnabled())) {
+      await this.soundService.playRouletteSpin();
+    }
+  }
+
+  async notifyRouletteLock(options: TimerFeedbackOptions): Promise<void> {
+    // Como na contagem pré-jogo: o pulso leve sai com "Reduzir movimento", o som fica.
+    const [, soundEnabled] = await Promise.all([
+      !options.reduceMotion
+        ? this.hapticService.triggerTimerPulse()
+        : Promise.resolve(),
+      this.isSoundEnabled(),
+    ]);
+    if (this.soundService && soundEnabled) {
+      await this.soundService.playRouletteLock();
+    }
+  }
+
+  async notifyLetterReveal(): Promise<void> {
+    // Marca o início da rodada: vibra sempre (como a largada) e toca o som se ativo.
+    const [, soundEnabled] = await Promise.all([
+      this.hapticService.triggerHit(),
+      this.isSoundEnabled(),
+    ]);
+    if (this.soundService && soundEnabled) {
+      await this.soundService.playLetterReveal();
+    }
+  }
+
   startPreGameCountdown({
     reduceMotion,
     onStep,
@@ -166,12 +197,12 @@ export class GameFeedbackUseCases implements IGameFeedbackUseCases {
       }
       onStep(step);
       if (step > 0) {
-        void this.notifyCountdownStep({ reduceMotion });
+        void this.notifyCountdownStep({ reduceMotion }).catch(() => {});
         const next = (step - 1) as PreGameCountdownStep;
         timer = setTimeout(() => runStep(next), PRE_GAME_STEP_MS);
         return;
       }
-      void this.notifyGameStart();
+      void this.notifyGameStart().catch(() => {});
       timer = setTimeout(() => {
         timer = null;
         if (!cancelled) {

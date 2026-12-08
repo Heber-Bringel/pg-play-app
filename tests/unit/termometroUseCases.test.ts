@@ -224,4 +224,14 @@ describe('TermometroUseCases — Regras de Negócio do Termômetro de Pedidos (U
     expect(session.skippedCount).toBe(0);
     expect(session.summaryTitle).toBe('Todos compartilharam');
   });
+
+  it('rejeita inclusão acima de 30 participantes com mensagem clara (#187)', async () => {
+    const useCases = new TermometroUseCases();
+    for (let i = 1; i <= 30; i += 1) {
+      await useCases.addCustomParticipant(`Pessoa ${i}`);
+    }
+    await expect(useCases.addCustomParticipant('Pessoa 31')).rejects.toThrow(
+      ValidationError
+    );
+  });
 });

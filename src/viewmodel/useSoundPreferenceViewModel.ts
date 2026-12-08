@@ -17,6 +17,8 @@ export type SoundPreferenceState = {
 export type SoundPreferenceActions = {
   handleSetSoundEnabled: (enabled: boolean) => Promise<boolean>;
   handleToggleSound: () => Promise<boolean>;
+  handleDismissError: () => void;
+  handleRetry: () => Promise<void>;
 };
 
 export function useSoundPreferenceViewModel(
@@ -31,35 +33,46 @@ export function useSoundPreferenceViewModel(
   const isMountedRef = useRef<boolean>(true);
   const hasUserUpdatedRef = useRef<boolean>(false);
 
+  const loadSoundPreference = useCallback(async () => {
+    setError(null);
+    try {
+      const loaded = await useCase.getSoundPreference();
+      if (isMountedRef.current && !hasUserUpdatedRef.current) {
+        setPreference(loaded);
+      }
+    } catch (err: unknown) {
+      if (isMountedRef.current && !hasUserUpdatedRef.current) {
+        if (err instanceof DomainError) {
+          setError(err.message);
+        } else {
+          setError(
+            'Não foi possível carregar a preferência de som. Tente novamente.'
+          );
+        }
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setLoading(false);
+      }
+    }
+  }, [useCase]);
+
   useEffect(() => {
     isMountedRef.current = true;
-    void useCase
-      .getSoundPreference()
-      .then((loaded) => {
-        if (isMountedRef.current && !hasUserUpdatedRef.current) {
-          setPreference(loaded);
-          setError(null);
-        }
-      })
-      .catch((err: unknown) => {
-        if (isMountedRef.current && !hasUserUpdatedRef.current) {
-          if (err instanceof DomainError) {
-            setError(err.message);
-          } else {
-            setError('Não foi possível carregar a preferência de som.');
-          }
-        }
-      })
-      .finally(() => {
-        if (isMountedRef.current) {
-          setLoading(false);
-        }
-      });
-
+    void loadSoundPreference();
     return () => {
       isMountedRef.current = false;
     };
-  }, [useCase]);
+  }, [loadSoundPreference]);
+
+  const handleDismissError = useCallback(() => {
+    setError(null);
+  }, []);
+
+  const handleRetry = useCallback(async () => {
+    hasUserUpdatedRef.current = false;
+    await loadSoundPreference();
+  }, [loadSoundPreference]);
 
   const handleSetSoundEnabled = useCallback(
     async (enabled: boolean): Promise<boolean> => {
@@ -76,7 +89,9 @@ export function useSoundPreferenceViewModel(
           if (err instanceof DomainError) {
             setError(err.message);
           } else {
-            setError('Não foi possível salvar a preferência de som.');
+            setError(
+              'Não foi possível salvar a preferência de som. Tente novamente.'
+            );
           }
         }
         return false;
@@ -99,6 +114,8 @@ export function useSoundPreferenceViewModel(
   const actions: SoundPreferenceActions = {
     handleSetSoundEnabled,
     handleToggleSound,
+    handleDismissError,
+    handleRetry,
   };
 
   return [state, actions];

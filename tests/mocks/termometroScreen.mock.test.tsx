@@ -53,8 +53,10 @@ const baseState: TermometroState = {
   confirmingEndWithoutPrayer: false,
   loading: false,
   error: null,
+  errorVisualKind: null,
   fieldError: null,
   setupError: null,
+  setupErrorVisualKind: null,
 };
 
 describe('TermometroScreen — Testes de Tela com Mocks de ViewModel (UC11)', () => {
@@ -96,12 +98,58 @@ describe('TermometroScreen — Testes de Tela com Mocks de ViewModel (UC11)', ()
     });
 
     const retryBtn = tree.root.findByProps({
-      accessibilityLabel: 'Tentar Novamente',
+      accessibilityLabel: 'Tentar novamente',
+    } as any);
+    const backBtn = tree.root.findByProps({
+      accessibilityLabel: 'Voltar aos Jogos',
     } as any);
     act(() => {
       retryBtn.props.onPress();
+      backBtn.props.onPress();
     });
     expect(actions.handleRetry).toHaveBeenCalledTimes(1);
+    expect(actions.handleBackToHub).toHaveBeenCalledTimes(1);
+  });
+
+  it('deve renderizar FeedbackBanner de setupError também fora do setup (ex.: turn e summary)', () => {
+    const actions = createMockActions();
+    const spy = jest.spyOn(termometroVmModule, 'useTermometroViewModel');
+
+    spy.mockReturnValue([
+      {
+        ...baseState,
+        stage: 'turn',
+        setupError: 'Não foi possível salvar a configuração da rodada.',
+      },
+      actions,
+    ]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<TermometroScreen />);
+    });
+    expect(
+      tree.root
+        .findAllByType('Text' as any)
+        .map((n) => n.props.children)
+    ).toContain('Não foi possível salvar a configuração da rodada.');
+
+    spy.mockReturnValue([
+      {
+        ...baseState,
+        stage: 'summary',
+        setupError: 'Não foi possível registrar o término da roda.',
+      },
+      actions,
+    ]);
+    act(() => {
+      tree.update(<TermometroScreen />);
+    });
+    expect(
+      tree.root
+        .findAllByType('Text' as any)
+        .map((n) => n.props.children)
+    ).toContain('Não foi possível registrar o término da roda.');
   });
 
   it('deve renderizar a fase setup, adicionar participante com Enter (onSubmitEditing) e limpar erro ao digitar (RF38, Issues #48 e #53)', async () => {

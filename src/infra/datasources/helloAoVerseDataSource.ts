@@ -1,11 +1,14 @@
-import type { IVerseDataSource } from '@/model/datasources/iVerseDataSource';
+import type {
+  IVerseDataSource,
+  VerseOfflineFallbackInfo,
+} from '@/model/datasources/iVerseDataSource';
 import type {
   VerseBlank,
   VersePack,
   VersePassage,
   VerseTranslationId,
 } from '@/model/entities/versePassage';
-import { DataSourceError } from '@/model/errors';
+import { DataSourceError, DomainError, TimeoutError } from '@/model/errors';
 
 type CuratedVerseRef = {
   pack: VersePack;
@@ -332,12 +335,36 @@ export class HelloAoVerseDataSource implements IVerseDataSource {
       );
       if (!response.ok) {
         throw new DataSourceError(
-          'Não foi possível carregar as passagens bíblicas agora. Verifique sua conexão e tente novamente.'
+          'Não foi possível carregar as passagens bíblicas agora. Verifique sua conexão e tente novamente.',
+          { code: 'CONNECTION' }
         );
       }
       const data = (await response.json()) as HelloAoChapterResponse;
       this.chapterCache.set(key, data);
       return data;
+    } catch (err: unknown) {
+      if (err instanceof DomainError) {
+        throw err;
+      }
+      const isAbort =
+        err instanceof Error &&
+        (err.name === 'AbortError' || /abort/i.test(err.message));
+      if (isAbort) {
+        throw new TimeoutError(
+          'O servidor demorou para responder ao buscar passagens bíblicas. Verifique sua internet e tente novamente.',
+          { cause: err }
+        );
+      }
+      const isNetworkError = err instanceof TypeError;
+      throw new DataSourceError(
+        isNetworkError
+          ? 'Sem conexão com a internet para buscar passagens bíblicas online.'
+          : 'Não foi possível carregar as passagens bíblicas agora. Verifique sua conexão e tente novamente.',
+        {
+          code: isNetworkError ? 'CONNECTION' : 'UNKNOWN',
+          cause: err,
+        }
+      );
     } finally {
       clearTimeout(timeoutId);
     }
@@ -345,7 +372,8 @@ export class HelloAoVerseDataSource implements IVerseDataSource {
 
   async listPassages(
     packs?: VersePack[],
-    translationId: VerseTranslationId = 'por_onbv'
+    translationId: VerseTranslationId = 'por_onbv',
+    onFallbackToOffline?: (info: VerseOfflineFallbackInfo) => void
   ): Promise<VersePassage[]> {
     if (packs && packs.length === 0) {
       return [];
@@ -369,6 +397,7 @@ export class HelloAoVerseDataSource implements IVerseDataSource {
     });
 
     const dynamicPassages: VersePassage[] = [];
+    let hadTimeout = false;
 
     await Promise.all(
       selectedRefs.map(async (entry) => {
@@ -409,7 +438,10 @@ export class HelloAoVerseDataSource implements IVerseDataSource {
           if (built) {
             dynamicPassages.push(built);
           }
-        } catch {
+        } catch (err: unknown) {
+          if (err instanceof TimeoutError) {
+            hadTimeout = true;
+          }
           // Falha de rede em capítulo individual cai para o fallback offline abaixo.
         }
       })
@@ -420,7 +452,23 @@ export class HelloAoVerseDataSource implements IVerseDataSource {
     }
 
     if (this.fallbackDataSource) {
-      return this.fallbackDataSource.listPassages(packs, translationId);
+      const offlinePassages = await this.fallbackDataSource.listPassages(
+        packs,
+        translationId
+      );
+      if (offlinePassages.length > 0) {
+        onFallbackToOffline?.({
+          requestedTranslationId: translationId,
+          actualTranslationLabel: TRANSLATION_LABELS.por_blj,
+        });
+      }
+      return offlinePassages;
+    }
+
+    if (hadTimeout) {
+      throw new TimeoutError(
+        'O servidor demorou para responder ao buscar passagens bíblicas. Verifique sua internet e tente novamente.'
+      );
     }
 
     return [];

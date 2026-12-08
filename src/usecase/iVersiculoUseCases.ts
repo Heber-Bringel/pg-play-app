@@ -10,6 +10,7 @@ export type PreparedVerseMatch = {
   teams: Team[];
   passages: VersePassage[];
   config: VerseMatchConfig;
+  offlineNotice?: string | null;
 };
 
 export interface IVersiculoUseCases {

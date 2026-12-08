@@ -36,14 +36,25 @@ export const ExpressiveTextField = ({
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
   const [focused, setFocused] = useState(false);
   const hasError = Boolean(errorText);
+  const maxScale = activeTokens.semantic.typography.maxScale;
 
   return (
     <View style={styles.container}>
       <View style={styles.labelRow}>
-        <Text allowFontScaling style={styles.label}>
+        <Text
+          allowFontScaling
+          maxFontSizeMultiplier={maxScale}
+          importantForAccessibility="no"
+          style={styles.label}
+        >
           {label}
         </Text>
-        <Text allowFontScaling style={styles.counter}>
+        <Text
+          allowFontScaling
+          maxFontSizeMultiplier={maxScale}
+          accessibilityLabel={`${value.length} de ${maxLength} caracteres`}
+          style={styles.counter}
+        >
           {`${value.length}/${maxLength}`}
         </Text>
       </View>
@@ -65,15 +76,20 @@ export const ExpressiveTextField = ({
           },
         ]}
       >
-        <MaterialCommunityIcons
-          name={icon}
-          size={activeTokens.semantic.icon.md}
-          color={
-            hasError
-              ? activeTokens.semantic.color.error
-              : activeTokens.semantic.color.onSurfaceMuted
-          }
-        />
+        <View
+          accessible={false}
+          importantForAccessibility="no-hide-descendants"
+        >
+          <MaterialCommunityIcons
+            name={icon}
+            size={activeTokens.semantic.icon.md}
+            color={
+              hasError
+                ? activeTokens.semantic.color.error
+                : activeTokens.semantic.color.onSurfaceMuted
+            }
+          />
+        </View>
         <TextInput
           testID={testID}
           value={value}
@@ -86,7 +102,7 @@ export const ExpressiveTextField = ({
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           accessibilityLabel={label}
-          accessibilityHint={helperText}
+          accessibilityHint={hasError ? errorText : helperText}
           accessibilityState={{ disabled }}
           style={[
             styles.input,
@@ -100,16 +116,26 @@ export const ExpressiveTextField = ({
       </View>
 
       {(hasError || helperText) && (
-        <View style={styles.helperRow} accessibilityLiveRegion="polite">
+        <View
+          style={styles.helperRow}
+          accessibilityLiveRegion={hasError ? 'assertive' : 'polite'}
+        >
           {hasError && (
-            <MaterialCommunityIcons
-              name="alert-circle"
-              size={activeTokens.semantic.icon.sm}
-              color={activeTokens.semantic.color.error}
-            />
+            <View
+              accessible={false}
+              importantForAccessibility="no-hide-descendants"
+            >
+              <MaterialCommunityIcons
+                name="alert-circle"
+                size={activeTokens.semantic.icon.sm}
+                color={activeTokens.semantic.color.error}
+              />
+            </View>
           )}
           <Text
             allowFontScaling
+            maxFontSizeMultiplier={maxScale}
+            accessibilityRole={hasError ? 'alert' : undefined}
             style={[
               styles.helperText,
               {

@@ -1,6 +1,8 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import TeamsRoute from '@/app/teams';
+import { ErrorStateCard } from '@/view/components/errorStateCard';
+import { FeedbackBanner } from '@/view/components/feedbackBanner';
 import { ShortNavigationBar } from '@/view/components/shortNavigationBar';
 import TeamsScreen from '@/view/teams';
 import { tokens } from '@/view/theme';
@@ -24,6 +26,9 @@ const baseState: TeamsState = {
   ],
   newTeamName: '',
   errorMessage: null,
+  error: null,
+  errorVisualKind: null,
+  loadFailed: false,
   loading: false,
   canStartRound: true,
 };
@@ -205,5 +210,63 @@ describe('TeamsScreen — Testes de Tela com Mocks de ViewModel (UC01 / UC02)', 
     expect(
       scrolls.some((node) => node.props.automaticallyAdjustKeyboardInsets === true)
     ).toBe(true);
+  });
+
+  it('deve exibir ErrorStateCard com ShortNavigationBar em loadFailed e FeedbackBanner em erro de ação (#187)', () => {
+    const actions = createMockActions();
+    jest
+      .spyOn(teamsVmModule, 'useTeamsViewModel')
+      .mockReturnValue([
+        {
+          ...baseState,
+          teams: [],
+          loadFailed: true,
+          error: 'Não foi possível carregar as equipes.',
+          errorVisualKind: 'generic',
+        },
+        actions,
+      ]);
+
+    let errorTree!: renderer.ReactTestRenderer;
+    act(() => {
+      errorTree = renderer.create(<TeamsScreen />);
+    });
+
+    expect(errorTree.root.findAllByType(ErrorStateCard)).toHaveLength(1);
+    expect(errorTree.root.findAllByType(ShortNavigationBar)).toHaveLength(1);
+
+    const retryBtn = errorTree.root.findByProps({
+      accessibilityLabel: 'Tentar novamente',
+    });
+    act(() => {
+      retryBtn.props.onPress();
+    });
+    expect(actions.handleRetry).toHaveBeenCalledTimes(1);
+
+    jest
+      .spyOn(teamsVmModule, 'useTeamsViewModel')
+      .mockReturnValue([
+        {
+          ...baseState,
+          loadFailed: false,
+          error: 'Cadastre pelo menos 2 equipes para escolher um jogo.',
+          errorVisualKind: 'validation',
+        },
+        actions,
+      ]);
+
+    let bannerTree!: renderer.ReactTestRenderer;
+    act(() => {
+      bannerTree = renderer.create(<TeamsScreen />);
+    });
+
+    expect(bannerTree.root.findAllByType(FeedbackBanner)).toHaveLength(1);
+    const closeBtn = bannerTree.root.findByProps({
+      accessibilityLabel: 'Fechar aviso',
+    });
+    act(() => {
+      closeBtn.props.onPress();
+    });
+    expect(actions.clearError).toHaveBeenCalledTimes(1);
   });
 });

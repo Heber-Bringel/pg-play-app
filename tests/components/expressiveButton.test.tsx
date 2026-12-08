@@ -133,4 +133,24 @@ describe('ExpressiveButton (RNTL)', () => {
     expect(springSpy).not.toHaveBeenCalled();
     expect(timingSpy).not.toHaveBeenCalled();
   });
+
+  it('com loading troca o ícone pelo indicador de carregamento, bloqueia o toque e marca busy (#185)', async () => {
+    const onPress = jest.fn();
+    await render(
+      <ExpressiveButton
+        label="Entrando..."
+        icon="account-arrow-right"
+        variant="primaryJumbo"
+        loading
+        onPress={onPress}
+      />
+    );
+
+    const button = screen.getByLabelText('Entrando...');
+    expect(button.props.accessibilityState).toEqual({ disabled: true, busy: true });
+    expect(screen.getByTestId('expressive-loading-indicator')).toBeTruthy();
+    expect(JSON.stringify(screen.toJSON())).not.toContain('account-arrow-right');
+    // O toque fica bloqueado: o Pressable recebe disabled (o mock de testes não simula o bloqueio).
+    expect(button.props.disabled).toBe(true);
+  });
 });

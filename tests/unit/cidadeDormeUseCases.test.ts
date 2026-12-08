@@ -287,7 +287,7 @@ describe('CidadeDormeUseCases — Dedução Social com Narrador por Áudio (UC07
   });
 
   it('não deve acionar narratorService.speak no aparelho de convidado e deve expor speakNarratorCaption/stopNarratorAudio', async () => {
-    const { useCases, narratorService } = createSut();
+    const { useCases, roomService, narratorService } = createSut();
     const created = await useCases.createRoom('Héber');
 
     await useCases.startMatch(created.id, [
@@ -303,7 +303,9 @@ describe('CidadeDormeUseCases — Dedução Social com Narrador por Áudio (UC07
     expect(historyAfterHostStart).toBeGreaterThan(0);
 
     // Simula aparelho de um jogador convidado (localPlayerId != hostId)
-    await useCases.joinRoom(created.code, 'Ana');
+    jest
+      .spyOn(roomService, 'getLocalPlayerId')
+      .mockResolvedValue('cd-player-2');
     await useCases.submitAssassinTarget(created.id, 'cd-player-2', 'cd-player-4');
     expect(narratorService.getSpeechHistory()).toHaveLength(
       historyAfterHostStart

@@ -5,21 +5,22 @@ import { AdedonhaUseCases } from '@/usecase/adedonhaUseCases';
 import { CidadeDormeUseCases } from '@/usecase/cidadeDormeUseCases';
 
 describe('Sincronização de salas multiplayer (Spec 019)', () => {
-  it('bloqueia novo jogador no Adedonha após saída do lobby, mas permite reconexão', async () => {
+  it('bloqueia novo jogador e apelido duplicado no Adedonha (sem hijack silencioso)', async () => {
     const service = new MemoryMultiplayerRoomService();
     const useCases = new AdedonhaUseCases(service);
 
     const room = await useCases.createRoom('Anfitrião');
     expect(room.version).toBeGreaterThanOrEqual(1);
 
+    await expect(useCases.joinRoom(room.code, 'Ana')).rejects.toThrow(
+      ConflictError
+    );
+
     await useCases.spinRoulette(room.id);
 
     await expect(useCases.joinRoom(room.code, 'Intruso')).rejects.toThrow(
       ValidationError
     );
-
-    const reconnected = await useCases.joinRoom(room.code, 'Ana');
-    expect(reconnected.id).toBe(room.id);
   });
 
   it('bloqueia novo jogador no Cidade Dorme após saída do lobby', async () => {

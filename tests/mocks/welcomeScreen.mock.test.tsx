@@ -19,6 +19,7 @@ const createMockActions = (): WelcomeActions => ({
   handleResetScoreboard: jest.fn(async () => {}),
   handleDismissSplash: jest.fn(),
   handleRetry: jest.fn(async () => {}),
+  handleDismissActionError: jest.fn(),
 });
 
 const baseState: WelcomeState = {
@@ -36,6 +37,9 @@ const baseState: WelcomeState = {
   totalPoints: 140,
   loading: false,
   error: null,
+  errorVisualKind: null,
+  actionError: null,
+  actionErrorKind: null,
   confirmingReset: false,
   splashVisible: false,
 };
@@ -65,20 +69,45 @@ describe('WelcomeScreen — Testes de Tela com Mocks de ViewModel (Issue #80)', 
     jest.useRealTimers();
   });
 
-  it('renderiza estado de erro e aciona Tentar Novamente', async () => {
+  it('renderiza estado de erro e aciona Tentar novamente', async () => {
     const actions = createMockActions();
     jest
       .spyOn(welcomeVmModule, 'useWelcomeViewModel')
       .mockReturnValue([
-        { ...baseState, error: 'Falha ao carregar equipes.' },
+        {
+          ...baseState,
+          error: 'Falha ao carregar equipes.',
+          errorVisualKind: 'generic',
+        },
         actions,
       ]);
 
     await render(<WelcomeScreen />);
     expect(screen.getByText('Falha ao carregar equipes.')).toBeTruthy();
 
-    await fireEvent.press(screen.getByLabelText('Tentar Novamente'));
+    await fireEvent.press(screen.getByLabelText('Tentar novamente'));
     expect(actions.handleRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('exibe actionError inline preservando o pódio quando falha ao zerar placar (#187)', async () => {
+    const actions = createMockActions();
+    jest
+      .spyOn(welcomeVmModule, 'useWelcomeViewModel')
+      .mockReturnValue([
+        {
+          ...baseState,
+          actionError: 'Não foi possível zerar o placar agora.',
+          actionErrorKind: 'generic',
+        },
+        actions,
+      ]);
+
+    await render(<WelcomeScreen />);
+    expect(screen.getByText('Não foi possível zerar o placar agora.')).toBeTruthy();
+    expect(screen.getByText('Ranking do Encontro')).toBeTruthy();
+
+    await fireEvent.press(screen.getByLabelText('Fechar aviso'));
+    expect(actions.handleDismissActionError).toHaveBeenCalledTimes(1);
   });
 
   it('renderiza estado inicial sem equipes (0 equipes) sem pílula de contagem no topo', async () => {

@@ -226,10 +226,15 @@ describe('DesenhoUseCases — Sala Multiplayer, Formas Geométricas e Palpites (
     const withThree = await useCases.joinRoom(room.code, 'Lucas');
 
     const [drawer, ana, lucas] = withThree.players;
+    // Sorteio fixo: palavras com até 3 letras (ex.: "Sol") nunca contam como
+    // "quase" pela regra do jogo, o que deixava este teste instável.
+    const randomSpy = jest.spyOn(Math, 'random').mockReturnValue(0.5);
     await useCases.startMatch(room.id);
+    randomSpy.mockRestore();
 
     const drawerRoom = await useCases.getRoom(room.id, drawer.id);
     const secret = drawerRoom.currentSecretWord!;
+    expect(normalizeDesenhoGuessText(secret).replace(/\s+/g, '').length).toBeGreaterThan(3);
 
     // Palpite errado fica visível no feed
     const wrong = await useCases.submitGuess(room.id, ana.id, 'zzzzxpto123');

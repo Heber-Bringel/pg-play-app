@@ -10,6 +10,8 @@ import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { useTheme, type AppTokens } from '@/view/theme';
 
 export type DesenhoPodiumSectionProps = {
+  /** Aviso de espera/erro do servidor (#185), exibido junto às ações da fase. */
+  feedback?: React.ReactNode;
   rankedPlayers: DesenhoPlayer[];
   awards: DesenhoAwards;
   currentPlayerId: string | null;
@@ -32,6 +34,7 @@ export const DesenhoPodiumSection = ({
   isRestartingLobby = false,
   onRestartLobby,
   onExitRoom,
+  feedback,
 }: DesenhoPodiumSectionProps) => {
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
@@ -246,6 +249,7 @@ export const DesenhoPodiumSection = ({
           label={isRestartingLobby ? 'Reiniciando...' : 'Jogar Novamente'}
           variant="primaryJumbo"
           icon="replay"
+          loading={isRestartingLobby}
           disabled={isRestartingLobby}
           onPress={onRestartLobby}
         />
@@ -268,6 +272,7 @@ export const DesenhoPodiumSection = ({
         icon="home-outline"
         onPress={onExitRoom}
       />
+      {feedback}
     </View>
   );
 };

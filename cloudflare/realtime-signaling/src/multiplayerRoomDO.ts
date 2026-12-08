@@ -71,7 +71,16 @@ import { authorizeRoomAction } from './roomAuth';
 const ROOM_TTL_MS = 6 * 60 * 60 * 1000; // 6 horas sem atividade
 /** Código de fechamento do WebSocket que indica sala encerrada (sem reconexão). */
 const ROOM_CLOSED_WS_CODE = 4404;
+/** Código de fechamento do WebSocket quando o jogador foi removido pelo Moderador. */
+const PLAYER_KICKED_WS_CODE = 4403;
+const KICKED_TOKEN_SENTINEL = '__kicked__';
 const GUEST_VIEWER_TAG = 'guest';
+
+const GAME_LABELS: Record<GameType, string> = {
+  adedonha: 'Adedonha Bíblica',
+  cidade_dorme: 'Cidade Dorme',
+  desenho: 'Desenho Relâmpago',
+};
 
 type StoredRecord = {
   gameType: GameType;
@@ -117,12 +126,36 @@ export class MultiplayerRoomDO extends DurableObject {
     return (record.state as CidadeDormeInternalState | DesenhoInternalState).room;
   }
 
-  /** Remove tokens de jogadores que saíram ou foram removidos da sala. */
-  private pruneTokens(record: StoredRecord): void {
+  /** Remove tokens de jogadores que saíram ou marca os expulsos para feedback claro. */
+  private pruneTokens(record: StoredRecord, markAsKicked = false): void {
     const activeIds = new Set(this.roomOf(record).players.map((p) => p.id));
+    const removedIds = new Set<string>();
+
     for (const [token, playerId] of Object.entries(record.tokens)) {
+      if (playerId === KICKED_TOKEN_SENTINEL) continue;
       if (!activeIds.has(playerId)) {
-        delete record.tokens[token];
+        removedIds.add(playerId);
+        if (markAsKicked) {
+          record.tokens[token] = KICKED_TOKEN_SENTINEL;
+        } else {
+          delete record.tokens[token];
+        }
+      }
+    }
+
+    if (markAsKicked && removedIds.size > 0) {
+      const reason = 'Você foi removido da sala pelo Moderador.';
+      for (const ws of this.ctx.getWebSockets()) {
+        const tags = this.ctx.getTags(ws);
+        const viewerId = tags[0];
+        if (viewerId && removedIds.has(viewerId)) {
+          try {
+            ws.send(JSON.stringify({ type: 'player_kicked', reason }));
+            ws.close(PLAYER_KICKED_WS_CODE, 'player_kicked');
+          } catch {
+            // Socket já fechado será limpo pelo runtime
+          }
+        }
       }
     }
   }
@@ -210,13 +243,24 @@ export class MultiplayerRoomDO extends DurableObject {
     }
   }
 
+  private isKickedToken(
+    token: string | undefined,
+    record: StoredRecord
+  ): boolean {
+    const cleanToken = token?.trim();
+    if (!cleanToken) return false;
+    return record.tokens[cleanToken] === KICKED_TOKEN_SENTINEL;
+  }
+
   private authenticatePlayer(
     request: Request,
     record: StoredRecord
   ): string | undefined {
     const token = request.headers.get('X-Player-Token')?.trim();
     if (!token) return undefined;
-    return record.tokens[token];
+    const playerId = record.tokens[token];
+    if (!playerId || playerId === KICKED_TOKEN_SENTINEL) return undefined;
+    return playerId;
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -233,13 +277,23 @@ export class MultiplayerRoomDO extends DurableObject {
           );
         }
 
-        const body = (await request.json()) as {
+        const body = (await request.json().catch(() => null)) as {
           gameType: GameType;
           code: string;
           hostNickname: string;
           initialColumns?: string[];
           initialCategories?: DesenhoCategory[];
-        };
+        } | null;
+
+        if (!body) {
+          return jsonRes(
+            {
+              error: 'Não foi possível ler os dados enviados. Tente novamente.',
+              code: 'validation',
+            },
+            400
+          );
+        }
 
         const hostId = `player-${crypto.randomUUID()}`;
         const playerToken = crypto.randomUUID();
@@ -262,7 +316,13 @@ export class MultiplayerRoomDO extends DurableObject {
             body.initialCategories
           );
         } else {
-          return jsonRes({ error: 'Modalidade de sala inválida.' }, 400);
+          return jsonRes(
+            {
+              error: 'Esse jogo não foi reconhecido. Volte e escolha o jogo novamente.',
+              code: 'validation',
+            },
+            400
+          );
         }
 
         const record: StoredRecord = {
@@ -289,13 +349,28 @@ export class MultiplayerRoomDO extends DurableObject {
       }
 
       if (request.method === 'POST' && path === '/join') {
-        const body = (await request.json()) as {
+        const body = (await request.json().catch(() => null)) as {
           gameType: GameType;
           nickname: string;
-        };
+        } | null;
+
+        if (!body) {
+          return jsonRes(
+            {
+              error: 'Não foi possível ler os dados enviados. Tente novamente.',
+              code: 'validation',
+            },
+            400
+          );
+        }
+
         if (body.gameType !== record.gameType) {
           return jsonRes(
-            { error: 'Este código PIN pertence a outro jogo.', code: 'conflict' },
+            {
+              error: `Este código PIN pertence a uma sala de ${GAME_LABELS[record.gameType]}. Abra esse jogo e entre por lá.`,
+              code: 'wrong_game',
+              actualGameType: record.gameType,
+            },
             409
           );
         }
@@ -342,8 +417,22 @@ export class MultiplayerRoomDO extends DurableObject {
         const expectedGameType = url.searchParams.get('gameType');
         if (expectedGameType && expectedGameType !== record.gameType) {
           return jsonRes(
-            { error: 'Este código PIN pertence a outro jogo.', code: 'conflict' },
+            {
+              error: `Este código PIN pertence a uma sala de ${GAME_LABELS[record.gameType]}. Abra esse jogo e entre por lá.`,
+              code: 'wrong_game',
+              actualGameType: record.gameType,
+            },
             409
+          );
+        }
+        const rawToken = request.headers.get('X-Player-Token')?.trim();
+        if (this.isKickedToken(rawToken, record)) {
+          return jsonRes(
+            {
+              error: 'Você foi removido da sala pelo Moderador.',
+              code: 'player_kicked',
+            },
+            403
           );
         }
         // A identidade vem só do token: `viewerPlayerId` na URL é ignorado (RNF11).
@@ -353,10 +442,25 @@ export class MultiplayerRoomDO extends DurableObject {
 
       if (request.method === 'GET' && path === '/ws') {
         if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
-          return jsonRes({ error: 'Esperado upgrade WebSocket.' }, 426);
+          return jsonRes(
+            {
+              error: 'Não foi possível iniciar a conexão em tempo real.',
+              code: 'validation',
+            },
+            426
+          );
         }
         // A identidade vem só do token; sem token válido o socket é de convidado (RNF11).
         const token = url.searchParams.get('token')?.trim();
+        if (this.isKickedToken(token, record)) {
+          return jsonRes(
+            {
+              error: 'Você foi removido da sala pelo Moderador.',
+              code: 'player_kicked',
+            },
+            403
+          );
+        }
         const viewerId = (token && record.tokens[token]) || GUEST_VIEWER_TAG;
 
         const pair = new WebSocketPair();
@@ -373,6 +477,16 @@ export class MultiplayerRoomDO extends DurableObject {
 
       if (request.method === 'POST' && path.startsWith('/actions/')) {
         const action = path.slice('/actions/'.length);
+        const rawToken = request.headers.get('X-Player-Token')?.trim();
+        if (this.isKickedToken(rawToken, record)) {
+          return jsonRes(
+            {
+              error: 'Você foi removido da sala pelo Moderador.',
+              code: 'player_kicked',
+            },
+            403
+          );
+        }
         const body = (await request.json().catch(() => ({}))) as Record<
           string,
           unknown
@@ -396,14 +510,26 @@ export class MultiplayerRoomDO extends DurableObject {
         return jsonRes(responsePayload);
       }
 
-      return jsonRes({ error: 'Rota não encontrada.' }, 404);
+      return jsonRes(
+        {
+          error:
+            'Não foi possível encontrar esta sala. Confira o código PIN e tente novamente.',
+          code: 'not_found',
+        },
+        404
+      );
     } catch (err) {
       if (err instanceof RoomEngineError) {
         return jsonRes({ error: err.message, code: err.code }, err.status);
       }
-      const message =
-        err instanceof Error ? err.message : 'Erro interno ao processar sala.';
-      return jsonRes({ error: message, code: 'internal' }, 500);
+      return jsonRes(
+        {
+          error:
+            'Não foi possível concluir a ação na sala agora. Tente novamente em instantes.',
+          code: 'internal',
+        },
+        500
+      );
     }
   }
 
@@ -487,7 +613,10 @@ export class MultiplayerRoomDO extends DurableObject {
           next = restartAdedonhaMatch(room);
           break;
         default:
-          throw new RoomEngineError('Ação desconhecida para Adedonha.', 400);
+          throw new RoomEngineError(
+            'Esta ação não está disponível na Adedonha Bíblica.',
+            400
+          );
       }
 
       if (next === null) {
@@ -496,7 +625,7 @@ export class MultiplayerRoomDO extends DurableObject {
       }
 
       record.state = next;
-      this.pruneTokens(record);
+      this.pruneTokens(record, action === 'removePlayer');
       this.saveRecord(record);
       await this.scheduleCleanupAlarm();
       this.broadcastRoom(record);
@@ -576,7 +705,10 @@ export class MultiplayerRoomDO extends DurableObject {
           next = tallyCidadeDormeVotesState(state);
           break;
         default:
-          throw new RoomEngineError('Ação desconhecida para Cidade Dorme.', 400);
+          throw new RoomEngineError(
+            'Esta ação não está disponível no Cidade Dorme.',
+            400
+          );
       }
 
       if (next === null) {
@@ -585,7 +717,7 @@ export class MultiplayerRoomDO extends DurableObject {
       }
 
       record.state = next;
-      this.pruneTokens(record);
+      this.pruneTokens(record, action === 'saveRoom');
       this.saveRecord(record);
       await this.scheduleCleanupAlarm();
       this.broadcastRoom(record);
@@ -653,7 +785,10 @@ export class MultiplayerRoomDO extends DurableObject {
         next = restartDesenhoLobbyState(state);
         break;
       default:
-        throw new RoomEngineError('Ação desconhecida para Desenho.', 400);
+        throw new RoomEngineError(
+          'Esta ação não está disponível no Desenho Relâmpago.',
+          400
+        );
     }
 
     if (next === null) {

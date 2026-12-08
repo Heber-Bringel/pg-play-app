@@ -27,12 +27,15 @@ const ADEDONHA_PACK_OPTIONS: AdedonhaPack[] = [
 ];
 
 export type AdedonhaLobbySectionProps = {
+  /** Aviso de espera/erro do servidor (#185), exibido junto às ações da fase. */
+  feedback?: React.ReactNode;
   room: AdedonhaRoom;
   currentPlayerId: string | null;
   isCurrentPlayerHost: boolean;
   isSettingsOpen?: boolean;
   pinCopied?: boolean;
   pendingAction?: string | null;
+  columnError?: string | null;
   suggestedColumns: string[];
   selectedPacks?: AdedonhaPack[];
   availableLetters?: string[];
@@ -46,6 +49,7 @@ export type AdedonhaLobbySectionProps = {
   ) => Promise<void>;
   onCopyPin?: () => void;
   onCloseSettings?: () => void;
+  onClearError?: () => void;
 };
 
 export const AdedonhaLobbySection = ({
@@ -55,6 +59,7 @@ export const AdedonhaLobbySection = ({
   isSettingsOpen = false,
   pinCopied = false,
   pendingAction = null,
+  columnError = null,
   suggestedColumns,
   selectedPacks,
   availableLetters,
@@ -66,6 +71,8 @@ export const AdedonhaLobbySection = ({
   onUpdateConfig,
   onCopyPin,
   onCloseSettings,
+  feedback,
+  onClearError,
 }: AdedonhaLobbySectionProps) => {
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
@@ -225,9 +232,16 @@ export const AdedonhaLobbySection = ({
                 value={newColumnInput}
                 placeholder="Ex.: Milagre ou Parábola"
                 helperText="Mínimo de 2 caracteres"
+                errorText={columnError ?? undefined}
                 icon="view-column-outline"
                 maxLength={40}
-                onChangeText={setNewColumnInput}
+                onChangeText={(text) => {
+                  setNewColumnInput(text);
+                  if (columnError) onClearError?.();
+                }}
+                onSubmitEditing={() => {
+                  void onAddCustomColumn();
+                }}
               />
               <ExpressiveButton
                 label="Adicionar Coluna"
@@ -434,6 +448,7 @@ export const AdedonhaLobbySection = ({
             label={isSpinning ? 'Girando roleta...' : 'Girar Roleta Expressiva'}
             variant="primaryJumbo"
             icon="rotate-3d-variant"
+            loading={isSpinning}
             disabled={isSpinning}
             onPress={() => {
               void onSpinRoulette();
@@ -452,6 +467,7 @@ export const AdedonhaLobbySection = ({
           </Text>
         </View>
       )}
+      {feedback}
     </View>
   );
 };

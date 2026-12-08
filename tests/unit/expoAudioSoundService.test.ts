@@ -19,6 +19,9 @@ const TEST_SOURCES: SoundSourcesMap = {
   timerExpired: 'src-timer-expired',
   countdownStep: 'src-countdown-step',
   gameStart: 'src-game-start',
+  rouletteSpin: 'src-roulette-spin',
+  rouletteLock: 'src-roulette-lock',
+  letterReveal: 'src-letter-reveal',
 };
 
 describe('ExpoAudioSoundService (#84, #92, spec 034)', () => {
@@ -28,7 +31,7 @@ describe('ExpoAudioSoundService (#84, #92, spec 034)', () => {
     setAudioModeAsync.mockClear();
   });
 
-  it('pré-carrega os 10 sons, configura modo silencioso do iOS e reproduz cada efeito', async () => {
+  it('pré-carrega os 13 sons, configura modo silencioso do iOS e reproduz cada efeito', async () => {
     const service = new ExpoAudioSoundService(TEST_SOURCES);
     await Promise.resolve();
     await Promise.resolve();
@@ -39,8 +42,8 @@ describe('ExpoAudioSoundService (#84, #92, spec 034)', () => {
         interruptionMode: 'mixWithOthers',
       })
     );
-    expect(preload).toHaveBeenCalledTimes(10);
-    expect(createAudioPlayer).toHaveBeenCalledTimes(10);
+    expect(preload).toHaveBeenCalledTimes(13);
+    expect(createAudioPlayer).toHaveBeenCalledTimes(13);
 
     await service.playCorrect();
     await service.playWrong();
@@ -52,6 +55,9 @@ describe('ExpoAudioSoundService (#84, #92, spec 034)', () => {
     await service.playTimerExpired();
     await service.playCountdownStep();
     await service.playGameStart();
+    await service.playRouletteSpin();
+    await service.playRouletteLock();
+    await service.playLetterReveal();
 
     const players = createAudioPlayer.mock.results.map((r) => r.value);
     for (const player of players) {
@@ -79,5 +85,8 @@ describe('ExpoAudioSoundService (#84, #92, spec 034)', () => {
     await expect(service.playTimerExpired()).resolves.toBeUndefined();
     await expect(service.playCountdownStep()).resolves.toBeUndefined();
     await expect(service.playGameStart()).resolves.toBeUndefined();
+    await expect(service.playRouletteSpin()).resolves.toBeUndefined();
+    await expect(service.playRouletteLock()).resolves.toBeUndefined();
+    await expect(service.playLetterReveal()).resolves.toBeUndefined();
   });
 });

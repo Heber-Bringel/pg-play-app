@@ -34,17 +34,28 @@ jest.mock('@expo-google-fonts/plus-jakarta-sans', () => ({
   PlusJakartaSans_700Bold: 2,
   PlusJakartaSans_800ExtraBold: 3,
 }));
+const mockUseThemePref = jest.fn(() => [
+  { preference: 'light', error: null as string | null },
+  {
+    handleSetThemePreference: jest.fn(),
+    handleDismissError: jest.fn(),
+    handleRetry: jest.fn(),
+  },
+]);
+const mockUseSoundPref = jest.fn(() => [
+  { soundEnabled: true, error: null as string | null },
+  {
+    handleSetSoundEnabled: jest.fn(),
+    handleDismissError: jest.fn(),
+    handleRetry: jest.fn(),
+  },
+]);
+
 jest.mock('@/viewmodel/useThemePreferenceViewModel', () => ({
-  useThemePreferenceViewModel: () => [
-    { preference: 'light' },
-    { handleSetThemePreference: jest.fn() },
-  ],
+  useThemePreferenceViewModel: () => mockUseThemePref(),
 }));
 jest.mock('@/viewmodel/useSoundPreferenceViewModel', () => ({
-  useSoundPreferenceViewModel: () => [
-    { soundEnabled: true },
-    { handleSetSoundEnabled: jest.fn() },
-  ],
+  useSoundPreferenceViewModel: () => mockUseSoundPref(),
 }));
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -71,6 +82,22 @@ describe('RootLayout — transição padronizada entre todas as telas (spec 040)
 
   beforeEach(() => {
     mockUseFonts.mockClear();
+    mockUseThemePref.mockReturnValue([
+      { preference: 'light', error: null },
+      {
+        handleSetThemePreference: jest.fn(),
+        handleDismissError: jest.fn(),
+        handleRetry: jest.fn(),
+      },
+    ]);
+    mockUseSoundPref.mockReturnValue([
+      { soundEnabled: true, error: null },
+      {
+        handleSetSoundEnabled: jest.fn(),
+        handleDismissError: jest.fn(),
+        handleRetry: jest.fn(),
+      },
+    ]);
   });
 
   it('desliga a animação de pilha em todas as rotas', () => {
@@ -97,5 +124,26 @@ describe('RootLayout — transição padronizada entre todas as telas (spec 040)
     const tree = renderLayout();
     const safeArea = tree.root.findByType(SafeAreaView);
     expect(safeArea.props.edges).toEqual(['top', 'left', 'right']);
+  });
+
+  it('exibe FeedbackBanner global quando há erro de preferência de tema ou som (#187)', () => {
+    mockUseSoundPref.mockReturnValue([
+      {
+        soundEnabled: true,
+        error: 'Não foi possível salvar a preferência de som. Tente novamente.',
+      },
+      {
+        handleSetSoundEnabled: jest.fn(),
+        handleDismissError: jest.fn(),
+        handleRetry: jest.fn(),
+      },
+    ]);
+    const tree = renderLayout();
+    const banner = tree.root.findByProps({
+      testID: 'root-preference-error-banner',
+    });
+    expect(banner.props.message).toBe(
+      'Não foi possível salvar a preferência de som. Tente novamente.'
+    );
   });
 });

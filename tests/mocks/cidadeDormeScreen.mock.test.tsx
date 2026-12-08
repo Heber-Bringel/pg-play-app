@@ -44,11 +44,13 @@ const createMockActions = (): CidadeDormeActions => ({
   handleCancelExit: jest.fn(),
   handleExitArena: jest.fn(),
   handleRetry: jest.fn(async () => {}),
+  handleCancelRequest: jest.fn(),
   handleOpenLobbySettings: jest.fn(),
   handleCloseLobbySettings: jest.fn(),
   handleOpenPlayersModal: jest.fn(),
   handleClosePlayersModal: jest.fn(),
   handleCopyPin: jest.fn(),
+  handleDismissError: jest.fn(),
 });
 
 const baseRoom: CidadeDormeRoom = {
@@ -155,7 +157,13 @@ const baseState: CidadeDormeState = {
   aliveCount: 5,
   eliminatedCount: 0,
   loading: false,
+  isLoadingVisible: false,
+  isSlow: false,
+  isActionSlow: false,
+  canRetry: false,
   error: null,
+  errorVisualKind: null,
+  errorFieldTarget: null,
   confirmingExit: false,
   pendingAction: null,
   isPlayersModalVisible: false,
@@ -235,7 +243,10 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
     // Botão primário desabilitado com rótulo Conectando... mantendo formulário montado
     jest
       .spyOn(cidadeDormeVmModule, 'useCidadeDormeViewModel')
-      .mockReturnValue([{ ...baseState, room: null, loading: true }, actions]);
+      .mockReturnValue([
+        { ...baseState, room: null, loading: true, isLoadingVisible: true },
+        actions,
+      ]);
     let entryLoadingTree!: renderer.ReactTestRenderer;
     act(() => {
       entryLoadingTree = renderer.create(<CidadeDormeScreen />);
