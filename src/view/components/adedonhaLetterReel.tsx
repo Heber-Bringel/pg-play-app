@@ -110,6 +110,7 @@ export const AdedonhaLetterReel = memo(
     onSpinStartRef.current = onSpinStart;
     const onLockedRef = useRef(onLocked);
     onLockedRef.current = onLocked;
+    const playedSpinForLetterRef = useRef<string | null>(null);
 
     useEffect(() => {
       if (reduceMotion) {
@@ -139,8 +140,11 @@ export const AdedonhaLetterReel = memo(
         Animated.spring(translateX, { toValue: finalX, ...spatial }),
       ]);
       let settle: Animated.CompositeAnimation | null = null;
-      // O som de giro começa junto com o rolo (os cliques já seguem a desaceleração).
-      onSpinStartRef.current?.();
+      // O som de giro começa junto com o rolo (e não repete se onLayout ajustar a largura).
+      if (playedSpinForLetterRef.current !== finalLetter) {
+        playedSpinForLetterRef.current = finalLetter;
+        onSpinStartRef.current?.();
+      }
       run.start(({ finished }) => {
         if (!finished) return;
         onLockedRef.current?.();
@@ -157,7 +161,7 @@ export const AdedonhaLetterReel = memo(
         run.stop();
         settle?.stop();
       };
-    }, [finalX, motion, pulse, reduceMotion, space.lg, startX, translateX]);
+    }, [finalLetter, finalX, motion, pulse, reduceMotion, space.lg, startX, translateX]);
 
     const handleLayout = (event: LayoutChangeEvent) => {
       const measured = Math.round(event.nativeEvent.layout.width);

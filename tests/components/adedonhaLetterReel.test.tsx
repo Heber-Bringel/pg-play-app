@@ -148,6 +148,23 @@ describe('Roleta da Adedonha · rolo deitado (Issue #209)', () => {
       expect(left).toBe(300 / 2 - space.container / 2 - border.focus);
     });
 
+    it('não repete o som de giro quando onLayout ajusta a largura em tela estreita', async () => {
+      const onSpinStart = jest.fn();
+      const screen = await render(
+        <AdedonhaLetterReel availableLetters={LETTERS} finalLetter="M" onSpinStart={onSpinStart} />
+      );
+
+      expect(onSpinStart).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        screen.getByTestId('adedonha-letter-reel').props.onLayout({
+          nativeEvent: { layout: { width: 260 } },
+        });
+      });
+
+      expect(onSpinStart).toHaveBeenCalledTimes(1);
+    });
+
     it('com "Reduzir movimento" já aparece parado na letra sorteada', async () => {
       const timingSpy = jest.spyOn(Animated, 'timing');
       const springSpy = jest.spyOn(Animated, 'spring');
