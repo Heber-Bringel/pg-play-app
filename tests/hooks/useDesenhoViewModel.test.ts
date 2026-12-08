@@ -700,4 +700,44 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
 
     harness.unmount();
   });
+
+  it('atualiza hostNickname, exitConfirmDescription e hostTransferNotice ao transferir moderação no lobby (#203)', async () => {
+    const roomService = new MemoryMultiplayerRoomService();
+    const useCases = new DesenhoUseCases(
+      roomService,
+      new MemoryGameCatalogDataSource(),
+      () => 0
+    );
+
+    const created = await useCases.createRoom('Heber');
+
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+    await act(async () => {
+      await harness.getActions().handleJoinRoom(created.code, 'Carla');
+    });
+    await act(async () => {
+      await useCases.joinRoom(created.code, 'Davi');
+    });
+
+    expect(harness.getState().isCurrentPlayerHost).toBe(false);
+    expect(harness.getState().hostNickname).toBe('Heber');
+    expect(harness.getState().hostTransferNotice).toBeNull();
+
+    await act(async () => {
+      await useCases.leaveRoom(created.id, created.hostId);
+    });
+
+    expect(harness.getState().isCurrentPlayerHost).toBe(true);
+    expect(harness.getState().hostNickname).toBe('Carla');
+    expect(harness.getState().nextHostNickname).toBe('Davi');
+    expect(harness.getState().hostTransferNotice).toBe(
+      'Heber saiu da sala e você assumiu a moderação.'
+    );
+    expect(harness.getState().exitConfirmDescription).toBe(
+      'Ao sair, a moderação da sala será transferida automaticamente para Davi.'
+    );
+
+    harness.unmount();
+  });
 });

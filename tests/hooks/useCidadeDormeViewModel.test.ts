@@ -1211,4 +1211,38 @@ describe('useCidadeDormeViewModel — Hook do Cidade Dorme em Sala Multiplayer (
     expect(guestHarness.getState().room?.version).toBe(11);
     guestHarness.unmount();
   });
+
+  it('notifica transferência de moderação e atualiza descrição do modal ao sair o anfitrião (#203)', async () => {
+    const service = new MemoryMultiplayerRoomService();
+    const useCases = new CidadeDormeUseCases(
+      service,
+      new MemoryNarratorAudioService()
+    );
+
+    const created = await useCases.createRoom('Heber');
+
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+    await act(async () => {
+      await harness.getActions().handleJoinRoom(created.code, 'Carla');
+    });
+
+    expect(harness.getState().isCurrentPlayerHost).toBe(false);
+    expect(harness.getState().hostNickname).toBe('Heber');
+
+    await act(async () => {
+      await useCases.leaveRoom(created.id, created.hostId);
+    });
+
+    expect(harness.getState().isCurrentPlayerHost).toBe(false);
+    expect(harness.getState().hostNickname).toBe('Ana');
+    expect(harness.getState().hostTransferNotice).toBe(
+      'Heber saiu da sala e Ana assumiu a moderação.'
+    );
+    expect(harness.getState().exitConfirmDescription).toBe(
+      'A sessão continua para os demais jogadores da roda.'
+    );
+
+    harness.unmount();
+  });
 });

@@ -128,4 +128,27 @@ describe('FeedbackBanner — componente padronizado de erro/aviso (#187)', () =>
     );
     expect((style.opacity as { val: number }).val).toBe(1);
   });
+
+  it('suporta tone="info" com ícone customizado e accessibilityLiveRegion="polite" (#203)', async () => {
+    await render(
+      <FeedbackBanner
+        testID="fb-info"
+        tone="info"
+        icon="crown"
+        title="Moderação transferida"
+        message="Heber saiu da sala e Carla assumiu a moderação."
+        onDismiss={jest.fn()}
+      />
+    );
+
+    const banner = screen.getByTestId('fb-info');
+    expect(banner.props.accessibilityRole).toBe('summary');
+    expect(banner.props.accessibilityLiveRegion).toBe('polite');
+
+    const flatStyle = StyleSheet.flatten(banner.props.style);
+    expect(flatStyle.backgroundColor).toBe(tokens.component.banner.info.bg);
+    expect(flatStyle.borderColor).toBe(tokens.component.banner.info.border);
+    expect(hasMaterialIcon(screen.toJSON(), 'crown')).toBe(true);
+    expect(screen.getByText('Moderação transferida')).toBeTruthy();
+  });
 });
