@@ -27,7 +27,7 @@ export class SoundPreferenceUseCases implements ISoundPreferenceUseCases {
   async setSoundEnabled(enabled: boolean): Promise<SoundPreference> {
     if (typeof enabled !== 'boolean') {
       throw new ValidationError(
-        'Preferência de som inválida. Informe verdadeiro ou falso.'
+        'Não foi possível alterar o som agora. Tente novamente.'
       );
     }
     const next: SoundPreference = { enabled };
