@@ -18,6 +18,7 @@ import type {
 import { DomainError, toErrorVisualKind } from '@/model/errors';
 import type { IVersiculoUseCases } from '@/usecase/iVersiculoUseCases';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
+import { useProgressiveRequestViewModel } from '@/viewmodel/useProgressiveRequestViewModel';
 
 export const ALL_VERSE_PACKS: VersePack[] = [
   'Salmos e Provérbios',
@@ -51,6 +52,9 @@ export type VersiculoState = {
   loading: boolean;
   loadError: string | null;
   errorVisualKind: ErrorVisualKind | null;
+  isLoadingVisible: boolean;
+  isSlow: boolean;
+  canRetry: boolean;
   error: string | null;
   inlineErrorVisualKind: ErrorVisualKind | null;
   offlineNotice: string | null;
@@ -97,6 +101,8 @@ export type VersiculoActions = {
   confirmExit: () => void;
   goToTeams: () => void;
   goToScoreboard: () => void;
+  cancelRequest: () => void;
+  retryRequest: () => Promise<void>;
 };
 
 function sumResultPoints(results: VerseBlankResult[]): number {
@@ -109,9 +115,10 @@ export function useVersiculoViewModel(
 ): [VersiculoState, VersiculoActions] {
   const router = useRouter();
 
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loadingTeams, setLoadingTeams] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [errorVisualKind, setErrorVisualKind] = useState<ErrorVisualKind | null>(null);
+  const [requestState, requestActions] = useProgressiveRequestViewModel();
   const [error, setError] = useState<string | null>(null);
   const [inlineErrorVisualKind, setInlineErrorVisualKind] =
     useState<ErrorVisualKind | null>(null);
@@ -161,7 +168,7 @@ export function useVersiculoViewModel(
   const [exitConfirmVisible, setExitConfirmVisible] = useState<boolean>(false);
 
   const reloadTeams = useCallback(async () => {
-    setLoading(true);
+    setLoadingTeams(true);
     setLoadError(null);
     setErrorVisualKind(null);
     setError(null);
@@ -178,7 +185,7 @@ export function useVersiculoViewModel(
         setErrorVisualKind('generic');
       }
     } finally {
-      setLoading(false);
+      setLoadingTeams(false);
     }
   }, [useCase]);
 
@@ -277,46 +284,59 @@ export function useVersiculoViewModel(
   }, []);
 
   const startMatch = useCallback(async () => {
-    setLoading(true);
+    // A tela só mostra o carregamento após 300 ms; até lá o botão segue
+    // visível, então ignora toques repetidos enquanto a preparação roda.
+    if (requestState.isRunning) return;
     setError(null);
     setInlineErrorVisualKind(null);
     setOfflineNotice(null);
-    try {
-      const prepared = await useCase.prepareMatch({
-        packs: selectedPacks,
-        durationSeconds,
-        passagesPerTeam,
-        translationId,
-      });
+    await requestActions.run(
+      () =>
+        useCase.prepareMatch({
+          packs: selectedPacks,
+          durationSeconds,
+          passagesPerTeam,
+          translationId,
+        }),
+      {
+        onSuccess: (prepared) => {
+          const initialScores: Record<string, number> = {};
+          prepared.teams.forEach((team) => {
+            initialScores[team.id] = 0;
+          });
 
-      const initialScores: Record<string, number> = {};
-      prepared.teams.forEach((team) => {
-        initialScores[team.id] = 0;
-      });
-
-      setTeams(prepared.teams);
-      setPassages(prepared.passages);
-      setOfflineNotice(prepared.offlineNotice ?? null);
-      setCurrentPassageIndex(0);
-      setSecondsRemaining(durationSeconds);
-      setAnswersByIndex({});
-      setUsedHint(false);
-      setHints([]);
-      setResults([]);
-      setSessionScoresByTeamId(initialScores);
-      setPhase('handoff');
-    } catch (err) {
-      if (err instanceof DomainError) {
-        setError(err.message);
-        setInlineErrorVisualKind(toErrorVisualKind(err));
-      } else {
-        setError('Não foi possível iniciar Complete o Versículo. Tente novamente.');
-        setInlineErrorVisualKind('generic');
+          setTeams(prepared.teams);
+          setPassages(prepared.passages);
+          setOfflineNotice(prepared.offlineNotice ?? null);
+          setCurrentPassageIndex(0);
+          setSecondsRemaining(durationSeconds);
+          setAnswersByIndex({});
+          setUsedHint(false);
+          setHints([]);
+          setResults([]);
+          setSessionScoresByTeamId(initialScores);
+          setPhase('handoff');
+        },
+        onError: (err) => {
+          if (err instanceof DomainError) {
+            setError(err.message);
+            setInlineErrorVisualKind(toErrorVisualKind(err));
+          } else {
+            setError('Não foi possível iniciar Complete o Versículo. Tente novamente.');
+            setInlineErrorVisualKind('generic');
+          }
+        },
       }
-    } finally {
-      setLoading(false);
-    }
-  }, [durationSeconds, passagesPerTeam, selectedPacks, translationId, useCase]);
+    );
+  }, [
+    durationSeconds,
+    passagesPerTeam,
+    requestActions,
+    requestState.isRunning,
+    selectedPacks,
+    translationId,
+    useCase,
+  ]);
 
   // Contagem pré-jogo "3, 2, 1, VAI!" (issue #99): a passagem só abre no fim.
   const [preGameStep, setPreGameStep] = useState<PreGameCountdownStep | null>(null);
@@ -480,9 +500,20 @@ export function useVersiculoViewModel(
   }, []);
 
   const confirmExit = useCallback(() => {
+    requestActions.cancel();
     setExitConfirmVisible(false);
     router.replace('/');
-  }, [router]);
+  }, [requestActions, router]);
+
+  const cancelRequest = useCallback(() => {
+    requestActions.cancel();
+    setError(null);
+  }, [requestActions]);
+
+  const retryRequest = useCallback(async () => {
+    setError(null);
+    await requestActions.retry();
+  }, [requestActions]);
 
   const goToTeams = useCallback(() => {
     router.push('/teams');
@@ -496,9 +527,12 @@ export function useVersiculoViewModel(
     {
       reduceMotion,
       preGameStep,
-      loading,
+      loading: loadingTeams || requestState.isLoadingVisible,
       loadError,
       errorVisualKind,
+      isLoadingVisible: loadingTeams || requestState.isLoadingVisible,
+      isSlow: requestState.isSlow,
+      canRetry: requestState.canRetry,
       error,
       inlineErrorVisualKind,
       offlineNotice,
@@ -544,6 +578,8 @@ export function useVersiculoViewModel(
       confirmExit,
       goToTeams,
       goToScoreboard,
+      cancelRequest,
+      retryRequest,
     },
   ];
 }

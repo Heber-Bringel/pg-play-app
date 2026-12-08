@@ -9,6 +9,13 @@ import {
   RoomEngineError,
 } from './roomTypes';
 
+/**
+ * Pausa para a Roleta Expressiva revelar a letra antes do cronômetro da
+ * rodada começar (issue #209). Mesmo valor de
+ * `ADEDONHA_LETTER_REVEAL_SECONDS` em `src/model/entities/multiplayerSession.ts`.
+ */
+export const ADEDONHA_LETTER_REVEAL_SECONDS = 5;
+
 export const DEFAULT_ADEDONHA_COLUMNS: string[] = [
   'Personagem Bíblico',
   'Livro da Bíblia',
@@ -262,8 +269,10 @@ export function openRoundFilling(
     ...room,
     version: room.version + 1,
     phase: 'filling',
+    // O cronômetro só começa depois da revelação da letra pela roleta (#209).
     phaseEndsAt: new Date(
-      Date.now() + room.config.roundDurationSeconds * 1000
+      Date.now() +
+        (ADEDONHA_LETTER_REVEAL_SECONDS + room.config.roundDurationSeconds) * 1000
     ).toISOString(),
   };
 }

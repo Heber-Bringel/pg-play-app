@@ -11,6 +11,7 @@ import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { FeedbackBanner } from '@/view/components/feedbackBanner';
+import { ServerWaitBanner } from '@/view/components/serverWaitBanner';
 import { TurnCountdownOverlay } from '@/view/components/turnCountdownOverlay';
 import { useAppBackgroundPause } from '@/view/components/useAppBackgroundPause';
 import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
@@ -121,6 +122,12 @@ const VersiculoScreen = () => {
 
   const subtitle = resolveSubtitle();
 
+  // Aviso de espera progressiva (Issue #185) junto à ação em carregamento lento.
+  // Erros e avisos semânticos usam ErrorStateCard/FeedbackBanner (Issue #187) para não duplicar banners.
+  const waitBanner = state.isSlow ? (
+    <ServerWaitBanner isSlow error={null} />
+  ) : null;
+
   return (
     <FadeThroughView>
       <View style={styles.root}>
@@ -155,7 +162,7 @@ const VersiculoScreen = () => {
             />
           ) : null}
 
-          {state.error ? (
+          {state.error && state.phase !== 'setup' && state.phase !== 'review' ? (
             <FeedbackBanner
               testID="versiculo-error-banner"
               message={state.error}
@@ -173,7 +180,6 @@ const VersiculoScreen = () => {
               onDismiss={actions.dismissOfflineNotice}
             />
           ) : null}
-
           {state.loading ? (
             <View
               style={styles.centerBox}
@@ -188,6 +194,7 @@ const VersiculoScreen = () => {
               <Text allowFontScaling style={styles.helperText}>
                 Carregando passagens bíblicas...
               </Text>
+              {waitBanner}
             </View>
           ) : null}
 
@@ -215,6 +222,7 @@ const VersiculoScreen = () => {
                 icon="arrow-left"
                 onPress={actions.confirmExit}
               />
+              {waitBanner}
             </View>
           ) : null}
 
@@ -308,15 +316,6 @@ const VersiculoScreen = () => {
                 </View>
               </View>
 
-              {state.error ? (
-                <FeedbackBanner
-                  testID="versiculo-setup-error"
-                  message={state.error}
-                  kind={state.inlineErrorVisualKind ?? 'generic'}
-                  onDismiss={actions.dismissError}
-                />
-              ) : null}
-
               <ExpressiveButton
                 label="Iniciar Partida"
                 icon="play-circle"
@@ -326,6 +325,15 @@ const VersiculoScreen = () => {
                   void actions.startMatch();
                 }}
               />
+              {waitBanner}
+              {state.error ? (
+                <FeedbackBanner
+                  testID="versiculo-setup-error"
+                  message={state.error}
+                  kind={state.inlineErrorVisualKind ?? 'generic'}
+                  onDismiss={actions.dismissError}
+                />
+              ) : null}
             </View>
           ) : null}
 

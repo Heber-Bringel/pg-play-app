@@ -1,9 +1,11 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayerRoomService';
+import { ADEDONHA_LETTER_REVEAL_SECONDS } from '@/model/entities/multiplayerSession';
 import { ConflictError, DataSourceError, ValidationError } from '@/model/errors';
 import { AdedonhaUseCases } from '@/usecase/adedonhaUseCases';
 import type { IAdedonhaUseCases } from '@/usecase/iAdedonhaUseCases';
+import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
 import {
   useAdedonhaViewModel,
   type AdedonhaActions,
@@ -471,11 +473,18 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
       await harness.getActions().handleSpinRoulette('D');
     });
     const initialRemaining = harness.getState().secondsRemaining;
-    expect(initialRemaining).toBeGreaterThan(80);
+    const roundDuration = harness.getState().room!.config.roundDurationSeconds;
+    // Durante a revelação da letra pela roleta (#209) o cronômetro fica parado na duração cheia.
+    expect(initialRemaining).toBe(roundDuration);
     act(() => {
-      jest.advanceTimersByTime(5000);
+      jest.advanceTimersByTime(ADEDONHA_LETTER_REVEAL_SECONDS * 1000 - 1000);
     });
-    expect(harness.getState().secondsRemaining).toBeLessThan(initialRemaining);
+    expect(harness.getState().secondsRemaining).toBe(roundDuration);
+    // Depois da revelação, a rodada começa a contar.
+    act(() => {
+      jest.advanceTimersByTime(4000);
+    });
+    expect(harness.getState().secondsRemaining).toBeLessThan(roundDuration);
 
     // Encerrar por tempo, julgar e reiniciar (revanche)
     await act(async () => {
@@ -503,6 +512,87 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
     expect(harness.getState().room?.config.columns).toContain('CEP / Lugar');
 
     harness.unmount();
+  });
+
+  it('ao cancelar uma entrada lenta, sai da sala se o servidor concluir depois (#185)', async () => {
+    const service = new MemoryMultiplayerRoomService();
+    const base = new AdedonhaUseCases(service);
+    const hostRoom = await base.createRoom('Moderador');
+
+    let resolveJoin!: (room: typeof hostRoom) => void;
+    const pendingJoin = new Promise<typeof hostRoom>((resolve) => {
+      resolveJoin = resolve;
+    });
+    const leaveRoom = jest.fn(async () => undefined);
+    const useCases: IAdedonhaUseCases = Object.assign(Object.create(base), {
+      joinRoom: () => pendingJoin,
+      getLocalPlayerId: async () => 'player-fantasma',
+      leaveRoom,
+    });
+
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+
+    let joinPromise!: Promise<boolean>;
+    act(() => {
+      joinPromise = harness.getActions().handleJoinRoom(hostRoom.code, 'Rebeca');
+    });
+
+    act(() => {
+      jest.advanceTimersByTime(4_000);
+    });
+    expect(harness.getState().isSlow).toBe(true);
+
+    act(() => {
+      harness.getActions().handleCancelRequest();
+    });
+    expect(harness.getState().isSlow).toBe(false);
+    expect(harness.getState().loading).toBe(false);
+
+    let joined: boolean | undefined;
+    await act(async () => {
+      resolveJoin(hostRoom);
+      joined = await joinPromise;
+    });
+
+    expect(joined).toBe(false);
+    expect(harness.getState().room).toBeNull();
+    expect(leaveRoom).toHaveBeenCalledWith(hostRoom.id, 'player-fantasma');
+    harness.unmount();
+  });
+
+  it('toca os sons da Roleta Expressiva pelo feedback de jogo (#209)', async () => {
+    const service = new MemoryMultiplayerRoomService();
+    const useCases = new AdedonhaUseCases(service);
+    const feedback = {
+      notifyRouletteSpin: jest.fn().mockResolvedValue(undefined),
+      notifyRouletteLock: jest.fn().mockResolvedValue(undefined),
+      notifyLetterReveal: jest.fn().mockResolvedValue(undefined),
+    } as unknown as IGameFeedbackUseCases;
+
+    let latestActions!: AdedonhaActions;
+    const Host = () => {
+      const [, actions] = useAdedonhaViewModel(useCases, feedback);
+      latestActions = actions;
+      return null;
+    };
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(React.createElement(Host));
+    });
+
+    act(() => {
+      latestActions.handleRouletteSpin();
+      latestActions.handleRouletteLock();
+      latestActions.handleLetterReveal();
+    });
+
+    expect(feedback.notifyRouletteSpin).toHaveBeenCalledTimes(1);
+    expect(feedback.notifyRouletteLock).toHaveBeenCalledWith({ reduceMotion: false });
+    expect(feedback.notifyLetterReveal).toHaveBeenCalledTimes(1);
+    act(() => {
+      tree.unmount();
+    });
   });
 
   it('expõe errorVisualKind/errorFieldTarget em apelido duplicado, limpa com handleDismissError e avisa em remoção (#187, #198)', async () => {

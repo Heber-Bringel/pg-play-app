@@ -210,6 +210,83 @@ describe('Sub-ViewModels de Cidade Dorme (Issue #165)', () => {
     });
   });
 
+  it('useCidadeDormeLobbyViewModel sai da sala se a entrada concluir depois do timeout de 13 s (#185)', async () => {
+    const roomService = new MemoryMultiplayerRoomService();
+    const narratorService = new MemoryNarratorAudioService();
+    const base = new CidadeDormeUseCases(roomService, narratorService);
+    const joinedRoom = makeRoom();
+
+    let resolveJoin!: (room: CidadeDormeRoom) => void;
+    const pendingJoin = new Promise<CidadeDormeRoom>((resolve) => {
+      resolveJoin = resolve;
+    });
+    const leaveRoom = jest.fn(async () => undefined);
+    const useCases = Object.assign(Object.create(base), {
+      joinRoom: () => pendingJoin,
+      getLocalPlayerId: async () => 'player-fantasma',
+      leaveRoom,
+    }) as CidadeDormeUseCases;
+    const setError = jest.fn();
+    const applyRoomState = jest.fn(async () => {});
+
+    let latestActions!: ReturnType<typeof useCidadeDormeLobbyViewModel>[1];
+    const Host = () => {
+      const isMountedRef = useRef(true);
+      const activeTimeoutsRef = useRef(new Set<ReturnType<typeof setTimeout>>());
+      const pendingActionRef = useRef<CidadeDormePendingAction>(null);
+      const [, syncActions] = useCidadeDormeRoomSyncViewModel({ useCase: base });
+      const [, actions] = useCidadeDormeLobbyViewModel({
+        useCase: useCases,
+        room: null,
+        isMountedRef,
+        activeTimeoutsRef,
+        pendingActionRef,
+        setRoom: jest.fn(),
+        setLoading: jest.fn(),
+        setError,
+        setPendingAction: jest.fn(),
+        resetSessionRefs: jest.fn(),
+        runWithConnectionTimeout: syncActions.runWithConnectionTimeout,
+        applyRoomState,
+        acceptRoomSnapshot: () => true,
+      });
+      latestActions = actions;
+      return null;
+    };
+
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(React.createElement(Host));
+    });
+
+    let joinPromise!: Promise<boolean>;
+    act(() => {
+      joinPromise = latestActions.handleJoinRoom('CD2026', 'Rebeca');
+    });
+
+    let joined: boolean | undefined;
+    await act(async () => {
+      jest.advanceTimersByTime(13_000);
+      joined = await joinPromise;
+    });
+    expect(joined).toBe(false);
+    expect(setError).toHaveBeenCalled();
+    expect(applyRoomState).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolveJoin(joinedRoom);
+      await pendingJoin;
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(leaveRoom).toHaveBeenCalledWith(joinedRoom.id, 'player-fantasma');
+
+    act(() => {
+      tree.unmount();
+    });
+  });
+
   it('useCidadeDormePhaseTimerViewModel calcula timeline/tempo restante e para o áudio ao desmontar', async () => {
     const roomService = new MemoryMultiplayerRoomService();
     const narratorService = new MemoryNarratorAudioService();

@@ -70,7 +70,10 @@ export function normalizeBiblicalText(text: string): string {
 }
 
 export class AdedonhaUseCases implements IAdedonhaUseCases {
-  constructor(private readonly roomService: IMultiplayerRoomService) {}
+  constructor(
+    private readonly roomService: IMultiplayerRoomService,
+    private readonly randomFn: () => number = Math.random
+  ) {}
 
   getSuggestedColumns(selectedPacks?: AdedonhaPack[]): string[] {
     const activePacks =
@@ -357,9 +360,9 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
       }
       chosenLetter = cleanPreferred;
     } else {
-      const deterministicIndex =
-        (room.currentRound - 1 + room.usedLetters.length) % available.length;
-      chosenLetter = available[deterministicIndex];
+      const clampedRandom = Math.min(0.999999999999, Math.max(0, this.randomFn()));
+      const randomIndex = Math.floor(clampedRandom * available.length);
+      chosenLetter = available[randomIndex];
     }
 
     const spun = await this.roomService.spinAlphabetRoulette(

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import {
   adedonhaUseCases,
+  gameFeedbackUseCases,
   isOnlineMultiplayerEnabled,
 } from '@/di/container';
 import type {
@@ -23,6 +24,11 @@ import {
   toMultiplayerFieldTarget,
 } from '@/model/errors';
 import type { IAdedonhaUseCases } from '@/usecase/iAdedonhaUseCases';
+import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
+import {
+  useProgressiveRequestViewModel,
+  useSlowPendingFlag,
+} from '@/viewmodel/useProgressiveRequestViewModel';
 
 const ADEDONHA_STOP_COUNTDOWN_SECONDS = 5;
 const PIN_COPIED_FEEDBACK_MS = 2_000;
@@ -48,6 +54,11 @@ export type AdedonhaState = {
   isCurrentPlayerHost: boolean;
   isRealtimeEnabled: boolean;
   loading: boolean;
+  isLoadingVisible: boolean;
+  isSlow: boolean;
+  /** Jogada durante a partida passou de 4 s sem resposta do servidor. */
+  isActionSlow: boolean;
+  canRetry: boolean;
   pendingAction: AdedonhaPendingAction;
   isLobbySettingsOpen: boolean;
   pinCopied: boolean;
@@ -102,13 +113,33 @@ export type AdedonhaActions = {
   handleExitArena: () => void;
   handleDismissError: () => void;
   handleRetry: () => Promise<void>;
+  handleCancelRequest: () => void;
+  /** Roleta (issue #209): o rolo começou a girar. */
+  handleRouletteSpin: () => void;
+  /** Roleta (issue #209): o rolo travou na letra sorteada. */
+  handleRouletteLock: () => void;
+  /** Roleta (issue #209): a letra salta e explode em partículas. */
+  handleLetterReveal: () => void;
 };
+
+/**
+ * Durante a revelação da letra (#209) o prazo do servidor ainda está além da
+ * duração da rodada: o cronômetro fica parado na duração cheia até a letra cair.
+ */
+function clampToRoundDuration(room: AdedonhaRoom, seconds: number): number {
+  return room.phase === 'filling'
+    ? Math.min(room.config.roundDurationSeconds, seconds)
+    : seconds;
+}
 
 function computeSecondsRemaining(room: AdedonhaRoom): number {
   if (room.phaseEndsAt) {
     const endsAtMs = Date.parse(room.phaseEndsAt);
     if (!Number.isNaN(endsAtMs)) {
-      return Math.max(0, Math.ceil((endsAtMs - Date.now()) / 1000));
+      return clampToRoundDuration(
+        room,
+        Math.max(0, Math.ceil((endsAtMs - Date.now()) / 1000))
+      );
     }
   }
   if (room.phase === 'stop_countdown') {
@@ -118,16 +149,18 @@ function computeSecondsRemaining(room: AdedonhaRoom): number {
 }
 
 export function useAdedonhaViewModel(
-  useCase: IAdedonhaUseCases = adedonhaUseCases
+  useCase: IAdedonhaUseCases = adedonhaUseCases,
+  gameFeedback: IGameFeedbackUseCases = gameFeedbackUseCases
 ): [AdedonhaState, AdedonhaActions] {
   const router = useRouter();
 
   const [reduceMotion, setReduceMotionState] = useState<boolean>(false);
   const [room, setRoom] = useState<AdedonhaRoom | null>(null);
   const [currentPlayerId, setCurrentPlayerId] = useState<string | null>(null);
-  const [loading, setLoading] = useState<boolean>(false);
+  const [requestState, requestActions] = useProgressiveRequestViewModel();
   const [pendingAction, setPendingAction] =
     useState<AdedonhaPendingAction>(null);
+  const isActionSlow = useSlowPendingFlag(pendingAction !== null);
   const [isLobbySettingsOpen, setIsLobbySettingsOpen] =
     useState<boolean>(false);
   const [pinCopied, setPinCopied] = useState<boolean>(false);
@@ -214,65 +247,79 @@ export function useAdedonhaViewModel(
     [useCase]
   );
 
-  const handleCreateRoom = useCallback(
-    async (hostNickname: string): Promise<boolean> => {
-      setLoading(true);
-      clearError();
-      try {
-        const created = await useCase.createRoom(hostNickname);
-        await applyRoomState(created);
-        return true;
-      } catch (err: unknown) {
-        applyError(
-          err,
-          'Não foi possível criar a sala da Adedonha Bíblica. Tente novamente.'
-        );
-        return false;
-      } finally {
-        setLoading(false);
+  // Desfaz no servidor uma criação/entrada que a tela abandonou (Cancelar ou
+  // timeout), evitando jogador "fantasma" e apelido bloqueado ao tentar de novo.
+  const leaveAbandonedRoom = useCallback(
+    async (abandonedRoom: AdedonhaRoom): Promise<void> => {
+      const playerId = await useCase.getLocalPlayerId(abandonedRoom.id);
+      if (playerId) {
+        await useCase.leaveRoom(abandonedRoom.id, playerId);
       }
     },
-    [applyError, applyRoomState, clearError, useCase]
+    [useCase]
+  );
+
+  const handleCreateRoom = useCallback(
+    async (hostNickname: string): Promise<boolean> => {
+      clearError();
+      const outcome = await requestActions.run(
+        () => useCase.createRoom(hostNickname),
+        {
+          onLateSuccess: leaveAbandonedRoom,
+          onSuccess: async (created) => {
+            await applyRoomState(created);
+          },
+          onError: (err) => {
+            applyError(
+              err,
+              'Não foi possível criar a sala da Adedonha Bíblica. Tente novamente.'
+            );
+          },
+        }
+      );
+      return outcome.status === 'success';
+    },
+    [applyError, applyRoomState, clearError, leaveAbandonedRoom, requestActions, useCase]
   );
 
   const handleJoinRoom = useCallback(
     async (code: string, nickname: string): Promise<boolean> => {
-      setLoading(true);
       clearError();
-      try {
-        const joined = await useCase.joinRoom(code, nickname);
-        await applyRoomState(joined);
-        return true;
-      } catch (err: unknown) {
-        applyError(
-          err,
-          'Não foi possível entrar na sala informada. Confira o PIN e tente novamente.'
-        );
-        return false;
-      } finally {
-        setLoading(false);
-      }
+      const outcome = await requestActions.run(
+        () => useCase.joinRoom(code, nickname),
+        {
+          onLateSuccess: leaveAbandonedRoom,
+          onSuccess: async (joined) => {
+            await applyRoomState(joined);
+          },
+          onError: (err) => {
+            applyError(
+              err,
+              'Não foi possível entrar na sala informada. Confira o PIN e tente novamente.'
+            );
+          },
+        }
+      );
+      return outcome.status === 'success';
     },
-    [applyError, applyRoomState, clearError, useCase]
+    [applyError, applyRoomState, clearError, leaveAbandonedRoom, requestActions, useCase]
   );
 
   const handleJoinDemoRoom = useCallback(async (): Promise<boolean> => {
-    setLoading(true);
     clearError();
-    try {
-      const demoRoom = await useCase.getRoom();
-      await applyRoomState(demoRoom);
-      return true;
-    } catch (err: unknown) {
-      applyError(
-        err,
-        'Não foi possível carregar a partida de exemplo. Tente novamente.'
-      );
-      return false;
-    } finally {
-      setLoading(false);
-    }
-  }, [applyError, applyRoomState, clearError, useCase]);
+    const outcome = await requestActions.run(() => useCase.getRoom(), {
+      onSuccess: async (demoRoom) => {
+        await applyRoomState(demoRoom);
+      },
+      onError: (err) => {
+        applyError(
+          err,
+          'Não foi possível carregar a partida de exemplo. Tente novamente.'
+        );
+      },
+    });
+    return outcome.status === 'success';
+  }, [applyError, applyRoomState, clearError, requestActions, useCase]);
 
   useEffect(() => {
     if (!room?.id) return;
@@ -407,7 +454,7 @@ export function useAdedonhaViewModel(
         0,
         Math.ceil((phaseEndsAtMs - Date.now()) / 1000)
       );
-      setSecondsRemaining(initial);
+      setSecondsRemaining(clampToRoundDuration(room, initial));
       if (initial <= 0) {
         void handleTimeOutRef.current();
         return;
@@ -420,7 +467,7 @@ export function useAdedonhaViewModel(
           0,
           Math.ceil((phaseEndsAtMs - Date.now()) / 1000)
         );
-        setSecondsRemaining(remaining);
+        setSecondsRemaining(clampToRoundDuration(room, remaining));
         if (remaining <= 0) {
           clearInterval(timerId);
           void handleTimeOutRef.current();
@@ -1012,6 +1059,7 @@ export function useAdedonhaViewModel(
   }, []);
 
   const handleExitArena = useCallback((): void => {
+    requestActions.cancel();
     setConfirmingExit(false);
     hasLeftRoomRef.current = true;
     if (room?.id && activePlayerId) {
@@ -1027,27 +1075,49 @@ export function useAdedonhaViewModel(
     clearError();
     setAnswers({});
     router.replace('/');
-  }, [activePlayerId, clearError, room?.id, router, setPending, useCase]);
+  }, [activePlayerId, clearError, requestActions, room?.id, router, setPending, useCase]);
+
+  // Sons e vibração da Roleta Expressiva (issue #209); falhas de áudio nunca travam a partida.
+  const handleRouletteSpin = useCallback((): void => {
+    void gameFeedback.notifyRouletteSpin().catch(() => undefined);
+  }, [gameFeedback]);
+
+  const handleRouletteLock = useCallback((): void => {
+    void gameFeedback.notifyRouletteLock({ reduceMotion }).catch(() => undefined);
+  }, [gameFeedback, reduceMotion]);
+
+  const handleLetterReveal = useCallback((): void => {
+    void gameFeedback.notifyLetterReveal().catch(() => undefined);
+  }, [gameFeedback]);
+
+  const handleCancelRequest = useCallback((): void => {
+    requestActions.cancel();
+    clearError();
+  }, [clearError, requestActions]);
 
   const handleRetry = useCallback(async (): Promise<void> => {
     if (!room) {
+      if (requestState.canRetry) {
+        clearError();
+        await requestActions.retry();
+        return;
+      }
       clearError();
       return;
     }
-    setLoading(true);
     clearError();
-    try {
-      const refreshed = await useCase.getRoom(room.id);
-      await applyRoomState(refreshed);
-    } catch (err: unknown) {
-      applyError(
-        err,
-        'Não foi possível reconectar à sala da Adedonha Bíblica. Verifique sua internet e tente novamente.'
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [applyError, applyRoomState, clearError, room, useCase]);
+    await requestActions.run(() => useCase.getRoom(room.id), {
+      onSuccess: async (refreshed) => {
+        await applyRoomState(refreshed);
+      },
+      onError: (err) => {
+        applyError(
+          err,
+          'Não foi possível reconectar à sala da Adedonha Bíblica. Verifique sua internet e tente novamente.'
+        );
+      },
+    });
+  }, [applyError, applyRoomState, clearError, requestActions, requestState.canRetry, room, useCase]);
 
   const selectedPacks: AdedonhaPack[] =
     room?.config.selectedPacks && room.config.selectedPacks.length > 0
@@ -1108,7 +1178,11 @@ export function useAdedonhaViewModel(
     currentPlayerId,
     isCurrentPlayerHost,
     isRealtimeEnabled: isOnlineMultiplayerEnabled,
-    loading,
+    loading: requestState.isRunning,
+    isLoadingVisible: requestState.isLoadingVisible,
+    isSlow: requestState.isSlow,
+    isActionSlow,
+    canRetry: requestState.canRetry,
     pendingAction,
     isLobbySettingsOpen,
     pinCopied,
@@ -1158,6 +1232,10 @@ export function useAdedonhaViewModel(
     handleExitArena,
     handleDismissError: clearError,
     handleRetry,
+    handleCancelRequest,
+    handleRouletteSpin,
+    handleRouletteLock,
+    handleLetterReveal,
   };
 
   return [state, actions];

@@ -21,6 +21,7 @@ import {
   ConflictError,
   DataSourceError,
   DomainError,
+  TimeoutError,
   ValidationError,
 } from '@/model/errors';
 import type {
@@ -318,10 +319,14 @@ export class CloudflareMultiplayerRoomService
       const isAbort =
         err instanceof Error &&
         (err.name === 'AbortError' || /abort/i.test(err.message));
+      if (isAbort) {
+        throw new TimeoutError(
+          'O servidor demorou para responder. Verifique sua internet e tente novamente.',
+          { cause: err }
+        );
+      }
       throw new DataSourceError(
-        isAbort
-          ? 'O servidor demorou para responder. Verifique sua internet e tente novamente.'
-          : 'Não foi possível conectar com a sala online agora. Verifique sua internet e tente novamente.',
+        'Não foi possível conectar com a sala online agora. Verifique sua internet e tente novamente.',
         { code: 'CONNECTION', cause: err }
       );
     } finally {

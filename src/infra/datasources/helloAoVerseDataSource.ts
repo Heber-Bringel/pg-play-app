@@ -8,7 +8,7 @@ import type {
   VersePassage,
   VerseTranslationId,
 } from '@/model/entities/versePassage';
-import { DataSourceError } from '@/model/errors';
+import { DataSourceError, DomainError, TimeoutError } from '@/model/errors';
 
 type CuratedVerseRef = {
   pack: VersePack;
@@ -343,18 +343,25 @@ export class HelloAoVerseDataSource implements IVerseDataSource {
       this.chapterCache.set(key, data);
       return data;
     } catch (err: unknown) {
-      if (err instanceof DataSourceError) {
+      if (err instanceof DomainError) {
         throw err;
       }
-      const isNetworkOrTimeout =
-        err instanceof TypeError ||
-        (err instanceof Error && err.name === 'AbortError');
+      const isAbort =
+        err instanceof Error &&
+        (err.name === 'AbortError' || /abort/i.test(err.message));
+      if (isAbort) {
+        throw new TimeoutError(
+          'O servidor demorou para responder ao buscar passagens bíblicas. Verifique sua internet e tente novamente.',
+          { cause: err }
+        );
+      }
+      const isNetworkError = err instanceof TypeError;
       throw new DataSourceError(
-        isNetworkOrTimeout
+        isNetworkError
           ? 'Sem conexão com a internet para buscar passagens bíblicas online.'
-          : 'Não foi possível carregar as passagens bíblicas online agora.',
+          : 'Não foi possível carregar as passagens bíblicas agora. Verifique sua conexão e tente novamente.',
         {
-          code: isNetworkOrTimeout ? 'CONNECTION' : 'UNKNOWN',
+          code: isNetworkError ? 'CONNECTION' : 'UNKNOWN',
           cause: err,
         }
       );
@@ -390,6 +397,7 @@ export class HelloAoVerseDataSource implements IVerseDataSource {
     });
 
     const dynamicPassages: VersePassage[] = [];
+    let hadTimeout = false;
 
     await Promise.all(
       selectedRefs.map(async (entry) => {
@@ -430,7 +438,10 @@ export class HelloAoVerseDataSource implements IVerseDataSource {
           if (built) {
             dynamicPassages.push(built);
           }
-        } catch {
+        } catch (err: unknown) {
+          if (err instanceof TimeoutError) {
+            hadTimeout = true;
+          }
           // Falha de rede em capítulo individual cai para o fallback offline abaixo.
         }
       })
@@ -452,6 +463,12 @@ export class HelloAoVerseDataSource implements IVerseDataSource {
         });
       }
       return offlinePassages;
+    }
+
+    if (hadTimeout) {
+      throw new TimeoutError(
+        'O servidor demorou para responder ao buscar passagens bíblicas. Verifique sua internet e tente novamente.'
+      );
     }
 
     return [];

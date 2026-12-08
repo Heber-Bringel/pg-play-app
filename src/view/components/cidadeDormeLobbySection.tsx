@@ -39,6 +39,8 @@ const DEBATE_DURATION_OPTIONS: CidadeDormeDayDebateDuration[] = [60, 120, 180];
 const NIGHT_TURN_OPTIONS: CidadeDormeNightTurnDuration[] = [15, 20];
 
 export type CidadeDormeLobbySectionProps = {
+  /** Aviso de espera/erro do servidor (#185), exibido junto às ações da fase. */
+  feedback?: React.ReactNode;
   room: CidadeDormeRoom;
   currentPlayerId: string | null;
   isCurrentPlayerHost: boolean;
@@ -64,6 +66,7 @@ export const CidadeDormeLobbySection = ({
   onUpdateConfig,
   onCopyPin,
   onCloseSettings,
+  feedback,
 }: CidadeDormeLobbySectionProps) => {
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
@@ -328,6 +331,7 @@ export const CidadeDormeLobbySection = ({
             }
             variant="primaryJumbo"
             icon="cards-playing-outline"
+            loading={isStarting}
             disabled={!canStart || isStarting}
             onPress={() => {
               void onStartMatch();
@@ -346,6 +350,7 @@ export const CidadeDormeLobbySection = ({
           </Text>
         </View>
       )}
+      {feedback}
     </View>
   );
 };

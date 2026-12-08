@@ -6,6 +6,7 @@ import {
   AuthError,
   ConflictError,
   DataSourceError,
+  TimeoutError,
   ValidationError,
 } from '@/model/errors';
 import type {
@@ -461,6 +462,37 @@ describe('CloudflareMultiplayerRoomService — sessão persistida, RNF11 e encer
     sockets[1].onclose?.({ code: 1006 });
     await jest.advanceTimersByTimeAsync(30_000);
     expect(sockets).toHaveLength(2);
+  });
+
+  it('deve lançar TimeoutError com código TIMEOUT quando a requisição exceder o tempo limite', async () => {
+    const fetchMock = (async (_url: string, init?: RequestInit) => {
+      return new Promise((_, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          const abortErr = new Error('The operation was aborted.');
+          abortErr.name = 'AbortError';
+          reject(abortErr);
+        });
+      });
+    }) as unknown as typeof fetch;
+
+    const service = new CloudflareMultiplayerRoomService(
+      { baseUrl: 'https://pg-play.example.workers.dev' },
+      fetchMock,
+      undefined,
+      20,
+      null
+    );
+
+    let captured: unknown;
+    try {
+      await service.createAdedonhaRoom('Douglas');
+    } catch (err: unknown) {
+      captured = err;
+    }
+
+    expect(captured).toBeInstanceOf(TimeoutError);
+    expect(captured).toBeInstanceOf(DataSourceError);
+    expect((captured as TimeoutError).code).toBe('TIMEOUT');
   });
 
   it('mapeia duplicate_nickname (inclusive com palavra técnica), wrong_game e player_kicked (#187/#198)', async () => {
