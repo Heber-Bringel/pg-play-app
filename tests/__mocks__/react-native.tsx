@@ -113,6 +113,11 @@ export const Animated = {
     },
     stop: () => {},
   }),
+  // Laços infinitos (ex.: ExpressiveLoadingIndicator) não executam a animação interna nos testes.
+  loop: (_animation: any) => ({
+    start: () => {},
+    stop: () => {},
+  }),
 };
 
 export const Easing = {

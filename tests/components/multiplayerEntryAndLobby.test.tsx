@@ -400,6 +400,8 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
     const createBtn = screen.getByLabelText('Criar Sala (Moderador)');
     expect(createBtn.props.accessibilityState?.disabled).toBe(true);
     expect(screen.queryByText('Conectando...')).toBeNull();
+    // Sem flash: o indicador de carregamento também só aparece após 300 ms.
+    expect(screen.queryByTestId('expressive-loading-indicator')).toBeNull();
 
     await screen.rerender(
       <MultiplayerEntrySection
@@ -420,6 +422,10 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
       />
     );
 
+    expect(screen.getByTestId('expressive-loading-indicator')).toBeTruthy();
+    expect(
+      screen.getByLabelText('Conectando...').props.accessibilityState
+    ).toEqual({ disabled: true, busy: true });
     expect(
       screen.getByText('O servidor está demorando mais que o normal...')
     ).toBeTruthy();
