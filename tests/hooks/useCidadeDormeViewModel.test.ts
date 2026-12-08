@@ -6,6 +6,7 @@ import { ValidationError } from '@/model/errors';
 import { CidadeDormeUseCases } from '@/usecase/cidadeDormeUseCases';
 import type { ICidadeDormeUseCases } from '@/usecase/iCidadeDormeUseCases';
 import {
+  formatCidadeDormeVoteOutcome,
   useCidadeDormeViewModel,
   type CidadeDormeActions,
   type CidadeDormeState,
@@ -1210,5 +1211,102 @@ describe('useCidadeDormeViewModel — Hook do Cidade Dorme em Sala Multiplayer (
     expect(getRoomMock).toHaveBeenCalledWith(currentServerRoom.id);
     expect(guestHarness.getState().room?.version).toBe(11);
     guestHarness.unmount();
+  });
+
+  it('deve descrever com exatidão empate, maioria em Pular Voto, eliminação e abstenções na apuração (Issue #199)', () => {
+    const players = [
+      { id: 'p1', nickname: 'Davi', isHost: true, isAlive: true, isReady: true, role: 'cidadao' as const, hasVoted: false },
+      { id: 'p2', nickname: 'Bruno', isHost: false, isAlive: true, isReady: true, role: 'cidadao' as const, hasVoted: false },
+      { id: 'p3', nickname: 'Ana', isHost: false, isAlive: true, isReady: true, role: 'anjo' as const, hasVoted: false },
+      { id: 'p4', nickname: 'Lucas', isHost: false, isAlive: true, isReady: true, role: 'detetive' as const, hasVoted: false },
+      { id: 'p5', nickname: 'Marta', isHost: false, isAlive: true, isReady: true, role: 'assassino' as const, hasVoted: false },
+    ];
+
+    // 1. Empate 1 a 1 com Pular Voto = 0 e 3 jogadores sem votar
+    const tieText = formatCidadeDormeVoteOutcome(
+      {
+        roundNumber: 1,
+        eliminatedPlayerId: null,
+        eliminatedNickname: null,
+        eliminatedRole: null,
+        tieOrSkipped: true,
+        voteCounts: { p1: 1, p2: 1 },
+        skipCount: 0,
+      },
+      players
+    );
+    expect(tieText).toBe(
+      'Houve empate entre Davi e Bruno (1 voto cada). 3 de 5 jogadores não votaram.'
+    );
+    expect(tieText).not.toContain('Pular Voto');
+
+    // 2. Maioria em Pular Voto
+    const skipMajorityText = formatCidadeDormeVoteOutcome(
+      {
+        roundNumber: 1,
+        eliminatedPlayerId: null,
+        eliminatedNickname: null,
+        eliminatedRole: null,
+        tieOrSkipped: true,
+        voteCounts: { p1: 1 },
+        skipCount: 3,
+      },
+      players
+    );
+    expect(skipMajorityText).toBe(
+      'A maioria escolheu Pular Voto (3 votos). 1 de 5 jogadores não votou.'
+    );
+    expect(skipMajorityText).not.toContain('empate');
+
+    // 3. Empate entre jogador e Pular Voto
+    const tieWithSkipText = formatCidadeDormeVoteOutcome(
+      {
+        roundNumber: 1,
+        eliminatedPlayerId: null,
+        eliminatedNickname: null,
+        eliminatedRole: null,
+        tieOrSkipped: true,
+        voteCounts: { p1: 2 },
+        skipCount: 2,
+      },
+      players
+    );
+    expect(tieWithSkipText).toBe(
+      'Houve empate entre Davi e Pular Voto (2 votos cada). 1 de 5 jogadores não votou.'
+    );
+
+    // 4. Eliminação com votação parcial
+    const eliminatedText = formatCidadeDormeVoteOutcome(
+      {
+        roundNumber: 1,
+        eliminatedPlayerId: 'p5',
+        eliminatedNickname: 'Marta',
+        eliminatedRole: 'assassino',
+        tieOrSkipped: false,
+        voteCounts: { p5: 3 },
+        skipCount: 0,
+      },
+      players.map((p) => (p.id === 'p5' ? { ...p, isAlive: false } : p))
+    );
+    expect(eliminatedText).toBe(
+      'A maioria simples votou pela eliminação de Marta. 2 de 5 jogadores não votaram.'
+    );
+
+    // 5. Nenhum voto registrado
+    const noVotesText = formatCidadeDormeVoteOutcome(
+      {
+        roundNumber: 1,
+        eliminatedPlayerId: null,
+        eliminatedNickname: null,
+        eliminatedRole: null,
+        tieOrSkipped: true,
+        voteCounts: {},
+        skipCount: 0,
+      },
+      players
+    );
+    expect(noVotesText).toBe(
+      'Nenhum voto foi registrado nesta votação. 5 de 5 jogadores não votaram.'
+    );
   });
 });
