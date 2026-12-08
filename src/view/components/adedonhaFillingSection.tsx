@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Animated, Modal, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { AdedonhaRoom } from '@/model/entities/multiplayerSession';
+import { AdedonhaLetterCelebration } from '@/view/components/adedonhaLetterCelebration';
 import { AdedonhaLetterReel } from '@/view/components/adedonhaLetterReel';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
@@ -67,6 +68,7 @@ export const AdedonhaFillingSection = ({
       : null;
   const lastAnimatedRoundRef = useRef<string | null>(null);
   const [isRouletteAnimating, setIsRouletteAnimating] = useState<boolean>(false);
+  const [isCelebrating, setIsCelebrating] = useState<boolean>(false);
   const letterScale = useRef(new Animated.Value(1)).current;
   const letterDrop = useRef(new Animated.Value(0)).current;
   const reelEntrance = useRef(new Animated.Value(1)).current;
@@ -93,6 +95,7 @@ export const AdedonhaFillingSection = ({
       return;
     }
 
+    setIsCelebrating(false);
     setIsRouletteAnimating(true);
     reelEntrance.setValue(0);
     Animated.spring(reelEntrance, {
@@ -112,12 +115,18 @@ export const AdedonhaFillingSection = ({
     roundKey,
   ]);
 
-  // O rolo travou: segura um instante, some e a letra "cai" no selo LETRA com mola.
+  // O rolo travou: a letra ganha destaque, salta e explode em partículas.
   const handleReelSettled = useCallback(() => {
+    setIsCelebrating(true);
+  }, []);
+
+  // Fim da celebração: segura um instante, o modal fecha e a letra "cai" no selo LETRA.
+  const handleCelebrationFinished = useCallback(() => {
     if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
     settleTimerRef.current = setTimeout(() => {
       settleTimerRef.current = null;
       setIsRouletteAnimating(false);
+      setIsCelebrating(false);
       letterDrop.setValue(-space.xl);
       letterScale.setValue(LETTER_IMPACT_SCALE);
       Animated.parallel([
@@ -393,12 +402,21 @@ export const AdedonhaFillingSection = ({
               </Text>
             </View>
             {room.currentLetter ? (
-              <AdedonhaLetterReel
-                availableLetters={availableLetters}
-                finalLetter={room.currentLetter}
-                reduceMotion={reduceMotion}
-                onSettled={handleReelSettled}
-              />
+              <View style={styles.reelStage}>
+                <AdedonhaLetterReel
+                  availableLetters={availableLetters}
+                  finalLetter={room.currentLetter}
+                  reduceMotion={reduceMotion}
+                  onSettled={handleReelSettled}
+                />
+                {isCelebrating ? (
+                  <AdedonhaLetterCelebration
+                    letter={room.currentLetter}
+                    reduceMotion={reduceMotion}
+                    onFinished={handleCelebrationFinished}
+                  />
+                ) : null}
+              </View>
             ) : null}
           </Animated.View>
         </SafeModalContainer>
@@ -525,9 +543,17 @@ const createStyles = (activeTokens: AppTokens) => {
       paddingHorizontal: space.sm,
       borderRadius: banner.radius,
       elevation: elevation.card,
+      // As partículas da celebração podem sair do card.
+      overflow: 'visible',
       borderWidth: border.thin,
       borderColor: banner.info.border,
       backgroundColor: banner.info.bg,
+    },
+    reelStage: {
+      alignSelf: 'stretch',
+      alignItems: 'center',
+      justifyContent: 'center',
+      overflow: 'visible',
     },
     rouletteHeader: {
       flexDirection: 'row',
