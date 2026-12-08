@@ -15,12 +15,21 @@ import type {
   DrawingToolId,
 } from '@/model/entities/drawingChallenge';
 import type {
+  ErrorFieldTarget,
+  ErrorVisualKind,
+} from '@/model/entities/errorFeedback';
+import type {
   DesenhoAwards,
   DesenhoPlayer,
   DesenhoRoom,
   DesenhoTurnDuration,
 } from '@/model/entities/multiplayerSession';
-import { DomainError, ValidationError } from '@/model/errors';
+import {
+  DomainError,
+  ValidationError,
+  toErrorVisualKind,
+  toMultiplayerFieldTarget,
+} from '@/model/errors';
 import type { IDesenhoUseCases } from '@/usecase/iDesenhoUseCases';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
 
@@ -40,7 +49,7 @@ export const ALL_DESENHO_CATEGORIES: DesenhoCategory[] = [
   'Instrumentos Musicais',
 ];
 
-export type DesenhoGuessFeedbackTone = 'success' | 'warning' | 'info';
+export type DesenhoGuessFeedbackTone = 'success' | 'warning' | 'info' | 'error';
 
 export type DesenhoPendingAction =
   | 'starting_match'
@@ -77,6 +86,8 @@ export type DesenhoState = {
   pendingAction: DesenhoPendingAction;
   loading: boolean;
   error: string | null;
+  errorVisualKind: ErrorVisualKind | null;
+  errorFieldTarget: ErrorFieldTarget | null;
   categoryWarning: string | null;
 };
 
@@ -107,6 +118,7 @@ export type DesenhoActions = {
   handleRequestExit: () => void;
   handleCancelExit: () => void;
   handleConfirmExit: () => Promise<void>;
+  handleDismissError: () => void;
   handleRetry: () => Promise<void>;
 };
 
@@ -216,6 +228,10 @@ export function useDesenhoViewModel(
     useState<DesenhoPendingAction>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorVisualKind, setErrorVisualKind] =
+    useState<ErrorVisualKind | null>(null);
+  const [errorFieldTarget, setErrorFieldTarget] =
+    useState<ErrorFieldTarget | null>(null);
   const [categoryWarning, setCategoryWarning] = useState<string | null>(null);
 
   const previousSecondsRef = useRef<number>(secondsRemaining);
@@ -230,6 +246,29 @@ export function useDesenhoViewModel(
   const hasLeftRoomRef = useRef<boolean>(false);
   const pendingElementsRef = useRef<DrawingElement[]>([]);
   const optimisticCounterRef = useRef<number>(0);
+
+  const clearError = useCallback(() => {
+    setError(null);
+    setErrorVisualKind(null);
+    setErrorFieldTarget(null);
+  }, []);
+
+  const applyError = useCallback((err: unknown, fallback: string) => {
+    if (err instanceof DomainError && err.code === 'PLAYER_KICKED') {
+      hasLeftRoomRef.current = true;
+      currentPlayerIdRef.current = null;
+      setRoom(null);
+      setCurrentPlayerId(null);
+      setError('Você foi removido da sala pelo Moderador.');
+      setErrorVisualKind('auth');
+      setErrorFieldTarget('general');
+      return;
+    }
+    const message = err instanceof DomainError ? err.message : fallback;
+    setError(message);
+    setErrorVisualKind(toErrorVisualKind(err));
+    setErrorFieldTarget(toMultiplayerFieldTarget(err));
+  }, []);
 
   const startPendingAction = useCallback(
     (action: Exclude<DesenhoPendingAction, null>): boolean => {
@@ -375,6 +414,22 @@ export function useDesenhoViewModel(
       return undefined;
     }
     const unsubscribe = useCase.subscribeToRoom(roomId, (updatedRoom) => {
+      const trackedId = currentPlayerIdRef.current;
+      if (
+        !hasLeftRoomRef.current &&
+        trackedId &&
+        trackedId !== updatedRoom.hostId &&
+        !updatedRoom.players.some((p) => p.id === trackedId)
+      ) {
+        hasLeftRoomRef.current = true;
+        currentPlayerIdRef.current = null;
+        setRoom(null);
+        setCurrentPlayerId(null);
+        setError('Você foi removido da sala pelo Moderador.');
+        setErrorVisualKind('auth');
+        setErrorFieldTarget('general');
+        return;
+      }
       if (updatedRoom.version < lastVersionRef.current) {
         return;
       }
@@ -421,71 +476,68 @@ export function useDesenhoViewModel(
   const handleCreateRoom = useCallback(
     async (hostNickname: string): Promise<boolean> => {
       setLoading(true);
-      setError(null);
+      clearError();
       try {
         const created = await useCase.createRoom(hostNickname);
         await applyRoomState(created);
         return true;
       } catch (err: unknown) {
-        if (err instanceof DomainError) {
-          setError(err.message);
-        } else {
-          setError('Não foi possível criar a sala de Desenho Relâmpago.');
-        }
+        applyError(
+          err,
+          'Não foi possível criar a sala de Desenho Relâmpago. Tente novamente.'
+        );
         return false;
       } finally {
         setLoading(false);
       }
     },
-    [applyRoomState, useCase]
+    [applyError, applyRoomState, clearError, useCase]
   );
 
   const handleJoinRoom = useCallback(
     async (code: string, nickname: string): Promise<boolean> => {
       setLoading(true);
-      setError(null);
+      clearError();
       try {
         const joined = await useCase.joinRoom(code, nickname);
         await applyRoomState(joined);
         return true;
       } catch (err: unknown) {
-        if (err instanceof DomainError) {
-          setError(err.message);
-        } else {
-          setError('Não foi possível entrar na sala de Desenho Relâmpago.');
-        }
+        applyError(
+          err,
+          'Não foi possível entrar na sala de Desenho Relâmpago. Confira o PIN e tente novamente.'
+        );
         return false;
       } finally {
         setLoading(false);
       }
     },
-    [applyRoomState, useCase]
+    [applyError, applyRoomState, clearError, useCase]
   );
 
   const handleJoinDemoRoom = useCallback(async (): Promise<boolean> => {
     setLoading(true);
-    setError(null);
+    clearError();
     try {
       const demo = await useCase.getRoom();
       await applyRoomState(demo);
       return true;
     } catch (err: unknown) {
-      if (err instanceof DomainError) {
-        setError(err.message);
-      } else {
-        setError('Não foi possível abrir a partida de exemplo.');
-      }
+      applyError(
+        err,
+        'Não foi possível abrir a partida de exemplo. Tente novamente.'
+      );
       return false;
     } finally {
       setLoading(false);
     }
-  }, [applyRoomState, useCase]);
+  }, [applyError, applyRoomState, clearError, useCase]);
 
   const handleSelectDuration = useCallback(
     async (seconds: DesenhoTurnDuration) => {
       if (!room) return;
       const previousRoom = room;
-      setError(null);
+      clearError();
       setRoom((prev) =>
         prev && prev.id === previousRoom.id
           ? {
@@ -505,21 +557,20 @@ export function useDesenhoViewModel(
       } catch (err: unknown) {
         setRoom(previousRoom);
         setSecondsRemaining(previousRoom.config.turnDurationSeconds);
-        if (err instanceof DomainError) {
-          setError(err.message);
-        } else {
-          setError('Não foi possível atualizar o tempo por turno.');
-        }
+        applyError(
+          err,
+          'Não foi possível atualizar o tempo por turno. Tente novamente.'
+        );
       }
     },
-    [room, useCase]
+    [applyError, clearError, room, useCase]
   );
 
   const handleSelectRounds = useCallback(
     async (rounds: number) => {
       if (!room) return;
       const previousRoom = room;
-      setError(null);
+      clearError();
       setRoom((prev) =>
         prev && prev.id === previousRoom.id
           ? {
@@ -536,14 +587,13 @@ export function useDesenhoViewModel(
         setRoom(updated);
       } catch (err: unknown) {
         setRoom(previousRoom);
-        if (err instanceof DomainError) {
-          setError(err.message);
-        } else {
-          setError('Não foi possível atualizar a quantidade de rodadas.');
-        }
+        applyError(
+          err,
+          'Não foi possível atualizar a quantidade de rodadas. Tente novamente.'
+        );
       }
     },
-    [room, useCase]
+    [applyError, clearError, room, useCase]
   );
 
   const handleToggleCategory = useCallback(
@@ -551,7 +601,7 @@ export function useDesenhoViewModel(
       if (!room) return;
       const previousRoom = room;
       setCategoryWarning(null);
-      setError(null);
+      clearError();
       const exists = previousRoom.config.categories.includes(category);
       const nextCategories = exists
         ? previousRoom.config.categories.filter((c) => c !== category)
@@ -574,37 +624,41 @@ export function useDesenhoViewModel(
         setRoom(updated);
       } catch (err: unknown) {
         setRoom(previousRoom);
-        if (err instanceof DomainError) {
+        if (err instanceof ValidationError) {
           setCategoryWarning(err.message);
+        } else if (err instanceof DomainError) {
+          applyError(
+            err,
+            'Não foi possível atualizar os pacotes de categorias. Tente novamente.'
+          );
         } else {
           setCategoryWarning(
-            'Não foi possível atualizar os pacotes de categorias.'
+            'Não foi possível atualizar os pacotes de categorias. Tente novamente.'
           );
         }
       }
     },
-    [room, useCase]
+    [applyError, clearError, room, useCase]
   );
 
   const handleStartMatch = useCallback(async () => {
     if (!room || room.phase !== 'lobby') return;
     if (!startPendingAction('starting_match')) return;
-    setError(null);
+    clearError();
     setCategoryWarning(null);
     try {
       const started = await useCase.startMatch(room.id);
       lastVersionRef.current = started.version;
       setRoom(started);
     } catch (err: unknown) {
-      if (err instanceof DomainError) {
-        setError(err.message);
-      } else {
-        setError('Não foi possível iniciar a partida de Desenho Relâmpago.');
-      }
+      applyError(
+        err,
+        'Não foi possível iniciar a partida de Desenho Relâmpago. Tente novamente.'
+      );
     } finally {
       clearPendingAction();
     }
-  }, [room, useCase, startPendingAction, clearPendingAction]);
+  }, [applyError, clearError, clearPendingAction, room, startPendingAction, useCase]);
 
   const handleSelectTool = useCallback((tool: DrawingToolId) => {
     setSelectedTool(tool);
@@ -685,19 +739,19 @@ export function useDesenhoViewModel(
               : prev
           );
         }
-        if (err instanceof DomainError) {
-          setError(err.message);
-        } else {
-          setError('Não foi possível sincronizar o desenho.');
-        }
+        applyError(
+          err,
+          'Não foi possível sincronizar o desenho. Tente novamente.'
+        );
       }
     },
     [
+      applyError,
+      confirmingExit,
       currentPlayerId,
       isCurrentPlayerDrawer,
-      confirmingExit,
-      useCase,
       mergePendingElements,
+      useCase,
     ]
   );
 
@@ -750,11 +804,18 @@ export function useDesenhoViewModel(
           ? { ...prev, elements: previousElements }
           : prev
       );
-      if (err instanceof DomainError) {
-        setError(err.message);
-      }
+      applyError(
+        err,
+        'Não foi possível desfazer o último traço. Tente novamente.'
+      );
     }
-  }, [currentPlayerId, isCurrentPlayerDrawer, useCase, mergePendingElements]);
+  }, [
+    applyError,
+    currentPlayerId,
+    isCurrentPlayerDrawer,
+    mergePendingElements,
+    useCase,
+  ]);
 
   const handleRedoElement = useCallback(async () => {
     const activeRoom = roomRef.current;
@@ -805,16 +866,18 @@ export function useDesenhoViewModel(
           ? { ...prev, elements: previousElements }
           : prev
       );
-      if (err instanceof DomainError) {
-        setError(err.message);
-      }
+      applyError(
+        err,
+        'Não foi possível limpar a folha de desenho. Tente novamente.'
+      );
     }
   }, [
+    applyError,
     currentPlayerId,
     isCurrentPlayerDrawer,
+    mergePendingElements,
     redoStack,
     useCase,
-    mergePendingElements,
   ]);
 
   const handlePeekWord = useCallback(() => {
@@ -859,25 +922,32 @@ export function useDesenhoViewModel(
         setGuessFeedbackTone('info');
       }
     } catch (err: unknown) {
+      if (err instanceof DomainError && err.code === 'PLAYER_KICKED') {
+        applyError(err, 'Você foi removido da sala pelo Moderador.');
+        return;
+      }
       if (!(err instanceof ValidationError) && draftToSend.trim().length > 0) {
         setGuessDraft((prev) => (prev === '' ? draftToSend : prev));
       }
       if (err instanceof DomainError) {
         setGuessFeedback(err.message);
       } else {
-        setGuessFeedback('Não foi possível enviar seu palpite.');
+        setGuessFeedback(
+          'Não foi possível enviar seu palpite. Verifique sua conexão e tente novamente.'
+        );
       }
-      setGuessFeedbackTone('info');
+      setGuessFeedbackTone('error');
     } finally {
       clearPendingAction();
     }
   }, [
-    room,
+    applyError,
+    clearPendingAction,
     currentPlayerId,
     guessDraft,
-    useCase,
+    room,
     startPendingAction,
-    clearPendingAction,
+    useCase,
   ]);
 
   const handleFinishTurn = useCallback(async () => {
@@ -887,11 +957,12 @@ export function useDesenhoViewModel(
       lastVersionRef.current = updated.version;
       setRoom(updated);
     } catch (err: unknown) {
-      if (err instanceof DomainError) {
-        setError(err.message);
-      }
+      applyError(
+        err,
+        'Não foi possível encerrar o turno automaticamente. Tente novamente.'
+      );
     }
-  }, [roomId, roomPhase, useCase]);
+  }, [applyError, roomId, roomPhase, useCase]);
 
   const handleTick = useCallback(() => {
     setSecondsRemaining((prev) => {
@@ -925,34 +996,29 @@ export function useDesenhoViewModel(
       lastVersionRef.current = updated.version;
       setRoom(updated);
     } catch (err: unknown) {
-      if (err instanceof DomainError) {
-        setError(err.message);
-      } else {
-        setError('Não foi possível avançar para o próximo desenhista.');
-      }
+      applyError(
+        err,
+        'Não foi possível avançar para o próximo desenhista. Tente novamente.'
+      );
     } finally {
       clearPendingAction();
     }
-  }, [room, useCase, startPendingAction, clearPendingAction]);
+  }, [applyError, clearPendingAction, room, startPendingAction, useCase]);
 
   const handleRestartLobby = useCallback(async () => {
     if (!room || room.phase !== 'finished') return;
     if (!startPendingAction('restarting_lobby')) return;
-    setError(null);
+    clearError();
     try {
       const restarted = await useCase.restartLobby(room.id);
       lastVersionRef.current = restarted.version;
       setRoom(restarted);
     } catch (err: unknown) {
-      if (err instanceof DomainError) {
-        setError(err.message);
-      } else {
-        setError('Não foi possível reiniciar a sala.');
-      }
+      applyError(err, 'Não foi possível reiniciar a sala. Tente novamente.');
     } finally {
       clearPendingAction();
     }
-  }, [room, useCase, startPendingAction, clearPendingAction]);
+  }, [applyError, clearError, clearPendingAction, room, startPendingAction, useCase]);
 
   const handleRequestExit = useCallback(() => {
     setConfirmingExit(true);
@@ -974,7 +1040,7 @@ export function useDesenhoViewModel(
   }, [room, currentPlayerId, useCase, router]);
 
   const handleRetry = useCallback(async () => {
-    setError(null);
+    clearError();
     if (!room?.id) return;
     setLoading(true);
     try {
@@ -985,15 +1051,14 @@ export function useDesenhoViewModel(
       lastVersionRef.current = refreshed.version;
       setRoom(refreshed);
     } catch (err: unknown) {
-      if (err instanceof DomainError) {
-        setError(err.message);
-      } else {
-        setError('Não foi possível recarregar a sala.');
-      }
+      applyError(
+        err,
+        'Não foi possível recarregar a sala. Verifique sua conexão e tente novamente.'
+      );
     } finally {
       setLoading(false);
     }
-  }, [room?.id, currentPlayerId, useCase]);
+  }, [applyError, clearError, currentPlayerId, room?.id, useCase]);
 
   const isThemeBannerVisible = Boolean(
     room?.phase === 'drawing' &&
@@ -1049,6 +1114,8 @@ export function useDesenhoViewModel(
     pendingAction,
     loading,
     error,
+    errorVisualKind,
+    errorFieldTarget,
     categoryWarning,
   };
 
@@ -1079,6 +1146,7 @@ export function useDesenhoViewModel(
     handleRequestExit,
     handleCancelExit,
     handleConfirmExit,
+    handleDismissError: clearError,
     handleRetry,
   };
 

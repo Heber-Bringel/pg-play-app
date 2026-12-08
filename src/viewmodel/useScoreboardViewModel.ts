@@ -1,8 +1,9 @@
 import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { pgPlayUseCases } from '@/di/container';
+import type { ErrorVisualKind } from '@/model/entities/errorFeedback';
 import type { Team } from '@/model/entities/team';
-import { DomainError } from '@/model/errors';
+import { DomainError, toErrorVisualKind } from '@/model/errors';
 import type { IPgPlayUseCases } from '@/usecase/iPgPlayUseCases';
 
 export type ScoreboardNavKey = 'games' | 'teams' | 'scoreboard';
@@ -13,6 +14,9 @@ export type ScoreboardState = {
   totalPoints: number;
   loading: boolean;
   error: string | null;
+  errorVisualKind: ErrorVisualKind | null;
+  actionError: string | null;
+  actionErrorKind: ErrorVisualKind | null;
   confirmingReset: boolean;
 };
 
@@ -22,6 +26,7 @@ export type ScoreboardActions = {
   handleResetScoreboard: () => Promise<void>;
   handleChooseAnotherGame: () => void;
   handleSelectNav: (key: ScoreboardNavKey) => void;
+  handleDismissActionError: () => void;
   handleRetry: () => Promise<void>;
 };
 
@@ -33,6 +38,11 @@ export function useScoreboardViewModel(
   const [teams, setTeams] = useState<Team[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [errorVisualKind, setErrorVisualKind] =
+    useState<ErrorVisualKind | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionErrorKind, setActionErrorKind] =
+    useState<ErrorVisualKind | null>(null);
   const [confirmingReset, setConfirmingReset] = useState<boolean>(false);
   const hasLoadedRef = useRef<boolean>(false);
 
@@ -42,6 +52,7 @@ export function useScoreboardViewModel(
         setLoading(true);
       }
       setError(null);
+      setErrorVisualKind(null);
       try {
         const rankedTeams = await useCase.getScoreboard();
         hasLoadedRef.current = true;
@@ -49,8 +60,12 @@ export function useScoreboardViewModel(
       } catch (err: unknown) {
         if (err instanceof DomainError) {
           setError(err.message);
+          setErrorVisualKind(toErrorVisualKind(err));
         } else {
-          setError('Não foi possível carregar o placar do encontro.');
+          setError(
+            'Não foi possível carregar o placar do encontro. Tente novamente.'
+          );
+          setErrorVisualKind('generic');
         }
       } finally {
         setLoading(false);
@@ -75,18 +90,28 @@ export function useScoreboardViewModel(
 
   const handleResetScoreboard = useCallback(async () => {
     setConfirmingReset(false);
+    setActionError(null);
+    setActionErrorKind(null);
     try {
-      setError(null);
       const resetTeams = await useCase.resetScoreboard();
       setTeams(resetTeams);
     } catch (err: unknown) {
       if (err instanceof DomainError) {
-        setError(err.message);
+        setActionError(err.message);
+        setActionErrorKind(toErrorVisualKind(err));
       } else {
-        setError('Não foi possível zerar o placar do PG.');
+        setActionError(
+          'Não foi possível zerar o placar agora. Tente novamente.'
+        );
+        setActionErrorKind('generic');
       }
     }
   }, [useCase]);
+
+  const handleDismissActionError = useCallback(() => {
+    setActionError(null);
+    setActionErrorKind(null);
+  }, []);
 
   const handleChooseAnotherGame = useCallback(() => {
     router.replace('/');
@@ -126,6 +151,9 @@ export function useScoreboardViewModel(
     totalPoints,
     loading,
     error,
+    errorVisualKind,
+    actionError,
+    actionErrorKind,
     confirmingReset,
   };
 
@@ -135,6 +163,7 @@ export function useScoreboardViewModel(
     handleResetScoreboard,
     handleChooseAnotherGame,
     handleSelectNav,
+    handleDismissActionError,
     handleRetry,
   };
 

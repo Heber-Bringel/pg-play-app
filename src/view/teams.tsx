@@ -8,10 +8,12 @@ import {
 } from 'react-native';
 import { AppHeader } from '@/view/components/appHeader';
 import { EmptyStateCard } from '@/view/components/emptyStateCard';
+import { ErrorStateCard } from '@/view/components/errorStateCard';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTextField } from '@/view/components/expressiveTextField';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
+import { FeedbackBanner } from '@/view/components/feedbackBanner';
 import { ShortNavigationBar } from '@/view/components/shortNavigationBar';
 import { useTheme, type AppTokens } from '@/view/theme';
 import { useTeamsViewModel } from '@/viewmodel/useTeamsViewModel';
@@ -53,13 +55,41 @@ export const TeamsScreen = () => {
             <AppHeader />
 
             <View style={styles.header}>
-              <Text allowFontScaling style={styles.title}>
+              <Text
+                allowFontScaling
+                maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
+                accessibilityRole="header"
+                style={styles.title}
+              >
                 Equipes do Encontro
               </Text>
-              <Text allowFontScaling style={styles.subtitle}>
+              <Text
+                allowFontScaling
+                maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
+                style={styles.subtitle}
+              >
                 Cadastre de 2 a 6 equipes para pontuar nas dinâmicas.
               </Text>
             </View>
+
+            {state.error && !(state.loadFailed && state.teams.length === 0) ? (
+              <FeedbackBanner
+                testID="teams-error-banner"
+                message={state.error}
+                kind={state.errorVisualKind ?? 'generic'}
+                onDismiss={actions.clearError}
+                primaryActionLabel={
+                  state.loadFailed ? 'Tentar novamente' : undefined
+                }
+                onPrimaryAction={
+                  state.loadFailed
+                    ? () => {
+                        void actions.handleRetry();
+                      }
+                    : undefined
+                }
+              />
+            ) : null}
 
             <View style={styles.formCard}>
               <ExpressiveTextField
@@ -73,7 +103,11 @@ export const TeamsScreen = () => {
                 }}
                 maxLength={20}
                 errorText={state.errorMessage ?? undefined}
-                helperText="Mínimo de 2 letras e máximo de 20 caracteres"
+                helperText={
+                  state.teams.length >= 6
+                    ? 'Limite máximo de 6 equipes atingido'
+                    : 'Mínimo de 2 letras e máximo de 20 caracteres'
+                }
                 icon="account-multiple-plus"
                 disabled={state.teams.length >= 6}
               />
@@ -93,7 +127,12 @@ export const TeamsScreen = () => {
 
             <View style={styles.listSection}>
               <View style={styles.listHeader}>
-                <Text allowFontScaling style={styles.sectionTitle}>
+                <Text
+                  allowFontScaling
+                  maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
+                  accessibilityRole="header"
+                  style={styles.sectionTitle}
+                >
                   Equipes Cadastradas
                 </Text>
                 <ExpressiveTag
@@ -103,7 +142,20 @@ export const TeamsScreen = () => {
                 />
               </View>
 
-              {state.teams.length === 0 ? (
+              {state.loadFailed && state.teams.length === 0 ? (
+                <ErrorStateCard
+                  testID="teams-error-card"
+                  title="Não conseguimos carregar as equipes"
+                  description={
+                    state.error ??
+                    'Não foi possível ler as equipes salvas neste aparelho. Tente novamente.'
+                  }
+                  kind={state.errorVisualKind ?? 'storage'}
+                  onRetry={() => {
+                    void actions.handleRetry();
+                  }}
+                />
+              ) : state.teams.length === 0 ? (
                 <EmptyStateCard
                   title="Nenhuma equipe cadastrada ainda"
                   description="Adicione pelo menos 2 equipes acima para liberar a escolha de jogos."

@@ -5,6 +5,10 @@ import {
   isOnlineMultiplayerEnabled,
 } from '@/di/container';
 import type {
+  ErrorFieldTarget,
+  ErrorVisualKind,
+} from '@/model/entities/errorFeedback';
+import type {
   AdedonhaAwards,
   AdedonhaConfig,
   AdedonhaPack,
@@ -13,7 +17,11 @@ import type {
   AdedonhaSubmission,
   AdedonhaTallyVerdict,
 } from '@/model/entities/multiplayerSession';
-import { DomainError } from '@/model/errors';
+import {
+  DomainError,
+  toErrorVisualKind,
+  toMultiplayerFieldTarget,
+} from '@/model/errors';
 import type { IAdedonhaUseCases } from '@/usecase/iAdedonhaUseCases';
 
 const ADEDONHA_STOP_COUNTDOWN_SECONDS = 5;
@@ -44,6 +52,8 @@ export type AdedonhaState = {
   isLobbySettingsOpen: boolean;
   pinCopied: boolean;
   error: string | null;
+  errorVisualKind: ErrorVisualKind | null;
+  errorFieldTarget: ErrorFieldTarget | null;
   selectedPacks: AdedonhaPack[];
   suggestedColumns: string[];
   availableLetters: string[];
@@ -90,6 +100,7 @@ export type AdedonhaActions = {
   handleRequestExit: () => void;
   handleCancelExit: () => void;
   handleExitArena: () => void;
+  handleDismissError: () => void;
   handleRetry: () => Promise<void>;
 };
 
@@ -121,6 +132,10 @@ export function useAdedonhaViewModel(
     useState<boolean>(false);
   const [pinCopied, setPinCopied] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorVisualKind, setErrorVisualKind] =
+    useState<ErrorVisualKind | null>(null);
+  const [errorFieldTarget, setErrorFieldTarget] =
+    useState<ErrorFieldTarget | null>(null);
   const [confirmingExit, setConfirmingExit] = useState<boolean>(false);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [secondsRemaining, setSecondsRemaining] = useState<number>(90);
@@ -134,6 +149,42 @@ export function useAdedonhaViewModel(
   answersRef.current = answers;
   const roomRef = useRef<AdedonhaRoom | null>(null);
   roomRef.current = room;
+  const currentPlayerIdRef = useRef<string | null>(currentPlayerId);
+  currentPlayerIdRef.current = currentPlayerId;
+  const hasLeftRoomRef = useRef<boolean>(false);
+
+  const clearError = useCallback(() => {
+    setError(null);
+    setErrorVisualKind(null);
+    setErrorFieldTarget(null);
+  }, []);
+
+  const applyError = useCallback(
+    (
+      err: unknown,
+      fallback: string,
+      overrideFieldTarget?: ErrorFieldTarget
+    ) => {
+      if (err instanceof DomainError && err.code === 'PLAYER_KICKED') {
+        hasLeftRoomRef.current = true;
+        currentPlayerIdRef.current = null;
+        setRoom(null);
+        setCurrentPlayerId(null);
+        setIsLobbySettingsOpen(false);
+        setError('Você foi removido da sala pelo Moderador.');
+        setErrorVisualKind('auth');
+        setErrorFieldTarget('general');
+        return;
+      }
+      const message = err instanceof DomainError ? err.message : fallback;
+      setError(message);
+      setErrorVisualKind(toErrorVisualKind(err));
+      setErrorFieldTarget(
+        overrideFieldTarget ?? toMultiplayerFieldTarget(err)
+      );
+    },
+    []
+  );
 
   const setPending = useCallback((next: AdedonhaPendingAction) => {
     pendingActionRef.current = next;
@@ -151,7 +202,10 @@ export function useAdedonhaViewModel(
   const applyRoomState = useCallback(
     async (loadedRoom: AdedonhaRoom) => {
       const localId = await useCase.getLocalPlayerId(loadedRoom.id);
-      setCurrentPlayerId(localId ?? loadedRoom.hostId);
+      const resolvedId = localId ?? loadedRoom.hostId;
+      hasLeftRoomRef.current = false;
+      currentPlayerIdRef.current = resolvedId;
+      setCurrentPlayerId(resolvedId);
       setRoom(loadedRoom);
       lastVersionRef.current = loadedRoom.version;
       setSecondsRemaining(computeSecondsRemaining(loadedRoom));
@@ -163,69 +217,83 @@ export function useAdedonhaViewModel(
   const handleCreateRoom = useCallback(
     async (hostNickname: string): Promise<boolean> => {
       setLoading(true);
-      setError(null);
+      clearError();
       try {
         const created = await useCase.createRoom(hostNickname);
         await applyRoomState(created);
         return true;
       } catch (err: unknown) {
-        if (err instanceof DomainError) {
-          setError(err.message);
-        } else {
-          setError('Não foi possível criar a sala da Adedonha Bíblica.');
-        }
+        applyError(
+          err,
+          'Não foi possível criar a sala da Adedonha Bíblica. Tente novamente.'
+        );
         return false;
       } finally {
         setLoading(false);
       }
     },
-    [applyRoomState, useCase]
+    [applyError, applyRoomState, clearError, useCase]
   );
 
   const handleJoinRoom = useCallback(
     async (code: string, nickname: string): Promise<boolean> => {
       setLoading(true);
-      setError(null);
+      clearError();
       try {
         const joined = await useCase.joinRoom(code, nickname);
         await applyRoomState(joined);
         return true;
       } catch (err: unknown) {
-        if (err instanceof DomainError) {
-          setError(err.message);
-        } else {
-          setError('Não foi possível entrar na sala informada.');
-        }
+        applyError(
+          err,
+          'Não foi possível entrar na sala informada. Confira o PIN e tente novamente.'
+        );
         return false;
       } finally {
         setLoading(false);
       }
     },
-    [applyRoomState, useCase]
+    [applyError, applyRoomState, clearError, useCase]
   );
 
   const handleJoinDemoRoom = useCallback(async (): Promise<boolean> => {
     setLoading(true);
-    setError(null);
+    clearError();
     try {
       const demoRoom = await useCase.getRoom();
       await applyRoomState(demoRoom);
       return true;
     } catch (err: unknown) {
-      if (err instanceof DomainError) {
-        setError(err.message);
-      } else {
-        setError('Não foi possível carregar a partida de exemplo.');
-      }
+      applyError(
+        err,
+        'Não foi possível carregar a partida de exemplo. Tente novamente.'
+      );
       return false;
     } finally {
       setLoading(false);
     }
-  }, [applyRoomState, useCase]);
+  }, [applyError, applyRoomState, clearError, useCase]);
 
   useEffect(() => {
     if (!room?.id) return;
     const unsubscribe = useCase.subscribeToRoom(room.id, (updatedRoom) => {
+      const trackedId = currentPlayerIdRef.current;
+      if (
+        !hasLeftRoomRef.current &&
+        trackedId &&
+        trackedId !== updatedRoom.hostId &&
+        !updatedRoom.players.some((p) => p.id === trackedId)
+      ) {
+        hasLeftRoomRef.current = true;
+        currentPlayerIdRef.current = null;
+        setRoom(null);
+        setCurrentPlayerId(null);
+        setIsLobbySettingsOpen(false);
+        setError('Você foi removido da sala pelo Moderador.');
+        setErrorVisualKind('auth');
+        setErrorFieldTarget('general');
+        return;
+      }
       if (updatedRoom.version < lastVersionRef.current) {
         return;
       }
@@ -292,20 +360,19 @@ export function useAdedonhaViewModel(
         setRoom(updated);
       }
     } catch (err: unknown) {
-      if (err instanceof DomainError) {
-        setError(err.message);
-      } else {
-        setError('Não foi possível encerrar o tempo da rodada.');
-      }
+      applyError(
+        err,
+        'Não foi possível encerrar o tempo da rodada. Tente novamente.'
+      );
     }
-  }, [activePlayerId, currentPlayerId, useCase]);
+  }, [activePlayerId, applyError, currentPlayerId, useCase]);
 
   const handleFinalizeStopNow = useCallback(async (): Promise<void> => {
     const currentRoom = roomRef.current;
     if (!currentRoom || pendingActionRef.current) return;
     setPending('finalize_stop');
     try {
-      setError(null);
+      clearError();
       await useCase.submitAnswers(
         currentRoom.id,
         activePlayerId,
@@ -315,15 +382,14 @@ export function useAdedonhaViewModel(
       lastVersionRef.current = Math.max(lastVersionRef.current, updated.version);
       setRoom(updated);
     } catch (err: unknown) {
-      if (err instanceof DomainError) {
-        setError(err.message);
-      } else {
-        setError('Não foi possível iniciar a apuração da rodada.');
-      }
+      applyError(
+        err,
+        'Não foi possível iniciar a apuração da rodada. Tente novamente.'
+      );
     } finally {
       setPending(null);
     }
-  }, [activePlayerId, setPending, useCase]);
+  }, [activePlayerId, applyError, clearError, setPending, useCase]);
 
   const handleTimeOutRef = useRef(handleTimeOut);
   handleTimeOutRef.current = handleTimeOut;
@@ -401,9 +467,10 @@ export function useAdedonhaViewModel(
             setRoom(updated);
           }
         } catch (err: unknown) {
-          if (err instanceof DomainError) {
-            setError(err.message);
-          }
+          applyError(
+            err,
+            'Não foi possível encerrar a rodada automaticamente. Tente novamente.'
+          );
         }
       })();
     };
@@ -502,16 +569,15 @@ export function useAdedonhaViewModel(
         setRoom(updated);
       } catch (err: unknown) {
         setRoom(prevRoom);
-        if (err instanceof DomainError) {
-          setError(err.message);
-        } else {
-          setError('Não foi possível remover o participante da sala.');
-        }
+        applyError(
+          err,
+          'Não foi possível remover o participante da sala. Tente novamente.'
+        );
       } finally {
         setPending(null);
       }
     },
-    [setPending, useCase]
+    [applyError, setPending, useCase]
   );
 
   const handleAddColumn = useCallback(
@@ -521,7 +587,7 @@ export function useAdedonhaViewModel(
       const clean = columnName.trim();
       const prevRoom = currentRoom;
       setPending('columns');
-      setError(null);
+      clearError();
       if (clean.length >= 2 && clean.length <= 40 && currentRoom.config.columns.length < 15) {
         setRoom({
           ...currentRoom,
@@ -541,17 +607,17 @@ export function useAdedonhaViewModel(
         return true;
       } catch (err: unknown) {
         setRoom(prevRoom);
-        if (err instanceof DomainError) {
-          setError(err.message);
-        } else {
-          setError('Não foi possível adicionar a coluna bíblica.');
-        }
+        applyError(
+          err,
+          'Não foi possível adicionar a coluna bíblica. Tente novamente.',
+          'columnName'
+        );
         return false;
       } finally {
         setPending(null);
       }
     },
-    [setPending, useCase]
+    [applyError, clearError, setPending, useCase]
   );
 
   const handleRemoveColumn = useCallback(
@@ -560,7 +626,7 @@ export function useAdedonhaViewModel(
       if (!currentRoom || pendingActionRef.current) return;
       const prevRoom = currentRoom;
       setPending('columns');
-      setError(null);
+      clearError();
       if (currentRoom.config.columns.length > 1) {
         setRoom({
           ...currentRoom,
@@ -579,16 +645,12 @@ export function useAdedonhaViewModel(
         setRoom(updated);
       } catch (err: unknown) {
         setRoom(prevRoom);
-        if (err instanceof DomainError) {
-          setError(err.message);
-        } else {
-          setError('Não foi possível remover a coluna.');
-        }
+        applyError(err, 'Não foi possível remover a coluna. Tente novamente.');
       } finally {
         setPending(null);
       }
     },
-    [setPending, useCase]
+    [applyError, clearError, setPending, useCase]
   );
 
   const handleTogglePack = useCallback(
@@ -625,16 +687,15 @@ export function useAdedonhaViewModel(
         setRoom(updated);
       } catch (err: unknown) {
         setRoom(prevRoom);
-        if (err instanceof DomainError) {
-          setError(err.message);
-        } else {
-          setError('Não foi possível atualizar os pacotes da sala.');
-        }
+        applyError(
+          err,
+          'Não foi possível atualizar os pacotes da sala. Tente novamente.'
+        );
       } finally {
         setPending(null);
       }
     },
-    [setPending, useCase]
+    [applyError, setPending, useCase]
   );
 
   const handleUpdateConfig = useCallback(
@@ -672,16 +733,15 @@ export function useAdedonhaViewModel(
       } catch (err: unknown) {
         setRoom(prevRoom);
         setSecondsRemaining(computeSecondsRemaining(prevRoom));
-        if (err instanceof DomainError) {
-          setError(err.message);
-        } else {
-          setError('Não foi possível atualizar as configurações da sala.');
-        }
+        applyError(
+          err,
+          'Não foi possível atualizar as configurações da sala. Tente novamente.'
+        );
       } finally {
         setPending(null);
       }
     },
-    [setPending, useCase]
+    [applyError, setPending, useCase]
   );
 
   const handleSpinRoulette = useCallback(
@@ -690,7 +750,7 @@ export function useAdedonhaViewModel(
       if (!currentRoom || pendingActionRef.current) return;
       setPending('spin');
       try {
-        setError(null);
+        clearError();
         const updated = await useCase.spinRoulette(
           currentRoom.id,
           preferredLetter
@@ -706,27 +766,26 @@ export function useAdedonhaViewModel(
         setSecondsRemaining(computeSecondsRemaining(updated));
         setRoom(updated);
       } catch (err: unknown) {
-        if (err instanceof DomainError) {
-          setError(err.message);
-        } else {
-          setError('Não foi possível sortear a letra da rodada.');
-        }
+        applyError(
+          err,
+          'Não foi possível sortear a letra da rodada. Tente novamente.'
+        );
       } finally {
         setPending(null);
       }
     },
-    [setPending, useCase]
+    [applyError, clearError, setPending, useCase]
   );
 
   const handleChangeAnswer = useCallback(
     (columnName: string, value: string): void => {
-      setError(null);
+      clearError();
       setAnswers((prev) => ({
         ...prev,
         [columnName]: value,
       }));
     },
-    []
+    [clearError]
   );
 
   const handleTriggerAdedonha = useCallback(async (): Promise<void> => {
@@ -734,7 +793,7 @@ export function useAdedonhaViewModel(
     if (!currentRoom || pendingActionRef.current) return;
     setPending('stop');
     try {
-      setError(null);
+      clearError();
       const updated = await useCase.startStopCountdown(
         currentRoom.id,
         activePlayerId,
@@ -748,15 +807,14 @@ export function useAdedonhaViewModel(
       setSecondsRemaining(computeSecondsRemaining(updated));
       setRoom(updated);
     } catch (err: unknown) {
-      if (err instanceof DomainError) {
-        setError(err.message);
-      } else {
-        setError('Não foi possível acionar o botão ADEDONHA!');
-      }
+      applyError(
+        err,
+        'Não foi possível acionar o botão ADEDONHA! Tente novamente.'
+      );
     } finally {
       setPending(null);
     }
-  }, [activePlayerId, setPending, useCase]);
+  }, [activePlayerId, applyError, clearError, setPending, useCase]);
 
   const handleRaiseDoubt = useCallback(
     async (submissionId: string): Promise<void> => {
@@ -766,6 +824,8 @@ export function useAdedonhaViewModel(
       const target = currentRoom.submissions.find((s) => s.id === submissionId);
       if (target && target.playerId === voterId) {
         setError('Você não pode levantar dúvida sobre a própria resposta.');
+        setErrorVisualKind('validation');
+        setErrorFieldTarget('general');
         return;
       }
       if (target && (target.doubtPlayerIds ?? []).includes(voterId)) {
@@ -800,16 +860,15 @@ export function useAdedonhaViewModel(
         setRoom(updated);
       } catch (err: unknown) {
         setRoom(prevRoom);
-        if (err instanceof DomainError) {
-          setError(err.message);
-        } else {
-          setError('Não foi possível levantar dúvida sobre a resposta.');
-        }
+        applyError(
+          err,
+          'Não foi possível levantar dúvida sobre a resposta. Tente novamente.'
+        );
       } finally {
         setPending(null);
       }
     },
-    [currentPlayerId, setPending, useCase]
+    [applyError, currentPlayerId, setPending, useCase]
   );
 
   const handleJudgeSubmission = useCallback(
@@ -857,16 +916,15 @@ export function useAdedonhaViewModel(
         setRoom(updated);
       } catch (err: unknown) {
         setRoom(prevRoom);
-        if (err instanceof DomainError) {
-          setError(err.message);
-        } else {
-          setError('Não foi possível registrar o veredito do Moderador.');
-        }
+        applyError(
+          err,
+          'Não foi possível registrar o veredito do Moderador. Tente novamente.'
+        );
       } finally {
         setPending(null);
       }
     },
-    [setPending, useCase]
+    [applyError, setPending, useCase]
   );
 
   const handleAdvanceTallyColumn = useCallback(async (): Promise<void> => {
@@ -874,7 +932,7 @@ export function useAdedonhaViewModel(
     if (!currentRoom || pendingActionRef.current) return;
     setPending('advance_tally');
     try {
-      setError(null);
+      clearError();
       const updated = await useCase.advanceTallyColumn(currentRoom.id);
       lastVersionRef.current = Math.max(
         lastVersionRef.current,
@@ -882,22 +940,21 @@ export function useAdedonhaViewModel(
       );
       setRoom(updated);
     } catch (err: unknown) {
-      if (err instanceof DomainError) {
-        setError(err.message);
-      } else {
-        setError('Não foi possível avançar para a próxima coluna.');
-      }
+      applyError(
+        err,
+        'Não foi possível avançar para a próxima coluna. Tente novamente.'
+      );
     } finally {
       setPending(null);
     }
-  }, [setPending, useCase]);
+  }, [applyError, clearError, setPending, useCase]);
 
   const handleAdvanceToNextRound = useCallback(async (): Promise<void> => {
     const currentRoom = roomRef.current;
     if (!currentRoom || pendingActionRef.current) return;
     setPending('next_round');
     try {
-      setError(null);
+      clearError();
       const updated = await useCase.advanceToNextRound(currentRoom.id);
       lastRoundKeyRef.current = `${updated.currentRound}:${updated.currentLetter ?? ''}`;
       lastStopKeyRef.current = null;
@@ -909,22 +966,21 @@ export function useAdedonhaViewModel(
       setSecondsRemaining(computeSecondsRemaining(updated));
       setRoom(updated);
     } catch (err: unknown) {
-      if (err instanceof DomainError) {
-        setError(err.message);
-      } else {
-        setError('Não foi possível iniciar a próxima rodada.');
-      }
+      applyError(
+        err,
+        'Não foi possível iniciar a próxima rodada. Tente novamente.'
+      );
     } finally {
       setPending(null);
     }
-  }, [setPending, useCase]);
+  }, [applyError, clearError, setPending, useCase]);
 
   const handleRestartMatch = useCallback(async (): Promise<void> => {
     const currentRoom = roomRef.current;
     if (!currentRoom || pendingActionRef.current) return;
     setPending('restart');
     try {
-      setError(null);
+      clearError();
       const updated = await useCase.restartMatch(currentRoom.id);
       lastRoundKeyRef.current = `${updated.currentRound}:`;
       lastStopKeyRef.current = null;
@@ -937,15 +993,11 @@ export function useAdedonhaViewModel(
       setSecondsRemaining(computeSecondsRemaining(updated));
       setRoom(updated);
     } catch (err: unknown) {
-      if (err instanceof DomainError) {
-        setError(err.message);
-      } else {
-        setError('Não foi possível reiniciar a partida.');
-      }
+      applyError(err, 'Não foi possível reiniciar a partida. Tente novamente.');
     } finally {
       setPending(null);
     }
-  }, [setPending, useCase]);
+  }, [applyError, clearError, setPending, useCase]);
 
   const handleGoToScoreboard = useCallback((): void => {
     router.push('/scoreboard');
@@ -961,6 +1013,7 @@ export function useAdedonhaViewModel(
 
   const handleExitArena = useCallback((): void => {
     setConfirmingExit(false);
+    hasLeftRoomRef.current = true;
     if (room?.id && activePlayerId) {
       void useCase.leaveRoom(room.id, activePlayerId).catch(() => {
         // Falha transitória na saída não impede retorno ao Hub.
@@ -968,33 +1021,33 @@ export function useAdedonhaViewModel(
     }
     setRoom(null);
     setCurrentPlayerId(null);
+    currentPlayerIdRef.current = null;
     setIsLobbySettingsOpen(false);
     setPending(null);
-    setError(null);
+    clearError();
     setAnswers({});
     router.replace('/');
-  }, [activePlayerId, room?.id, router, setPending, useCase]);
+  }, [activePlayerId, clearError, room?.id, router, setPending, useCase]);
 
   const handleRetry = useCallback(async (): Promise<void> => {
     if (!room) {
-      setError(null);
+      clearError();
       return;
     }
     setLoading(true);
-    setError(null);
+    clearError();
     try {
       const refreshed = await useCase.getRoom(room.id);
       await applyRoomState(refreshed);
     } catch (err: unknown) {
-      if (err instanceof DomainError) {
-        setError(err.message);
-      } else {
-        setError('Não foi possível reconectar à sala da Adedonha Bíblica.');
-      }
+      applyError(
+        err,
+        'Não foi possível reconectar à sala da Adedonha Bíblica. Verifique sua internet e tente novamente.'
+      );
     } finally {
       setLoading(false);
     }
-  }, [applyRoomState, room, useCase]);
+  }, [applyError, applyRoomState, clearError, room, useCase]);
 
   const selectedPacks: AdedonhaPack[] =
     room?.config.selectedPacks && room.config.selectedPacks.length > 0
@@ -1060,6 +1113,8 @@ export function useAdedonhaViewModel(
     isLobbySettingsOpen,
     pinCopied,
     error,
+    errorVisualKind,
+    errorFieldTarget,
     selectedPacks,
     suggestedColumns,
     availableLetters,
@@ -1101,6 +1156,7 @@ export function useAdedonhaViewModel(
     handleRequestExit,
     handleCancelExit,
     handleExitArena,
+    handleDismissError: clearError,
     handleRetry,
   };
 

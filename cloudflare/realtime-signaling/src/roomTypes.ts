@@ -1,15 +1,25 @@
 export type GameType = 'adedonha' | 'cidade_dorme' | 'desenho';
 
+export type RoomEngineErrorCode =
+  | 'validation'
+  | 'conflict'
+  | 'not_found'
+  | 'unauthorized'
+  | 'duplicate_nickname'
+  | 'wrong_game'
+  | 'player_kicked';
+
 export class RoomEngineError extends Error {
   readonly status: number;
-  readonly code: 'validation' | 'conflict' | 'not_found' | 'unauthorized';
+  readonly code: RoomEngineErrorCode;
 
   constructor(
     message: string,
     status = 400,
-    code: 'validation' | 'conflict' | 'not_found' | 'unauthorized' = 'validation'
+    code: RoomEngineErrorCode = 'validation'
   ) {
     super(message);
+    Object.setPrototypeOf(this, new.target.prototype);
     this.name = 'RoomEngineError';
     this.status = status;
     this.code = code;

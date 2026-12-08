@@ -55,14 +55,21 @@ async function handleMultiplayerRoutes(
 
   if (!env.MULTIPLAYER_ROOM) {
     return jsonResponse(
-      { error: 'Serviço de salas multiplayer não configurado neste Worker.' },
-      500
+      {
+        error:
+          'O modo de salas online está indisponível no momento. Tente novamente em instantes.',
+        code: 'service_unavailable',
+      },
+      503
     );
   }
 
   const gameType = parseGameType(parts[2] ?? '');
   if (!gameType) {
-    return jsonResponse({ error: 'Modalidade de sala inválida.' }, 400);
+    return jsonResponse(
+      { error: 'Esse jogo não foi reconhecido. Volte e escolha o jogo novamente.', code: 'validation' },
+      400
+    );
   }
 
   if (parts.length === 4 && parts[3] === 'create' && request.method === 'POST') {
@@ -158,7 +165,14 @@ async function handleMultiplayerRoutes(
     return withCors(res);
   }
 
-  return jsonResponse({ error: 'Rota de sala não encontrada.' }, 404);
+  return jsonResponse(
+    {
+      error:
+        'Não foi possível encontrar esta sala. Confira o código PIN e tente novamente.',
+      code: 'not_found',
+    },
+    404
+  );
 }
 
 function jsonResponse(data: unknown, status = 200): Response {
@@ -177,16 +191,34 @@ export default {
       return new Response(null, { status: 204, headers: CORS_HEADERS });
     }
 
-    const url = new URL(request.url);
-    if (url.pathname === '/health') {
-      return jsonResponse({ ok: true });
-    }
+    try {
+      const url = new URL(request.url);
+      if (url.pathname === '/health') {
+        return jsonResponse({ ok: true });
+      }
 
-    const multiplayerRes = await handleMultiplayerRoutes(request, env, url);
-    if (multiplayerRes) {
-      return multiplayerRes;
-    }
+      const multiplayerRes = await handleMultiplayerRoutes(request, env, url);
+      if (multiplayerRes) {
+        return multiplayerRes;
+      }
 
-    return jsonResponse({ error: 'Rota não encontrada.' }, 404);
+      return jsonResponse(
+        {
+          error:
+            'Não foi possível encontrar esta sala. Confira o código PIN e tente novamente.',
+          code: 'not_found',
+        },
+        404
+      );
+    } catch {
+      return jsonResponse(
+        {
+          error:
+            'Não foi possível conectar com a sala online agora. Tente novamente em instantes.',
+          code: 'internal',
+        },
+        500
+      );
+    }
   },
 };

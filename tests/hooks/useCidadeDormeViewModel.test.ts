@@ -538,14 +538,16 @@ describe('useCidadeDormeViewModel — Hook do Cidade Dorme em Sala Multiplayer (
     expect(harness.getState().loading).toBe(true);
 
     await act(async () => {
-      jest.advanceTimersByTime(10_000);
+      jest.advanceTimersByTime(13_000);
       await Promise.resolve();
       await Promise.resolve();
     });
 
     expect(createResult).toBe(false);
     expect(harness.getState().loading).toBe(false);
-    expect(harness.getState().error).toContain('Tempo limite de conexão excedido');
+    expect(harness.getState().error).toBe(
+      'O servidor demorou para responder. Verifique sua internet e tente novamente.'
+    );
 
     let joinResult: boolean | undefined;
     act(() => {
@@ -559,14 +561,16 @@ describe('useCidadeDormeViewModel — Hook do Cidade Dorme em Sala Multiplayer (
     expect(harness.getState().loading).toBe(true);
 
     await act(async () => {
-      jest.advanceTimersByTime(10_000);
+      jest.advanceTimersByTime(13_000);
       await Promise.resolve();
       await Promise.resolve();
     });
 
     expect(joinResult).toBe(false);
     expect(harness.getState().loading).toBe(false);
-    expect(harness.getState().error).toContain('Tempo limite de conexão excedido');
+    expect(harness.getState().error).toBe(
+      'O servidor demorou para responder. Verifique sua internet e tente novamente.'
+    );
 
     harness.unmount();
   });
@@ -679,13 +683,14 @@ describe('useCidadeDormeViewModel — Hook do Cidade Dorme em Sala Multiplayer (
     );
 
     const created = await baseUseCases.createRoom('Anfitrião');
-    const guestJoined = await baseUseCases.joinRoom(created.code, 'Ana');
-    const guestId = guestJoined.players.find((p) => p.nickname === 'Ana')!.id;
+    const guestJoined = await baseUseCases.joinRoom(created.code, 'Zaqueu');
+    const guestId = guestJoined.players.find((p) => p.nickname === 'Zaqueu')!.id;
 
     await baseUseCases.startMatch(created.id, [
       'detetive',
       'anjo',
       'assassino',
+      'cidadao',
       'cidadao',
       'cidadao',
       'cidadao',
@@ -738,7 +743,7 @@ describe('useCidadeDormeViewModel — Hook do Cidade Dorme em Sala Multiplayer (
     await guestHarness.mount();
 
     await act(async () => {
-      await guestHarness.getActions().handleJoinRoom(created.code, 'Ana');
+      await guestHarness.getActions().handleJoinRoom(created.code, 'Zaqueu');
     });
     expect(guestHarness.getState().isCurrentPlayerHost).toBe(false);
     expect(guestHarness.getState().room?.phase).toBe('night_assassin');
