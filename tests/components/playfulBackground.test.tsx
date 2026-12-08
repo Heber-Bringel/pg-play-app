@@ -1,63 +1,99 @@
 import React from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { Platform, StyleSheet, Text } from 'react-native';
 import { render, screen } from '@testing-library/react-native';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { PlayfulBackground } from '@/view/components/playfulBackground';
 import { darkTokens, ThemeProvider, tokens } from '@/view/theme';
 
 describe('PlayfulBackground — padrão doodles estilo WhatsApp para PG PLAY (#186 · Opção 2)', () => {
-  it('renderiza no modo Claro com tokens backgroundPattern e fica oculto para acessibilidade', async () => {
+  const originalPlatformOs = Platform.OS;
+
+  afterEach(() => {
+    Platform.OS = originalPlatformOs;
+  });
+
+  it('no nativo renderiza 1 único Image com resizeMode="repeat", tokens claros e acessibilidade oculta', async () => {
+    Platform.OS = 'ios';
     await render(<PlayfulBackground />);
 
     // Oculto para leitores de tela na árvore padrão de acessibilidade
     expect(screen.queryByTestId('playful-background')).toBeNull();
 
-    const svg = screen.getByTestId('playful-background', {
+    const image = screen.getByTestId('playful-background', {
       includeHiddenElements: true,
     });
-    expect(svg.props.pointerEvents).toBe('none');
-    expect(svg.props.accessible).toBe(false);
-    expect(svg.props.accessibilityElementsHidden).toBe(true);
-    expect(svg.props.importantForAccessibility).toBe('no-hide-descendants');
-    expect(svg.props.viewBox).toBe('0 0 360 640');
+    expect(image.type).toBe('Image');
+    expect(image.props.resizeMode).toBe('repeat');
+    expect(image.props.fadeDuration).toBe(0);
+    expect(image.props.pointerEvents).toBe('none');
+    expect(image.props.accessible).toBe(false);
+    expect(image.props.accessibilityElementsHidden).toBe(true);
+    expect(image.props.importantForAccessibility).toBe('no-hide-descendants');
 
-    const flatStyle = StyleSheet.flatten(svg.props.style);
+    const flatStyle = StyleSheet.flatten(image.props.style);
     expect(flatStyle).toMatchObject({
       position: 'absolute',
       top: 0,
       right: 0,
       bottom: 0,
       left: 0,
+      width: '100%',
+      height: '100%',
+      tintColor: tokens.component.backgroundPattern.strokeColor,
+      opacity: tokens.component.backgroundPattern.opacity,
     });
-
-    const json = JSON.stringify(screen.toJSON());
-    expect(json).toContain(tokens.component.backgroundPattern.strokeColor);
-    expect(json).toContain(
-      String(tokens.component.backgroundPattern.opacity)
-    );
-    // Repete múltiplos tiles em deslocamento de tijolo para cobrir a tela (360x640)
-    expect((json.match(/"type":"G"/g) ?? []).length).toBeGreaterThanOrEqual(12);
   });
 
-  it('adapta cor e opacidade automaticamente ao modo Escuro (themeMode="dark" e ThemeProvider)', async () => {
+  it('adapta tintColor e opacity automaticamente ao modo Escuro (themeMode="dark" e ThemeProvider)', async () => {
+    Platform.OS = 'ios';
     await render(<PlayfulBackground themeMode="dark" />);
-    const darkJson = JSON.stringify(screen.toJSON());
-    expect(darkJson).toContain(darkTokens.component.backgroundPattern.strokeColor);
-    expect(darkJson).toContain(
-      String(darkTokens.component.backgroundPattern.opacity)
-    );
+    const darkImage = screen.getByTestId('playful-background', {
+      includeHiddenElements: true,
+    });
+    expect(StyleSheet.flatten(darkImage.props.style)).toMatchObject({
+      tintColor: darkTokens.component.backgroundPattern.strokeColor,
+      opacity: darkTokens.component.backgroundPattern.opacity,
+    });
 
     await render(
       <ThemeProvider mode="dark">
         <PlayfulBackground />
       </ThemeProvider>
     );
-    const providerJson = JSON.stringify(screen.toJSON());
-    expect(providerJson).toContain(
-      darkTokens.component.backgroundPattern.strokeColor
+    const providerImage = screen.getByTestId('playful-background', {
+      includeHiddenElements: true,
+    });
+    expect(StyleSheet.flatten(providerImage.props.style)).toMatchObject({
+      tintColor: darkTokens.component.backgroundPattern.strokeColor,
+      opacity: darkTokens.component.backgroundPattern.opacity,
+    });
+  });
+
+  it('na Web renderiza 1 única View com backgroundImage SVG repetido e sem props nativas inválidas no DOM', async () => {
+    Platform.OS = 'web';
+    await render(<PlayfulBackground />);
+
+    const webBg = screen.getByTestId('playful-background', {
+      includeHiddenElements: true,
+    });
+    expect(webBg.type).toBe('View');
+    expect(webBg.props.pointerEvents).toBe('none');
+    expect(webBg.props['aria-hidden']).toBe(true);
+    expect(webBg.props.accessible).toBeUndefined();
+    expect(webBg.props.accessibilityElementsHidden).toBeUndefined();
+    expect(webBg.props.importantForAccessibility).toBeUndefined();
+
+    const flatStyle = StyleSheet.flatten(webBg.props.style) as Record<
+      string,
+      unknown
+    >;
+    expect(flatStyle.backgroundRepeat).toBe('repeat');
+    expect(flatStyle.backgroundSize).toBe(
+      `${tokens.component.backgroundPattern.patternSize}px ${tokens.component.backgroundPattern.patternSize}px`
     );
-    expect(providerJson).toContain(
-      String(darkTokens.component.backgroundPattern.opacity)
+    expect(String(flatStyle.backgroundImage)).toContain('data:image/svg+xml,');
+    expect(String(flatStyle.backgroundImage)).toContain(
+      encodeURIComponent(tokens.component.backgroundPattern.strokeColor)
     );
   });
 

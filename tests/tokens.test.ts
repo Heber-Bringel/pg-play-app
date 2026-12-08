@@ -270,6 +270,7 @@ describe('Sistema de Design PG Play Expressive v1.1.0 - Tokens (02-tokens.md)', 
       strokeWidth: 1.25,
       tileSize: 200,
       baseTileSize: 260,
+      patternSize: 400,
     });
     expect(darkTokens.component.backgroundPattern).toEqual({
       strokeColor: darkTokens.semantic.color.onSurface,
@@ -277,6 +278,7 @@ describe('Sistema de Design PG Play Expressive v1.1.0 - Tokens (02-tokens.md)', 
       strokeWidth: 1.25,
       tileSize: 200,
       baseTileSize: 260,
+      patternSize: 400,
     });
   });
 
