@@ -284,6 +284,7 @@ export const AdedonhaFillingSection = ({
             }
             variant="primaryJumbo"
             icon="scale-balance"
+            loading={isFinalizingStop}
             disabled={isFinalizingStop}
             onPress={() => {
               void onFinalizeStopNow();
@@ -375,6 +376,7 @@ export const AdedonhaFillingSection = ({
           }
           variant="primaryJumbo"
           icon="hand-back-right"
+          loading={isTriggeringStop}
           disabled={!canTriggerAdedonha || isTriggeringStop}
           onPress={() => {
             void onTriggerAdedonha();

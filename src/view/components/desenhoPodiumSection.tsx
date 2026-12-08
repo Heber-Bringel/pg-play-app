@@ -246,6 +246,7 @@ export const DesenhoPodiumSection = ({
           label={isRestartingLobby ? 'Reiniciando...' : 'Jogar Novamente'}
           variant="primaryJumbo"
           icon="replay"
+          loading={isRestartingLobby}
           disabled={isRestartingLobby}
           onPress={onRestartLobby}
         />

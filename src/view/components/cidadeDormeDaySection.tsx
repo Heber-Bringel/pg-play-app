@@ -285,6 +285,7 @@ export const CidadeDormeDaySection = ({
               }
               variant="primaryJumbo"
               icon="vote-outline"
+              loading={pendingAction === 'start_voting'}
               disabled={pendingAction === 'start_voting'}
               onPress={() => {
                 void onStartVotingPhase();
@@ -339,6 +340,7 @@ export const CidadeDormeDaySection = ({
                 label={voteConfirmLabel}
                 variant="primaryJumbo"
                 icon="check-decagram-outline"
+                loading={pendingAction === 'cast_vote'}
                 disabled={!selectedVoteTargetId || pendingAction === 'cast_vote'}
                 onPress={() => {
                   void onCastVote();
@@ -356,6 +358,7 @@ export const CidadeDormeDaySection = ({
               }
               variant="tonal"
               icon="gavel"
+              loading={pendingAction === 'tally_votes'}
               disabled={
                 (totalVotesCast === 0 && !selectedVoteTargetId) ||
                 pendingAction === 'tally_votes'
@@ -509,6 +512,7 @@ export const CidadeDormeDaySection = ({
               }
               variant="primaryJumbo"
               icon="weather-night"
+              loading={pendingAction === 'next_night'}
               disabled={pendingAction === 'next_night'}
               onPress={() => {
                 void onStartNextNight();
@@ -636,6 +640,7 @@ export const CidadeDormeDaySection = ({
                 }
                 variant="primaryJumbo"
                 icon="refresh"
+                loading={pendingAction === 'restart'}
                 disabled={pendingAction === 'restart'}
                 onPress={() => {
                   void onRestartMatch();

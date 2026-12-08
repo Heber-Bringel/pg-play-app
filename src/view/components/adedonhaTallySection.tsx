@@ -243,6 +243,7 @@ export const AdedonhaTallySection = ({
             label={advanceButtonLabel}
             variant="primaryJumbo"
             icon={isLastColumn ? 'trophy-outline' : 'check-all'}
+            loading={isAdvancing}
             disabled={isAdvancing}
             onPress={() => {
               void onAdvanceTallyColumn();

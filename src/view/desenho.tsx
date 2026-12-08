@@ -397,6 +397,7 @@ export const DesenhoScreen = () => {
                 }
                 variant="primaryJumbo"
                 icon="play"
+                loading={state.pendingAction === 'advancing_turn'}
                 disabled={state.pendingAction === 'advancing_turn'}
                 onPress={() => {
                   void actions.handleAdvanceTurn();
@@ -466,6 +467,7 @@ export const DesenhoScreen = () => {
                 }
                 variant="primaryJumbo"
                 icon="send"
+                loading={state.pendingAction === 'submitting_guess'}
                 disabled={state.pendingAction === 'submitting_guess'}
                 onPress={() => {
                   void actions.handleSubmitGuess();

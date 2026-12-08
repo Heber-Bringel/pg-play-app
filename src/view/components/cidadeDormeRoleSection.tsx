@@ -193,6 +193,7 @@ export const CidadeDormeRoleSection = ({
             }
             variant="successJumbo"
             icon="eye-off-outline"
+            loading={isSubmittingReady}
             disabled={isSubmittingReady}
             onPress={() => {
               void onConfirmRoleReady();

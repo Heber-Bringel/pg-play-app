@@ -328,6 +328,7 @@ export const CidadeDormeLobbySection = ({
             }
             variant="primaryJumbo"
             icon="cards-playing-outline"
+            loading={isStarting}
             disabled={!canStart || isStarting}
             onPress={() => {
               void onStartMatch();

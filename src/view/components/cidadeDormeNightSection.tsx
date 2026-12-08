@@ -363,6 +363,7 @@ export const CidadeDormeNightSection = ({
             label={confirmActionLabel}
             variant="primaryJumbo"
             icon={confirmActionIcon}
+            loading={isSubmitting}
             disabled={!selectedNightTargetId || isSubmitting}
             themeMode="dark"
             onPress={() => {

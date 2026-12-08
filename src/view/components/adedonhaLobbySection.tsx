@@ -434,6 +434,7 @@ export const AdedonhaLobbySection = ({
             label={isSpinning ? 'Girando roleta...' : 'Girar Roleta Expressiva'}
             variant="primaryJumbo"
             icon="rotate-3d-variant"
+            loading={isSpinning}
             disabled={isSpinning}
             onPress={() => {
               void onSpinRoulette();

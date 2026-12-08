@@ -116,6 +116,7 @@ export const DesenhoLobbySection = ({
                 label={isStartingMatch ? 'Iniciando...' : 'Começar Partida!'}
                 variant="primaryJumbo"
                 icon="play"
+                loading={isStartingMatch}
                 disabled={!canStart || isStartingMatch}
                 onPress={() => {
                   void onStartMatch();

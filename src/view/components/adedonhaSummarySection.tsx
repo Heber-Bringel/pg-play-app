@@ -150,6 +150,7 @@ export const AdedonhaSummarySection = ({
               }
               variant="primaryJumbo"
               icon="refresh"
+              loading={isRestarting}
               disabled={isRestarting}
               onPress={() => {
                 void onRestartMatch();
@@ -273,6 +274,7 @@ export const AdedonhaSummarySection = ({
             }
             variant="primaryJumbo"
             icon="rotate-right"
+            loading={isAdvancingRound}
             disabled={isAdvancingRound}
             onPress={() => {
               void onAdvanceToNextRound();

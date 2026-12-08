@@ -138,6 +138,7 @@ export const MultiplayerEntrySection = ({
             label={showConnectingLabel ? 'Conectando...' : 'Criar Sala (Moderador)'}
             variant="primaryJumbo"
             icon="crown-outline"
+            loading={showConnectingLabel}
             disabled={loading}
             onPress={() => {
               void onCreateRoom(nicknameInput);
@@ -158,6 +159,7 @@ export const MultiplayerEntrySection = ({
               label={showConnectingLabel ? 'Entrando...' : 'Entrar na Sala'}
               variant="primaryJumbo"
               icon="account-arrow-right"
+              loading={showConnectingLabel}
               disabled={loading}
               onPress={() => {
                 void onJoinRoom(roomCodeInput, nicknameInput);
