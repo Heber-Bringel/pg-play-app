@@ -321,8 +321,9 @@ Todas as escalas utilizam a família **Plus Jakarta Sans** mapeada por peso expl
 | `backgroundPattern.strokeColor` | `color.on-surface` | Novo (`#186` — traço line-art monocromático do fundo lúdico `PlayfulBackground`, Opção 2) |
 | `backgroundPattern.opacity` | `0.055` (claro) / `0.065` (escuro) | Novo (`#186` — opacidade calibrada mantendo contraste WCAG AA sobre `surface`) |
 | `backgroundPattern.strokeWidth` | `1.25 dp` | Novo (`#186` — espessura delicada dos doodles estilo WhatsApp) |
-| `backgroundPattern.tileSize` | `200 dp` | Novo (`#186` — dimensão do tile repetido em deslocamento de tijolo) |
+| `backgroundPattern.tileSize` | `200 dp` | Novo (`#186` — dimensão do tile base em deslocamento de tijolo) |
 | `backgroundPattern.baseTileSize` | `260 dp` | Novo (`#186` — espaço lógico base de desenho dos 18 doodles temáticos) |
+| `backgroundPattern.patternSize` | `400 dp` | Novo (`#186` — dimensão `2×2` do módulo *seamless* repetido via GPU/CSS) |
 
 ---
 

@@ -29,8 +29,10 @@ Origem no sistema base: Material 3 Expressive + padrão vetorial *line-art* repe
 | `strokeWidth` | `1.25 dp` | `1.25 dp` | Espessura delicada e uniforme dos contornos |
 | `tileSize` | `200 dp` | `200 dp` | Tamanho do bloco repetido em *brick offset* |
 | `baseTileSize` | `260 dp` | `260 dp` | Espaço lógico base onde os 18 doodles são desenhados |
+| `patternSize` | `400 dp` | `400 dp` | Módulo *seamless* `2×2` repetido como textura única (`<Image resizeMode="repeat">` no nativo e CSS `backgroundImage` na Web) |
 
-## Acessibilidade e Contraste (WCAG 2.1 AA)
+## Performance e Acessibilidade (WCAG 2.1 AA)
 
-- **Puramente decorativo:** o `<Svg>` raiz declara `pointerEvents="none"`, `accessible={false}`, `accessibilityElementsHidden={true}` e `importantForAccessibility="no-hide-descendants"` para nunca interceptar toques, rolagem ou leitores de tela (*TalkBack*/*VoiceOver*).
+- **1 único nó de renderização:** no iOS/Android (Expo Go) utiliza `<Image resizeMode="repeat" fadeDuration={0} />` com assets PNG transparentes `@1x`/`@2x`/`@3x` (`assets/images/playful-doodle-tile*.png`) coloridos via `tintColor`; na Web utiliza 1 `<View>` com `backgroundImage` SVG *data URI* e `backgroundRepeat: 'repeat'` — garantindo troca instantânea de abas e temas.
+- **Puramente decorativo:** no nativo declara `pointerEvents="none"`, `accessible={false}`, `accessibilityElementsHidden={true}` e `importantForAccessibility="no-hide-descendants"`; na Web declara `pointerEvents="none"` e `aria-hidden={true}` para nunca interceptar toques, rolagem ou leitores de tela (*TalkBack*/*VoiceOver*).
 - **Contraste preservado:** a composição por transparência (*alpha blending*) do traço sobre `color.surface` mantém `>= 4,5:1` para `onSurface` e `onSurfaceMuted` e `>= 3,0:1` para `outline` em ambos os modos (Claro e Escuro).

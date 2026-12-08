@@ -66,13 +66,14 @@ tests/
      strokeWidth: 1.25,
      tileSize: 200,
      baseTileSize: 260,
+     patternSize: 400,
    }
    ```
-2. **Estrutura limpa em `PlayfulBackground` (`playfulBackground.tsx` — Opção 2 validada no Figma):**
-   - Retorna diretamente `<Svg>` com `position: 'absolute', top: 0, right: 0, bottom: 0, left: 0` (`preserveAspectRatio="xMidYMid slice"`), sem `<View>` wrapper extra — preservando o comportamento de índices de `<View>` nos testes existentes (como `cidadeDormeScreen.mock.test.tsx`).
+2. **Estrutura limpa em `PlayfulBackground` (`playfulBackground.tsx` — Opção 2 validada no Figma, 1 único nó):**
+   - No Nativo (iOS/Android/Expo Go): renderiza 1 único `<Image resizeMode="repeat" fadeDuration={0} />` usando `assets/images/playful-doodle-tile{,@2x,@3x}.png` (`400`/`800`/`1200` px RGBA transparente), colorido dinamicamente por `tintColor: pattern.strokeColor` e `opacity: pattern.opacity`, sem `<View>` wrapper extra — preservando a contagem de `<View>` nos testes existentes.
+   - Na Web (`Platform.OS === 'web'`): renderiza 1 única `<View>` com `aria-hidden`, `pointerEvents="none"` e `backgroundImage` (`data:image/svg+xml` *seamless* `400×400` gerado a partir dos tokens) + `backgroundRepeat: 'repeat'` + `backgroundSize: '400px 400px'`, evitando o bug de props nativas no `WebShape.js`.
    - Props restritas a `themeMode?: ThemeMode` e `testID?: string` (sem prop de desativar).
-   - Acessibilidade: `pointerEvents="none"`, `accessible={false}`, `accessibilityElementsHidden`, `importantForAccessibility="no-hide-descendants"`.
-   - Repete um tile `DoodleTile` (`200×200 dp`, escalado de `260×260`) com deslocamento horizontal em tijolo (`-tileSize * 0.5` nas linhas ímpares) cobrindo `useWindowDimensions()`, contendo os 18 doodles *line-art* do PG PLAY (palavras cruzadas, dado D6, cronômetro, raio, lâmpada, coroa, lápis, lua crescente, lupa, balão sorridente, troféu, livro aberto, coração, gamepad, ampulheta, cartas, `?`, máscara de teatro) e micro-preenchedores.
+   - Acessibilidade: no nativo, `pointerEvents="none"`, `accessible={false}`, `accessibilityElementsHidden`, `importantForAccessibility="no-hide-descendants"`; na Web, `pointerEvents="none"` e `aria-hidden`.
 3. **Integração global via `FadeThroughView` (`fadeThroughView.tsx`) e ajuste das telas:**
    - Em `FadeThroughView`, ambos os estados (`!ready` e `ready`) aplicam `backgroundColor: activeTokens.semantic.color.surface` e renderizam `<PlayfulBackground />` como primeiro elemento de fundo, garantindo que todas as telas que usam `FadeThroughView` exibam a textura desde o carregamento até o conteúdo final, sem prop de opt-out.
    - Nas telas onde há um container imediatamente interno ao `<FadeThroughView>` (ex.: `styles.screen`, `styles.scroll`, `styles.root`) definindo `backgroundColor: color.surface`, esse fundo sólido duplicado será removido (ou mantido apenas quando houver flash semântico temporário, como `rootHitFlash`/`rootPassFlash` em `quem-sou-eu.tsx`, ou no root externo de erro em `index.tsx` e `scoreboard.tsx`, que também receberão `<PlayfulBackground />`).
@@ -84,7 +85,7 @@ tests/
 
 | Elemento da Tela | Componente (`@/view/components/`) | Tokens Semânticos / Componente (`@/view/theme`) |
 | :--- | :--- | :--- |
-| Textura decorativa de fundo | `PlayfulBackground` | `component.backgroundPattern.{strokeColor, opacity, strokeWidth, tileSize, baseTileSize}` |
+| Textura decorativa de fundo | `PlayfulBackground` | `component.backgroundPattern.{strokeColor, opacity, strokeWidth, tileSize, baseTileSize, patternSize}` |
 | Fundo de superfície em transições | `FadeThroughView` | `semantic.color.surface`, `PlayfulBackground` |
 
 ---
