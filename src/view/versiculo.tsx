@@ -119,6 +119,23 @@ const VersiculoScreen = () => {
 
   const subtitle = resolveSubtitle();
 
+  // Aviso de espera/erro logo abaixo da ação: no carregamento das passagens
+  // (lentidão) ou sob o botão Iniciar Partida (erro com Tentar novamente).
+  const waitBanner = (
+    <ServerWaitBanner
+      isSlow={state.isSlow}
+      error={state.error}
+      onCancel={actions.cancelRequest}
+      onRetry={
+        state.canRetry
+          ? () => {
+              void actions.retryRequest();
+            }
+          : undefined
+      }
+    />
+  );
+
   return (
     <FadeThroughView>
       <View style={styles.root}>
@@ -139,19 +156,6 @@ const VersiculoScreen = () => {
             subtitle={subtitle ?? undefined}
             rightSlot={<ExpressiveTag label="1 Celular" tone="action" />}
           />
-          <ServerWaitBanner
-            isSlow={state.isSlow}
-            error={state.error}
-            onCancel={actions.cancelRequest}
-            onRetry={
-              state.canRetry
-                ? () => {
-                    void actions.retryRequest();
-                  }
-                : undefined
-            }
-          />
-
           {state.loading ? (
             <View
               style={styles.centerBox}
@@ -166,6 +170,7 @@ const VersiculoScreen = () => {
               <Text allowFontScaling style={styles.helperText}>
                 Carregando passagens bíblicas...
               </Text>
+              {waitBanner}
             </View>
           ) : null}
 
@@ -190,6 +195,7 @@ const VersiculoScreen = () => {
                 icon="arrow-left"
                 onPress={actions.confirmExit}
               />
+              {waitBanner}
             </View>
           ) : null}
 
@@ -289,6 +295,7 @@ const VersiculoScreen = () => {
                   void actions.startMatch();
                 }}
               />
+              {waitBanner}
             </View>
           ) : null}
 
