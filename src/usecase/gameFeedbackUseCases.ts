@@ -152,6 +152,37 @@ export class GameFeedbackUseCases implements IGameFeedbackUseCases {
     }
   }
 
+  async notifyRouletteTick(): Promise<void> {
+    // Clique frequente: só som (vibrar a cada letra seria cansativo).
+    if (this.soundService && (await this.isSoundEnabled())) {
+      await this.soundService.playRouletteTick();
+    }
+  }
+
+  async notifyRouletteLock(options: TimerFeedbackOptions): Promise<void> {
+    // Como na contagem pré-jogo: o pulso leve sai com "Reduzir movimento", o som fica.
+    const [, soundEnabled] = await Promise.all([
+      !options.reduceMotion
+        ? this.hapticService.triggerTimerPulse()
+        : Promise.resolve(),
+      this.isSoundEnabled(),
+    ]);
+    if (this.soundService && soundEnabled) {
+      await this.soundService.playRouletteLock();
+    }
+  }
+
+  async notifyLetterReveal(): Promise<void> {
+    // Marca o início da rodada: vibra sempre (como a largada) e toca o som se ativo.
+    const [, soundEnabled] = await Promise.all([
+      this.hapticService.triggerHit(),
+      this.isSoundEnabled(),
+    ]);
+    if (this.soundService && soundEnabled) {
+      await this.soundService.playLetterReveal();
+    }
+  }
+
   startPreGameCountdown({
     reduceMotion,
     onStep,
