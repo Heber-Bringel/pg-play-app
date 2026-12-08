@@ -1,6 +1,10 @@
-import React, { memo, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { memo, useMemo } from 'react';
+import { Animated, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import {
+  AnimatedPressable,
+  useExpressivePressMotion,
+} from '@/view/components/useExpressivePressMotion';
 import {
   getFocusRingStyle,
   useKeyboardFocus,
@@ -30,6 +34,7 @@ export type ExpressiveButtonProps = {
   size?: ButtonSize;
   disabled?: boolean;
   accessibilityExpanded?: boolean;
+  reduceMotion?: boolean;
   themeMode?: ThemeMode;
   accessibilityLabel?: string;
   onPress: () => void;
@@ -43,13 +48,21 @@ export const ExpressiveButton = memo(({
   size = 'default',
   disabled = false,
   accessibilityExpanded,
+  reduceMotion,
   themeMode,
   accessibilityLabel,
   onPress,
 }: ExpressiveButtonProps) => {
   const activeTokens = useTheme(themeMode);
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
-  const [pressed, setPressed] = useState(false);
+  const pressMotion = useExpressivePressMotion({
+    restRadius: activeTokens.component.button.radius,
+    pressedRadius: activeTokens.component.button.radiusPressed,
+    pressedScale: activeTokens.semantic.motion.scale.pressed,
+    disabled,
+    reduceMotion,
+    themeMode,
+  });
   const keyboardFocus = useKeyboardFocus();
 
   const isJumbo =
@@ -69,7 +82,7 @@ export const ExpressiveButton = memo(({
       return activeTokens.component.button.bgDisabled;
     }
     if (variant === 'icon') {
-      if (pressed) {
+      if (pressMotion.pressed) {
         return tone === 'danger'
           ? activeTokens.semantic.color.errorContainer
           : activeTokens.semantic.color.surfaceVariant;
@@ -77,7 +90,7 @@ export const ExpressiveButton = memo(({
       return activeTokens.semantic.color.transparent;
     }
     if (isTextOnly) {
-      return pressed
+      return pressMotion.pressed
         ? activeTokens.semantic.color.surfaceVariant
         : activeTokens.semantic.color.transparent;
     }
@@ -87,7 +100,7 @@ export const ExpressiveButton = memo(({
       return activeTokens.semantic.color.actionContainer;
     }
     if (variant === 'outlined') return activeTokens.semantic.color.surfaceContainer;
-    return pressed
+    return pressMotion.pressed
       ? activeTokens.component.button.bgPressed
       : activeTokens.component.button.bg;
   };
@@ -120,94 +133,94 @@ export const ExpressiveButton = memo(({
   );
 
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      hitSlop={isCompact ? activeTokens.component.button.compact.hitSlop : undefined}
-      onPressIn={() => {
-        setPressed(true);
-        keyboardFocus.onPressIn();
-      }}
-      onPressOut={() => {
-        setPressed(false);
-        keyboardFocus.onPressOut();
-      }}
-      onFocus={keyboardFocus.onFocus}
-      onBlur={keyboardFocus.onBlur}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={
-        accessibilityExpanded !== undefined
-          ? { disabled, expanded: accessibilityExpanded }
-          : { disabled }
-      }
-      style={[
-        styles.base,
-        {
-          minHeight: isJumbo
-            ? activeTokens.component.button.jumbo.height
-            : isCompact
-              ? activeTokens.component.button.compact.minHeight
-              : activeTokens.component.button.minHeight,
-          minWidth: isIconOnly
-            ? activeTokens.component.button.iconSize
-            : undefined,
-          width: isIconOnly
-            ? activeTokens.component.button.iconSize
-            : undefined,
-          height: isIconOnly
-            ? activeTokens.component.button.iconSize
-            : undefined,
-          paddingHorizontal: isIconOnly
-            ? 0
-            : isJumbo
-              ? activeTokens.semantic.space.xl
+    <Animated.View style={{ transform: [{ scale: pressMotion.scale }] }}>
+      <AnimatedPressable
+        onPress={onPress}
+        disabled={disabled}
+        hitSlop={isCompact ? activeTokens.component.button.compact.hitSlop : undefined}
+        onPressIn={() => {
+          pressMotion.onPressIn();
+          keyboardFocus.onPressIn();
+        }}
+        onPressOut={() => {
+          pressMotion.onPressOut();
+          keyboardFocus.onPressOut();
+        }}
+        onFocus={keyboardFocus.onFocus}
+        onBlur={keyboardFocus.onBlur}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel ?? label}
+        accessibilityState={
+          accessibilityExpanded !== undefined
+            ? { disabled, expanded: accessibilityExpanded }
+            : { disabled }
+        }
+        style={[
+          styles.base,
+          {
+            minHeight: isJumbo
+              ? activeTokens.component.button.jumbo.height
               : isCompact
-                ? activeTokens.component.button.compact.paddingHorizontal
-                : isTextOnly
-                  ? activeTokens.semantic.space.md
-                  : activeTokens.semantic.space.lg,
-          backgroundColor: getBackgroundColor(),
-          borderRadius: pressed
-            ? activeTokens.component.button.radiusPressed
-            : activeTokens.component.button.radius,
-          borderWidth: activeTokens.semantic.border.thin,
-          borderColor:
-            variant === 'outlined'
-              ? activeTokens.component.button.border.outlined
-              : activeTokens.semantic.color.transparent,
-          elevation:
-            disabled || variant === 'outlined' || isTextOnly || isIconOnly
-              ? activeTokens.semantic.elevation.none
-              : activeTokens.semantic.elevation.card,
-        },
-        focusRingStyle,
-      ]}
-    >
-      <View style={[styles.content, isCompact && styles.contentCompact]}>
-        {icon && (
-          <MaterialCommunityIcons
-            name={icon}
-            size={isCompact ? activeTokens.semantic.icon.sm : activeTokens.semantic.icon.md}
-            color={contentColor}
-          />
-        )}
-        {!isIconOnly && label.length > 0 && (
-          <Text
-            allowFontScaling
-            numberOfLines={isCompact ? 1 : undefined}
-            maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
-            style={[
-              styles.label,
-              isCompact && styles.labelCompact,
-              { color: contentColor },
-            ]}
-          >
-            {label}
-          </Text>
-        )}
-      </View>
-    </Pressable>
+                ? activeTokens.component.button.compact.minHeight
+                : activeTokens.component.button.minHeight,
+            minWidth: isIconOnly
+              ? activeTokens.component.button.iconSize
+              : undefined,
+            width: isIconOnly
+              ? activeTokens.component.button.iconSize
+              : undefined,
+            height: isIconOnly
+              ? activeTokens.component.button.iconSize
+              : undefined,
+            paddingHorizontal: isIconOnly
+              ? 0
+              : isJumbo
+                ? activeTokens.semantic.space.xl
+                : isCompact
+                  ? activeTokens.component.button.compact.paddingHorizontal
+                  : isTextOnly
+                    ? activeTokens.semantic.space.md
+                    : activeTokens.semantic.space.lg,
+            backgroundColor: getBackgroundColor(),
+            borderRadius: pressMotion.borderRadius,
+            borderWidth: activeTokens.semantic.border.thin,
+            borderColor:
+              variant === 'outlined'
+                ? activeTokens.component.button.border.outlined
+                : activeTokens.semantic.color.transparent,
+            elevation:
+              disabled || variant === 'outlined' || isTextOnly || isIconOnly
+                ? activeTokens.semantic.elevation.none
+                : activeTokens.semantic.elevation.card,
+          },
+          focusRingStyle,
+        ]}
+      >
+        <View style={[styles.content, isCompact && styles.contentCompact]}>
+          {icon && (
+            <MaterialCommunityIcons
+              name={icon}
+              size={isCompact ? activeTokens.semantic.icon.sm : activeTokens.semantic.icon.md}
+              color={contentColor}
+            />
+          )}
+          {!isIconOnly && label.length > 0 && (
+            <Text
+              allowFontScaling
+              numberOfLines={isCompact ? 1 : undefined}
+              maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
+              style={[
+                styles.label,
+                isCompact && styles.labelCompact,
+                { color: contentColor },
+              ]}
+            >
+              {label}
+            </Text>
+          )}
+        </View>
+      </AnimatedPressable>
+    </Animated.View>
   );
 });
 
