@@ -54,6 +54,7 @@ const createMockActions = (): DesenhoActions => ({
   handleConfirmExit: jest.fn().mockResolvedValue(undefined),
   handleRetry: jest.fn().mockResolvedValue(undefined),
   handleCancelRequest: jest.fn(),
+  handleDismissError: jest.fn(),
 });
 
 const createMockRoom = (overrides: Partial<DesenhoRoom> = {}): DesenhoRoom => ({
@@ -133,6 +134,8 @@ const createMockState = (overrides: Partial<DesenhoState> = {}): DesenhoState =>
   isActionSlow: false,
   canRetry: false,
   error: null,
+  errorVisualKind: null,
+  errorFieldTarget: null,
   categoryWarning: null,
   ...overrides,
 });

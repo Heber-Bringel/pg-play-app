@@ -9,6 +9,7 @@ import type {
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
+import { FeedbackBanner } from '@/view/components/feedbackBanner';
 import { StatusBannerCard } from '@/view/components/statusBannerCard';
 import { useTheme, type AppTokens } from '@/view/theme';
 
@@ -115,6 +116,11 @@ export const DesenhoLobbySection = ({
               <Text allowFontScaling style={styles.sectionSubtitle}>
                 {`Partida com ${room.config.categories.length} pacote(s) · ${room.config.turnDurationSeconds}s por turno · ${room.config.totalRounds} rodada(s).`}
               </Text>
+              {!canStart ? (
+                <Text allowFontScaling style={styles.sectionSubtitle}>
+                  Convide pelo menos mais 1 pessoa com o PIN {room.code} para liberar o início da partida.
+                </Text>
+              ) : null}
               <ExpressiveButton
                 label={isStartingMatch ? 'Iniciando...' : 'Começar Partida!'}
                 variant="primaryJumbo"
@@ -234,16 +240,11 @@ export const DesenhoLobbySection = ({
             </View>
 
             {categoryWarning && (
-              <View style={styles.errorBanner} accessibilityLiveRegion="polite">
-                <MaterialCommunityIcons
-                  name="alert-circle"
-                  size={activeTokens.semantic.icon.md}
-                  color={activeTokens.component.banner.error.text}
-                />
-                <Text allowFontScaling style={styles.errorBannerText}>
-                  {categoryWarning}
-                </Text>
-              </View>
+              <FeedbackBanner
+                message={categoryWarning}
+                tone="warning"
+                kind="validation"
+              />
             )}
           </View>
         </View>
@@ -254,8 +255,7 @@ export const DesenhoLobbySection = ({
 };
 
 const createStyles = (activeTokens: AppTokens) => {
-  const { color, font, radius, space, border, elevation } =
-    activeTokens.semantic;
+  const { color, font, space, border, elevation } = activeTokens.semantic;
   const { card, banner } = activeTokens.component;
   return StyleSheet.create({
     container: {
@@ -335,24 +335,6 @@ const createStyles = (activeTokens: AppTokens) => {
       fontSize: font.caption.size,
       lineHeight: font.caption.lineHeight,
       color: banner.info.text,
-    },
-    errorBanner: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.sm,
-      padding: space.md,
-      borderRadius: radius.md,
-      borderWidth: border.thin,
-      borderColor: banner.error.border,
-      backgroundColor: banner.error.bg,
-    },
-    errorBannerText: {
-      flexShrink: 1,
-      fontFamily: font.body.family,
-      fontSize: font.body.size,
-      fontWeight: font.body.weight,
-      lineHeight: font.body.lineHeight,
-      color: banner.error.text,
     },
   });
 };

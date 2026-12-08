@@ -35,6 +35,7 @@ export type AdedonhaLobbySectionProps = {
   isSettingsOpen?: boolean;
   pinCopied?: boolean;
   pendingAction?: string | null;
+  columnError?: string | null;
   suggestedColumns: string[];
   selectedPacks?: AdedonhaPack[];
   availableLetters?: string[];
@@ -48,6 +49,7 @@ export type AdedonhaLobbySectionProps = {
   ) => Promise<void>;
   onCopyPin?: () => void;
   onCloseSettings?: () => void;
+  onClearError?: () => void;
 };
 
 export const AdedonhaLobbySection = ({
@@ -57,6 +59,7 @@ export const AdedonhaLobbySection = ({
   isSettingsOpen = false,
   pinCopied = false,
   pendingAction = null,
+  columnError = null,
   suggestedColumns,
   selectedPacks,
   availableLetters,
@@ -69,6 +72,7 @@ export const AdedonhaLobbySection = ({
   onCopyPin,
   onCloseSettings,
   feedback,
+  onClearError,
 }: AdedonhaLobbySectionProps) => {
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
@@ -228,9 +232,16 @@ export const AdedonhaLobbySection = ({
                 value={newColumnInput}
                 placeholder="Ex.: Milagre ou Parábola"
                 helperText="Mínimo de 2 caracteres"
+                errorText={columnError ?? undefined}
                 icon="view-column-outline"
                 maxLength={40}
-                onChangeText={setNewColumnInput}
+                onChangeText={(text) => {
+                  setNewColumnInput(text);
+                  if (columnError) onClearError?.();
+                }}
+                onSubmitEditing={() => {
+                  void onAddCustomColumn();
+                }}
               />
               <ExpressiveButton
                 label="Adicionar Coluna"

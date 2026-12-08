@@ -42,6 +42,7 @@ const createMockActions = (): AdedonhaActions => ({
   handleRouletteSpin: jest.fn(),
   handleRouletteLock: jest.fn(),
   handleLetterReveal: jest.fn(),
+  handleDismissError: jest.fn(),
 });
 
 const baseRoom: AdedonhaRoom = {
@@ -126,6 +127,8 @@ const baseState: AdedonhaState = {
   isLobbySettingsOpen: false,
   pinCopied: false,
   error: null,
+  errorVisualKind: null,
+  errorFieldTarget: null,
   selectedPacks: ['Bíblico'],
   suggestedColumns: ['Personagem Bíblico', 'Livro da Bíblia', 'Milagre ou Parábola'],
   availableLetters: ['B', 'C', 'D'],

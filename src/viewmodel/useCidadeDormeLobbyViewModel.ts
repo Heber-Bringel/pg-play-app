@@ -28,6 +28,7 @@ export type CidadeDormeLobbyOptions = {
   setRoom: Dispatch<SetStateAction<CidadeDormeRoom | null>>;
   setLoading: Dispatch<SetStateAction<boolean>>;
   setError: Dispatch<SetStateAction<string | null>>;
+  applyError?: (err: unknown, fallback: string) => void;
   setPendingAction: Dispatch<SetStateAction<CidadeDormePendingAction>>;
   resetSessionRefs: () => void;
   runWithConnectionTimeout: <T>(operation: Promise<T>) => Promise<T>;
@@ -74,6 +75,7 @@ export function useCidadeDormeLobbyViewModel(
     setRoom,
     setLoading,
     setError,
+    applyError,
     setPendingAction,
     resetSessionRefs,
     runWithConnectionTimeout,
@@ -159,10 +161,14 @@ export function useCidadeDormeLobbyViewModel(
         return true;
       } catch (err: unknown) {
         if (!isMountedRef.current) return false;
-        if (err instanceof DomainError) {
+        const fallback =
+          'Não foi possível criar a sala de Cidade Dorme. Tente novamente.';
+        if (applyError) {
+          applyError(err, fallback);
+        } else if (err instanceof DomainError) {
           setError(err.message);
         } else {
-          setError('Não foi possível criar a sala de Cidade Dorme.');
+          setError(fallback);
         }
         return false;
       } finally {
@@ -172,6 +178,7 @@ export function useCidadeDormeLobbyViewModel(
       }
     },
     [
+      applyError,
       applyRoomState,
       isMountedRef,
       resetSessionRefs,
@@ -215,10 +222,14 @@ export function useCidadeDormeLobbyViewModel(
         return true;
       } catch (err: unknown) {
         if (!isMountedRef.current) return false;
-        if (err instanceof DomainError) {
+        const fallback =
+          'Não foi possível entrar na sala informada. Confira o PIN e tente novamente.';
+        if (applyError) {
+          applyError(err, fallback);
+        } else if (err instanceof DomainError) {
           setError(err.message);
         } else {
-          setError('Não foi possível entrar na sala informada.');
+          setError(fallback);
         }
         return false;
       } finally {
@@ -228,6 +239,7 @@ export function useCidadeDormeLobbyViewModel(
       }
     },
     [
+      applyError,
       applyRoomState,
       isMountedRef,
       resetSessionRefs,
@@ -250,10 +262,14 @@ export function useCidadeDormeLobbyViewModel(
         const updated = await useCase.removePlayer(room.id, playerId);
         acceptRoomSnapshot(updated);
       } catch (err: unknown) {
-        if (err instanceof DomainError) {
+        const fallback =
+          'Não foi possível remover o participante. Tente novamente.';
+        if (applyError) {
+          applyError(err, fallback);
+        } else if (err instanceof DomainError) {
           setError(err.message);
         } else {
-          setError('Não foi possível remover o participante.');
+          setError(fallback);
         }
       } finally {
         pendingActionRef.current = null;
@@ -264,6 +280,7 @@ export function useCidadeDormeLobbyViewModel(
     },
     [
       acceptRoomSnapshot,
+      applyError,
       isMountedRef,
       pendingActionRef,
       room,
@@ -295,10 +312,17 @@ export function useCidadeDormeLobbyViewModel(
         if (isMountedRef.current) {
           setRoom(previousRoom);
         }
-        if (err instanceof DomainError) {
+        if (applyError) {
+          applyError(
+            err,
+            'Não foi possível atualizar as configurações da sala. Tente novamente.'
+          );
+        } else if (err instanceof DomainError) {
           setError(err.message);
         } else {
-          setError('Não foi possível atualizar as configurações da sala.');
+          setError(
+            'Não foi possível atualizar as configurações da sala. Tente novamente.'
+          );
         }
       } finally {
         pendingActionRef.current = null;
@@ -309,6 +333,7 @@ export function useCidadeDormeLobbyViewModel(
     },
     [
       acceptRoomSnapshot,
+      applyError,
       isMountedRef,
       pendingActionRef,
       room,
@@ -366,10 +391,14 @@ export function useCidadeDormeLobbyViewModel(
         setIsLobbySettingsOpen(false);
         acceptRoomSnapshot(started);
       } catch (err: unknown) {
-        if (err instanceof DomainError) {
+        const fallback =
+          'Não foi possível distribuir os papéis da partida. Tente novamente.';
+        if (applyError) {
+          applyError(err, fallback);
+        } else if (err instanceof DomainError) {
           setError(err.message);
         } else {
-          setError('Não foi possível distribuir os papéis da partida.');
+          setError(fallback);
         }
       } finally {
         pendingActionRef.current = null;
@@ -380,6 +409,7 @@ export function useCidadeDormeLobbyViewModel(
     },
     [
       acceptRoomSnapshot,
+      applyError,
       isMountedRef,
       onMatchStarted,
       pendingActionRef,

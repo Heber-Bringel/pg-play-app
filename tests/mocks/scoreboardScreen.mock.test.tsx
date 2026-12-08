@@ -1,11 +1,13 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import ScoreboardRoute from '@/app/scoreboard';
+import { AppHeader } from '@/view/components/appHeader';
 import { EmptyStateCard } from '@/view/components/emptyStateCard';
+import { ErrorStateCard } from '@/view/components/errorStateCard';
+import { FeedbackBanner } from '@/view/components/feedbackBanner';
 import { GameCard } from '@/view/components/gameCard';
 import { RankingTeamRow } from '@/view/components/rankingTeamRow';
 import { ShortNavigationBar } from '@/view/components/shortNavigationBar';
-import { StatusBannerCard } from '@/view/components/statusBannerCard';
 import ScoreboardScreen from '@/view/scoreboard';
 import { tokens } from '@/view/theme';
 import * as scoreboardVmModule from '@/viewmodel/useScoreboardViewModel';
@@ -18,6 +20,7 @@ const createMockActions = (): ScoreboardActions => ({
   handleChooseAnotherGame: jest.fn(),
   handleSelectNav: jest.fn(),
   handleRetry: jest.fn(async () => {}),
+  handleDismissActionError: jest.fn(),
 });
 
 const baseState: ScoreboardState = {
@@ -29,6 +32,9 @@ const baseState: ScoreboardState = {
   totalPoints: 60,
   loading: false,
   error: null,
+  errorVisualKind: null,
+  actionError: null,
+  actionErrorKind: null,
   confirmingReset: false,
 };
 
@@ -85,7 +91,9 @@ describe('ScoreboardScreen — Testes de Tela com Mocks de ViewModel (UC06)', ()
       tree = renderer.create(<ScoreboardScreen />);
     });
 
-    expect(tree.root.findAllByType(StatusBannerCard)).toHaveLength(1);
+    expect(tree.root.findAllByType(AppHeader)).toHaveLength(1);
+    expect(tree.root.findAllByType(ShortNavigationBar)).toHaveLength(1);
+    expect(tree.root.findAllByType(ErrorStateCard)).toHaveLength(1);
     expect(tree.root.findAllByType(GameCard)).toHaveLength(0);
 
     const texts = tree.root.findAllByType('Text' as any);
@@ -93,11 +101,41 @@ describe('ScoreboardScreen — Testes de Tela com Mocks de ViewModel (UC06)', ()
       texts.some((t) => t.props.children === 'Erro ao carregar ranking do encontro.')
     ).toBe(true);
 
-    const retryBtn = tree.root.findByProps({ accessibilityLabel: 'Tentar Novamente' } as any);
+    const retryBtn = tree.root.findByProps({ accessibilityLabel: 'Tentar novamente' } as any);
     act(() => {
       retryBtn.props.onPress();
     });
     expect(actions.handleRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('deve exibir actionError inline sem esconder o ranking quando falhar ao zerar placar (#187)', () => {
+    const actions = createMockActions();
+    jest
+      .spyOn(scoreboardVmModule, 'useScoreboardViewModel')
+      .mockReturnValue([
+        {
+          ...baseState,
+          actionError: 'Não foi possível zerar o placar agora.',
+          actionErrorKind: 'generic',
+        },
+        actions,
+      ]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<ScoreboardScreen />);
+    });
+
+    expect(tree.root.findAllByType(FeedbackBanner)).toHaveLength(1);
+    expect(tree.root.findAllByType(RankingTeamRow)).toHaveLength(2);
+
+    const closeBtn = tree.root.findByProps({
+      accessibilityLabel: 'Fechar aviso',
+    } as any);
+    act(() => {
+      closeBtn.props.onPress();
+    });
+    expect(actions.handleDismissActionError).toHaveBeenCalledTimes(1);
   });
 
   it('deve renderizar o estado vazio com AppHeader, sem botão Voltar e com navegação pela ShortNavigationBar', () => {

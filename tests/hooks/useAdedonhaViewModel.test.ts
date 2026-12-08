@@ -2,7 +2,7 @@ import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayerRoomService';
 import { ADEDONHA_LETTER_REVEAL_SECONDS } from '@/model/entities/multiplayerSession';
-import { ValidationError } from '@/model/errors';
+import { ConflictError, DataSourceError, ValidationError } from '@/model/errors';
 import { AdedonhaUseCases } from '@/usecase/adedonhaUseCases';
 import type { IAdedonhaUseCases } from '@/usecase/iAdedonhaUseCases';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
@@ -513,6 +513,7 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
 
     harness.unmount();
   });
+
   it('ao cancelar uma entrada lenta, sai da sala se o servidor concluir depois (#185)', async () => {
     const service = new MemoryMultiplayerRoomService();
     const base = new AdedonhaUseCases(service);
@@ -592,5 +593,69 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
     act(() => {
       tree.unmount();
     });
+  });
+
+  it('expõe errorVisualKind/errorFieldTarget em apelido duplicado, limpa com handleDismissError e avisa em remoção (#187, #198)', async () => {
+    const service = new MemoryMultiplayerRoomService();
+    const realUseCases = new AdedonhaUseCases(service);
+    const created = await realUseCases.createRoom('Anfitrião');
+    const guestJoined = await realUseCases.joinRoom(created.code, 'Zaqueu');
+    const guestId = guestJoined.players.find((p) => p.nickname === 'Zaqueu')!.id;
+
+    let emitRoom!: (room: typeof guestJoined) => void;
+    jest.spyOn(realUseCases, 'getLocalPlayerId').mockResolvedValue(guestId);
+    jest
+      .spyOn(realUseCases, 'joinRoom')
+      .mockRejectedValueOnce(
+        new ConflictError(
+          'O apelido "Anfitrião" já está em uso nesta sala. Escolha outro apelido e tente novamente.',
+          { code: 'DUPLICATE_NICKNAME' }
+        )
+      )
+      .mockResolvedValueOnce(guestJoined);
+    jest.spyOn(realUseCases, 'subscribeToRoom').mockImplementation((_id, cb) => {
+      emitRoom = cb;
+      return () => {};
+    });
+    jest
+      .spyOn(realUseCases, 'removePlayer')
+      .mockRejectedValueOnce(
+        new DataSourceError('Não foi possível remover o participante.')
+      );
+
+    const harness = createHookHarness(realUseCases);
+    await harness.mount();
+
+    await act(async () => {
+      await harness.getActions().handleJoinRoom(created.code, 'Anfitrião');
+    });
+    expect(harness.getState().errorVisualKind).toBe('conflict');
+    expect(harness.getState().errorFieldTarget).toBe('nickname');
+
+    act(() => {
+      harness.getActions().handleDismissError();
+    });
+    expect(harness.getState().error).toBeNull();
+    expect(harness.getState().errorFieldTarget).toBeNull();
+
+    await act(async () => {
+      await harness.getActions().handleJoinRoom(created.code, 'Zaqueu');
+    });
+
+    await act(async () => {
+      await harness.getActions().handleRemovePlayer('other');
+    });
+    expect(harness.getState().error).toBe('Não foi possível remover o participante.');
+
+    act(() => {
+      emitRoom({
+        ...guestJoined,
+        players: guestJoined.players.filter((p) => p.id !== guestId),
+      });
+    });
+    expect(harness.getState().room).toBeNull();
+    expect(harness.getState().error).toContain('removido da sala');
+
+    harness.unmount();
   });
 });

@@ -120,6 +120,11 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
         'Digite um apelido com pelo menos 2 letras para o Moderador.'
       );
     }
+    if (cleanHost.length > 20) {
+      throw new ValidationError(
+        'Use um apelido de até 20 caracteres para o Moderador.'
+      );
+    }
     if (initialColumns !== undefined && initialColumns.length === 0) {
       throw new ValidationError(
         'A sala deve iniciar com pelo menos 1 coluna bíblica.'
@@ -137,6 +142,11 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
     if (cleanNickname.length < 2) {
       throw new ValidationError(
         'Digite um apelido com pelo menos 2 letras para entrar na sala.'
+      );
+    }
+    if (cleanNickname.length > 20) {
+      throw new ValidationError(
+        'Use um apelido de até 20 caracteres para entrar na sala.'
       );
     }
     return this.roomService.joinAdedonhaRoom(cleanCode, cleanNickname);
@@ -521,12 +531,12 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
   ): Promise<AdedonhaRoom> {
     if (!submissionId.trim()) {
       throw new ValidationError(
-        'Identificador da resposta é obrigatório para levantar dúvida.'
+        'Não foi possível localizar essa resposta. Tente novamente.'
       );
     }
     if (!playerId.trim()) {
       throw new ValidationError(
-        'Identificador do jogador é obrigatório para levantar dúvida.'
+        'Não foi possível identificar o participante. Entre novamente na sala.'
       );
     }
     return this.roomService.raiseDoubt(
@@ -543,7 +553,7 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
   ): Promise<AdedonhaRoom> {
     if (!submissionId.trim()) {
       throw new ValidationError(
-        'Identificador da resposta é obrigatório para o veredito do Moderador.'
+        'Não foi possível localizar essa resposta para o veredito. Tente novamente.'
       );
     }
 

@@ -12,6 +12,8 @@ export type ThemePreferenceState = {
 
 export type ThemePreferenceActions = {
   handleSetThemePreference: (preference: ThemePreference) => Promise<boolean>;
+  handleDismissError: () => void;
+  handleRetry: () => Promise<void>;
 };
 
 export function useThemePreferenceViewModel(
@@ -24,35 +26,46 @@ export function useThemePreferenceViewModel(
   const isMountedRef = useRef<boolean>(true);
   const hasUserUpdatedRef = useRef<boolean>(false);
 
+  const loadThemePreference = useCallback(async () => {
+    setError(null);
+    try {
+      const loaded = await useCase.getThemePreference();
+      if (isMountedRef.current && !hasUserUpdatedRef.current) {
+        setPreference(loaded);
+      }
+    } catch (err: unknown) {
+      if (isMountedRef.current && !hasUserUpdatedRef.current) {
+        if (err instanceof DomainError) {
+          setError(err.message);
+        } else {
+          setError(
+            'Não foi possível carregar a preferência de tema. Tente novamente.'
+          );
+        }
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setLoading(false);
+      }
+    }
+  }, [useCase]);
+
   useEffect(() => {
     isMountedRef.current = true;
-    void useCase
-      .getThemePreference()
-      .then((loaded) => {
-        if (isMountedRef.current && !hasUserUpdatedRef.current) {
-          setPreference(loaded);
-          setError(null);
-        }
-      })
-      .catch((err: unknown) => {
-        if (isMountedRef.current && !hasUserUpdatedRef.current) {
-          if (err instanceof DomainError) {
-            setError(err.message);
-          } else {
-            setError('Não foi possível carregar a preferência de tema.');
-          }
-        }
-      })
-      .finally(() => {
-        if (isMountedRef.current) {
-          setLoading(false);
-        }
-      });
-
+    void loadThemePreference();
     return () => {
       isMountedRef.current = false;
     };
-  }, [useCase]);
+  }, [loadThemePreference]);
+
+  const handleDismissError = useCallback(() => {
+    setError(null);
+  }, []);
+
+  const handleRetry = useCallback(async () => {
+    hasUserUpdatedRef.current = false;
+    await loadThemePreference();
+  }, [loadThemePreference]);
 
   const handleSetThemePreference = useCallback(
     async (next: ThemePreference): Promise<boolean> => {
@@ -69,7 +82,9 @@ export function useThemePreferenceViewModel(
           if (err instanceof DomainError) {
             setError(err.message);
           } else {
-            setError('Não foi possível salvar a preferência de tema.');
+            setError(
+              'Não foi possível salvar a preferência de tema. Tente novamente.'
+            );
           }
         }
         return false;
@@ -86,6 +101,8 @@ export function useThemePreferenceViewModel(
 
   const actions: ThemePreferenceActions = {
     handleSetThemePreference,
+    handleDismissError,
+    handleRetry,
   };
 
   return [state, actions];

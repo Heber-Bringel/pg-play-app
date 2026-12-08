@@ -6,7 +6,6 @@ import {
   Text,
   View,
 } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { AdedonhaFillingSection } from '@/view/components/adedonhaFillingSection';
 import { AdedonhaLobbySection } from '@/view/components/adedonhaLobbySection';
 import { AdedonhaSummarySection } from '@/view/components/adedonhaSummarySection';
@@ -16,6 +15,7 @@ import { ConfirmModal } from '@/view/components/confirmModal';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
+import { FeedbackBanner } from '@/view/components/feedbackBanner';
 import { MultiplayerEntrySection } from '@/view/components/multiplayerEntrySection';
 import { ServerWaitBanner } from '@/view/components/serverWaitBanner';
 import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
@@ -51,6 +51,12 @@ export const AdedonhaScreen = () => {
         ready={false}
         fallback={
           <View style={styles.scroll}>
+            <View style={styles.screenContent}>
+              <ArenaTopBar
+                exitLabel="Voltar"
+                onExit={actions.handleExitArena}
+              />
+            </View>
             <View
               style={[
                 styles.centerScreen,
@@ -105,6 +111,8 @@ export const AdedonhaScreen = () => {
               isLoadingVisible={state.isLoadingVisible}
               isSlow={state.isSlow}
               error={state.error}
+              errorVisualKind={state.errorVisualKind}
+              errorFieldTarget={state.errorFieldTarget}
               nicknamePlaceholder="Ex.: Ana ou Lucas"
               nicknameHelperText="Mínimo de 2 letras para aparecer no placar"
               pinPlaceholder="Ex.: A1B2C3"
@@ -113,6 +121,7 @@ export const AdedonhaScreen = () => {
               onCreateRoom={actions.handleCreateRoom}
               onJoinRoom={actions.handleJoinRoom}
               onJoinDemoRoom={actions.handleJoinDemoRoom}
+              onClearError={actions.handleDismissError}
             />
           </ScrollView>
         </KeyboardAvoidingView>
@@ -144,20 +153,35 @@ export const AdedonhaScreen = () => {
     return `Rodada ${room.currentRound}/${room.config.totalRounds}`;
   };
 
-  // Aviso de espera/erro do servidor (#185): fica junto às ações da fase,
+  // Aviso de espera/erro do servidor (#185 / #187): fica junto às ações da fase,
   // logo abaixo do botão tocado, e não no topo da tela.
-  const actionFeedback = (
-    <ServerWaitBanner
-      isSlow={state.isSlow || state.isActionSlow}
-      slowMessage={
-        state.isSlow
-          ? undefined
-          : 'Enviando sua jogada...'
-      }
-      error={state.error}
-      variant={state.isSlow ? 'card' : 'compact'}
-    />
-  );
+  const actionFeedback =
+    state.isSlow || state.isActionSlow ? (
+      <ServerWaitBanner
+        isSlow
+        slowMessage={state.isSlow ? undefined : 'Enviando sua jogada...'}
+        error={null}
+        variant={state.isSlow ? 'card' : 'compact'}
+      />
+    ) : state.error ? (
+      <FeedbackBanner
+        message={state.error}
+        kind={state.errorVisualKind ?? 'generic'}
+        onDismiss={actions.handleDismissError}
+        primaryActionLabel={
+          state.errorVisualKind === 'connection'
+            ? 'Tentar novamente'
+            : undefined
+        }
+        onPrimaryAction={
+          state.errorVisualKind === 'connection'
+            ? () => {
+                void actions.handleRetry();
+              }
+            : undefined
+        }
+      />
+    ) : null;
 
   return (
     <FadeThroughView>
@@ -270,6 +294,10 @@ export const AdedonhaScreen = () => {
               isSettingsOpen={state.isLobbySettingsOpen}
               pinCopied={state.pinCopied}
               pendingAction={state.pendingAction}
+              columnError={
+                state.errorFieldTarget === 'columnName' ? state.error : null
+              }
+              onClearError={actions.handleDismissError}
               suggestedColumns={state.suggestedColumns}
               selectedPacks={state.selectedPacks}
               availableLetters={state.availableLetters}
@@ -346,8 +374,7 @@ export const AdedonhaScreen = () => {
 };
 
 const createStyles = (activeTokens: AppTokens) => {
-  const { color, font, radius, space, border, layout } = activeTokens.semantic;
-  const { banner } = activeTokens.component;
+  const { color, font, radius, space, layout } = activeTokens.semantic;
   return StyleSheet.create({
     scroll: {
       flex: 1,

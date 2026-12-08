@@ -9,8 +9,17 @@ import {
 } from 'react';
 import { useRouter } from 'expo-router';
 import { cidadeDormeUseCases } from '@/di/container';
+import type {
+  ErrorFieldTarget,
+  ErrorVisualKind,
+} from '@/model/entities/errorFeedback';
 import type { CidadeDormeRoom } from '@/model/entities/multiplayerSession';
-import { DomainError, TimeoutError } from '@/model/errors';
+import {
+  DomainError,
+  TimeoutError,
+  toErrorVisualKind,
+  toMultiplayerFieldTarget,
+} from '@/model/errors';
 import type { ICidadeDormeUseCases } from '@/usecase/iCidadeDormeUseCases';
 import {
   useProgressiveRequestViewModel,
@@ -18,7 +27,7 @@ import {
   type ProgressiveRequestActions,
 } from '@/viewmodel/useProgressiveRequestViewModel';
 
-const CONNECTION_TIMEOUT_MS = 10_000;
+const CONNECTION_TIMEOUT_MS = 13_000;
 
 export type CidadeDormePendingAction =
   | 'config'
@@ -50,6 +59,8 @@ export type CidadeDormeRoomSyncState = {
   canRetry: boolean;
   pendingAction: CidadeDormePendingAction;
   error: string | null;
+  errorVisualKind: ErrorVisualKind | null;
+  errorFieldTarget: ErrorFieldTarget | null;
   confirmingExit: boolean;
 };
 
@@ -57,6 +68,8 @@ export type CidadeDormeRoomSyncActions = {
   setRoom: Dispatch<SetStateAction<CidadeDormeRoom | null>>;
   setLoading: Dispatch<SetStateAction<boolean>>;
   setError: Dispatch<SetStateAction<string | null>>;
+  applyError: (err: unknown, fallback: string) => void;
+  clearError: () => void;
   setPendingAction: Dispatch<SetStateAction<CidadeDormePendingAction>>;
   pendingActionRef: MutableRefObject<CidadeDormePendingAction>;
   isMountedRef: MutableRefObject<boolean>;
@@ -93,7 +106,11 @@ export function useCidadeDormeRoomSyncViewModel(
   const [pendingAction, setPendingAction] =
     useState<CidadeDormePendingAction>(null);
   const isActionSlow = useSlowPendingFlag(pendingAction !== null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setErrorState] = useState<string | null>(null);
+  const [errorVisualKind, setErrorVisualKind] =
+    useState<ErrorVisualKind | null>(null);
+  const [errorFieldTarget, setErrorFieldTarget] =
+    useState<ErrorFieldTarget | null>(null);
   const [confirmingExit, setConfirmingExit] = useState<boolean>(false);
 
   const pendingActionRef = useRef<CidadeDormePendingAction>(null);
@@ -120,20 +137,67 @@ export function useCidadeDormeRoomSyncViewModel(
     };
   }, []);
 
+  const clearError = useCallback((): void => {
+    setErrorState(null);
+    setErrorVisualKind(null);
+    setErrorFieldTarget(null);
+  }, []);
+
+  const setError: Dispatch<SetStateAction<string | null>> = useCallback(
+    (next) => {
+      setErrorState((prev) => {
+        const resolved = typeof next === 'function' ? next(prev) : next;
+        if (resolved === null) {
+          setErrorVisualKind(null);
+          setErrorFieldTarget(null);
+        }
+        return resolved;
+      });
+    },
+    []
+  );
+
   const resetSessionRefs = useCallback((): void => {
     currentPlayerIdRef.current = null;
     lastRoomIdRef.current = null;
     lastVersionRef.current = -1;
   }, []);
 
+  const applyError = useCallback(
+    (err: unknown, fallback: string): void => {
+      if (err instanceof DomainError && err.code === 'PLAYER_KICKED') {
+        lastRoomIdRef.current = null;
+        lastVersionRef.current = -1;
+        currentPlayerIdRef.current = null;
+        onSessionClearedRef.current?.();
+        setRoom(null);
+        setCurrentPlayerId(null);
+        setPendingAction(null);
+        pendingActionRef.current = null;
+        setErrorState('Você foi removido da sala pelo Moderador.');
+        setErrorVisualKind('auth');
+        setErrorFieldTarget('general');
+        return;
+      }
+      const message = err instanceof DomainError ? err.message : fallback;
+      setErrorState(message);
+      setErrorVisualKind(toErrorVisualKind(err));
+      setErrorFieldTarget(toMultiplayerFieldTarget(err));
+    },
+    []
+  );
+
   const runWithConnectionTimeout = useCallback(
     <T,>(operation: Promise<T>): Promise<T> => {
       return new Promise<T>((resolve, reject) => {
+        let settled = false;
         const timeoutId = setTimeout(() => {
           activeTimeoutsRef.current.delete(timeoutId);
+          if (settled) return;
+          settled = true;
           reject(
             new TimeoutError(
-              'Tempo limite de conexão excedido (10s). Verifique sua rede e tente novamente.'
+              'O servidor demorou para responder. Verifique sua internet e tente novamente.'
             )
           );
         }, CONNECTION_TIMEOUT_MS);
@@ -143,11 +207,15 @@ export function useCidadeDormeRoomSyncViewModel(
           (result) => {
             clearTimeout(timeoutId);
             activeTimeoutsRef.current.delete(timeoutId);
+            if (settled) return;
+            settled = true;
             resolve(result);
           },
           (err: unknown) => {
             clearTimeout(timeoutId);
             activeTimeoutsRef.current.delete(timeoutId);
+            if (settled) return;
+            settled = true;
             reject(err);
           }
         );
@@ -175,7 +243,9 @@ export function useCidadeDormeRoomSyncViewModel(
         setCurrentPlayerId(null);
         setPendingAction(null);
         pendingActionRef.current = null;
-        setError('Você foi removido da sala pelo Moderador.');
+        setErrorState('Você foi removido da sala pelo Moderador.');
+        setErrorVisualKind('auth');
+        setErrorFieldTarget('general');
         return false;
       }
 
@@ -240,42 +310,41 @@ export function useCidadeDormeRoomSyncViewModel(
     }
     setRoom(null);
     setCurrentPlayerId(null);
-    setError(null);
+    clearError();
     setPendingAction(null);
     pendingActionRef.current = null;
     router.replace('/');
-  }, [activePlayerId, requestActions, resetSessionRefs, room?.id, router, useCase]);
+  }, [activePlayerId, clearError, requestActions, resetSessionRefs, room?.id, router, useCase]);
 
   const handleCancelRequest = useCallback((): void => {
     requestActions.cancel();
     setLoading(false);
-    setError(null);
-  }, [requestActions]);
+    clearError();
+  }, [clearError, requestActions]);
 
   const handleRetry = useCallback(async (): Promise<void> => {
     if (!room) {
       if (requestState.canRetry) {
-        setError(null);
+        clearError();
         await requestActions.retry();
         return;
       }
-      setError(null);
+      clearError();
       return;
     }
-    setError(null);
+    clearError();
     await requestActions.run(() => useCase.getRoom(room.id), {
       onSuccess: async (refreshed) => {
         await applyRoomState(refreshed);
       },
       onError: (err) => {
-        if (err instanceof DomainError) {
-          setError(err.message);
-        } else {
-          setError('Não foi possível reconectar à sala de Cidade Dorme.');
-        }
+        applyError(
+          err,
+          'Não foi possível reconectar à sala de Cidade Dorme. Verifique sua internet e tente novamente.'
+        );
       },
     });
-  }, [applyRoomState, requestActions, requestState.canRetry, room, useCase]);
+  }, [applyError, applyRoomState, clearError, requestActions, requestState.canRetry, room, useCase]);
 
   const state: CidadeDormeRoomSyncState = {
     room,
@@ -287,6 +356,8 @@ export function useCidadeDormeRoomSyncViewModel(
     canRetry: requestState.canRetry,
     pendingAction,
     error,
+    errorVisualKind,
+    errorFieldTarget,
     confirmingExit,
   };
 
@@ -294,6 +365,8 @@ export function useCidadeDormeRoomSyncViewModel(
     setRoom,
     setLoading,
     setError,
+    applyError,
+    clearError,
     setPendingAction,
     pendingActionRef,
     isMountedRef,

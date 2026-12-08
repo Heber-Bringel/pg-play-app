@@ -111,9 +111,9 @@ export function joinAdedonhaRoom(
   );
   if (existing) {
     throw new RoomEngineError(
-      `O apelido "${cleanNickname}" já está em uso nesta sala.`,
+      `O apelido "${cleanNickname}" já está em uso nesta sala. Escolha outro apelido e tente novamente.`,
       409,
-      'conflict'
+      'duplicate_nickname'
     );
   }
 

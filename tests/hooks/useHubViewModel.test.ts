@@ -206,4 +206,69 @@ describe('useHubViewModel — Hook do Hub de Jogos (UC01)', () => {
 
     harness.unmount();
   });
+
+  it('mantém catálogo visível se getScoreboard falhar e isola erros de filtro em filterError (#187)', async () => {
+    const baseUseCases = new PgPlayUseCases(
+      new MemoryTeamDataSource(),
+      new MemoryGameCatalogDataSource(),
+      new MemoryMatchSettingsDataSource()
+    );
+    let callCount = 0;
+
+    const partialFailingUseCases: IPgPlayUseCases = {
+      ...baseUseCases,
+      listMinigames: async (query, modality) => {
+        callCount += 1;
+        if (callCount === 2) {
+          throw new DataSourceError('Erro ao filtrar catálogo.');
+        }
+        return baseUseCases.listMinigames(query, modality);
+      },
+      listContentPacks: (g) => baseUseCases.listContentPacks(g),
+      listTeams: () => baseUseCases.listTeams(),
+      addTeam: (n) => baseUseCases.addTeam(n),
+      removeTeam: (id) => baseUseCases.removeTeam(id),
+      scoreMimicaHit: (id, p) => baseUseCases.scoreMimicaHit(id, p),
+      scoreMimicaSkip: (id, p) => baseUseCases.scoreMimicaSkip(id, p),
+      listMimicaCards: (c) => baseUseCases.listMimicaCards(c),
+      listForcaPuzzles: (c) => baseUseCases.listForcaPuzzles(c),
+      scoreForcaWord: (id, r) => baseUseCases.scoreForcaWord(id, r),
+      listQuizQuestions: (c) => baseUseCases.listQuizQuestions(c),
+      scoreQuizAnswer: (id, ok, p) => baseUseCases.scoreQuizAnswer(id, ok, p),
+      listDesenhoCards: (c) => baseUseCases.listDesenhoCards(c),
+      scoreDesenhoHit: (id, p) => baseUseCases.scoreDesenhoHit(id, p),
+      scoreDesenhoSkip: (id, p) => baseUseCases.scoreDesenhoSkip(id, p),
+      getScoreboard: async () => {
+        throw new DataSourceError('Erro no placar.');
+      },
+      resetScoreboard: () => baseUseCases.resetScoreboard(),
+      getMatchSettings: () => baseUseCases.getMatchSettings(),
+      updateMimicaSettings: (s) => baseUseCases.updateMimicaSettings(s),
+      updateQuizSettings: (s) => baseUseCases.updateQuizSettings(s),
+      updateForcaSettings: (s) => baseUseCases.updateForcaSettings(s),
+      updateDesenhoSettings: (s) => baseUseCases.updateDesenhoSettings(s),
+      planQuizMatch: (count, available, teamCount) =>
+        baseUseCases.planQuizMatch(count, available, teamCount),
+      listAvailableQuizQuestionCounts: (available) =>
+        baseUseCases.listAvailableQuizQuestionCounts(available),
+    };
+
+    const harness = createHookHarness(partialFailingUseCases);
+    await harness.mount();
+    expect(harness.getState().error).toBeNull();
+    expect(harness.getState().games).toHaveLength(9);
+
+    await act(async () => {
+      await harness.getActions().setSearchQuery('quiz');
+    });
+    expect(harness.getState().error).toBeNull();
+    expect(harness.getState().filterError).toBe('Erro ao filtrar catálogo.');
+
+    act(() => {
+      harness.getActions().handleDismissFilterError();
+    });
+    expect(harness.getState().filterError).toBeNull();
+
+    harness.unmount();
+  });
 });

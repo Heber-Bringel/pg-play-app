@@ -85,9 +85,25 @@ const TECHNICAL_JARGON_REGEX =
 
 function toFriendlyErrorMessage(
   rawMessage: string | undefined,
-  status: number
+  status: number,
+  code?: string
 ): string {
   const cleaned = (rawMessage ?? '').trim();
+  if (code === 'duplicate_nickname') {
+    if (cleaned && !TECHNICAL_JARGON_REGEX.test(cleaned)) {
+      return cleaned;
+    }
+    return 'Este apelido já está em uso nesta sala. Escolha outro apelido e tente novamente.';
+  }
+  if (code === 'wrong_game') {
+    if (cleaned && !TECHNICAL_JARGON_REGEX.test(cleaned)) {
+      return cleaned;
+    }
+    return 'Este código PIN pertence a outro jogo. Abra o jogo correspondente para entrar.';
+  }
+  if (code === 'player_kicked') {
+    return 'Você foi removido da sala pelo Moderador.';
+  }
   if (cleaned && !TECHNICAL_JARGON_REGEX.test(cleaned)) {
     return cleaned;
   }
@@ -110,20 +126,30 @@ function buildDomainErrorFromResponse(
   status: number,
   payload: ApiErrorPayload | null
 ): DomainError {
-  const message = toFriendlyErrorMessage(payload?.error, status);
-  if (status === 404 || payload?.code === 'not_found') {
+  const code = payload?.code;
+  const message = toFriendlyErrorMessage(payload?.error, status, code);
+  if (code === 'duplicate_nickname') {
+    return new ConflictError(message, { code: 'DUPLICATE_NICKNAME' });
+  }
+  if (code === 'wrong_game') {
+    return new ConflictError(message, { code: 'WRONG_GAME' });
+  }
+  if (code === 'player_kicked') {
+    return new AuthError(message, { code: 'PLAYER_KICKED' });
+  }
+  if (status === 404 || code === 'not_found') {
     return new DataSourceError(message, { code: 'NOT_FOUND' });
   }
-  if (status === 400 || payload?.code === 'validation') {
+  if (status === 400 || code === 'validation') {
     return new ValidationError(message);
   }
-  if (status === 401 || status === 403 || payload?.code === 'unauthorized') {
+  if (status === 401 || status === 403 || code === 'unauthorized') {
     return new AuthError(message);
   }
-  if (status === 409 || payload?.code === 'conflict') {
+  if (status === 409 || code === 'conflict') {
     return new ConflictError(message);
   }
-  return new DataSourceError(message);
+  return new DataSourceError(message, { code: 'CONNECTION' });
 }
 
 function defaultWebSocketFactory(url: string): WebSocketLike | null {
@@ -285,6 +311,9 @@ export class CloudflareMultiplayerRoomService
       return payload;
     } catch (err: unknown) {
       if (err instanceof DomainError) {
+        if (err.code === 'PLAYER_KICKED' && options.roomId) {
+          this.clearSession(options.roomId);
+        }
         throw err;
       }
       const isAbort =
@@ -298,7 +327,7 @@ export class CloudflareMultiplayerRoomService
       }
       throw new DataSourceError(
         'Não foi possível conectar com a sala online agora. Verifique sua internet e tente novamente.',
-        { cause: err }
+        { code: 'CONNECTION', cause: err }
       );
     } finally {
       if (timer) clearTimeout(timer);
@@ -366,6 +395,9 @@ export class CloudflareMultiplayerRoomService
           };
           if (parsed.type === 'room_update' && parsed.room) {
             onRoomUpdated(parsed.room);
+          } else if (parsed.type === 'player_kicked') {
+            this.clearSession(targetRoomId);
+            stop();
           } else if (parsed.type === 'room_closed') {
             // Sala encerrada no servidor: não há para onde reconectar
             stop();

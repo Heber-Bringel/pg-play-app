@@ -7,7 +7,6 @@ import {
   Text,
   View,
 } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { CidadeDormeRoom } from '@/model/entities/multiplayerSession';
 import { ArenaTopBar } from '@/view/components/arenaTopBar';
 import { CidadeDormeDaySection } from '@/view/components/cidadeDormeDaySection';
@@ -20,6 +19,7 @@ import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
+import { FeedbackBanner } from '@/view/components/feedbackBanner';
 import { MultiplayerEntrySection } from '@/view/components/multiplayerEntrySection';
 import { PlayfulBackground } from '@/view/components/playfulBackground';
 import { ServerWaitBanner } from '@/view/components/serverWaitBanner';
@@ -156,21 +156,37 @@ const CidadeDormeRoomContent = ({
     actions.handleRequestExit();
   };
 
-  // Aviso de espera/erro do servidor (#185): fica junto às ações da fase,
+  // Aviso de espera/erro do servidor (#185 / #187): fica junto às ações da fase,
   // logo abaixo do botão tocado, e não no topo da tela.
-  const actionFeedback = (
-    <ServerWaitBanner
-      isSlow={state.isSlow || state.isActionSlow}
-      slowMessage={
-        state.isSlow
-          ? undefined
-          : 'Enviando sua jogada...'
-      }
-      error={state.error}
-      variant={state.isSlow ? 'card' : 'compact'}
-      themeMode={state.isNightPhase ? 'dark' : 'light'}
-    />
-  );
+  const actionFeedback =
+    state.isSlow || state.isActionSlow ? (
+      <ServerWaitBanner
+        isSlow
+        slowMessage={state.isSlow ? undefined : 'Enviando sua jogada...'}
+        error={null}
+        variant={state.isSlow ? 'card' : 'compact'}
+        themeMode={state.isNightPhase ? 'dark' : 'light'}
+      />
+    ) : state.error ? (
+      <FeedbackBanner
+        message={state.error}
+        kind={state.errorVisualKind ?? 'generic'}
+        onDismiss={actions.handleDismissError}
+        primaryActionLabel={
+          state.errorVisualKind === 'connection'
+            ? 'Tentar novamente'
+            : undefined
+        }
+        onPrimaryAction={
+          state.errorVisualKind === 'connection'
+            ? () => {
+                void actions.handleRetry();
+              }
+            : undefined
+        }
+        themeMode={state.isNightPhase ? 'dark' : 'light'}
+      />
+    ) : null;
 
   return (
     <Animated.View
@@ -402,6 +418,12 @@ export const CidadeDormeScreen = () => {
         ready={false}
         fallback={
           <View style={styles.scroll}>
+            <View style={styles.screenContent}>
+              <ArenaTopBar
+                exitLabel="Voltar"
+                onExit={actions.handleExitArena}
+              />
+            </View>
             <View
               style={[
                 styles.centerScreen,
@@ -456,12 +478,15 @@ export const CidadeDormeScreen = () => {
               isLoadingVisible={state.isLoadingVisible}
               isSlow={state.isSlow}
               error={state.error}
+              errorVisualKind={state.errorVisualKind}
+              errorFieldTarget={state.errorFieldTarget}
               nicknamePlaceholder="Ex.: Ana ou Lucas"
               nicknameHelperText="Mínimo de 2 letras para entrar na roda"
               pinPlaceholder="Ex.: A1B2C3"
               onExitArena={actions.handleExitArena}
               onCreateRoom={actions.handleCreateRoom}
               onJoinRoom={actions.handleJoinRoom}
+              onClearError={actions.handleDismissError}
             />
           </ScrollView>
         </KeyboardAvoidingView>

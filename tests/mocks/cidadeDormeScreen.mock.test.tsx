@@ -50,6 +50,7 @@ const createMockActions = (): CidadeDormeActions => ({
   handleOpenPlayersModal: jest.fn(),
   handleClosePlayersModal: jest.fn(),
   handleCopyPin: jest.fn(),
+  handleDismissError: jest.fn(),
 });
 
 const baseRoom: CidadeDormeRoom = {
@@ -161,6 +162,8 @@ const baseState: CidadeDormeState = {
   isActionSlow: false,
   canRetry: false,
   error: null,
+  errorVisualKind: null,
+  errorFieldTarget: null,
   confirmingExit: false,
   pendingAction: null,
   isPlayersModalVisible: false,

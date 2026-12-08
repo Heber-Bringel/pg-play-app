@@ -100,14 +100,14 @@ describe('Sub-ViewModels de Cidade Dorme (Issue #165)', () => {
       tree = renderer.create(React.createElement(Host));
     });
 
-    // Timeout de 10s
+    // Timeout de 13s
     const neverResolving = new Promise<string>(() => {});
     const timedPromise = latestActions.runWithConnectionTimeout(neverResolving);
     act(() => {
-      jest.advanceTimersByTime(10_000);
+      jest.advanceTimersByTime(13_000);
     });
     await expect(timedPromise).rejects.toThrow(
-      'Tempo limite de conexão excedido (10s). Verifique sua rede e tente novamente.'
+      'O servidor demorou para responder. Verifique sua internet e tente novamente.'
     );
 
     // Aceita snapshot inicial v5 e descarta snapshot fora de ordem v4
@@ -210,7 +210,7 @@ describe('Sub-ViewModels de Cidade Dorme (Issue #165)', () => {
     });
   });
 
-  it('useCidadeDormeLobbyViewModel sai da sala se a entrada concluir depois do timeout de 10 s (#185)', async () => {
+  it('useCidadeDormeLobbyViewModel sai da sala se a entrada concluir depois do timeout de 13 s (#185)', async () => {
     const roomService = new MemoryMultiplayerRoomService();
     const narratorService = new MemoryNarratorAudioService();
     const base = new CidadeDormeUseCases(roomService, narratorService);
@@ -266,7 +266,7 @@ describe('Sub-ViewModels de Cidade Dorme (Issue #165)', () => {
 
     let joined: boolean | undefined;
     await act(async () => {
-      jest.advanceTimersByTime(10_000);
+      jest.advanceTimersByTime(13_000);
       joined = await joinPromise;
     });
     expect(joined).toBe(false);
