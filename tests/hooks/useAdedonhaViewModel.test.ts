@@ -5,7 +5,12 @@ import {
   ADEDONHA_LETTER_REVEAL_SECONDS,
   ADEDONHA_MIN_STOP_ELAPSED_SECONDS,
 } from '@/model/entities/multiplayerSession';
-import { ConflictError, DataSourceError, ValidationError } from '@/model/errors';
+import {
+  ConflictError,
+  DataSourceError,
+  DomainError,
+  ValidationError,
+} from '@/model/errors';
 import { AdedonhaUseCases } from '@/usecase/adedonhaUseCases';
 import type { IAdedonhaUseCases } from '@/usecase/iAdedonhaUseCases';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
@@ -688,6 +693,105 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
     expect(harness.getState().room).toBeNull();
     expect(harness.getState().error).toContain('removido da sala');
 
+    harness.unmount();
+  });
+
+  it('deve mapear CONFLICT_PHASE para mensagem amigável e limpar erro ao mudar de fase (Issue #201)', async () => {
+    const baseUseCases = new AdedonhaUseCases(new MemoryMultiplayerRoomService());
+    let subscriberCallback:
+      | ((room: Awaited<ReturnType<IAdedonhaUseCases['getRoom']>>) => void)
+      | null = null;
+    const created = await baseUseCases.createRoom('Host201');
+    const demoRoom = await baseUseCases.joinRoom(created.code, 'Marta201');
+
+    jest
+      .spyOn(baseUseCases, 'getLocalPlayerId')
+      .mockResolvedValue(demoRoom.players[1].id);
+    jest
+      .spyOn(baseUseCases, 'subscribeToRoom')
+      .mockImplementation((_roomId, cb) => {
+        subscriberCallback = cb;
+        return () => {};
+      });
+    jest.spyOn(baseUseCases, 'joinRoom').mockResolvedValue(demoRoom);
+    jest.spyOn(baseUseCases, 'getRoom').mockResolvedValue(demoRoom);
+    jest.spyOn(baseUseCases, 'submitAnswers').mockResolvedValue(demoRoom);
+    jest.spyOn(baseUseCases, 'finalizeStopCountdown').mockRejectedValue(
+      new DomainError(
+        'CONFLICT_PHASE: Envio de respostas encerrado para esta rodada.'
+      )
+    );
+
+    const harness = createHookHarness(baseUseCases);
+    await harness.mount();
+
+    await act(async () => {
+      await harness.getActions().handleJoinRoom(demoRoom.code, 'Marta201');
+    });
+
+    await act(async () => {
+      await harness.getActions().handleFinalizeStopNow();
+    });
+
+    expect(harness.getState().error).toBe('O tempo de envio desta rodada acabou.');
+    expect(harness.getState().error).not.toContain('CONFLICT_PHASE');
+
+    act(() => {
+      subscriberCallback?.({
+        ...demoRoom,
+        version: demoRoom.version + 1,
+        phase: 'round_summary',
+      });
+    });
+
+    expect(harness.getState().error).toBeNull();
+    harness.unmount();
+  });
+
+  it('não deve expor erro de envio encerrado enquanto a fase filling ainda aceita respostas (Issue #201)', async () => {
+    const baseUseCases = new AdedonhaUseCases(new MemoryMultiplayerRoomService());
+    const created = await baseUseCases.createRoom('HostFilling');
+    const joined = await baseUseCases.joinRoom(created.code, 'MartaFilling');
+    const started = await baseUseCases.spinRoulette(joined.id, 'D');
+    const fillingRoom = {
+      ...started,
+      phase: 'filling' as const,
+      roundEndsAt: new Date(Date.now() + 45_000).toISOString(),
+    };
+
+    jest
+      .spyOn(baseUseCases, 'getLocalPlayerId')
+      .mockResolvedValue(fillingRoom.players[1].id);
+    jest
+      .spyOn(baseUseCases, 'subscribeToRoom')
+      .mockImplementation((_roomId, cb) => {
+        cb(fillingRoom);
+        return () => {};
+      });
+    jest.spyOn(baseUseCases, 'joinRoom').mockResolvedValue(fillingRoom);
+    jest.spyOn(baseUseCases, 'getRoom').mockResolvedValue(fillingRoom);
+    jest.spyOn(baseUseCases, 'submitAnswers').mockResolvedValue(fillingRoom);
+    jest.spyOn(baseUseCases, 'finalizeStopCountdown').mockRejectedValue(
+      new DomainError(
+        'CONFLICT_PHASE: Envio de respostas encerrado para esta rodada.'
+      )
+    );
+
+    const harness = createHookHarness(baseUseCases);
+    await harness.mount();
+
+    await act(async () => {
+      await harness.getActions().handleJoinRoom(fillingRoom.code, 'MartaFilling');
+    });
+
+    expect(harness.getState().room?.phase).toBe('filling');
+    expect(harness.getState().secondsRemaining).toBeGreaterThan(0);
+
+    await act(async () => {
+      await harness.getActions().handleFinalizeStopNow();
+    });
+
+    expect(harness.getState().error).toBeNull();
     harness.unmount();
   });
 

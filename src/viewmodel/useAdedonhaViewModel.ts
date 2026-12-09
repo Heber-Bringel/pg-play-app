@@ -15,6 +15,7 @@ import {
   type AdedonhaAwards,
   type AdedonhaConfig,
   type AdedonhaPack,
+  type AdedonhaPhase,
   type AdedonhaPlayer,
   type AdedonhaRoom,
   type AdedonhaSubmission,
@@ -37,7 +38,29 @@ import {
 
 const ADEDONHA_STOP_COUNTDOWN_SECONDS = 5;
 const PIN_COPIED_FEEDBACK_MS = 2_000;
+const TECHNICAL_CODE_REGEX = /\b[A-Z]{2,}(?:_[A-Z0-9]+)+\b/;
+const ROUND_SUBMISSION_CLOSED_MESSAGE = 'O tempo de envio desta rodada acabou.';
 const AUTO_SUBMIT_RETRY_DELAY_MS = 600;
+
+function formatAdedonhaError(err: unknown, fallback: string): string {
+  if (!(err instanceof DomainError)) {
+    return fallback;
+  }
+  const raw = err.message.trim();
+  if (
+    /conflict_phase/i.test(raw) ||
+    (err instanceof ConflictError && /envio.*encerrado|outra fase/i.test(raw))
+  ) {
+    return ROUND_SUBMISSION_CLOSED_MESSAGE;
+  }
+  const withoutPrefix = raw
+    .replace(/^\s*[A-Z]{2,}(?:_[A-Z0-9]+)+\s*:\s*/g, '')
+    .trim();
+  if (!withoutPrefix || TECHNICAL_CODE_REGEX.test(withoutPrefix)) {
+    return fallback;
+  }
+  return withoutPrefix;
+}
 
 function buildRoundKey(targetRoom: AdedonhaRoom): string {
   return `${targetRoom.currentRound}:${targetRoom.currentLetter ?? ''}`;
@@ -231,6 +254,7 @@ export function useAdedonhaViewModel(
   const isMountedRef = useRef<boolean>(true);
   const lastRoundKeyRef = useRef<string | null>(null);
   const lastStopKeyRef = useRef<string | null>(null);
+  const lastPhaseRef = useRef<AdedonhaPhase | null>(null);
   const submittedRoundKeyRef = useRef<string | null>(null);
   const inFlightSubmitRoundKeyRef = useRef<string | null>(null);
   const lastVersionRef = useRef<number>(-1);
@@ -238,6 +262,8 @@ export function useAdedonhaViewModel(
   answersRef.current = answers;
   const roomRef = useRef<AdedonhaRoom | null>(null);
   roomRef.current = room;
+  const secondsRemainingRef = useRef<number>(secondsRemaining);
+  secondsRemainingRef.current = secondsRemaining;
   const currentPlayerIdRef = useRef<string | null>(currentPlayerId);
   currentPlayerIdRef.current = currentPlayerId;
   const hasLeftRoomRef = useRef<boolean>(false);
@@ -265,14 +291,22 @@ export function useAdedonhaViewModel(
         setErrorFieldTarget('general');
         return;
       }
-      const message = err instanceof DomainError ? err.message : fallback;
+      const message = formatAdedonhaError(err, fallback);
+      if (
+        message === ROUND_SUBMISSION_CLOSED_MESSAGE &&
+        roomRef.current?.phase === 'filling' &&
+        secondsRemainingRef.current > 0
+      ) {
+        clearError();
+        return;
+      }
       setError(message);
       setErrorVisualKind(toErrorVisualKind(err));
       setErrorFieldTarget(
         overrideFieldTarget ?? toMultiplayerFieldTarget(err)
       );
     },
-    []
+    [clearError]
   );
 
   const setPending = useCallback((next: AdedonhaPendingAction) => {
@@ -423,6 +457,10 @@ export function useAdedonhaViewModel(
         return;
       }
       lastVersionRef.current = updatedRoom.version;
+      if (lastPhaseRef.current !== updatedRoom.phase) {
+        lastPhaseRef.current = updatedRoom.phase;
+        clearError();
+      }
       const roundKey = buildRoundKey(updatedRoom);
       if (
         updatedRoom.phase === 'filling' &&
@@ -466,7 +504,7 @@ export function useAdedonhaViewModel(
       setRoom(updatedRoom);
     });
     return () => unsubscribe();
-  }, [resetSubmissionSync, room?.id, useCase]);
+  }, [clearError, resetSubmissionSync, room?.id, useCase]);
 
   const activePlayerId = currentPlayerId ?? room?.hostId ?? '';
   const activePlayerIdRef = useRef<string>(activePlayerId);
@@ -658,6 +696,12 @@ export function useAdedonhaViewModel(
         await submitAnswersWithRetry(currentRoom.id, roundKey, false);
       }
     } catch (err: unknown) {
+      if (
+        err instanceof ConflictError &&
+        roomRef.current?.phase !== 'filling'
+      ) {
+        return;
+      }
       applyError(
         err,
         'Não foi possível encerrar o tempo da rodada. Tente novamente.'
@@ -815,6 +859,12 @@ export function useAdedonhaViewModel(
             setRoom(updated);
           }
         } catch (err: unknown) {
+          if (
+            err instanceof ConflictError &&
+            roomRef.current?.phase !== 'stop_countdown'
+          ) {
+            return;
+          }
           applyError(
             err,
             'Não foi possível encerrar a rodada automaticamente. Tente novamente.'
@@ -1581,6 +1631,13 @@ export function useAdedonhaViewModel(
     [room, useCase]
   );
 
+  const visibleError =
+    error === ROUND_SUBMISSION_CLOSED_MESSAGE &&
+    room?.phase === 'filling' &&
+    secondsRemaining > 0
+      ? null
+      : error;
+
   const state: AdedonhaState = {
     reduceMotion,
     room,
@@ -1595,9 +1652,9 @@ export function useAdedonhaViewModel(
     pendingAction,
     isLobbySettingsOpen,
     pinCopied,
-    error,
-    errorVisualKind,
-    errorFieldTarget,
+    error: visibleError,
+    errorVisualKind: visibleError ? errorVisualKind : null,
+    errorFieldTarget: visibleError ? errorFieldTarget : null,
     selectedPacks,
     suggestedColumns,
     availableLetters,
