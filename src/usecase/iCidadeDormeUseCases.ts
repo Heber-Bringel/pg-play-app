@@ -66,6 +66,8 @@ export interface ICidadeDormeUseCases {
   getVotingProgress(room: CidadeDormeRoom): CidadeDormeVotingProgress;
   /** O Moderador abriu a votação antes do cronômetro do debate zerar (#192). */
   isDebateEndedEarly(room: CidadeDormeRoom): boolean;
+  /** Descreve o desfecho real da apuração (eliminação, empate, Pular Voto e abstenções) (#199). */
+  formatVoteOutcome(room: CidadeDormeRoom): string | null;
   castVote(
     roomId: string,
     voterPlayerId: string,
