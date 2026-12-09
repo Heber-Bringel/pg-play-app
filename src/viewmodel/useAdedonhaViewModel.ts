@@ -9,15 +9,17 @@ import type {
   ErrorFieldTarget,
   ErrorVisualKind,
 } from '@/model/entities/errorFeedback';
-import type {
-  AdedonhaAwards,
-  AdedonhaConfig,
-  AdedonhaPack,
-  AdedonhaPlayer,
-  AdedonhaRoom,
-  AdedonhaSubmission,
-  AdedonhaSubmissionSyncStatus,
-  AdedonhaTallyVerdict,
+import {
+  ADEDONHA_MIN_STOP_ELAPSED_SECONDS,
+  resolveAdedonhaStopUnlockMs,
+  type AdedonhaAwards,
+  type AdedonhaConfig,
+  type AdedonhaPack,
+  type AdedonhaPlayer,
+  type AdedonhaRoom,
+  type AdedonhaSubmission,
+  type AdedonhaSubmissionSyncStatus,
+  type AdedonhaTallyVerdict,
 } from '@/model/entities/multiplayerSession';
 import {
   ConflictError,
@@ -90,6 +92,9 @@ export type AdedonhaState = {
   fieldErrors: Record<string, string | null>;
   canTriggerAdedonha: boolean;
   secondsRemaining: number;
+  stopLockSecondsRemaining: number;
+  lostStopRaceWinner: string | null;
+  incompleteColumnsOnStop: string[];
   submissionSyncStatus: AdedonhaSubmissionSyncStatus;
   submissionSyncError: string | null;
   submittedPlayersCount: number;
@@ -171,6 +176,18 @@ function computeSecondsRemaining(room: AdedonhaRoom): number {
   return room.config.roundDurationSeconds;
 }
 
+function computeStopLockSecondsRemaining(room: AdedonhaRoom): number {
+  if (room.phase !== 'filling') {
+    return 0;
+  }
+  const unlockMs = resolveAdedonhaStopUnlockMs(room);
+  if (unlockMs === null) {
+    return 0;
+  }
+  const remaining = Math.max(0, Math.ceil((unlockMs - Date.now()) / 1000));
+  return Math.min(ADEDONHA_MIN_STOP_ELAPSED_SECONDS, remaining);
+}
+
 export function useAdedonhaViewModel(
   useCase: IAdedonhaUseCases = adedonhaUseCases,
   gameFeedback: IGameFeedbackUseCases = gameFeedbackUseCases
@@ -195,6 +212,11 @@ export function useAdedonhaViewModel(
   const [confirmingExit, setConfirmingExit] = useState<boolean>(false);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [secondsRemaining, setSecondsRemaining] = useState<number>(90);
+  const [stopLockSecondsRemaining, setStopLockSecondsRemaining] =
+    useState<number>(0);
+  const [lostStopRaceWinner, setLostStopRaceWinner] = useState<string | null>(
+    null
+  );
   const [submissionSyncStatus, setSubmissionSyncStatus] =
     useState<AdedonhaSubmissionSyncStatus>('idle');
   const [submissionSyncError, setSubmissionSyncError] = useState<string | null>(
@@ -289,6 +311,8 @@ export function useAdedonhaViewModel(
       setRoom(loadedRoom);
       lastVersionRef.current = loadedRoom.version;
       setSecondsRemaining(computeSecondsRemaining(loadedRoom));
+      setStopLockSecondsRemaining(computeStopLockSecondsRemaining(loadedRoom));
+      setLostStopRaceWinner(null);
       lastRoundKeyRef.current = roundKey;
       if (hasPlayerSubmittedForRound(loadedRoom, resolvedId)) {
         submittedRoundKeyRef.current = roundKey;
@@ -407,20 +431,29 @@ export function useAdedonhaViewModel(
         lastRoundKeyRef.current = roundKey;
         lastStopKeyRef.current = null;
         resetSubmissionSync();
+        setLostStopRaceWinner(null);
         setAnswers({});
         setSecondsRemaining(computeSecondsRemaining(updatedRoom));
+        setStopLockSecondsRemaining(
+          computeStopLockSecondsRemaining(updatedRoom)
+        );
       } else if (
         updatedRoom.phase === 'stop_countdown' &&
         lastStopKeyRef.current !== roundKey
       ) {
         lastStopKeyRef.current = roundKey;
         setSecondsRemaining(computeSecondsRemaining(updatedRoom));
+        setStopLockSecondsRemaining(0);
       } else if (updatedRoom.phase === 'lobby') {
         if (updatedRoom.currentRound === 1 && updatedRoom.usedLetters.length === 0) {
           setAnswers({});
         }
         resetSubmissionSync();
+        setLostStopRaceWinner(null);
         setSecondsRemaining(computeSecondsRemaining(updatedRoom));
+        setStopLockSecondsRemaining(0);
+      } else if (updatedRoom.phase !== 'filling') {
+        setStopLockSecondsRemaining(0);
       }
       if (hasPlayerSubmittedForRound(updatedRoom, trackedId)) {
         submittedRoundKeyRef.current = roundKey;
@@ -592,6 +625,19 @@ export function useAdedonhaViewModel(
       const isHost =
         !currentPlayerId || currentRoom.hostId === currentPlayerId;
       if (isHost) {
+        if (currentRoom.phase === 'roulette') {
+          const opened = await useCase.ensureRoundFillingOpen(currentRoom.id);
+          lastVersionRef.current = Math.max(
+            lastVersionRef.current,
+            opened.version
+          );
+          setSecondsRemaining(computeSecondsRemaining(opened));
+          setStopLockSecondsRemaining(computeStopLockSecondsRemaining(opened));
+          setRoom(opened);
+          if (opened.phase === 'filling') {
+            return;
+          }
+        }
         const updated = await useCase.startTimeOutCountdown(
           currentRoom.id,
           activePlayerId,
@@ -650,9 +696,11 @@ export function useAdedonhaViewModel(
 
   useEffect(() => {
     if (!room || room.phase !== 'filling') {
+      setStopLockSecondsRemaining(0);
       return;
     }
 
+    setStopLockSecondsRemaining(computeStopLockSecondsRemaining(room));
     const phaseEndsAtMs = room.phaseEndsAt ? Date.parse(room.phaseEndsAt) : NaN;
     const hasValidServerDeadline = !Number.isNaN(phaseEndsAtMs);
 
@@ -669,6 +717,7 @@ export function useAdedonhaViewModel(
     }
 
     const timerId = setInterval(() => {
+      setStopLockSecondsRemaining(computeStopLockSecondsRemaining(room));
       if (hasValidServerDeadline) {
         const remaining = Math.max(
           0,
@@ -693,7 +742,50 @@ export function useAdedonhaViewModel(
     }, 1000);
 
     return () => clearInterval(timerId);
-  }, [room?.id, room?.phase, room?.phaseEndsAt]);
+  }, [
+    room?.id,
+    room?.phase,
+    room?.phaseEndsAt,
+    room?.stopAvailableAt,
+    room?.config.roundDurationSeconds,
+  ]);
+
+  // Auto-recuperação caso `openRoundFilling` falhe após `spinAlphabetRoulette`
+  // (ex.: escolha manual de letra em rede instável), evitando rodada congelada em 'roulette' (#189).
+  useEffect(() => {
+    if (!room || room.phase !== 'roulette') {
+      return;
+    }
+    const isHost = !currentPlayerId || room.hostId === currentPlayerId;
+    if (!isHost) {
+      return;
+    }
+
+    const recoveryTimer = setTimeout(() => {
+      if (pendingActionRef.current !== null) return;
+      const latest = roomRef.current;
+      if (!latest || latest.id !== room.id || latest.phase !== 'roulette') {
+        return;
+      }
+      void useCase
+        .ensureRoundFillingOpen(latest.id)
+        .then((opened) => {
+          if (!isMountedRef.current) return;
+          lastVersionRef.current = Math.max(
+            lastVersionRef.current,
+            opened.version
+          );
+          setSecondsRemaining(computeSecondsRemaining(opened));
+          setStopLockSecondsRemaining(computeStopLockSecondsRemaining(opened));
+          setRoom(opened);
+        })
+        .catch(() => {
+          // O próximo ciclo ou ação do host pode tentar novamente sem travar a tela.
+        });
+    }, 1200);
+
+    return () => clearTimeout(recoveryTimer);
+  }, [currentPlayerId, room?.hostId, room?.id, room?.phase, useCase]);
 
   useEffect(() => {
     if (!room || room.phase !== 'stop_countdown') {
@@ -1014,6 +1106,7 @@ export function useAdedonhaViewModel(
         lastRoundKeyRef.current = buildRoundKey(updated);
         lastStopKeyRef.current = null;
         resetSubmissionSync();
+        setLostStopRaceWinner(null);
         lastVersionRef.current = Math.max(
           lastVersionRef.current,
           updated.version
@@ -1021,6 +1114,7 @@ export function useAdedonhaViewModel(
         setAnswers({});
         setIsLobbySettingsOpen(false);
         setSecondsRemaining(computeSecondsRemaining(updated));
+        setStopLockSecondsRemaining(computeStopLockSecondsRemaining(updated));
         setRoom(updated);
       } catch (err: unknown) {
         applyError(
@@ -1057,6 +1151,17 @@ export function useAdedonhaViewModel(
         answersRef.current
       );
       const roundKey = buildRoundKey(updated);
+      const myNickname =
+        updated.players.find((p) => p.id === activePlayerId)?.nickname ?? null;
+      if (
+        updated.stopTriggeredBy &&
+        myNickname &&
+        updated.stopTriggeredBy !== myNickname
+      ) {
+        setLostStopRaceWinner(updated.stopTriggeredBy);
+      } else {
+        setLostStopRaceWinner(null);
+      }
       lastStopKeyRef.current = roundKey;
       submittedRoundKeyRef.current = roundKey;
       setSubmissionSyncStatus('confirmed');
@@ -1066,8 +1171,39 @@ export function useAdedonhaViewModel(
         updated.version
       );
       setSecondsRemaining(computeSecondsRemaining(updated));
+      setStopLockSecondsRemaining(0);
       setRoom(updated);
     } catch (err: unknown) {
+      if (err instanceof ConflictError) {
+        const latest = await useCase.getRoom(currentRoom.id).catch(() => null);
+        if (
+          latest &&
+          (latest.phase === 'stop_countdown' || latest.phase === 'tally')
+        ) {
+          const roundKey = buildRoundKey(latest);
+          const myNickname =
+            latest.players.find((p) => p.id === activePlayerId)?.nickname ??
+            null;
+          if (
+            latest.stopTriggeredBy &&
+            myNickname &&
+            latest.stopTriggeredBy !== myNickname
+          ) {
+            setLostStopRaceWinner(latest.stopTriggeredBy);
+          }
+          lastVersionRef.current = Math.max(
+            lastVersionRef.current,
+            latest.version
+          );
+          setSecondsRemaining(computeSecondsRemaining(latest));
+          setStopLockSecondsRemaining(0);
+          setRoom(latest);
+          if (!hasPlayerSubmittedForRound(latest, activePlayerId)) {
+            void submitAnswersWithRetry(latest.id, roundKey, false);
+          }
+          return;
+        }
+      }
       applyError(
         err,
         'Não foi possível acionar o botão ADEDONHA! Tente novamente.'
@@ -1075,7 +1211,7 @@ export function useAdedonhaViewModel(
     } finally {
       setPending(null);
     }
-  }, [activePlayerId, applyError, clearError, setPending, useCase]);
+  }, [activePlayerId, applyError, clearError, setPending, submitAnswersWithRetry, useCase]);
 
   const handleRaiseDoubt = useCallback(
     async (submissionId: string): Promise<void> => {
@@ -1220,6 +1356,7 @@ export function useAdedonhaViewModel(
       lastRoundKeyRef.current = buildRoundKey(updated);
       lastStopKeyRef.current = null;
       resetSubmissionSync();
+      setLostStopRaceWinner(null);
       lastVersionRef.current = Math.max(
         lastVersionRef.current,
         updated.version
@@ -1247,6 +1384,7 @@ export function useAdedonhaViewModel(
       lastRoundKeyRef.current = `${updated.currentRound}:`;
       lastStopKeyRef.current = null;
       resetSubmissionSync();
+      setLostStopRaceWinner(null);
       lastVersionRef.current = Math.max(
         lastVersionRef.current,
         updated.version
@@ -1290,6 +1428,8 @@ export function useAdedonhaViewModel(
     setPending(null);
     clearError();
     resetSubmissionSync();
+    setLostStopRaceWinner(null);
+    setStopLockSecondsRemaining(0);
     setAnswers({});
     router.replace('/');
   }, [activePlayerId, clearError, requestActions, resetSubmissionSync, room?.id, router, setPending, useCase]);
@@ -1370,15 +1510,23 @@ export function useAdedonhaViewModel(
 
   const canTriggerAdedonha = useMemo(
     () =>
-      room
+      room && stopLockSecondsRemaining === 0
         ? useCase.canTriggerStop(
             room.config.columns,
             answers,
             room.currentLetter
           )
         : false,
-    [answers, room, useCase]
+    [answers, room, stopLockSecondsRemaining, useCase]
   );
+
+  const incompleteColumnsOnStop: string[] = useMemo(() => {
+    if (!room) return [];
+    return room.config.columns.filter(
+      (col) =>
+        (answers[col] ?? '').trim().length < 2 || fieldErrors[col] !== null
+    );
+  }, [answers, fieldErrors, room]);
 
   const currentTallyColumnName: string | null = room
     ? room.config.columns[room.currentTallyColumnIndex] ?? null
@@ -1396,11 +1544,14 @@ export function useAdedonhaViewModel(
         missingTallyPlayers: [] as AdedonhaPlayer[],
       };
     }
+    const activePlayerIds = new Set(room.players.map((p) => p.id));
     const submittedIds = new Set<string>();
     const columnSubs: AdedonhaSubmission[] = [];
     for (const sub of room.submissions) {
       if (sub.roundNumber !== room.currentRound) continue;
-      submittedIds.add(sub.playerId);
+      if (activePlayerIds.has(sub.playerId)) {
+        submittedIds.add(sub.playerId);
+      }
       if (currentTallyColumnName && sub.columnName === currentTallyColumnName) {
         columnSubs.push(sub);
       }
@@ -1454,6 +1605,9 @@ export function useAdedonhaViewModel(
     fieldErrors,
     canTriggerAdedonha,
     secondsRemaining,
+    stopLockSecondsRemaining,
+    lostStopRaceWinner,
+    incompleteColumnsOnStop,
     submissionSyncStatus,
     submissionSyncError,
     submittedPlayersCount,
