@@ -15,8 +15,7 @@ jest.mock('@/di/container', () => ({
   isOnlineMultiplayerEnabled: false,
   gameFeedbackUseCases: {
     notifyTimerTick: jest.fn().mockResolvedValue(undefined),
-    notifyAnswerHit: jest.fn().mockResolvedValue(undefined),
-    notifyAnswerWrong: jest.fn().mockResolvedValue(undefined),
+    notifyAnswer: jest.fn().mockResolvedValue(undefined),
   },
 }));
 

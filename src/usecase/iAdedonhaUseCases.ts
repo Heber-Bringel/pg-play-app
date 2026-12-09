@@ -33,6 +33,7 @@ export interface IAdedonhaUseCases {
     roomId: string,
     preferredLetter?: string
   ): Promise<AdedonhaRoom>;
+  ensureRoundFillingOpen(roomId: string): Promise<AdedonhaRoom>;
   validateAnswerInitial(
     answer: string,
     roundLetter: string | null
@@ -53,6 +54,11 @@ export interface IAdedonhaUseCases {
     answers: Record<string, string>
   ): Promise<AdedonhaRoom>;
   startStopCountdown(
+    roomId: string,
+    playerId: string,
+    answers: Record<string, string>
+  ): Promise<AdedonhaRoom>;
+  startTimeOutCountdown(
     roomId: string,
     playerId: string,
     answers: Record<string, string>

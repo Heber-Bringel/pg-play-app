@@ -384,20 +384,32 @@ export const AdedonhaLobbySection = ({
                   </Text>
                 </View>
 
-                {player.isHost ? (
-                  <ExpressiveTag label="Moderador" tone="action" />
-                ) : isCurrentPlayerHost && onRemovePlayer ? (
-                  <ExpressiveButton
-                    variant="icon"
-                    tone="danger"
-                    icon="trash-can-outline"
-                    disabled={pendingAction === 'remove_player'}
-                    accessibilityLabel={`Remover participante ${player.nickname}`}
-                    onPress={() => {
-                      void onRemovePlayer(player.id);
-                    }}
+                <View style={styles.playerBadges}>
+                  <ExpressiveTag
+                    label={player.isConnected === false ? 'Offline' : 'Online'}
+                    icon={player.isConnected === false ? 'wifi-off' : 'wifi'}
+                    tone={player.isConnected === false ? 'error' : 'success'}
+                    accessibilityLabel={
+                      player.isConnected === false
+                        ? `${player.nickname}: desconectado`
+                        : `${player.nickname}: conectado`
+                    }
                   />
-                ) : null}
+                  {player.isHost ? (
+                    <ExpressiveTag label="Moderador" tone="action" />
+                  ) : isCurrentPlayerHost && onRemovePlayer ? (
+                    <ExpressiveButton
+                      variant="icon"
+                      tone="danger"
+                      icon="trash-can-outline"
+                      disabled={pendingAction === 'remove_player'}
+                      accessibilityLabel={`Remover participante ${player.nickname}`}
+                      onPress={() => {
+                        void onRemovePlayer(player.id);
+                      }}
+                    />
+                  ) : null}
+                </View>
               </View>
             );
           })}
@@ -435,7 +447,9 @@ export const AdedonhaLobbySection = ({
                       letter={letter}
                       status={isUsed ? 'miss' : 'available'}
                       onPress={(chosen) => {
-                        void onSpinRoulette(chosen);
+                        if (!isSpinning) {
+                          void onSpinRoulette(chosen);
+                        }
                       }}
                     />
                   );
@@ -572,6 +586,12 @@ const createStyles = (activeTokens: AppTokens) => {
       alignItems: 'center',
       gap: space.sm,
       flex: 1,
+    },
+    playerBadges: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.xs,
+      flexWrap: 'wrap',
     },
     playerAvatar: {
       width: space.xl,

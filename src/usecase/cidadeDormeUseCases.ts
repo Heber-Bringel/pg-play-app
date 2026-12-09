@@ -1,11 +1,14 @@
-import type {
-  CidadeDormeAlignment,
-  CidadeDormeConfig,
-  CidadeDormePhase,
-  CidadeDormePlayer,
-  CidadeDormeRole,
-  CidadeDormeRoom,
-  CidadeDormeVoiceProfile,
+import {
+  CIDADE_DORME_EARLY_DEBATE_END_CAPTION,
+  CIDADE_DORME_VOTING_SECONDS,
+  type CidadeDormeAlignment,
+  type CidadeDormeConfig,
+  type CidadeDormePhase,
+  type CidadeDormePlayer,
+  type CidadeDormeRole,
+  type CidadeDormeRoom,
+  type CidadeDormeVoiceProfile,
+  type CidadeDormeVotingProgress,
 } from '@/model/entities/multiplayerSession';
 import { ValidationError } from '@/model/errors';
 import type { IMultiplayerRoomService } from '@/model/services/iMultiplayerRoomService';
@@ -17,6 +20,13 @@ import type {
 
 export const CIDADE_DORME_MIN_PLAYERS = 5;
 export const CIDADE_DORME_MAX_PLAYERS = 16;
+
+function joinPortugueseNames(names: string[]): string {
+  if (names.length === 0) return '';
+  if (names.length === 1) return names[0];
+  if (names.length === 2) return `${names[0]} e ${names[1]}`;
+  return `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}`;
+}
 
 const ROLE_METADATA_MAP: Record<CidadeDormeRole, CidadeDormeRoleMetadata> = {
   cidadao: {
@@ -201,6 +211,92 @@ export class CidadeDormeUseCases implements ICidadeDormeUseCases {
   getRoleMetadata(role: CidadeDormeRole): CidadeDormeRoleMetadata {
     const meta = ROLE_METADATA_MAP[role];
     return { ...meta };
+  }
+
+  getVotingProgress(room: CidadeDormeRoom): CidadeDormeVotingProgress {
+    const alivePlayers = room.players.filter((p) => p.isAlive);
+    // Um voto pode chegar pelo hasVoted (online, sigiloso) ou pelo mapa de votos (offline).
+    const missingVoters = alivePlayers
+      .filter((p) => !p.hasVoted && !(p.id in room.votesByPlayerId))
+      .map((p) => ({ id: p.id, nickname: p.nickname }));
+    return {
+      votesCast: alivePlayers.length - missingVoters.length,
+      aliveCount: alivePlayers.length,
+      missingVoters,
+      isComplete: missingVoters.length === 0,
+    };
+  }
+
+  isDebateEndedEarly(room: CidadeDormeRoom): boolean {
+    return (
+      room.phase === 'day_voting' &&
+      room.narratorCaption === CIDADE_DORME_EARLY_DEBATE_END_CAPTION
+    );
+  }
+
+  formatVoteOutcome(room: CidadeDormeRoom): string | null {
+    const { voteReport, players } = room;
+    if (!voteReport) {
+      return null;
+    }
+
+    const eligibleVoters = players.filter(
+      (p) => p.isAlive || p.id === voteReport.eliminatedPlayerId
+    ).length;
+    const playerEntries = Object.entries(voteReport.voteCounts).filter(
+      ([, count]) => count > 0
+    );
+    const totalPlayerVotes = playerEntries.reduce(
+      (sum, [, count]) => sum + count,
+      0
+    );
+    const totalVotesCast = totalPlayerVotes + voteReport.skipCount;
+    const missingVotes = Math.max(0, eligibleVoters - totalVotesCast);
+
+    const missingSuffix =
+      missingVotes > 0 && eligibleVoters > 0
+        ? missingVotes === 1
+          ? ` 1 de ${eligibleVoters} jogadores não votou.`
+          : ` ${missingVotes} de ${eligibleVoters} jogadores não votaram.`
+        : '';
+
+    if (voteReport.eliminatedNickname) {
+      return `A maioria simples votou pela eliminação de ${voteReport.eliminatedNickname}.${missingSuffix}`;
+    }
+
+    if (totalVotesCast === 0) {
+      return eligibleVoters > 0
+        ? `Nenhum voto foi registrado nesta votação. ${eligibleVoters} de ${eligibleVoters} jogadores não votaram.`
+        : 'Nenhum voto foi registrado nesta votação.';
+    }
+
+    const maxPlayerVotes = playerEntries.reduce(
+      (max, [, count]) => Math.max(max, count),
+      0
+    );
+    const tiedPlayerNames = playerEntries
+      .filter(([, count]) => count === maxPlayerVotes)
+      .map(
+        ([playerId]) =>
+          players.find((p) => p.id === playerId)?.nickname ?? 'Jogador'
+      );
+
+    if (voteReport.skipCount > maxPlayerVotes) {
+      const unit = voteReport.skipCount === 1 ? 'voto' : 'votos';
+      return `A maioria escolheu Pular Voto (${voteReport.skipCount} ${unit}).${missingSuffix}`;
+    }
+
+    if (voteReport.skipCount === maxPlayerVotes && maxPlayerVotes > 0) {
+      const unit = maxPlayerVotes === 1 ? 'voto' : 'votos';
+      return `Houve empate entre ${joinPortugueseNames([...tiedPlayerNames, 'Pular Voto'])} (${maxPlayerVotes} ${unit} cada).${missingSuffix}`;
+    }
+
+    if (tiedPlayerNames.length >= 2) {
+      const unit = maxPlayerVotes === 1 ? 'voto' : 'votos';
+      return `Houve empate entre ${joinPortugueseNames(tiedPlayerNames)} (${maxPlayerVotes} ${unit} cada).${missingSuffix}`;
+    }
+
+    return `Não houve consenso na votação.${missingSuffix}`;
   }
 
   async createRoom(hostNickname: string): Promise<CidadeDormeRoom> {
@@ -553,12 +649,18 @@ export class CidadeDormeUseCases implements ICidadeDormeUseCases {
       );
     }
 
-    const caption =
-      'O tempo de discussão acabou! Agora, votem pelo celular em quem vocês acreditam ser o Assassino.';
+    const debateEndsAtMs = room.phaseEndsAt
+      ? Date.parse(room.phaseEndsAt)
+      : Number.NaN;
+    const endedEarly =
+      !Number.isNaN(debateEndsAtMs) && debateEndsAtMs > this.now() + 1000;
+    const caption = endedEarly
+      ? CIDADE_DORME_EARLY_DEBATE_END_CAPTION
+      : 'O tempo de discussão acabou! Agora, votem pelo celular em quem vocês acreditam ser o Assassino.';
     const saved = await this.roomService.saveCidadeDormeRoom({
       ...room,
       phase: 'day_voting',
-      phaseEndsAt: null,
+      phaseEndsAt: this.computePhaseEndsAt(CIDADE_DORME_VOTING_SECONDS),
       narratorCaption: caption,
       votesByPlayerId: {},
       players: room.players.map((p) => ({ ...p, hasVoted: false })),

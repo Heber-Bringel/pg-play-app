@@ -327,11 +327,18 @@ export const AdedonhaScreen = () => {
               fieldErrors={state.fieldErrors}
               canTriggerAdedonha={state.canTriggerAdedonha}
               secondsRemaining={state.secondsRemaining}
+              stopLockSecondsRemaining={state.stopLockSecondsRemaining}
+              lostStopRaceWinner={state.lostStopRaceWinner}
+              incompleteColumnsOnStop={state.incompleteColumnsOnStop}
               isCurrentPlayerHost={state.isCurrentPlayerHost}
               reduceMotion={state.reduceMotion}
               pendingAction={state.pendingAction}
+              submissionSyncStatus={state.submissionSyncStatus}
+              submissionSyncError={state.submissionSyncError}
+              submittedPlayersCount={state.submittedPlayersCount}
               onChangeAnswer={actions.handleChangeAnswer}
               onTriggerAdedonha={actions.handleTriggerAdedonha}
+              onRetrySubmitAnswers={actions.handleRetrySubmitAnswers}
               onFinalizeStopNow={actions.handleFinalizeStopNow}
               onTimeOut={actions.handleTimeOut}
             />
@@ -344,8 +351,12 @@ export const AdedonhaScreen = () => {
               currentPlayerId={state.currentPlayerId}
               currentTallyColumnName={state.currentTallyColumnName}
               submissions={state.currentColumnSubmissions}
+              missingPlayers={state.missingTallyPlayers}
+              submissionSyncStatus={state.submissionSyncStatus}
+              submissionSyncError={state.submissionSyncError}
               isCurrentPlayerHost={state.isCurrentPlayerHost}
               pendingAction={state.pendingAction}
+              onRetrySubmitAnswers={actions.handleRetrySubmitAnswers}
               onRaiseDoubt={actions.handleRaiseDoubt}
               onJudgeSubmission={actions.handleJudgeSubmission}
               onAdvanceTallyColumn={actions.handleAdvanceTallyColumn}

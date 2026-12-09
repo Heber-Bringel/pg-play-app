@@ -10,6 +10,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ArenaTopBar } from '@/view/components/arenaTopBar';
 import { ConfirmModal } from '@/view/components/confirmModal';
 import { DesenhoGuessFeed } from '@/view/components/desenhoGuessFeed';
+import { DesenhoGuessFeedbackBanner } from '@/view/components/desenhoGuessFeedbackBanner';
 import { DesenhoLobbySection } from '@/view/components/desenhoLobbySection';
 import { DesenhoPodiumSection } from '@/view/components/desenhoPodiumSection';
 import { DrawingCanvas } from '@/view/components/drawingCanvas';
@@ -480,26 +481,42 @@ export const DesenhoScreen = () => {
             <View style={styles.guessForm}>
               <ExpressiveTextField
                 label="Qual é o desenho?"
-                placeholder="Digite seu palpite..."
+                placeholder={
+                  state.isTurnTimeExpired
+                    ? 'Tempo esgotado — aguardando próximo turno...'
+                    : 'Digite seu palpite...'
+                }
+                helperText={
+                  state.isTurnTimeExpired
+                    ? 'O tempo deste turno acabou. Os palpites estão encerrados.'
+                    : undefined
+                }
                 value={state.guessDraft}
                 maxLength={40}
+                disabled={state.isGuessClosed}
                 onChangeText={actions.handleChangeGuessDraft}
                 onSubmitEditing={() => {
-                  void actions.handleSubmitGuess();
+                  if (!state.isGuessClosed) {
+                    void actions.handleSubmitGuess();
+                  }
                 }}
               />
               <ExpressiveButton
                 label={
-                  state.pendingAction === 'submitting_guess'
-                    ? 'Enviando...'
-                    : 'Enviar Palpite'
+                  state.isTurnTimeExpired
+                    ? 'Tempo Esgotado'
+                    : state.pendingAction === 'submitting_guess'
+                      ? 'Enviando...'
+                      : 'Enviar Palpite'
                 }
                 variant="primaryJumbo"
-                icon="send"
+                icon={state.isTurnTimeExpired ? 'timer-off-outline' : 'send'}
                 loading={state.pendingAction === 'submitting_guess'}
-                disabled={state.pendingAction === 'submitting_guess'}
+                disabled={state.isGuessClosed}
                 onPress={() => {
-                  void actions.handleSubmitGuess();
+                  if (!state.isGuessClosed) {
+                    void actions.handleSubmitGuess();
+                  }
                 }}
               />
             </View>
@@ -513,51 +530,11 @@ export const DesenhoScreen = () => {
                 kind={state.errorVisualKind ?? 'generic'}
               />
             ) : (
-              <View
-                testID="desenho-guess-feedback-banner"
-                style={[
-                  styles.feedbackBannerBase,
-                  state.guessFeedbackTone === 'warning'
-                    ? styles.warningFeedbackBanner
-                    : state.guessFeedbackTone === 'success'
-                      ? styles.successFeedbackBanner
-                      : styles.infoFeedbackBanner,
-                ]}
-                accessibilityLiveRegion="polite"
-              >
-                <MaterialCommunityIcons
-                  name={
-                    state.guessFeedbackTone === 'warning'
-                      ? 'fire'
-                      : state.guessFeedbackTone === 'success'
-                        ? 'check-circle'
-                        : 'information-outline'
-                  }
-                  size={activeTokens.semantic.icon.sm}
-                  color={
-                    state.guessFeedbackTone === 'warning'
-                      ? activeTokens.component.banner.warning.text
-                      : state.guessFeedbackTone === 'success'
-                        ? activeTokens.component.banner.success.text
-                        : activeTokens.component.banner.info.text
-                  }
-                />
-                <Text
-                  allowFontScaling
-                  maxFontSizeMultiplier={
-                    activeTokens.semantic.typography.maxScale
-                  }
-                  style={
-                    state.guessFeedbackTone === 'warning'
-                      ? styles.warningFeedbackText
-                      : state.guessFeedbackTone === 'success'
-                        ? styles.successFeedbackText
-                        : styles.infoFeedbackText
-                  }
-                >
-                  {state.guessFeedback}
-                </Text>
-              </View>
+              <DesenhoGuessFeedbackBanner
+                message={state.guessFeedback}
+                tone={state.guessFeedbackTone ?? 'info'}
+                reduceMotion={state.reduceMotion}
+              />
             ))}
           {actionFeedback}
           </SafeScreenContainer>
@@ -759,53 +736,6 @@ const createStyles = (activeTokens: AppTokens) => {
       lineHeight: font.body.lineHeight,
       color: banner.info.text,
       textAlign: 'center',
-    },
-    feedbackBannerBase: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: space.xs,
-      borderWidth: border.thin,
-      padding: space.md,
-    },
-    warningFeedbackBanner: {
-      backgroundColor: banner.warning.bg,
-      borderColor: banner.warning.border,
-      borderRadius: radius.md,
-    },
-    warningFeedbackText: {
-      fontFamily: font.label.family,
-      fontSize: font.label.size,
-      fontWeight: font.label.weight,
-      lineHeight: font.label.lineHeight,
-      color: banner.warning.text,
-      flexShrink: 1,
-    },
-    successFeedbackBanner: {
-      backgroundColor: banner.success.bg,
-      borderColor: banner.success.border,
-      borderRadius: banner.radius,
-    },
-    successFeedbackText: {
-      fontFamily: font.label.family,
-      fontSize: font.label.size,
-      fontWeight: font.label.weight,
-      lineHeight: font.label.lineHeight,
-      color: banner.success.text,
-      flexShrink: 1,
-    },
-    infoFeedbackBanner: {
-      backgroundColor: banner.info.bg,
-      borderColor: banner.info.border,
-      borderRadius: banner.radius,
-    },
-    infoFeedbackText: {
-      fontFamily: font.tag.family,
-      fontSize: font.tag.size,
-      fontWeight: font.tag.weight,
-      lineHeight: font.tag.lineHeight,
-      color: banner.info.text,
-      flexShrink: 1,
     },
     successBanner: {
       backgroundColor: banner.success.bg,

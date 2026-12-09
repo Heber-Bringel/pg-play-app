@@ -37,6 +37,9 @@ const createMockActions = (): CidadeDormeActions => ({
   handleSelectVoteTarget: jest.fn(),
   handleCastVote: jest.fn(async () => {}),
   handleTallyVotes: jest.fn(async () => {}),
+  handleRequestTallyVotes: jest.fn(async () => {}),
+  handleCancelPartialTally: jest.fn(),
+  handleConfirmPartialTally: jest.fn(async () => {}),
   handleStartNextNight: jest.fn(async () => {}),
   handleRestartMatch: jest.fn(async () => {}),
   handleSetReduceMotion: jest.fn(),
@@ -146,6 +149,10 @@ const baseState: CidadeDormeState = {
   hasSubmittedNightAction: false,
   selectedNightTargetId: 'cd-player-2',
   selectedVoteTargetId: 'cd-player-2',
+  votingProgress: null,
+  isDebateEndedEarly: false,
+  isVotingTimeUp: false,
+  confirmingPartialTally: false,
   secondsRemaining: 15,
   reduceMotion: false,
   phaseTimeline: [
@@ -169,6 +176,7 @@ const baseState: CidadeDormeState = {
   isPlayersModalVisible: false,
   isLobbySettingsOpen: false,
   pinCopied: false,
+  voteOutcomeSummary: null,
 };
 
 describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', () => {
@@ -357,6 +365,15 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
     ).toBeGreaterThan(0);
   });
 
+  const partialProgress = {
+    votesCast: 0,
+    aliveCount: baseRoom.players.filter((p) => p.isAlive).length,
+    missingVoters: baseRoom.players
+      .filter((p) => p.isAlive)
+      .map((p) => ({ id: p.id, nickname: p.nickname })),
+    isComplete: false,
+  };
+
   it('deve renderizar O Dia (Boletim da Manhã, Votação Secreta e Fim de Jogo com Revanche) (RF19, RF20)', async () => {
     const actions = createMockActions();
     jest
@@ -365,6 +382,7 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
         {
           ...baseState,
           selectedVoteTargetId: 'cd-player-2',
+          votingProgress: partialProgress,
           room: {
             ...baseRoom,
             phase: 'day_voting',
@@ -390,7 +408,32 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
       tallyBtn.props.onPress();
     });
     expect(actions.handleCastVote).toHaveBeenCalledTimes(1);
-    expect(actions.handleTallyVotes).toHaveBeenCalledTimes(1);
+    // A tela só pede a apuração; a ViewModel decide se precisa confirmar (#192).
+    expect(actions.handleRequestTallyVotes).toHaveBeenCalledTimes(1);
+    expect(actions.handleTallyVotes).not.toHaveBeenCalled();
+
+    // Com o modal aberto pela ViewModel, "Apurar agora" confirma a apuração parcial.
+    jest
+      .spyOn(cidadeDormeVmModule, 'useCidadeDormeViewModel')
+      .mockReturnValue([
+        {
+          ...baseState,
+          votingProgress: partialProgress,
+          confirmingPartialTally: true,
+          room: { ...baseRoom, phase: 'day_voting' },
+        },
+        actions,
+      ]);
+    act(() => {
+      voteTree.update(<CidadeDormeScreen />);
+    });
+    const confirmPartialBtn = voteTree.root.findByProps({
+      accessibilityLabel: 'Apurar agora',
+    } as any);
+    await act(async () => {
+      confirmPartialBtn.props.onPress();
+    });
+    expect(actions.handleConfirmPartialTally).toHaveBeenCalledTimes(1);
 
     // Tela de Fim de Jogo (Vitória da Cidade)
     jest
@@ -1420,5 +1463,45 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
     expect(
       scrolls.some((node) => node.props.automaticallyAdjustKeyboardInsets === true)
     ).toBe(true);
+  });
+
+  it('deve exibir voteOutcomeSummary real na fase vote_result sem o texto genérico anterior (Issue #199)', () => {
+    const actions = createMockActions();
+    jest.spyOn(cidadeDormeVmModule, 'useCidadeDormeViewModel').mockReturnValue([
+      {
+        ...baseState,
+        room: {
+          ...baseRoom,
+          phase: 'vote_result',
+          voteReport: {
+            roundNumber: 1,
+            eliminatedPlayerId: null,
+            eliminatedNickname: null,
+            eliminatedRole: null,
+            tieOrSkipped: true,
+            voteCounts: { 'cd-player-1': 1, 'cd-player-2': 1 },
+            skipCount: 0,
+          },
+        },
+        voteOutcomeSummary:
+          'Houve empate entre Moderador e Ana (1 voto cada). 3 de 5 jogadores não votaram.',
+      },
+      actions,
+    ]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<CidadeDormeScreen />);
+    });
+
+    const texts = tree.root
+      .findAllByType('Text' as any)
+      .map((t) => String(t.props.children));
+    expect(texts).toContain(
+      'Houve empate entre Moderador e Ana (1 voto cada). 3 de 5 jogadores não votaram.'
+    );
+    expect(texts).not.toContain(
+      'Houve empate ou maioria em Pular Voto na cidade.'
+    );
   });
 });
