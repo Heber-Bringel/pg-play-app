@@ -1,4 +1,4 @@
-# Plano Técnico 076 — Transferência de Moderação no Lobby Multiplayer
+# Plano Técnico 078 — Transferência de Moderação no Lobby Multiplayer
 
 ## Constitution Check
 - **MVVM 7 camadas:** `infra` (`MemoryMultiplayerRoomService`) atualiza estado em memória sem vazar para View/ViewModel; `usecase` (`IHostModerationUseCases` e `HostModerationUseCases`) concentra as regras de quem é o moderador atual, o próximo moderador e a formatação do rótulo (`moderatorLabel`); `di` (`container.ts`) injeta `hostModerationUseCases`; `viewmodel` (`useHostModerationViewModel` + ViewModels dos 3 jogos) rastreia mudança de `hostId` e gera mensagens; `view/components` permanece sem importar `@/viewmodel/*`; `view` apenas renderiza `FeedbackBanner`, `ConfirmModal` e repassa `moderatorLabel`.

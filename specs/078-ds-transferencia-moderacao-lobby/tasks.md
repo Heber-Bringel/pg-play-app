@@ -1,4 +1,4 @@
-# Tarefas 076 — Transferência de Moderação no Lobby Multiplayer
+# Tarefas 078 — Transferência de Moderação no Lobby Multiplayer
 
 - [x] **T1 (`infra/`):** Atualizar `leaveAdedonhaRoom` e `leaveCidadeDormeRoom` em `src/infra/services/memoryMultiplayerRoomService.ts` para transferir moderação ao primeiro jogador restante quando o host sai (ou remover sala vazia).
 - [x] **T2 (`viewmodel/`):** Criar `src/viewmodel/useHostModerationViewModel.ts` seguindo o contrato MVVM (`HostModerationState`, `HostModerationActions`, `useHostModerationViewModel`).
