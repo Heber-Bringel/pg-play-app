@@ -1,6 +1,7 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import { MemoryGameCatalogDataSource } from '@/infra/datasources/memoryGameCatalogDataSource';
+import { MemoryMultiplayerEntryPreferenceDataSource } from '@/infra/datasources/memoryMultiplayerEntryPreferenceDataSource';
 import { MemoryHapticService } from '@/infra/services/memoryHapticService';
 import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayerRoomService';
 import { ConflictError, DataSourceError } from '@/model/errors';
@@ -11,6 +12,8 @@ import {
 import { GameFeedbackUseCases } from '@/usecase/gameFeedbackUseCases';
 import type { IDesenhoUseCases } from '@/usecase/iDesenhoUseCases';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
+import type { IMultiplayerEntryPreferenceUseCases } from '@/usecase/iMultiplayerEntryPreferenceUseCases';
+import { MultiplayerEntryPreferenceUseCases } from '@/usecase/multiplayerEntryPreferenceUseCases';
 import {
   DESENHO_THEME_INITIAL_SECONDS,
   DESENHO_THEME_PEEK_SECONDS,
@@ -22,13 +25,18 @@ import { mockReplace } from '../__mocks__/expo-router';
 
 function createHookHarness(
   useCases: IDesenhoUseCases,
-  gameFeedback?: IGameFeedbackUseCases
+  gameFeedback?: IGameFeedbackUseCases,
+  entryPreferenceUseCase?: IMultiplayerEntryPreferenceUseCases
 ) {
   let latestState!: DesenhoState;
   let latestActions!: DesenhoActions;
 
   const Host = () => {
-    const [state, actions] = useDesenhoViewModel(useCases, gameFeedback);
+    const [state, actions] = useDesenhoViewModel(
+      useCases,
+      gameFeedback,
+      entryPreferenceUseCase
+    );
     latestState = state;
     latestActions = actions;
     return null;
@@ -710,6 +718,38 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
     });
     expect(harness.getState().room).toBeNull();
     expect(harness.getState().error).toContain('removido da sala');
+
+    harness.unmount();
+  });
+
+  it('deve carregar e persistir último apelido e PIN da sala no Desenho (#191)', async () => {
+    const roomService = new MemoryMultiplayerRoomService();
+    const useCases = new DesenhoUseCases(
+      roomService,
+      new MemoryGameCatalogDataSource(),
+      () => 0
+    );
+    const prefUseCases = new MultiplayerEntryPreferenceUseCases(
+      new MemoryMultiplayerEntryPreferenceDataSource({
+        lastNickname: 'Davi',
+        lastPinByGame: { desenho: 'NB7J38' },
+      })
+    );
+
+    const harness = createHookHarness(useCases, undefined, prefUseCases);
+    await harness.mount();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(harness.getState().savedNickname).toBe('Davi');
+    expect(harness.getState().savedRoomCode).toBe('NB7J38');
+
+    const createdRoom = await roomService.createDesenhoRoom('Moderador');
+    await act(async () => {
+      await harness.getActions().handleJoinRoom(createdRoom.code, 'Davi2');
+    });
+    expect(harness.getState().savedNickname).toBe('Davi2');
+    expect(harness.getState().savedRoomCode).toBe(createdRoom.code);
 
     harness.unmount();
   });
