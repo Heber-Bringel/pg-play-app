@@ -207,6 +207,8 @@ export function useAdedonhaViewModel(
   answersRef.current = answers;
   const roomRef = useRef<AdedonhaRoom | null>(null);
   roomRef.current = room;
+  const secondsRemainingRef = useRef<number>(secondsRemaining);
+  secondsRemainingRef.current = secondsRemaining;
   const currentPlayerIdRef = useRef<string | null>(currentPlayerId);
   currentPlayerIdRef.current = currentPlayerId;
   const hasLeftRoomRef = useRef<boolean>(false);
@@ -235,13 +237,21 @@ export function useAdedonhaViewModel(
         return;
       }
       const message = formatAdedonhaError(err, fallback);
+      if (
+        message === ROUND_SUBMISSION_CLOSED_MESSAGE &&
+        roomRef.current?.phase === 'filling' &&
+        secondsRemainingRef.current > 0
+      ) {
+        clearError();
+        return;
+      }
       setError(message);
       setErrorVisualKind(toErrorVisualKind(err));
       setErrorFieldTarget(
         overrideFieldTarget ?? toMultiplayerFieldTarget(err)
       );
     },
-    []
+    [clearError]
   );
 
   const setPending = useCallback((next: AdedonhaPendingAction) => {
@@ -372,7 +382,7 @@ export function useAdedonhaViewModel(
       lastVersionRef.current = updatedRoom.version;
       if (lastPhaseRef.current !== updatedRoom.phase) {
         lastPhaseRef.current = updatedRoom.phase;
-        setError(null);
+        clearError();
       }
       const roundKey = `${updatedRoom.currentRound}:${updatedRoom.currentLetter ?? ''}`;
       if (
@@ -401,7 +411,7 @@ export function useAdedonhaViewModel(
       setRoom(updatedRoom);
     });
     return () => unsubscribe();
-  }, [room?.id, useCase]);
+  }, [clearError, room?.id, useCase]);
 
   const activePlayerId = currentPlayerId ?? room?.hostId ?? '';
 
@@ -1213,6 +1223,13 @@ export function useAdedonhaViewModel(
         rareVocabulary: null,
       };
 
+  const visibleError =
+    error === ROUND_SUBMISSION_CLOSED_MESSAGE &&
+    room?.phase === 'filling' &&
+    secondsRemaining > 0
+      ? null
+      : error;
+
   const state: AdedonhaState = {
     reduceMotion,
     room,
@@ -1227,9 +1244,9 @@ export function useAdedonhaViewModel(
     pendingAction,
     isLobbySettingsOpen,
     pinCopied,
-    error,
-    errorVisualKind,
-    errorFieldTarget,
+    error: visibleError,
+    errorVisualKind: visibleError ? errorVisualKind : null,
+    errorFieldTarget: visibleError ? errorFieldTarget : null,
     selectedPacks,
     suggestedColumns,
     availableLetters,

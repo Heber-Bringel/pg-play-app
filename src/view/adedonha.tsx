@@ -163,12 +163,7 @@ export const AdedonhaScreen = () => {
         error={null}
         variant={state.isSlow ? 'card' : 'compact'}
       />
-    ) : state.error &&
-      !(
-        room.phase === 'filling' &&
-        state.secondsRemaining > 0 &&
-        state.error === 'O tempo de envio desta rodada acabou.'
-      ) ? (
+    ) : state.error ? (
       <FeedbackBanner
         message={state.error}
         kind={state.errorVisualKind ?? 'generic'}
