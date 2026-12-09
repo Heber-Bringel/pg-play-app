@@ -480,6 +480,8 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
     expect(harness.getState().room?.phase).toBe('drawing');
     expect(harness.getState().isCurrentPlayerDrawer).toBe(false);
     expect(harness.getState().room?.currentSecretWord).toBeNull();
+    expect(harness.getState().isTurnTimeExpired).toBe(false);
+    expect(harness.getState().isGuessClosed).toBe(false);
 
     const drawerView = await useCases.getRoom(created.id, hostId);
     const secret = drawerView.currentSecretWord!;
@@ -676,6 +678,8 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
     });
 
     expect(harness.getState().secondsRemaining).toBe(0);
+    expect(harness.getState().isTurnTimeExpired).toBe(true);
+    expect(harness.getState().isGuessClosed).toBe(true);
 
     act(() => {
       harness.getActions().handleChangeGuessDraft('Arca de Noé');
