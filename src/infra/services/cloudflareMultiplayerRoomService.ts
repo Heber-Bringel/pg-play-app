@@ -17,6 +17,7 @@ import type {
   DesenhoConfig,
   DesenhoRoom,
 } from '@/model/entities/multiplayerSession';
+import { MULTIPLAYER_ROOM_FINISHED_MESSAGE } from '@/model/entities/multiplayerSession';
 import {
   AuthError,
   ConflictError,
@@ -102,6 +103,12 @@ function toFriendlyErrorMessage(
     }
     return 'Este código PIN pertence a outro jogo. Abra o jogo correspondente para entrar.';
   }
+  if (code === 'room_finished') {
+    if (cleaned && !TECHNICAL_JARGON_REGEX.test(cleaned)) {
+      return cleaned;
+    }
+    return MULTIPLAYER_ROOM_FINISHED_MESSAGE;
+  }
   if (code === 'player_kicked') {
     return 'Você foi removido da sala pelo Moderador.';
   }
@@ -134,6 +141,9 @@ function buildDomainErrorFromResponse(
   }
   if (code === 'wrong_game') {
     return new ConflictError(message, { code: 'WRONG_GAME' });
+  }
+  if (code === 'room_finished') {
+    return new ConflictError(message, { code: 'ROOM_FINISHED' });
   }
   if (code === 'player_kicked') {
     return new AuthError(message, { code: 'PLAYER_KICKED' });
