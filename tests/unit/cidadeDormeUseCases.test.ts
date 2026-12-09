@@ -1,6 +1,10 @@
 import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayerRoomService';
 import { MemoryNarratorAudioService } from '@/infra/services/memoryNarratorAudioService';
-import type { CidadeDormeRole } from '@/model/entities/multiplayerSession';
+import {
+  CIDADE_DORME_EARLY_DEBATE_END_CAPTION,
+  CIDADE_DORME_VOTING_SECONDS,
+  type CidadeDormeRole,
+} from '@/model/entities/multiplayerSession';
 import { ValidationError } from '@/model/errors';
 import {
   CidadeDormeUseCases,
@@ -905,5 +909,206 @@ describe('CidadeDormeUseCases — Dedução Social com Narrador por Áudio (UC07
       1
     );
     expect(next.phase).toBe('night_angel');
+  });
+
+  it('startVotingPhase define phaseEndsAt de 45s e diferencia narratorCaption quando o debate é encerrado antecipadamente (#192)', async () => {
+    let nowMs = 1_700_000_000_000;
+    const sutEarly = createSut({ now: () => nowMs });
+    const roomEarly = await sutEarly.useCases.getRoom();
+
+    await sutEarly.useCases.startMatch(roomEarly.id, [
+      'detetive',
+      'assassino',
+      'anjo',
+      'cidadao',
+      'cidadao',
+      'cidadao',
+    ]);
+    await sutEarly.useCases.confirmPlayerReady(
+      roomEarly.id,
+      roomEarly.hostId,
+      true
+    );
+    await sutEarly.useCases.submitAssassinTarget(
+      roomEarly.id,
+      'cd-player-2',
+      'cd-player-4'
+    );
+    await sutEarly.useCases.autoAdvanceNightTurn(roomEarly.id);
+    await sutEarly.useCases.autoAdvanceNightTurn(roomEarly.id);
+    await sutEarly.useCases.autoAdvanceNightTurn(roomEarly.id);
+
+    // Ainda faltam 120s do debate: encerramento antecipado pelo Moderador.
+    const votingEarly = await sutEarly.useCases.startVotingPhase(roomEarly.id);
+    expect(votingEarly.phase).toBe('day_voting');
+    expect(votingEarly.narratorCaption).toBe(CIDADE_DORME_EARLY_DEBATE_END_CAPTION);
+    expect(sutEarly.useCases.isDebateEndedEarly(votingEarly)).toBe(true);
+    expect(Date.parse(votingEarly.phaseEndsAt ?? '')).toBe(
+      nowMs + CIDADE_DORME_VOTING_SECONDS * 1000
+    );
+
+    // Quando o tempo do debate já terminou, usa a legenda padrão e mantém 45s de votação.
+    nowMs += 200_000;
+    const roomOnTime = await sutEarly.useCases.getRoom();
+    await sutEarly.roomService.saveCidadeDormeRoom({
+      ...roomOnTime,
+      phase: 'day_debate',
+      phaseEndsAt: new Date(nowMs - 5_000).toISOString(),
+    });
+    const votingOnTime = await sutEarly.useCases.startVotingPhase(roomOnTime.id);
+    expect(votingOnTime.narratorCaption).toContain('O tempo de discussão acabou!');
+    expect(sutEarly.useCases.isDebateEndedEarly(votingOnTime)).toBe(false);
+    expect(Date.parse(votingOnTime.phaseEndsAt ?? '')).toBe(
+      nowMs + CIDADE_DORME_VOTING_SECONDS * 1000
+    );
+  });
+
+  it('getVotingProgress conta só os vivos e lista quem falta votar sem expor os votos (#192)', async () => {
+    const sut = createSut();
+    const base = await sut.useCases.getRoom();
+    const room = {
+      ...base,
+      phase: 'day_voting' as const,
+      players: base.players.map((p, i) => ({
+        ...p,
+        // 0: votou (hasVoted, modo online); 1: votou (só no mapa, modo offline);
+        // 2: eliminado (não conta); demais: ainda não votaram.
+        isAlive: i !== 2,
+        hasVoted: i === 0,
+      })),
+      votesByPlayerId: { [base.players[1].id]: 'skip' },
+    };
+
+    const progress = sut.useCases.getVotingProgress(room);
+    const alive = room.players.filter((p) => p.isAlive);
+    expect(progress.aliveCount).toBe(alive.length);
+    expect(progress.votesCast).toBe(2);
+    expect(progress.isComplete).toBe(false);
+    expect(progress.missingVoters).toEqual(
+      alive.slice(2).map((p) => ({ id: p.id, nickname: p.nickname }))
+    );
+    expect(progress.missingVoters.map((p) => p.id)).not.toContain(room.players[2].id);
+    // Sigilo: o resultado não carrega alvos de voto.
+    expect(JSON.stringify(progress)).not.toContain('skip');
+
+    const everyone = sut.useCases.getVotingProgress({
+      ...room,
+      players: room.players.map((p) => ({ ...p, hasVoted: true })),
+    });
+    expect(everyone.isComplete).toBe(true);
+    expect(everyone.votesCast).toBe(alive.length);
+    expect(everyone.missingVoters).toEqual([]);
+  });
+
+  it('formatVoteOutcome descreve empate, maioria em Pular Voto, eliminação, abstenções e retorna null sem voteReport (Issue #199)', async () => {
+    const sut = createSut();
+    const base = await sut.useCases.getRoom();
+    const players = [
+      { id: 'p1', nickname: 'Davi', isHost: true, isAlive: true, isReady: true, role: 'cidadao' as const, hasVoted: false },
+      { id: 'p2', nickname: 'Bruno', isHost: false, isAlive: true, isReady: true, role: 'cidadao' as const, hasVoted: false },
+      { id: 'p3', nickname: 'Ana', isHost: false, isAlive: true, isReady: true, role: 'anjo' as const, hasVoted: false },
+      { id: 'p4', nickname: 'Lucas', isHost: false, isAlive: true, isReady: true, role: 'detetive' as const, hasVoted: false },
+      { id: 'p5', nickname: 'Marta', isHost: false, isAlive: true, isReady: true, role: 'assassino' as const, hasVoted: false },
+    ];
+
+    expect(
+      sut.useCases.formatVoteOutcome({
+        ...base,
+        players,
+        voteReport: null,
+      })
+    ).toBeNull();
+
+    // 1. Empate 1 a 1 com Pular Voto = 0 e 3 jogadores sem votar
+    const tieText = sut.useCases.formatVoteOutcome({
+      ...base,
+      players,
+      voteReport: {
+        roundNumber: 1,
+        eliminatedPlayerId: null,
+        eliminatedNickname: null,
+        eliminatedRole: null,
+        tieOrSkipped: true,
+        voteCounts: { p1: 1, p2: 1 },
+        skipCount: 0,
+      },
+    });
+    expect(tieText).toBe(
+      'Houve empate entre Davi e Bruno (1 voto cada). 3 de 5 jogadores não votaram.'
+    );
+    expect(tieText).not.toContain('Pular Voto');
+
+    // 2. Maioria em Pular Voto
+    const skipMajorityText = sut.useCases.formatVoteOutcome({
+      ...base,
+      players,
+      voteReport: {
+        roundNumber: 1,
+        eliminatedPlayerId: null,
+        eliminatedNickname: null,
+        eliminatedRole: null,
+        tieOrSkipped: true,
+        voteCounts: { p1: 1 },
+        skipCount: 3,
+      },
+    });
+    expect(skipMajorityText).toBe(
+      'A maioria escolheu Pular Voto (3 votos). 1 de 5 jogadores não votou.'
+    );
+    expect(skipMajorityText).not.toContain('empate');
+
+    // 3. Empate entre jogador e Pular Voto
+    const tieWithSkipText = sut.useCases.formatVoteOutcome({
+      ...base,
+      players,
+      voteReport: {
+        roundNumber: 1,
+        eliminatedPlayerId: null,
+        eliminatedNickname: null,
+        eliminatedRole: null,
+        tieOrSkipped: true,
+        voteCounts: { p1: 2 },
+        skipCount: 2,
+      },
+    });
+    expect(tieWithSkipText).toBe(
+      'Houve empate entre Davi e Pular Voto (2 votos cada). 1 de 5 jogadores não votou.'
+    );
+
+    // 4. Eliminação com votação parcial
+    const eliminatedText = sut.useCases.formatVoteOutcome({
+      ...base,
+      players: players.map((p) => (p.id === 'p5' ? { ...p, isAlive: false } : p)),
+      voteReport: {
+        roundNumber: 1,
+        eliminatedPlayerId: 'p5',
+        eliminatedNickname: 'Marta',
+        eliminatedRole: 'assassino',
+        tieOrSkipped: false,
+        voteCounts: { p5: 3 },
+        skipCount: 0,
+      },
+    });
+    expect(eliminatedText).toBe(
+      'A maioria simples votou pela eliminação de Marta. 2 de 5 jogadores não votaram.'
+    );
+
+    // 5. Nenhum voto registrado
+    const noVotesText = sut.useCases.formatVoteOutcome({
+      ...base,
+      players,
+      voteReport: {
+        roundNumber: 1,
+        eliminatedPlayerId: null,
+        eliminatedNickname: null,
+        eliminatedRole: null,
+        tieOrSkipped: true,
+        voteCounts: {},
+        skipCount: 0,
+      },
+    });
+    expect(noVotesText).toBe(
+      'Nenhum voto foi registrado nesta votação. 5 de 5 jogadores não votaram.'
+    );
   });
 });

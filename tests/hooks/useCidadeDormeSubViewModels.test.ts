@@ -307,6 +307,11 @@ describe('Sub-ViewModels de Cidade Dorme (Issue #165)', () => {
         makeRoom({ phase: 'night_assassin', phaseEndsAt: futureIso })
       )
     ).toBe(10);
+    expect(
+      computeSecondsRemaining(
+        makeRoom({ phase: 'day_voting', phaseEndsAt: null })
+      )
+    ).toBe(45);
 
     let latestState!: ReturnType<typeof useCidadeDormePhaseTimerViewModel>[0];
     let latestActions!: ReturnType<typeof useCidadeDormePhaseTimerViewModel>[1];

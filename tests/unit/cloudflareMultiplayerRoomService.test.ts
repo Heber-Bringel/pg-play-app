@@ -259,6 +259,29 @@ describe('CloudflareMultiplayerRoomService — HTTP + WebSocket (Adedonha e Cida
     await expect(abortErrService.getAdedonhaRoom('PG1234')).rejects.toThrow(
       DataSourceError
     );
+
+    // Bug 2 (#189): startTallyPhase sempre envia classifiedSubmissions como array e mascara erros crus de JS
+    let capturedBody = '';
+    const tallyService = new CloudflareMultiplayerRoomService(
+      { baseUrl: 'https://pg-play.example.workers.dev' },
+      (async (_url: string, init?: RequestInit) => {
+        capturedBody = String(init?.body ?? '');
+        return {
+          ok: false,
+          status: 500,
+          json: async () => ({
+            error: "Cannot read properties of undefined (reading 'map')",
+          }),
+        };
+      }) as unknown as typeof fetch
+    );
+    await expect(
+      tallyService.startTallyPhase('PG1234', undefined, 'stop_countdown')
+    ).rejects.toThrow(/Não foi possível conectar com a sala online/i);
+    expect(JSON.parse(capturedBody)).toEqual({
+      classifiedSubmissions: [],
+      expectedPhase: 'stop_countdown',
+    });
   });
 });
 

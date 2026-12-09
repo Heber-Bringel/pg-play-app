@@ -1,13 +1,16 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import { MemoryGameCatalogDataSource } from '@/infra/datasources/memoryGameCatalogDataSource';
+import { MemoryHapticService } from '@/infra/services/memoryHapticService';
 import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayerRoomService';
 import { ConflictError, DataSourceError } from '@/model/errors';
 import {
   DesenhoUseCases,
   normalizeDesenhoGuessText,
 } from '@/usecase/desenhoUseCases';
+import { GameFeedbackUseCases } from '@/usecase/gameFeedbackUseCases';
 import type { IDesenhoUseCases } from '@/usecase/iDesenhoUseCases';
+import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
 import {
   DESENHO_THEME_INITIAL_SECONDS,
   DESENHO_THEME_PEEK_SECONDS,
@@ -17,12 +20,15 @@ import {
 } from '@/viewmodel/useDesenhoViewModel';
 import { mockReplace } from '../__mocks__/expo-router';
 
-function createHookHarness(useCases: IDesenhoUseCases) {
+function createHookHarness(
+  useCases: IDesenhoUseCases,
+  gameFeedback?: IGameFeedbackUseCases
+) {
   let latestState!: DesenhoState;
   let latestActions!: DesenhoActions;
 
   const Host = () => {
-    const [state, actions] = useDesenhoViewModel(useCases);
+    const [state, actions] = useDesenhoViewModel(useCases, gameFeedback);
     latestState = state;
     latestActions = actions;
     return null;
@@ -466,7 +472,9 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
     const created = await useCases.createRoom('Roger');
     const hostId = created.hostId;
 
-    const harness = createHookHarness(useCases);
+    // Vibração do palpite (#200): erro, toque curto no "quase" e sucesso no acerto.
+    const haptic = new MemoryHapticService();
+    const harness = createHookHarness(useCases, new GameFeedbackUseCases(haptic));
     await harness.mount();
 
     await act(async () => {
@@ -494,7 +502,7 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
       await harness.getActions().handleSubmitGuess();
     });
     expect(harness.getState().guessFeedback).toBe(
-      'Palpite enviado! Continue tentando.'
+      'Não é isso. Tente outro palpite!'
     );
     expect(harness.getState().guessFeedbackTone).toBe('info');
     expect(harness.getState().currentPlayer?.hasGuessedCurrentTurn).toBe(false);
@@ -533,6 +541,11 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
     expect(harness.getState().guessFeedback).toBe('Acertou! +20 pts');
     expect(harness.getState().guessFeedbackTone).toBe('success');
     expect(harness.getState().currentPlayer?.hasGuessedCurrentTurn).toBe(true);
+    expect(haptic.getFeedbackCounts()).toMatchObject({
+      hits: 1,
+      answersWrong: 1,
+      lettersWrong: 1,
+    });
 
     harness.unmount();
   });

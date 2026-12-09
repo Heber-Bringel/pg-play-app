@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   cidadeDormeUseCases,
   isOnlineMultiplayerEnabled,
@@ -11,6 +11,7 @@ import type {
   CidadeDormePhase,
   CidadeDormePlayer,
   CidadeDormeRoom,
+  CidadeDormeVotingProgress,
 } from '@/model/entities/multiplayerSession';
 import type {
   CidadeDormeRoleMetadata,
@@ -50,6 +51,14 @@ export type CidadeDormeState = {
   hasSubmittedNightAction: boolean;
   selectedNightTargetId: string | null;
   selectedVoteTargetId: string | null;
+  /** Andamento da votação secreta (só na `day_voting`), sem expor votos (#192). */
+  votingProgress: CidadeDormeVotingProgress | null;
+  /** O Moderador abriu a votação antes do cronômetro do debate zerar (#192). */
+  isDebateEndedEarly: boolean;
+  /** O cronômetro da votação chegou a 00:00 e falta o Moderador apurar (#192). */
+  isVotingTimeUp: boolean;
+  /** Modal "Apurar com N/M votos?" aberto para o Moderador (#192). */
+  confirmingPartialTally: boolean;
   secondsRemaining: number;
   reduceMotion: boolean;
   phaseTimeline: CidadeDormeTimelineStep[];
@@ -69,6 +78,7 @@ export type CidadeDormeState = {
   errorVisualKind: ErrorVisualKind | null;
   errorFieldTarget: ErrorFieldTarget | null;
   confirmingExit: boolean;
+  voteOutcomeSummary: string | null;
 };
 
 export type CidadeDormeActions = {
@@ -105,6 +115,10 @@ export type CidadeDormeActions = {
   handleSelectVoteTarget: (targetIdOrSkip: string) => void;
   handleCastVote: (targetIdOrSkip?: string) => Promise<void>;
   handleTallyVotes: () => Promise<void>;
+  /** Apura direto com todos os votos; com votos faltando, pede confirmação (#192). */
+  handleRequestTallyVotes: () => Promise<void>;
+  handleCancelPartialTally: () => void;
+  handleConfirmPartialTally: () => Promise<void>;
   handleStartNextNight: () => Promise<void>;
   handleRestartMatch: () => Promise<void>;
   handleSetReduceMotion: (enabled: boolean) => void;
@@ -651,6 +665,41 @@ export function useCidadeDormeViewModel(
     ? room.players.find((p) => p.id === activePlayerId) ?? null
     : null;
 
+  // Votação (#192): quórum, confirmação de apuração parcial e aviso de debate encerrado.
+  const [confirmingPartialTally, setConfirmingPartialTally] =
+    useState<boolean>(false);
+  const isVotingPhase = room?.phase === 'day_voting';
+  const votingProgress: CidadeDormeVotingProgress | null =
+    room && isVotingPhase ? useCase.getVotingProgress(room) : null;
+  const isDebateEndedEarly = room ? useCase.isDebateEndedEarly(room) : false;
+  const isVotingTimeUp =
+    isVotingPhase &&
+    Boolean(room?.phaseEndsAt) &&
+    phaseState.secondsRemaining <= 0;
+
+  useEffect(() => {
+    if (!isVotingPhase) {
+      setConfirmingPartialTally(false);
+    }
+  }, [isVotingPhase]);
+
+  const handleRequestTallyVotes = useCallback(async (): Promise<void> => {
+    if (votingProgress && !votingProgress.isComplete) {
+      setConfirmingPartialTally(true);
+      return;
+    }
+    await handleTallyVotes();
+  }, [handleTallyVotes, votingProgress]);
+
+  const handleCancelPartialTally = useCallback((): void => {
+    setConfirmingPartialTally(false);
+  }, []);
+
+  const handleConfirmPartialTally = useCallback(async (): Promise<void> => {
+    setConfirmingPartialTally(false);
+    await handleTallyVotes();
+  }, [handleTallyVotes]);
+
   const currentRoleMeta: CidadeDormeRoleMetadata | null = currentPlayer?.role
     ? useCase.getRoleMetadata(currentPlayer.role)
     : null;
@@ -659,6 +708,7 @@ export function useCidadeDormeViewModel(
   const eliminatedCount = room
     ? room.players.filter((p) => !p.isAlive).length
     : 0;
+  const voteOutcomeSummary = room ? useCase.formatVoteOutcome(room) : null;
 
   const state: CidadeDormeState = {
     room,
@@ -673,6 +723,10 @@ export function useCidadeDormeViewModel(
     hasSubmittedNightAction: phaseState.hasSubmittedNightAction,
     selectedNightTargetId: phaseState.selectedNightTargetId,
     selectedVoteTargetId: phaseState.selectedVoteTargetId,
+    votingProgress,
+    isDebateEndedEarly,
+    isVotingTimeUp,
+    confirmingPartialTally,
     secondsRemaining: phaseState.secondsRemaining,
     reduceMotion: phaseState.reduceMotion,
     phaseTimeline: phaseState.phaseTimeline,
@@ -691,6 +745,7 @@ export function useCidadeDormeViewModel(
     errorVisualKind,
     errorFieldTarget,
     confirmingExit,
+    voteOutcomeSummary,
   };
 
   const actions: CidadeDormeActions = {
@@ -719,6 +774,9 @@ export function useCidadeDormeViewModel(
     handleSelectVoteTarget: phaseActions.handleSelectVoteTarget,
     handleCastVote,
     handleTallyVotes,
+    handleRequestTallyVotes,
+    handleCancelPartialTally,
+    handleConfirmPartialTally,
     handleStartNextNight,
     handleRestartMatch,
     handleSetReduceMotion: phaseActions.handleSetReduceMotion,

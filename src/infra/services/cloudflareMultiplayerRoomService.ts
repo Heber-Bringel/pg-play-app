@@ -7,6 +7,7 @@ import type {
   AdedonhaConfig,
   AdedonhaPhase,
   AdedonhaRoom,
+  AdedonhaStopReason,
   AdedonhaSubmission,
   AdedonhaTallyVerdict,
   CidadeDormeConfig,
@@ -81,7 +82,7 @@ function isSessionEntry(value: unknown): value is SessionEntry {
 }
 
 const TECHNICAL_JARGON_REGEX =
-  /supabase|cloudflare|durable\s*object|\brpc\b|\banon\b|sess[ãa]o\s+an[ôo]nima|\bapi\b|em\s+mem[óo]ria|armazenamento|submiss[ãa]o|banco\s+de|\bstack\b|http\s*\d+|network\s*request\s*failed|failed\s*to\s*fetch|econnrefused/i;
+  /supabase|cloudflare|durable\s*object|\brpc\b|\banon\b|sess[ãa]o\s+an[ôo]nima|\bapi\b|em\s+mem[óo]ria|armazenamento|submiss[ãa]o|banco\s+de|\bstack\b|http\s*\d+|network\s*request\s*failed|failed\s*to\s*fetch|econnrefused|cannot\s+read\s+propert|typeerror|\bundefined\b/i;
 
 function toFriendlyErrorMessage(
   rawMessage: string | undefined,
@@ -591,26 +592,38 @@ export class CloudflareMultiplayerRoomService
 
   async triggerAdedonhaStop(
     roomId: string,
-    playerId: string
+    playerId: string,
+    reason?: AdedonhaStopReason
   ): Promise<AdedonhaRoom> {
     const res = await this.requestJson<{ room: AdedonhaRoom }>(
       `/api/rooms/adedonha/${encodeURIComponent(roomId)}/actions/triggerStop`,
-      { method: 'POST', roomId, body: { playerId } }
+      {
+        method: 'POST',
+        roomId,
+        body: reason ? { playerId, reason } : { playerId },
+      }
     );
     return res.room;
   }
 
   async startTallyPhase(
     roomId: string,
-    classifiedSubmissions: AdedonhaSubmission[],
+    classifiedSubmissions?: AdedonhaSubmission[],
     expectedPhase?: AdedonhaPhase
   ): Promise<AdedonhaRoom> {
+    const body: Record<string, unknown> = {
+      // Sempre envia um array para manter compatibilidade com workers que fazem `.map(...)` sem null-check (#189).
+      classifiedSubmissions: classifiedSubmissions ?? [],
+    };
+    if (expectedPhase !== undefined) {
+      body.expectedPhase = expectedPhase;
+    }
     const res = await this.requestJson<{ room: AdedonhaRoom }>(
       `/api/rooms/adedonha/${encodeURIComponent(roomId)}/actions/startTally`,
       {
         method: 'POST',
         roomId,
-        body: { classifiedSubmissions, expectedPhase },
+        body,
       }
     );
     return res.room;

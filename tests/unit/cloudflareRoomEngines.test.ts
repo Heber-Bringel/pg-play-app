@@ -1,6 +1,11 @@
 import {
+  ADEDONHA_LATE_SUBMISSION_GRACE_MS,
+  ADEDONHA_LETTER_REVEAL_SECONDS,
+  ADEDONHA_MIN_STOP_ELAPSED_SECONDS,
+  advanceTallyColumn,
   createAdedonhaRoom,
   joinAdedonhaRoom,
+  judgeSubmission,
   raiseDoubt,
   spinAlphabetRoulette,
   openRoundFilling,
@@ -33,19 +38,21 @@ describe('Cloudflare Durable Object Room Engines', () => {
     let room = createAdedonhaRoom('ABCD23', 'p1', 'Douglas');
     room = joinAdedonhaRoom(room, 'p2', 'Rebeca').room;
     room = spinAlphabetRoulette(room, 'D');
-    room = openRoundFilling(room, 'roulette');
+    room = openRoundFilling(room, 'roulette', 0);
     room = submitPlayerAnswers(room, 'p1', {
       'Personagem Bíblico': 'Davi',
       'Livro da Bíblia': 'Daniel',
       'Cidade, Monte ou Rio Bíblico': 'Damasco',
     });
 
-    const stopped = triggerAdedonhaStop(room, 'p1');
+    const unlockMs =
+      (ADEDONHA_LETTER_REVEAL_SECONDS + ADEDONHA_MIN_STOP_ELAPSED_SECONDS) * 1000;
+    const stopped = triggerAdedonhaStop(room, 'p1', 'stop', unlockMs);
     expect(stopped.phase).toBe('stop_countdown');
     expect(stopped.stopTriggeredBy).toBe('Douglas');
 
     // Chamada concorrente após stop já acionado retorna idempotente sem incrementar stopCount
-    const secondStop = triggerAdedonhaStop(stopped, 'p2');
+    const secondStop = triggerAdedonhaStop(stopped, 'p2', 'stop', unlockMs + 10);
     expect(secondStop.players.find((p) => p.id === 'p2')?.stopCount).toBe(0);
 
     const tallied = startTallyPhase(stopped, stopped.submissions, 'stop_countdown');
@@ -202,5 +209,151 @@ describe('Cloudflare Durable Object Room Engines', () => {
       expect((err as RoomEngineError).code).toBe('duplicate_nickname');
       expect((err as RoomEngineError).message).toContain('Escolha outro apelido');
     }
+  });
+
+  it('AdedonhaEngine (#194): preserva 5 jogadores na corrida com startTally, aceita envio na janela de 3s e trava após prazo ou julgamento', () => {
+    let room = createAdedonhaRoom('NN9CZX', 'p1', 'Moderador-Heber');
+    room = joinAdedonhaRoom(room, 'p2', 'Ana').room;
+    room = joinAdedonhaRoom(room, 'p3', 'Bruno').room;
+    room = joinAdedonhaRoom(room, 'p4', 'Carla').room;
+    room = joinAdedonhaRoom(room, 'p5', 'Davi').room;
+
+    room = spinAlphabetRoulette(room, 'D');
+    room = openRoundFilling(room, 'roulette', 0);
+
+    // Davi grita ADEDONHA após o tempo mínimo e todos enviam respostas simultaneamente
+    const afterMinTimeMs =
+      (ADEDONHA_LETTER_REVEAL_SECONDS + ADEDONHA_MIN_STOP_ELAPSED_SECONDS) * 1000;
+    room = triggerAdedonhaStop(room, 'p5', 'stop', afterMinTimeMs);
+    expect(room.stopTriggeredBy).toBe('Davi');
+
+    room = submitPlayerAnswers(room, 'p1', {
+      'Personagem Bíblico': 'Davi',
+      'Livro da Bíblia': 'Daniel',
+      'Cidade, Monte ou Rio Bíblico': 'Damasco',
+    }, 1_100);
+    room = submitPlayerAnswers(room, 'p2', {
+      'Personagem Bíblico': 'Davi',
+      'Livro da Bíblia': 'Deuteronômio',
+      'Cidade, Monte ou Rio Bíblico': 'Damasco',
+    }, 1_150);
+    room = submitPlayerAnswers(room, 'p3', {
+      'Personagem Bíblico': 'Daniel',
+      'Livro da Bíblia': 'Daniel',
+      'Cidade, Monte ou Rio Bíblico': 'Dã',
+    }, 1_200);
+    room = submitPlayerAnswers(room, 'p5', {
+      'Personagem Bíblico': 'Débora',
+      'Livro da Bíblia': 'Daniel',
+      'Cidade, Monte ou Rio Bíblico': 'Damasco',
+    }, 1_250);
+
+    // Simula corrida onde startTally recebe snapshot vazio/parcial (sem Ana):
+    // o servidor NÃO deve descartar as submissões já registradas.
+    const tallied = startTallyPhase(room, [], 'stop_countdown', 2_000);
+    expect(tallied.phase).toBe('tally');
+    expect(
+      tallied.submissions.filter(
+        (s) => s.roundNumber === 1 && s.playerId === 'p2'
+      )
+    ).toHaveLength(3);
+    const anaBook = tallied.submissions.find(
+      (s) => s.playerId === 'p2' && s.columnName === 'Livro da Bíblia'
+    );
+    expect(anaBook?.answerText).toBe('Deuteronômio');
+    expect(anaBook?.status).toBe('unique');
+    expect(anaBook?.points).toBe(10);
+
+    // Carla envia atrasada 2s após abrir apuração (dentro da janela de 3s):
+    // responde "Deuteronômio" e rebaixa Ana e Carla para 'repeated' (+5).
+    const afterLateCarla = submitPlayerAnswers(
+      tallied,
+      'p4',
+      {
+        'Personagem Bíblico': 'Dalila',
+        'Livro da Bíblia': 'Deuteronômio',
+        'Cidade, Monte ou Rio Bíblico': 'Derbe',
+      },
+      2_000 + ADEDONHA_LATE_SUBMISSION_GRACE_MS - 500
+    );
+    expect(
+      afterLateCarla.submissions.find(
+        (s) => s.playerId === 'p2' && s.columnName === 'Livro da Bíblia'
+      )?.status
+    ).toBe('repeated');
+    expect(
+      afterLateCarla.players.find((p) => p.id === 'p4')?.score
+    ).toBe(25);
+
+    // Após 3s do início da apuração, novos envios são rejeitados
+    expect(() =>
+      submitPlayerAnswers(
+        afterLateCarla,
+        'p4',
+        { 'Personagem Bíblico': 'Davi' },
+        2_000 + ADEDONHA_LATE_SUBMISSION_GRACE_MS + 1
+      )
+    ).toThrow(RoomEngineError);
+
+    // Julgamento ou avanço de coluna trava a janela imediatamente mesmo dentro dos 3s
+    const lockedByJudge = judgeSubmission(
+      afterLateCarla,
+      anaBook!.id,
+      'unique',
+      10
+    );
+    expect(lockedByJudge.tallyLocked).toBe(true);
+    expect(() =>
+      submitPlayerAnswers(lockedByJudge, 'p4', { 'Personagem Bíblico': 'Davi' }, 2_500)
+    ).toThrow(RoomEngineError);
+
+    const lockedByAdvance = advanceTallyColumn(afterLateCarla);
+    expect(lockedByAdvance.tallyLocked).toBe(true);
+  });
+
+  it('AdedonhaEngine (#194): timeout abre stop_countdown sem stopTriggeredBy e sem incrementar stopCount', () => {
+    let room = createAdedonhaRoom('TO1940', 'p1', 'Heber');
+    room = joinAdedonhaRoom(room, 'p2', 'Ana').room;
+    room = spinAlphabetRoulette(room, 'A');
+    room = openRoundFilling(room, 'roulette');
+
+    const stoppedByTimeout = triggerAdedonhaStop(room, 'p1', 'timeout', 5_000);
+    expect(stoppedByTimeout.phase).toBe('stop_countdown');
+    expect(stoppedByTimeout.stopTriggeredBy).toBeNull();
+    expect(stoppedByTimeout.players.every((p) => p.stopCount === 0)).toBe(true);
+  });
+
+  it('AdedonhaEngine (#189): bloqueia grito antes dos 15s e garante vencedor único em 3 gritos simultâneos', () => {
+    let room = createAdedonhaRoom('GR1890', 'p1', 'Moderador');
+    room = joinAdedonhaRoom(room, 'p2', 'Davi').room;
+    room = joinAdedonhaRoom(room, 'p3', 'Carla').room;
+    room = joinAdedonhaRoom(room, 'p4', 'Bruno').room;
+
+    room = spinAlphabetRoulette(room, 'D');
+    room = openRoundFilling(room, 'roulette', 10_000);
+
+    // 10s após abrir (ainda dentro dos 5s de roleta + 15s mínimos = 20s): rejeitado com 409
+    try {
+      triggerAdedonhaStop(room, 'p2', 'stop', 20_000);
+      throw new Error('Deveria bloquear grito antes do tempo mínimo');
+    } catch (err: unknown) {
+      expect(err).toBeInstanceOf(RoomEngineError);
+      expect((err as RoomEngineError).status).toBe(409);
+      expect((err as RoomEngineError).code).toBe('conflict');
+      expect((err as RoomEngineError).message).toContain('Aguarde mais');
+    }
+
+    // Após 20s (5s roleta + 15s mínimos), Davi, Carla e Bruno clicam quase ao mesmo tempo
+    const afterMinMs =
+      10_000 +
+      (ADEDONHA_LETTER_REVEAL_SECONDS + ADEDONHA_MIN_STOP_ELAPSED_SECONDS) * 1000;
+    const afterDavi = triggerAdedonhaStop(room, 'p2', 'stop', afterMinMs);
+    const afterCarla = triggerAdedonhaStop(afterDavi, 'p3', 'stop', afterMinMs + 5);
+    const afterBruno = triggerAdedonhaStop(afterCarla, 'p4', 'stop', afterMinMs + 10);
+
+    expect(afterBruno.stopTriggeredBy).toBe('Davi');
+    expect(afterBruno.players.find((p) => p.id === 'p2')?.stopCount).toBe(1);
+    expect(afterBruno.players.find((p) => p.id === 'p3')?.stopCount).toBe(0);
+    expect(afterBruno.players.find((p) => p.id === 'p4')?.stopCount).toBe(0);
   });
 });

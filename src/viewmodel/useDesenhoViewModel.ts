@@ -963,15 +963,19 @@ export function useDesenhoViewModel(
       lastVersionRef.current = result.room.version;
       setRoom(result.room);
       setGuessDraft('');
+      // Vibração do palpite (#200): sucesso no acerto, toque curto no "quase" e erro no resto.
       if (result.isCorrect) {
         setGuessFeedback(`Acertou! +${result.pointsAwarded} pts`);
         setGuessFeedbackTone('success');
+        void gameFeedback.notifyAnswer('correct');
       } else if (result.isClose) {
         setGuessFeedback('É quase isso! Você está muito perto.');
         setGuessFeedbackTone('warning');
+        void gameFeedback.notifyAnswer('close');
       } else {
-        setGuessFeedback('Palpite enviado! Continue tentando.');
+        setGuessFeedback('Não é isso. Tente outro palpite!');
         setGuessFeedbackTone('info');
+        void gameFeedback.notifyAnswer('wrong');
       }
     } catch (err: unknown) {
       if (err instanceof DomainError && err.code === 'PLAYER_KICKED') {
@@ -996,6 +1000,7 @@ export function useDesenhoViewModel(
     applyError,
     clearPendingAction,
     currentPlayerId,
+    gameFeedback,
     secondsRemaining,
     guessDraft,
     room,
