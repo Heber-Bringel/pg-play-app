@@ -33,6 +33,9 @@ export type AdedonhaFillingSectionProps = {
   fieldErrors: Record<string, string | null>;
   canTriggerAdedonha: boolean;
   secondsRemaining: number;
+  stopLockSecondsRemaining?: number;
+  lostStopRaceWinner?: string | null;
+  incompleteColumnsOnStop?: string[];
   isCurrentPlayerHost: boolean;
   reduceMotion?: boolean;
   pendingAction?: string | null;
@@ -57,6 +60,9 @@ export const AdedonhaFillingSection = ({
   fieldErrors,
   canTriggerAdedonha,
   secondsRemaining,
+  stopLockSecondsRemaining = 0,
+  lostStopRaceWinner = null,
+  incompleteColumnsOnStop = [],
   isCurrentPlayerHost,
   reduceMotion = false,
   pendingAction = null,
@@ -254,6 +260,7 @@ export const AdedonhaFillingSection = ({
   ]);
 
   if (isStopCountdown) {
+    const incompleteSet = new Set(incompleteColumnsOnStop);
     const syncTag =
       submissionSyncStatus === 'confirmed'
         ? {
@@ -272,6 +279,29 @@ export const AdedonhaFillingSection = ({
               icon: 'cloud-upload-outline' as const,
               tone: 'action' as const,
             };
+
+    const stopBannerTitle = isTriggeredByMe
+      ? 'Você gritou ADEDONHA!'
+      : lostStopRaceWinner
+        ? `${lostStopRaceWinner} gritou primeiro!`
+        : room.stopTriggeredBy
+          ? `PAREM! ${room.stopTriggeredBy} gritou ADEDONHA!`
+          : 'Tempo esgotado!';
+
+    const stopBannerSub = isTriggeredByMe
+      ? `Rodada travada! Encerrando em ${secondsRemaining}s...`
+      : lostStopRaceWinner
+        ? submissionSyncStatus === 'confirmed'
+          ? 'Suas respostas foram enviadas para a apuração.'
+          : submissionSyncStatus === 'failed'
+            ? 'Não foi possível enviar suas respostas — toque em Reenviar agora.'
+            : `Enviando suas respostas (${secondsRemaining}s)...`
+        : `Enviando respostas da sala em ${secondsRemaining}s...`;
+
+    const incompleteBannerMessage =
+      incompleteColumnsOnStop.length === 1
+        ? `A coluna "${incompleteColumnsOnStop[0]}" não foi concluída a tempo e entrará sem pontos na apuração.`
+        : `${incompleteColumnsOnStop.length} colunas não foram concluídas a tempo (${incompleteColumnsOnStop.join(', ')}) e entrarão sem pontos na apuração.`;
 
     return (
       <View style={styles.container}>
@@ -298,16 +328,10 @@ export const AdedonhaFillingSection = ({
             </Animated.View>
             <View style={styles.stopAlertTextWrap}>
               <Text allowFontScaling style={styles.stopAlertTitle}>
-                {isTriggeredByMe
-                  ? 'Você gritou ADEDONHA!'
-                  : room.stopTriggeredBy
-                    ? `PAREM! ${room.stopTriggeredBy} gritou ADEDONHA!`
-                    : 'Tempo esgotado!'}
+                {stopBannerTitle}
               </Text>
               <Text allowFontScaling style={styles.stopAlertSub}>
-                {isTriggeredByMe
-                  ? `Rodada travada! Encerrando em ${secondsRemaining}s...`
-                  : `Enviando respostas da sala em ${secondsRemaining}s...`}
+                {stopBannerSub}
               </Text>
             </View>
           </View>
@@ -341,6 +365,13 @@ export const AdedonhaFillingSection = ({
             </View>
           </View>
 
+          {incompleteColumnsOnStop.length > 0 && (
+            <FeedbackBanner
+              message={incompleteBannerMessage}
+              kind="validation"
+            />
+          )}
+
           {submissionSyncStatus === 'failed' && (
             <FeedbackBanner
               message={
@@ -362,6 +393,7 @@ export const AdedonhaFillingSection = ({
           <View style={styles.sentList}>
             {room.config.columns.map((columnName) => {
               const value = (answers[columnName] ?? '').trim();
+              const isIncomplete = incompleteSet.has(columnName);
               return (
                 <View key={columnName} style={styles.sentRow}>
                   <Text
@@ -371,13 +403,23 @@ export const AdedonhaFillingSection = ({
                   >
                     {columnName}
                   </Text>
-                  <Text
-                    allowFontScaling
-                    numberOfLines={1}
-                    style={styles.sentVal}
-                  >
-                    {value || '(Em branco)'}
-                  </Text>
+                  <View style={styles.sentValueWrap}>
+                    <Text
+                      allowFontScaling
+                      numberOfLines={1}
+                      style={styles.sentVal}
+                    >
+                      {value || '(Em branco)'}
+                    </Text>
+                    {isIncomplete && (
+                      <ExpressiveTag
+                        label={value ? 'Incompleta' : 'Em branco'}
+                        icon="alert-circle-outline"
+                        tone="error"
+                        accessibilityLabel={`${columnName}: ${value ? 'resposta incompleta' : 'em branco'}`}
+                      />
+                    )}
+                  </View>
                 </View>
               );
             })}
@@ -528,12 +570,18 @@ export const AdedonhaFillingSection = ({
           label={
             isTriggeringStop
               ? 'Enviando respostas...'
-              : 'ADEDONHA! (Parar Rodada)'
+              : stopLockSecondsRemaining > 0
+                ? `ADEDONHA! (libera em ${stopLockSecondsRemaining}s)`
+                : 'ADEDONHA! (Parar Rodada)'
           }
           variant="primaryJumbo"
           icon="hand-back-right"
           loading={isTriggeringStop}
-          disabled={!canTriggerAdedonha || isTriggeringStop}
+          disabled={
+            !canTriggerAdedonha ||
+            stopLockSecondsRemaining > 0 ||
+            isTriggeringStop
+          }
           onPress={() => {
             void onTriggerAdedonha();
           }}
@@ -730,6 +778,12 @@ const createStyles = (activeTokens: AppTokens) => {
       lineHeight: font.label.lineHeight,
       fontWeight: font.label.weight,
       color: color.onSurface,
+    },
+    sentValueWrap: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.xs,
+      flexShrink: 1,
     },
     fieldsList: {
       gap: space.md,
