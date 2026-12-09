@@ -1,15 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { hostModerationUseCases } from '@/di/container';
+import type {
+  HostModerationPlayer,
+  HostModerationRoom,
+  IHostModerationUseCases,
+} from '@/usecase/iHostModerationUseCases';
 
-export type HostModerationPlayer = {
-  id: string;
-  nickname: string;
-};
-
-export type HostModerationRoom = {
-  id: string;
-  hostId: string;
-  players: readonly HostModerationPlayer[];
-};
+export type { HostModerationPlayer, HostModerationRoom };
 
 export type HostModerationParams = {
   room: HostModerationRoom | null;
@@ -20,6 +17,7 @@ export type HostModerationParams = {
 export type HostModerationState = {
   hostNickname: string | null;
   nextHostNickname: string | null;
+  moderatorLabel: string;
   hostTransferNotice: string | null;
   exitConfirmDescription: string;
 };
@@ -27,27 +25,6 @@ export type HostModerationState = {
 export type HostModerationActions = {
   handleDismissHostTransferNotice: () => void;
 };
-
-/**
- * Retorna o apelido do moderador atual da sala, ou `null` quando indisponível.
- */
-export function resolveHostNickname(
-  room: HostModerationRoom | null
-): string | null {
-  if (!room) return null;
-  return room.players.find((p) => p.id === room.hostId)?.nickname ?? null;
-}
-
-/**
- * Retorna o apelido do primeiro jogador restante que assumirá a moderação caso
- * o moderador atual saia da sala.
- */
-export function resolveNextHostNickname(
-  room: HostModerationRoom | null
-): string | null {
-  if (!room) return null;
-  return room.players.find((p) => p.id !== room.hostId)?.nickname ?? null;
-}
 
 /**
  * Monta a descrição do modal de saída informando transferência automática
@@ -97,7 +74,8 @@ export function buildHostTransferNotice(params: {
  * de transferência de moderação para o banner e o modal de saída.
  */
 export function useHostModerationViewModel(
-  params: HostModerationParams
+  params: HostModerationParams,
+  useCase: IHostModerationUseCases = hostModerationUseCases
 ): [HostModerationState, HostModerationActions] {
   const { room, isCurrentPlayerHost, defaultExitDescription } = params;
   const [hostTransferNotice, setHostTransferNotice] = useState<string | null>(
@@ -108,10 +86,17 @@ export function useHostModerationViewModel(
   const previousHostIdRef = useRef<string | null>(null);
   const previousHostNicknameRef = useRef<string | null>(null);
 
-  const hostNickname = useMemo(() => resolveHostNickname(room), [room]);
+  const hostNickname = useMemo(
+    () => useCase.getCurrentHost(room)?.nickname ?? null,
+    [room, useCase]
+  );
   const nextHostNickname = useMemo(
-    () => resolveNextHostNickname(room),
-    [room]
+    () => useCase.getNextHost(room)?.nickname ?? null,
+    [room, useCase]
+  );
+  const moderatorLabel = useMemo(
+    () => useCase.formatModeratorLabel(room),
+    [room, useCase]
   );
 
   const roomId = room?.id ?? null;
@@ -171,6 +156,7 @@ export function useHostModerationViewModel(
   const state: HostModerationState = {
     hostNickname,
     nextHostNickname,
+    moderatorLabel,
     hostTransferNotice,
     exitConfirmDescription,
   };

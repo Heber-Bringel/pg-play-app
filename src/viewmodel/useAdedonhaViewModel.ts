@@ -57,6 +57,7 @@ export type AdedonhaState = {
   isCurrentPlayerHost: boolean;
   hostNickname: string | null;
   nextHostNickname: string | null;
+  moderatorLabel: string;
   hostTransferNotice: string | null;
   exitConfirmDescription: string;
   isRealtimeEnabled: boolean;
@@ -1194,6 +1195,7 @@ export function useAdedonhaViewModel(
     isCurrentPlayerHost,
     hostNickname: hostModerationState.hostNickname,
     nextHostNickname: hostModerationState.nextHostNickname,
+    moderatorLabel: hostModerationState.moderatorLabel,
     hostTransferNotice: hostModerationState.hostTransferNotice,
     exitConfirmDescription: hostModerationState.exitConfirmDescription,
     isRealtimeEnabled: isOnlineMultiplayerEnabled,

@@ -73,6 +73,7 @@ export type DesenhoState = {
   isCurrentPlayerHost: boolean;
   hostNickname: string | null;
   nextHostNickname: string | null;
+  moderatorLabel: string;
   hostTransferNotice: string | null;
   exitConfirmDescription: string;
   isCurrentPlayerDrawer: boolean;
@@ -1145,6 +1146,7 @@ export function useDesenhoViewModel(
     isCurrentPlayerHost,
     hostNickname: hostModerationState.hostNickname,
     nextHostNickname: hostModerationState.nextHostNickname,
+    moderatorLabel: hostModerationState.moderatorLabel,
     hostTransferNotice: hostModerationState.hostTransferNotice,
     exitConfirmDescription: hostModerationState.exitConfirmDescription,
     isCurrentPlayerDrawer,

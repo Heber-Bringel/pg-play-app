@@ -49,6 +49,7 @@ export type CidadeDormeState = {
   isCurrentPlayerHost: boolean;
   hostNickname: string | null;
   nextHostNickname: string | null;
+  moderatorLabel: string;
   hostTransferNotice: string | null;
   exitConfirmDescription: string;
   isRealtimeEnabled: boolean;
@@ -731,6 +732,7 @@ export function useCidadeDormeViewModel(
     isCurrentPlayerHost,
     hostNickname: hostModerationState.hostNickname,
     nextHostNickname: hostModerationState.nextHostNickname,
+    moderatorLabel: hostModerationState.moderatorLabel,
     hostTransferNotice: hostModerationState.hostTransferNotice,
     exitConfirmDescription: hostModerationState.exitConfirmDescription,
     isRealtimeEnabled: isOnlineMultiplayerEnabled,
