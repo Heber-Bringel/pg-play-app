@@ -81,7 +81,14 @@ describe('MemoryMultiplayerRoomService — saída do moderador no meio da rodada
     );
 
     const created = await cidadeDorme.createRoom('Heber');
-    const started = await cidadeDorme.startMatch(created.id);
+    const started = await cidadeDorme.startMatch(created.id, [
+      'cidadao',
+      'detetive',
+      'assassino',
+      'anjo',
+      'cidadao',
+      'cidadao',
+    ]);
     const nextHost = started.players.find((p) => p.id !== created.hostId)!;
 
     await service.saveCidadeDormeRoom({
