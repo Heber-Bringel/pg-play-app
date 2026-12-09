@@ -145,14 +145,13 @@ export function useCidadeDormeRoomSyncViewModel(
 
   const setError: Dispatch<SetStateAction<string | null>> = useCallback(
     (next) => {
-      setErrorState((prev) => {
-        const resolved = typeof next === 'function' ? next(prev) : next;
-        if (resolved === null) {
-          setErrorVisualKind(null);
-          setErrorFieldTarget(null);
-        }
-        return resolved;
-      });
+      if (next === null) {
+        setErrorState(null);
+        setErrorVisualKind(null);
+        setErrorFieldTarget(null);
+        return;
+      }
+      setErrorState(next);
     },
     []
   );
