@@ -197,6 +197,7 @@ export type CidadeDormePlayer = {
   isReady: boolean;
   role: CidadeDormeRole | null;
   hasVoted: boolean;
+  isSpectator?: boolean;
 };
 
 export type CidadeDormeRoom = {
@@ -298,6 +299,9 @@ export const ADEDONHA_LATE_SUBMISSION_GRACE_MS = 3_000;
  * o botão ADEDONHA! para evitar encerramentos prematuros (#189).
  */
 export const ADEDONHA_MIN_STOP_ELAPSED_SECONDS = 15;
+
+export const MULTIPLAYER_ROOM_FINISHED_MESSAGE =
+  'Esta partida já terminou. Aguarde o Moderador abrir uma nova rodada e tente novamente.';
 
 /**
  * Resolve o timestamp (ms) em que o grito ADEDONHA! é liberado.
