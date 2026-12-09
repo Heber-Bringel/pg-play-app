@@ -33,6 +33,9 @@ import {
 import type { IDesenhoUseCases } from '@/usecase/iDesenhoUseCases';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
 import {
+  useHostModerationViewModel,
+} from '@/viewmodel/useHostModerationViewModel';
+import {
   useProgressiveRequestViewModel,
   useSlowPendingFlag,
 } from '@/viewmodel/useProgressiveRequestViewModel';
@@ -68,6 +71,11 @@ export type DesenhoState = {
   currentPlayer: DesenhoPlayer | null;
   currentDrawer: DesenhoPlayer | null;
   isCurrentPlayerHost: boolean;
+  hostNickname: string | null;
+  nextHostNickname: string | null;
+  moderatorLabel: string;
+  hostTransferNotice: string | null;
+  exitConfirmDescription: string;
   isCurrentPlayerDrawer: boolean;
   isRealtimeEnabled: boolean;
   reduceMotion: boolean;
@@ -130,6 +138,7 @@ export type DesenhoActions = {
   handleCancelExit: () => void;
   handleConfirmExit: () => Promise<void>;
   handleDismissError: () => void;
+  handleDismissHostTransferNotice: () => void;
   handleRetry: () => Promise<void>;
   handleCancelRequest: () => void;
 };
@@ -355,6 +364,13 @@ export function useDesenhoViewModel(
   const isCurrentPlayerHost = Boolean(
     room && currentPlayerId && room.hostId === currentPlayerId
   );
+  const [hostModerationState, hostModerationActions] =
+    useHostModerationViewModel({
+      room,
+      isCurrentPlayerHost,
+      defaultExitDescription:
+        'Você será desconectado desta partida multiplayer.',
+    });
   const isCurrentPlayerDrawer = Boolean(
     room && currentPlayerId && room.currentDrawerId === currentPlayerId
   );
@@ -1165,6 +1181,11 @@ export function useDesenhoViewModel(
     currentPlayer,
     currentDrawer,
     isCurrentPlayerHost,
+    hostNickname: hostModerationState.hostNickname,
+    nextHostNickname: hostModerationState.nextHostNickname,
+    moderatorLabel: hostModerationState.moderatorLabel,
+    hostTransferNotice: hostModerationState.hostTransferNotice,
+    exitConfirmDescription: hostModerationState.exitConfirmDescription,
     isCurrentPlayerDrawer,
     isRealtimeEnabled: isOnlineMultiplayerEnabled,
     reduceMotion,
@@ -1226,6 +1247,8 @@ export function useDesenhoViewModel(
     handleCancelExit,
     handleConfirmExit,
     handleDismissError: clearError,
+    handleDismissHostTransferNotice:
+      hostModerationActions.handleDismissHostTransferNotice,
     handleRetry,
     handleCancelRequest,
   };

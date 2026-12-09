@@ -696,6 +696,39 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
     harness.unmount();
   });
 
+  it('notifica transferência de moderação e atualiza descrição do modal ao sair o anfitrião (#203)', async () => {
+    const service = new MemoryMultiplayerRoomService();
+    const useCases = new AdedonhaUseCases(service);
+
+    const created = await useCases.createRoom('Heber');
+
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+    await act(async () => {
+      await harness.getActions().handleJoinRoom(created.code, 'Carla');
+    });
+
+    expect(harness.getState().isCurrentPlayerHost).toBe(false);
+    expect(harness.getState().hostNickname).toBe('Heber');
+    expect(harness.getState().moderatorLabel).toBe('Heber (Moderador)');
+
+    await act(async () => {
+      await useCases.leaveRoom(created.id, created.hostId);
+    });
+
+    expect(harness.getState().isCurrentPlayerHost).toBe(false);
+    expect(harness.getState().hostNickname).toBe('Ana');
+    expect(harness.getState().moderatorLabel).toBe('Ana (Moderador)');
+    expect(harness.getState().hostTransferNotice).toBe(
+      'Heber saiu da sala e Ana assumiu a moderação.'
+    );
+    expect(harness.getState().exitConfirmDescription).toBe(
+      'A rodada continua para os outros jogadores da sala.'
+    );
+
+    harness.unmount();
+  });
+
   it('deve mapear CONFLICT_PHASE para mensagem amigável e limpar erro ao mudar de fase (Issue #201)', async () => {
     const baseUseCases = new AdedonhaUseCases(new MemoryMultiplayerRoomService());
     let subscriberCallback:

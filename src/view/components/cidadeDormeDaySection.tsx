@@ -38,6 +38,7 @@ export type CidadeDormeDaySectionProps = {
   voteOutcomeSummary?: string | null;
   currentPlayer: CidadeDormePlayer | null;
   isCurrentPlayerHost: boolean;
+  moderatorLabel?: string;
   selectedVoteTargetId: string | null;
   secondsRemaining: number;
   /** Andamento da votação (#192): contador e quem ainda falta votar. */
@@ -66,6 +67,7 @@ export const CidadeDormeDaySection = ({
   voteOutcomeSummary,
   currentPlayer,
   isCurrentPlayerHost,
+  moderatorLabel = 'o Moderador',
   selectedVoteTargetId,
   secondsRemaining,
   votingProgress,
@@ -321,7 +323,7 @@ export const CidadeDormeDaySection = ({
                 color={activeTokens.component.banner.info.text}
               />
               <Text allowFontScaling style={styles.waitingText}>
-                Aguardando o Moderador encerrar o debate e abrir a votação secreta.
+                {`Aguardando ${moderatorLabel} encerrar o debate e abrir a votação secreta.`}
               </Text>
             </View>
           )}
@@ -645,7 +647,7 @@ export const CidadeDormeDaySection = ({
                 color={activeTokens.component.banner.info.text}
               />
               <Text allowFontScaling style={styles.waitingText}>
-                Aguardando o Moderador iniciar a próxima noite.
+                {`Aguardando ${moderatorLabel} iniciar a próxima noite.`}
               </Text>
             </View>
           )}
@@ -773,7 +775,7 @@ export const CidadeDormeDaySection = ({
                   color={activeTokens.component.banner.info.text}
                 />
                 <Text allowFontScaling style={styles.waitingText}>
-                  Aguardando o Moderador iniciar uma revanche ou toque em Voltar aos Jogos abaixo.
+                  {`Aguardando ${moderatorLabel} iniciar uma revanche ou toque em Voltar aos Jogos abaixo.`}
                 </Text>
               </View>
             )}

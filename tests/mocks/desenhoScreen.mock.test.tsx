@@ -55,6 +55,7 @@ const createMockActions = (): DesenhoActions => ({
   handleRetry: jest.fn().mockResolvedValue(undefined),
   handleCancelRequest: jest.fn(),
   handleDismissError: jest.fn(),
+  handleDismissHostTransferNotice: jest.fn(),
 });
 
 const createMockRoom = (overrides: Partial<DesenhoRoom> = {}): DesenhoRoom => ({
@@ -108,6 +109,12 @@ const createMockState = (overrides: Partial<DesenhoState> = {}): DesenhoState =>
   currentPlayer: null,
   currentDrawer: null,
   isCurrentPlayerHost: true,
+  hostNickname: 'Líder do PG',
+  nextHostNickname: 'Ana',
+  moderatorLabel: 'Líder do PG (Moderador)',
+  hostTransferNotice: null,
+  exitConfirmDescription:
+    'Ao sair, a moderação da sala será transferida automaticamente para Ana.',
   isCurrentPlayerDrawer: true,
   isRealtimeEnabled: false,
   reduceMotion: false,
@@ -603,6 +610,63 @@ describe('DesenhoScreen — Testes de Tela com Mock (UC12 Multiplayer)', () => {
     const scroll = screen.getByTestId('desenho-scroll-view');
     expect(scroll.props.keyboardShouldPersistTaps).toBe('handled');
     expect(scroll.props.automaticallyAdjustKeyboardInsets).toBe(true);
+  });
+
+  it('deve exibir banner de transferência de moderação e modal de saída nomeando o próximo moderador (#203)', async () => {
+    const actions = createMockActions();
+    mockUseDesenhoViewModel.mockReturnValue([
+      createMockState({
+        room: createMockRoom({
+          hostId: 'p2',
+          players: [
+            {
+              id: 'p2',
+              nickname: 'Carla',
+              isHost: true,
+              score: 0,
+              drawingScore: 0,
+              firstGuessCount: 0,
+              hasGuessedCurrentTurn: false,
+            },
+            {
+              id: 'p3',
+              nickname: 'Lucas',
+              isHost: false,
+              score: 0,
+              drawingScore: 0,
+              firstGuessCount: 0,
+              hasGuessedCurrentTurn: false,
+            },
+          ],
+        }),
+        currentPlayerId: 'p3',
+        isCurrentPlayerHost: false,
+        hostNickname: 'Carla',
+        moderatorLabel: 'Carla (Moderador)',
+        nextHostNickname: 'Lucas',
+        hostTransferNotice: 'Heber saiu da sala e Carla assumiu a moderação.',
+        confirmingExit: true,
+        exitConfirmDescription:
+          'Ao sair, a moderação da sala será transferida automaticamente para Lucas.',
+      }),
+      actions,
+    ]);
+
+    const screen = await render(<DesenhoScreen />);
+    expect(screen.getByTestId('desenho-host-transfer-banner')).toBeTruthy();
+    expect(
+      screen.getByText('Heber saiu da sala e Carla assumiu a moderação.')
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Aguardando Carla (Moderador) iniciar a partida de Desenho Relâmpago.'
+      )
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Ao sair, a moderação da sala será transferida automaticamente para Lucas.'
+      )
+    ).toBeTruthy();
   });
 
   it('deve desabilitar campo de palpite e botão de envio quando o tempo esgotar (Issue #197)', async () => {

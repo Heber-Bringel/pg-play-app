@@ -245,12 +245,25 @@ export const DesenhoScreen = () => {
         <ConfirmModal
           visible={state.confirmingExit}
           title="Deseja sair da sala de Desenho Relâmpago?"
-          description="Você será desconectado desta partida multiplayer."
+          description={state.exitConfirmDescription}
           onCancel={actions.handleCancelExit}
           onConfirm={() => {
             void actions.handleConfirmExit();
           }}
         />
+
+        {state.hostTransferNotice ? (
+          <FeedbackBanner
+            testID="desenho-host-transfer-banner"
+            tone="info"
+            icon="crown"
+            title="Moderação transferida"
+            message={state.hostTransferNotice}
+            onDismiss={actions.handleDismissHostTransferNotice}
+            dismissLabel="Fechar aviso de moderação"
+            reduceMotion={state.reduceMotion}
+          />
+        ) : null}
 
         {room.phase === 'lobby' && (
           <DesenhoLobbySection
@@ -258,6 +271,7 @@ export const DesenhoScreen = () => {
             room={room}
             currentPlayerId={state.currentPlayerId}
             isCurrentPlayerHost={state.isCurrentPlayerHost}
+            moderatorLabel={state.moderatorLabel}
             availableCategories={ALL_DESENHO_CATEGORIES}
             categoryWarning={state.categoryWarning}
             isStartingMatch={state.pendingAction === 'starting_match'}
@@ -434,7 +448,7 @@ export const DesenhoScreen = () => {
             ) : (
               <View style={styles.infoBanner}>
                 <Text allowFontScaling style={styles.infoText}>
-                  Aguardando o Moderador iniciar o próximo turno...
+                  {`Aguardando ${state.moderatorLabel} iniciar o próximo turno...`}
                 </Text>
               </View>
             )}
@@ -449,6 +463,7 @@ export const DesenhoScreen = () => {
             awards={state.awards}
             currentPlayerId={state.currentPlayerId}
             isCurrentPlayerHost={state.isCurrentPlayerHost}
+            moderatorLabel={state.moderatorLabel}
             isRestartingLobby={state.pendingAction === 'restarting_lobby'}
             onRestartLobby={() => {
               void actions.handleRestartLobby();

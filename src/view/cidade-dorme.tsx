@@ -300,10 +300,25 @@ const CidadeDormeRoomContent = ({
           <ConfirmModal
             visible={state.confirmingExit}
             title="Deseja sair da partida de Cidade Dorme?"
-            description="A sessão continua para os demais jogadores da roda."
+            description={state.exitConfirmDescription}
+            themeMode={state.isNightPhase ? 'dark' : 'light'}
             onCancel={actions.handleCancelExit}
             onConfirm={actions.handleExitArena}
           />
+
+          {state.hostTransferNotice ? (
+            <FeedbackBanner
+              testID="cidade-dorme-host-transfer-banner"
+              tone="info"
+              icon="crown"
+              title="Moderação transferida"
+              message={state.hostTransferNotice}
+              onDismiss={actions.handleDismissHostTransferNotice}
+              dismissLabel="Fechar aviso de moderação"
+              reduceMotion={state.reduceMotion}
+              themeMode={state.isNightPhase ? 'dark' : 'light'}
+            />
+          ) : null}
 
           <CidadeDormePlayersModal
             visible={state.isPlayersModalVisible}
@@ -320,6 +335,7 @@ const CidadeDormeRoomContent = ({
               room={room}
               currentPlayerId={state.currentPlayerId}
               isCurrentPlayerHost={state.isCurrentPlayerHost}
+              moderatorLabel={state.moderatorLabel}
               isSettingsOpen={state.isLobbySettingsOpen}
               pinCopied={state.pinCopied}
               pendingAction={state.pendingAction}
@@ -377,6 +393,7 @@ const CidadeDormeRoomContent = ({
               voteOutcomeSummary={state.voteOutcomeSummary}
               currentPlayer={state.currentPlayer}
               isCurrentPlayerHost={state.isCurrentPlayerHost}
+              moderatorLabel={state.moderatorLabel}
               selectedVoteTargetId={state.selectedVoteTargetId}
               secondsRemaining={state.secondsRemaining}
               votingProgress={state.votingProgress}

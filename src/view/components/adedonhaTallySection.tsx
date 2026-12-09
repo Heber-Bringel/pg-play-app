@@ -84,6 +84,7 @@ export type AdedonhaTallySectionProps = {
   submissionSyncStatus?: AdedonhaSubmissionSyncStatus;
   submissionSyncError?: string | null;
   isCurrentPlayerHost: boolean;
+  moderatorLabel?: string;
   pendingAction?: string | null;
   onRetrySubmitAnswers?: () => Promise<void>;
   onRaiseDoubt: (submissionId: string) => Promise<void>;
@@ -103,6 +104,7 @@ export const AdedonhaTallySection = ({
   submissionSyncStatus = 'idle',
   submissionSyncError = null,
   isCurrentPlayerHost,
+  moderatorLabel = 'o Moderador',
   pendingAction = null,
   onRetrySubmitAnswers,
   onRaiseDoubt,
@@ -361,7 +363,7 @@ export const AdedonhaTallySection = ({
             color={activeTokens.component.banner.info.text}
           />
           <Text allowFontScaling style={styles.waitingBannerText}>
-            Aguardando o Moderador confirmar os vereditos e avançar a coluna.
+            {`Aguardando ${moderatorLabel} confirmar os vereditos e avançar a coluna.`}
           </Text>
         </View>
       )}

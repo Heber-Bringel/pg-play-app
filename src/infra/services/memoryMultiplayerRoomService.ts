@@ -820,7 +820,26 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
     if (this.localPlayerIdByRoom.get(roomId) === playerId) {
       this.localPlayerIdByRoom.delete(roomId);
     }
-    if (room.phase === 'lobby' && playerId !== room.hostId) {
+    if (playerId === room.hostId) {
+      const remaining = room.players.filter((p) => p.id !== playerId);
+      if (remaining.length === 0) {
+        this.rooms.delete(roomId);
+        this.listeners.delete(roomId);
+        return;
+      }
+      const nextHostId = remaining[0].id;
+      const updatedPlayers = remaining.map((p, index) => ({
+        ...p,
+        isHost: index === 0,
+      }));
+      this.saveAndNotify({
+        ...room,
+        hostId: nextHostId,
+        players: updatedPlayers,
+      });
+      return;
+    }
+    if (room.phase === 'lobby') {
       const updated: AdedonhaRoom = {
         ...room,
         players: room.players.filter((p) => p.id !== playerId),
@@ -1670,7 +1689,31 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
     if (this.localPlayerIdByRoom.get(roomId) === playerId) {
       this.localPlayerIdByRoom.delete(roomId);
     }
-    if (room.phase === 'lobby' && playerId !== room.hostId) {
+    if (playerId === room.hostId) {
+      const roleMap = this.cidadeDormeRolesByRoom.get(roomId);
+      roleMap?.delete(playerId);
+      const remaining = room.players.filter((p) => p.id !== playerId);
+      if (remaining.length === 0) {
+        this.cidadeDormeRooms.delete(roomId);
+        this.cidadeDormeListeners.delete(roomId);
+        this.cidadeDormeRolesByRoom.delete(roomId);
+        this.cidadeDormeVerdictsByRoom.delete(roomId);
+        this.cidadeDormeActionsByRoom.delete(roomId);
+        return;
+      }
+      const nextHostId = remaining[0].id;
+      const updatedPlayers = remaining.map((p, index) => ({
+        ...p,
+        isHost: index === 0,
+      }));
+      this.saveAndNotifyCidadeDorme({
+        ...room,
+        hostId: nextHostId,
+        players: updatedPlayers,
+      });
+      return;
+    }
+    if (room.phase === 'lobby') {
       const roleMap = this.cidadeDormeRolesByRoom.get(roomId);
       roleMap?.delete(playerId);
       const updated: CidadeDormeRoom = {

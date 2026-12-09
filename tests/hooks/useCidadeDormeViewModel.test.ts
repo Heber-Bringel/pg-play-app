@@ -1224,6 +1224,41 @@ describe('useCidadeDormeViewModel — Hook do Cidade Dorme em Sala Multiplayer (
     guestHarness.unmount();
   });
 
+  it('notifica transferência de moderação e atualiza descrição do modal ao sair o anfitrião (#203)', async () => {
+    const service = new MemoryMultiplayerRoomService();
+    const useCases = new CidadeDormeUseCases(
+      service,
+      new MemoryNarratorAudioService()
+    );
+
+    const created = await useCases.createRoom('Heber');
+
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+    await act(async () => {
+      await harness.getActions().handleJoinRoom(created.code, 'Carla');
+    });
+
+    expect(harness.getState().isCurrentPlayerHost).toBe(false);
+    expect(harness.getState().hostNickname).toBe('Heber');
+    expect(harness.getState().moderatorLabel).toBe('Heber (Moderador)');
+
+    await act(async () => {
+      await useCases.leaveRoom(created.id, created.hostId);
+    });
+
+    expect(harness.getState().isCurrentPlayerHost).toBe(false);
+    expect(harness.getState().hostNickname).toBe('Ana');
+    expect(harness.getState().moderatorLabel).toBe('Ana (Moderador)');
+    expect(harness.getState().hostTransferNotice).toBe(
+      'Heber saiu da sala e Ana assumiu a moderação.'
+    );
+    expect(harness.getState().exitConfirmDescription).toBe(
+      'A sessão continua para os demais jogadores da roda.'
+    );
+    harness.unmount();
+  });
+
   it('deve expor voteOutcomeSummary delegado para useCase.formatVoteOutcome (Issue #199)', async () => {
     const useCases = new CidadeDormeUseCases(
       new MemoryMultiplayerRoomService(),
@@ -1279,8 +1314,6 @@ describe('useCidadeDormeViewModel — Hook do Cidade Dorme em Sala Multiplayer (
     );
     harness.unmount();
   });
-
-
 
   it('pede confirmação ao apurar com votos faltando, avisa debate encerrado antes e marca tempo esgotado (#192)', async () => {
     const useCases = new CidadeDormeUseCases(

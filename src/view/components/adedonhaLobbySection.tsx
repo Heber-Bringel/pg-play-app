@@ -32,6 +32,7 @@ export type AdedonhaLobbySectionProps = {
   room: AdedonhaRoom;
   currentPlayerId: string | null;
   isCurrentPlayerHost: boolean;
+  moderatorLabel?: string;
   isSettingsOpen?: boolean;
   pinCopied?: boolean;
   pendingAction?: string | null;
@@ -56,6 +57,7 @@ export const AdedonhaLobbySection = ({
   room,
   currentPlayerId,
   isCurrentPlayerHost,
+  moderatorLabel = 'o Moderador',
   isSettingsOpen = false,
   pinCopied = false,
   pendingAction = null,
@@ -116,7 +118,7 @@ export const AdedonhaLobbySection = ({
           <View
             style={styles.guestNoticeBanner}
             accessibilityRole="text"
-            accessibilityLabel="Somente o moderador altera as configurações da sala."
+            accessibilityLabel={`Somente ${moderatorLabel} altera as configurações da sala.`}
           >
             <MaterialCommunityIcons
               name="information-outline"
@@ -125,7 +127,7 @@ export const AdedonhaLobbySection = ({
             />
             <View style={styles.guestNoticeContent}>
               <Text allowFontScaling style={styles.guestNoticeTitle}>
-                Somente o moderador altera as configurações da sala.
+                {`Somente ${moderatorLabel} altera as configurações da sala.`}
               </Text>
               <Text allowFontScaling style={styles.guestNoticeSummary}>
                 {`Atual: ${room.config.columns.length} coluna(s) · ${room.config.roundDurationSeconds}s · ${room.config.totalRounds} rodadas`}
@@ -477,7 +479,7 @@ export const AdedonhaLobbySection = ({
             color={activeTokens.component.banner.info.text}
           />
           <Text allowFontScaling style={styles.waitingText}>
-            Aguardando o Moderador girar a Roleta Expressiva para iniciar a rodada.
+            {`Aguardando ${moderatorLabel} girar a Roleta Expressiva para iniciar a rodada.`}
           </Text>
         </View>
       )}

@@ -24,6 +24,7 @@ export type DesenhoLobbySectionProps = {
   room: DesenhoRoom;
   currentPlayerId: string | null;
   isCurrentPlayerHost: boolean;
+  moderatorLabel?: string;
   availableCategories: DesenhoCategory[];
   categoryWarning: string | null;
   isStartingMatch?: boolean;
@@ -37,6 +38,7 @@ export const DesenhoLobbySection = ({
   room,
   currentPlayerId,
   isCurrentPlayerHost,
+  moderatorLabel = 'o Moderador',
   availableCategories,
   categoryWarning,
   isStartingMatch = false,
@@ -59,7 +61,7 @@ export const DesenhoLobbySection = ({
         description={
           isCurrentPlayerHost
             ? 'Você é o Moderador. Compartilhe o PIN acima, ajuste os pacotes desenháveis e inicie a partida.'
-            : 'Conectado à sala! Aguarde o Moderador configurar os pacotes e iniciar a partida.'
+            : `Conectado à sala! Aguarde ${moderatorLabel} configurar os pacotes e iniciar a partida.`
         }
         badgeLabel={`${room.players.length} jogador(es)`}
         tone="info"
@@ -140,7 +142,7 @@ export const DesenhoLobbySection = ({
                 color={activeTokens.component.banner.info.text}
               />
               <Text allowFontScaling style={styles.waitingText}>
-                Aguardando o Moderador iniciar a partida de Desenho Relâmpago.
+                {`Aguardando ${moderatorLabel} iniciar a partida de Desenho Relâmpago.`}
               </Text>
             </View>
           )}
@@ -152,7 +154,7 @@ export const DesenhoLobbySection = ({
             <View
               style={styles.guestNoticeBanner}
               accessibilityRole="text"
-              accessibilityLabel="Somente o moderador altera as configurações da sala."
+              accessibilityLabel={`Somente ${moderatorLabel} altera as configurações da sala.`}
             >
               <MaterialCommunityIcons
                 name="information-outline"
@@ -161,7 +163,7 @@ export const DesenhoLobbySection = ({
               />
               <View style={styles.guestNoticeContent}>
                 <Text allowFontScaling style={styles.guestNoticeTitle}>
-                  Somente o moderador altera as configurações da sala.
+                  {`Somente ${moderatorLabel} altera as configurações da sala.`}
                 </Text>
                 <Text allowFontScaling style={styles.guestNoticeSummary}>
                   {`Configuração atual: ${room.config.categories.length} pacote(s) · ${room.config.turnDurationSeconds}s por turno · ${room.config.totalRounds} rodada(s)`}

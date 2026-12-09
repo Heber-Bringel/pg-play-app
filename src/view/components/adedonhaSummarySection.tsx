@@ -18,6 +18,7 @@ export type AdedonhaSummarySectionProps = {
   awards: AdedonhaAwards;
   rankedPlayers: AdedonhaPlayer[];
   isCurrentPlayerHost: boolean;
+  moderatorLabel?: string;
   pendingAction?: string | null;
   onAdvanceToNextRound: () => Promise<void>;
   onRestartMatch?: () => Promise<void>;
@@ -31,6 +32,7 @@ export const AdedonhaSummarySection = ({
   awards,
   rankedPlayers,
   isCurrentPlayerHost,
+  moderatorLabel = 'o Moderador',
   pendingAction = null,
   onAdvanceToNextRound,
   onRestartMatch,
@@ -291,7 +293,7 @@ export const AdedonhaSummarySection = ({
               color={activeTokens.component.banner.info.text}
             />
             <Text allowFontScaling style={styles.waitingBannerText}>
-              Aguardando o Moderador iniciar a próxima rodada.
+              {`Aguardando ${moderatorLabel} iniciar a próxima rodada.`}
             </Text>
           </View>
         )}

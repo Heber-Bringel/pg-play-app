@@ -300,6 +300,7 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
         room={sampleDesenhoRoom}
         currentPlayerId="p2"
         isCurrentPlayerHost={false}
+        moderatorLabel="Roger (Moderador)"
         availableCategories={ALL_CATEGORIES}
         categoryWarning={null}
         onStartMatch={onStartMatch}
@@ -310,7 +311,9 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
     );
 
     expect(
-      screen.getByText('Somente o moderador altera as configurações da sala.')
+      screen.getByText(
+        'Somente Roger (Moderador) altera as configurações da sala.'
+      )
     ).toBeTruthy();
     expect(
       screen.getByLabelText('Pacote Transportes').props.accessibilityState
@@ -321,7 +324,7 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
     expect(screen.getByText('Ana (Você)')).toBeTruthy();
     expect(
       screen.getByText(
-        'Aguardando o Moderador iniciar a partida de Desenho Relâmpago.'
+        'Aguardando Roger (Moderador) iniciar a partida de Desenho Relâmpago.'
       )
     ).toBeTruthy();
   });
@@ -354,6 +357,7 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
         room={sampleAdedonhaRoom}
         currentPlayerId="p2"
         isCurrentPlayerHost={false}
+        moderatorLabel="Heber (Moderador)"
         isSettingsOpen
         suggestedColumns={['Milagre ou Parábola']}
         onSpinRoulette={jest.fn()}
@@ -370,7 +374,7 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
     expect(adedonhaGuestSettings.getByLabelText('3 rodadas')).toBeTruthy();
     expect(
       adedonhaGuestSettings.getByText(
-        'Somente o moderador altera as configurações da sala.'
+        'Somente Heber (Moderador) altera as configurações da sala.'
       )
     ).toBeTruthy();
     expect(
