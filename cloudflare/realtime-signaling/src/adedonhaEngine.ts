@@ -3,6 +3,7 @@ import {
   type AdedonhaPhase,
   type AdedonhaPlayer,
   type AdedonhaRoom,
+  type AdedonhaStopReason,
   type AdedonhaSubmission,
   type AdedonhaTallyVerdict,
   normalizeText,
@@ -15,6 +16,88 @@ import {
  * `ADEDONHA_LETTER_REVEAL_SECONDS` em `src/model/entities/multiplayerSession.ts`.
  */
 export const ADEDONHA_LETTER_REVEAL_SECONDS = 5;
+
+/**
+ * Janela de tolerância (em ms) após o início da Apuração para aceitar
+ * respostas atrasadas por rede instável antes do primeiro julgamento (#194).
+ */
+export const ADEDONHA_LATE_SUBMISSION_GRACE_MS = 3_000;
+
+const ADEDONHA_UNIQUE_POINTS = 10;
+const ADEDONHA_REPEATED_POINTS = 5;
+const ADEDONHA_INVALID_POINTS = 0;
+
+function normalizeAdedonhaAnswer(text: string): string {
+  return text
+    .trim()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .toUpperCase();
+}
+
+export function classifyRoundSubmissions(
+  submissions: AdedonhaSubmission[],
+  roundNumber: number,
+  roundLetter: string | null
+): AdedonhaSubmission[] {
+  const targetLetter = roundLetter ? normalizeAdedonhaAnswer(roundLetter) : '';
+  const frequencyByColumnAndWord = new Map<string, number>();
+
+  for (const sub of submissions) {
+    if (sub.roundNumber !== roundNumber) continue;
+    const normWord = normalizeAdedonhaAnswer(sub.answerText);
+    const isValidInitial =
+      normWord.length >= 2 &&
+      targetLetter.length === 1 &&
+      normWord.startsWith(targetLetter);
+
+    if (isValidInitial) {
+      const key = `${normalizeAdedonhaAnswer(sub.columnName)}::${normWord}`;
+      frequencyByColumnAndWord.set(
+        key,
+        (frequencyByColumnAndWord.get(key) ?? 0) + 1
+      );
+    }
+  }
+
+  return submissions.map((sub) => {
+    if (sub.roundNumber !== roundNumber) {
+      return { ...sub };
+    }
+
+    const normWord = normalizeAdedonhaAnswer(sub.answerText);
+    const isValidInitial =
+      normWord.length >= 2 &&
+      targetLetter.length === 1 &&
+      normWord.startsWith(targetLetter);
+
+    if (!isValidInitial) {
+      return {
+        ...sub,
+        status: 'invalid',
+        points: ADEDONHA_INVALID_POINTS,
+      };
+    }
+
+    const key = `${normalizeAdedonhaAnswer(sub.columnName)}::${normWord}`;
+    const count = frequencyByColumnAndWord.get(key) ?? 0;
+
+    if (count === 1) {
+      return {
+        ...sub,
+        status: 'unique',
+        points: ADEDONHA_UNIQUE_POINTS,
+      };
+    }
+
+    return {
+      ...sub,
+      status: 'repeated',
+      points: ADEDONHA_REPEATED_POINTS,
+    };
+  });
+}
 
 export const DEFAULT_ADEDONHA_COLUMNS: string[] = [
   'Personagem Bíblico',
@@ -66,6 +149,8 @@ export function createAdedonhaRoom(
     phase: 'lobby',
     version: 1,
     phaseEndsAt: null,
+    tallyStartedAt: null,
+    tallyLocked: false,
     config: {
       columns,
       selectedPacks: ['Bíblico'],
@@ -244,6 +329,8 @@ export function spinAlphabetRoulette(
     version: room.version + 1,
     phase: 'roulette',
     phaseEndsAt: null,
+    tallyStartedAt: null,
+    tallyLocked: false,
     currentLetter: upper,
     usedLetters: room.usedLetters.includes(upper)
       ? room.usedLetters
@@ -280,7 +367,8 @@ export function openRoundFilling(
 export function submitPlayerAnswers(
   room: AdedonhaRoom,
   playerId: string,
-  answers: Record<string, string>
+  answers: Record<string, string>,
+  nowMs = Date.now()
 ): AdedonhaRoom {
   const player = room.players.find((p) => p.id === playerId);
   if (!player) {
@@ -289,6 +377,26 @@ export function submitPlayerAnswers(
       404,
       'not_found'
     );
+  }
+
+  const isCollecting =
+    room.phase === 'filling' || room.phase === 'stop_countdown';
+  const startedAtMs = room.tallyStartedAt
+    ? Date.parse(room.tallyStartedAt)
+    : NaN;
+  const isWithinTallyGrace =
+    room.phase === 'tally' &&
+    !room.tallyLocked &&
+    room.currentTallyColumnIndex === 0 &&
+    !Number.isNaN(startedAtMs) &&
+    nowMs - startedAtMs <= ADEDONHA_LATE_SUBMISSION_GRACE_MS;
+
+  if (!isCollecting && !isWithinTallyGrace) {
+    const message =
+      room.phase === 'tally'
+        ? 'A apuração já começou e o prazo de envio desta rodada foi encerrado.'
+        : 'Envio de respostas encerrado para esta rodada.';
+    throw new RoomEngineError(message, 409, 'conflict');
   }
 
   const filteredExisting = room.submissions.filter(
@@ -311,16 +419,33 @@ export function submitPlayerAnswers(
     })
   );
 
+  const merged = [...filteredExisting, ...newSubs];
+  if (isWithinTallyGrace) {
+    const classified = classifyRoundSubmissions(
+      merged,
+      room.currentRound,
+      room.currentLetter
+    );
+    return {
+      ...room,
+      version: room.version + 1,
+      submissions: classified,
+      players: recalculatePlayersScore(room.players, classified),
+    };
+  }
+
   return {
     ...room,
     version: room.version + 1,
-    submissions: [...filteredExisting, ...newSubs],
+    submissions: merged,
   };
 }
 
 export function triggerAdedonhaStop(
   room: AdedonhaRoom,
-  playerId: string
+  playerId: string,
+  reason: AdedonhaStopReason = 'stop',
+  nowMs = Date.now()
 ): AdedonhaRoom {
   if (room.phase === 'stop_countdown') {
     return room;
@@ -342,22 +467,26 @@ export function triggerAdedonhaStop(
     );
   }
 
+  const isTimeout = reason === 'timeout';
   return {
     ...room,
     version: room.version + 1,
     phase: 'stop_countdown',
-    phaseEndsAt: new Date(Date.now() + 5000).toISOString(),
-    stopTriggeredBy: player.nickname,
-    players: room.players.map((p) =>
-      p.id === playerId ? { ...p, stopCount: p.stopCount + 1 } : p
-    ),
+    phaseEndsAt: new Date(nowMs + 5000).toISOString(),
+    stopTriggeredBy: isTimeout ? null : player.nickname,
+    players: isTimeout
+      ? room.players
+      : room.players.map((p) =>
+          p.id === playerId ? { ...p, stopCount: p.stopCount + 1 } : p
+        ),
   };
 }
 
 export function startTallyPhase(
   room: AdedonhaRoom,
-  classifiedSubmissions: AdedonhaSubmission[],
-  expectedPhase?: AdedonhaPhase
+  fallbackClassifiedSubmissions?: AdedonhaSubmission[],
+  expectedPhase?: AdedonhaPhase,
+  nowMs = Date.now()
 ): AdedonhaRoom {
   if (expectedPhase && room.phase !== expectedPhase) {
     throw new RoomEngineError(
@@ -366,16 +495,44 @@ export function startTallyPhase(
       'conflict'
     );
   }
+  if (room.phase === 'tally') {
+    return room;
+  }
 
-  const submissions = classifiedSubmissions.map((s) => ({ ...s }));
+  // Preserva integralmente as submissões já recebidas pelo servidor; só
+  // complementa com eventuais itens legados ausentes em `room.submissions`.
+  const merged = room.submissions.map((s) => ({ ...s }));
+  if (Array.isArray(fallbackClassifiedSubmissions)) {
+    const existingKeys = new Set(
+      merged
+        .filter((s) => s.roundNumber === room.currentRound)
+        .map((s) => `${s.playerId}::${normalizeAdedonhaAnswer(s.columnName)}`)
+    );
+    for (const sub of fallbackClassifiedSubmissions) {
+      if (sub.roundNumber !== room.currentRound) continue;
+      const key = `${sub.playerId}::${normalizeAdedonhaAnswer(sub.columnName)}`;
+      if (!existingKeys.has(key)) {
+        existingKeys.add(key);
+        merged.push({ ...sub });
+      }
+    }
+  }
+
+  const classified = classifyRoundSubmissions(
+    merged,
+    room.currentRound,
+    room.currentLetter
+  );
   return {
     ...room,
     version: room.version + 1,
     phase: 'tally',
     phaseEndsAt: null,
+    tallyStartedAt: new Date(nowMs).toISOString(),
+    tallyLocked: false,
     currentTallyColumnIndex: 0,
-    submissions,
-    players: recalculatePlayersScore(room.players, submissions),
+    submissions: classified,
+    players: recalculatePlayersScore(room.players, classified),
   };
 }
 
@@ -445,6 +602,7 @@ export function judgeSubmission(
   return {
     ...room,
     version: room.version + 1,
+    tallyLocked: true,
     submissions: updatedSubmissions,
     players: recalculatePlayersScore(room.players, updatedSubmissions),
   };
@@ -456,6 +614,7 @@ export function advanceTallyColumn(room: AdedonhaRoom): AdedonhaRoom {
     return {
       ...room,
       version: room.version + 1,
+      tallyLocked: true,
       currentTallyColumnIndex: nextIndex,
     };
   }
@@ -464,6 +623,7 @@ export function advanceTallyColumn(room: AdedonhaRoom): AdedonhaRoom {
   return {
     ...room,
     version: room.version + 1,
+    tallyLocked: true,
     phase: isLastRound ? 'finished' : 'round_summary',
   };
 }
@@ -495,6 +655,8 @@ export function advanceToNextRound(
     currentRound: room.currentRound + 1,
     currentLetter: null,
     phaseEndsAt: null,
+    tallyStartedAt: null,
+    tallyLocked: false,
     currentTallyColumnIndex: 0,
     stopTriggeredBy: null,
   };
@@ -508,6 +670,8 @@ export function restartAdedonhaMatch(room: AdedonhaRoom): AdedonhaRoom {
     currentRound: 1,
     currentLetter: null,
     phaseEndsAt: null,
+    tallyStartedAt: null,
+    tallyLocked: false,
     usedLetters: [],
     currentTallyColumnIndex: 0,
     stopTriggeredBy: null,

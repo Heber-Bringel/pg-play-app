@@ -59,10 +59,13 @@ export type AdedonhaConfig = {
   excludeHardLetters: boolean;
 };
 
+export type AdedonhaStopReason = 'stop' | 'timeout';
+
 export type AdedonhaPlayer = {
   id: string;
   nickname: string;
   isHost: boolean;
+  isConnected?: boolean;
   score: number;
   stopCount: number;
   uniqueAnswersCount: number;
@@ -90,6 +93,8 @@ export type AdedonhaRoom = {
   phase: AdedonhaPhase;
   version: number;
   phaseEndsAt: string | null;
+  tallyStartedAt?: string | null;
+  tallyLocked?: boolean;
   config: AdedonhaConfig;
   currentRound: number;
   currentLetter: string | null;

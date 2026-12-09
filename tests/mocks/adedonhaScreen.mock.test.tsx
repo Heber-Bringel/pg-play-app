@@ -26,6 +26,7 @@ const createMockActions = (): AdedonhaActions => ({
   handleSpinRoulette: jest.fn(async () => {}),
   handleChangeAnswer: jest.fn(),
   handleTriggerAdedonha: jest.fn(async () => {}),
+  handleRetrySubmitAnswers: jest.fn(async () => {}),
   handleFinalizeStopNow: jest.fn(async () => {}),
   handleTimeOut: jest.fn(async () => {}),
   handleRaiseDoubt: jest.fn(async () => {}),
@@ -142,6 +143,10 @@ const baseState: AdedonhaState = {
   },
   canTriggerAdedonha: true,
   secondsRemaining: 45,
+  submissionSyncStatus: 'confirmed',
+  submissionSyncError: null,
+  submittedPlayersCount: 2,
+  missingTallyPlayers: [],
   currentTallyColumnName: 'Personagem Bíblico',
   currentColumnSubmissions: baseRoom.submissions,
   rankedPlayers: baseRoom.players,
@@ -568,5 +573,92 @@ describe('AdedonhaScreen — Testes de Tela com Mocks de ViewModel (UC08)', () =
     expect(
       scrolls.some((node) => node.props.automaticallyAdjustKeyboardInsets === true)
     ).toBe(true);
+  });
+
+  it('exibe status real de envio (Enviando/Não enviado + Reenviar agora), presença Online/Offline e jogador sem envio (#194)', async () => {
+    const actions = createMockActions();
+
+    // 1) stop_countdown com falha de envio não deve exibir "Enviado", e sim "Não enviado" + botão "Reenviar agora"
+    jest.spyOn(adedonhaVmModule, 'useAdedonhaViewModel').mockReturnValue([
+      {
+        ...baseState,
+        room: { ...baseRoom, phase: 'stop_countdown' },
+        submissionSyncStatus: 'failed',
+        submissionSyncError: 'Sem conexão com a sala.',
+        submittedPlayersCount: 1,
+      },
+      actions,
+    ]);
+    let failedTree!: renderer.ReactTestRenderer;
+    act(() => {
+      failedTree = renderer.create(<AdedonhaScreen />);
+    });
+    const failedTexts = failedTree.root
+      .findAllByType('Text' as any)
+      .map((t) => String(t.props.children));
+    expect(failedTexts).toContain('Não enviado');
+    expect(failedTexts).not.toContain('Enviado');
+
+    const retryBtn = failedTree.root.findByProps({
+      accessibilityLabel: 'Reenviar agora',
+    } as any);
+    await act(async () => {
+      retryBtn.props.onPress();
+    });
+    expect(actions.handleRetrySubmitAnswers).toHaveBeenCalledTimes(1);
+
+    // 2) Lobby exibe Online e Offline por jogador
+    const roomWithOffline: AdedonhaRoom = {
+      ...baseRoom,
+      players: [
+        { ...baseRoom.players[0], isConnected: true },
+        { ...baseRoom.players[1], isConnected: false },
+      ],
+    };
+    jest.spyOn(adedonhaVmModule, 'useAdedonhaViewModel').mockReturnValue([
+      {
+        ...baseState,
+        room: roomWithOffline,
+      },
+      actions,
+    ]);
+    let lobbyTree!: renderer.ReactTestRenderer;
+    act(() => {
+      lobbyTree = renderer.create(<AdedonhaScreen />);
+    });
+    expect(
+      lobbyTree.root.findAllByProps({
+        accessibilityLabel: 'Líder do PG: conectado',
+      } as any).length
+    ).toBeGreaterThan(0);
+    expect(
+      lobbyTree.root.findAllByProps({
+        accessibilityLabel: 'Ana: desconectado',
+      } as any).length
+    ).toBeGreaterThan(0);
+
+    // 3) Apuração exibe card "(Sem envio registrado)" e presença para jogador sem envio
+    jest.spyOn(adedonhaVmModule, 'useAdedonhaViewModel').mockReturnValue([
+      {
+        ...baseState,
+        room: { ...roomWithOffline, phase: 'tally' },
+        currentColumnSubmissions: [baseRoom.submissions[0]],
+        missingTallyPlayers: [roomWithOffline.players[1]],
+      },
+      actions,
+    ]);
+    let tallyTree!: renderer.ReactTestRenderer;
+    act(() => {
+      tallyTree = renderer.create(<AdedonhaScreen />);
+    });
+    const tallyTexts = tallyTree.root
+      .findAllByType('Text' as any)
+      .map((t) => String(t.props.children));
+    expect(tallyTexts).toContain('(Sem envio registrado)');
+    expect(
+      tallyTree.root.findAllByProps({
+        accessibilityLabel: 'Ana: sem envio registrado (0 pts)',
+      } as any).length
+    ).toBeGreaterThan(0);
   });
 });

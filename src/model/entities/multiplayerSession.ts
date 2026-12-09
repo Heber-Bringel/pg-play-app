@@ -37,10 +37,19 @@ export type AdedonhaConfig = {
   excludeHardLetters: boolean;
 };
 
+export type AdedonhaStopReason = 'stop' | 'timeout';
+
+export type AdedonhaSubmissionSyncStatus =
+  | 'idle'
+  | 'sending'
+  | 'confirmed'
+  | 'failed';
+
 export type AdedonhaPlayer = {
   id: string;
   nickname: string;
   isHost: boolean;
+  isConnected?: boolean;
   score: number;
   stopCount: number;
   uniqueAnswersCount: number;
@@ -74,6 +83,8 @@ export type AdedonhaRoom = {
   phase: AdedonhaPhase;
   version: number;
   phaseEndsAt: string | null;
+  tallyStartedAt?: string | null;
+  tallyLocked?: boolean;
   config: AdedonhaConfig;
   currentRound: number;
   currentLetter: string | null;
@@ -274,3 +285,9 @@ export type DesenhoRoom = {
  * cronômetro não corre durante a animação.
  */
 export const ADEDONHA_LETTER_REVEAL_SECONDS = 5;
+
+/**
+ * Janela de tolerância (em ms) após o início da Apuração para aceitar
+ * respostas atrasadas por instabilidade de rede antes do primeiro julgamento (#194).
+ */
+export const ADEDONHA_LATE_SUBMISSION_GRACE_MS = 3_000;

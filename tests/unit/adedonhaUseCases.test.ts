@@ -422,4 +422,59 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha Bíblica (UC08)', 
     expect(secondSpin.currentLetter).toBe(expectedSecond);
     expect(secondSpin.currentLetter).not.toBe(firstSpin.currentLetter);
   });
+
+  it('deve coletar respostas de 5 jogadores via startTimeOutCountdown sem GET redundante em submitAnswers (#194)', async () => {
+    const roomService = new MemoryMultiplayerRoomService();
+    const useCases = new AdedonhaUseCases(roomService);
+    const room = await useCases.createRoom('Moderador-Heber');
+    const rBruno = await useCases.joinRoom(room.code, 'Bruno');
+    const rCarla = await useCases.joinRoom(room.code, 'Carla');
+    const rDavi = await useCases.joinRoom(room.code, 'Davi');
+    // A sala padrão já vem com player-host, player-2 (Ana) e player-3 (Lucas);
+    // aqui usamos os 5 primeiros jogadores para o cenário.
+    const brunoId = rBruno.players.find((p) => p.nickname === 'Bruno')!.id;
+    const carlaId = rCarla.players.find((p) => p.nickname === 'Carla')!.id;
+    const daviId = rDavi.players.find((p) => p.nickname === 'Davi')!.id;
+
+    await useCases.spinRoulette(room.id, 'D');
+
+    const getRoomSpy = jest.spyOn(roomService, 'getAdedonhaRoom');
+    const countdownRoom = await useCases.startTimeOutCountdown(
+      room.id,
+      'player-host',
+      {
+        'Personagem Bíblico': 'Davi',
+        'Livro da Bíblia': 'Daniel',
+        'Cidade, Monte ou Rio Bíblico': 'Damasco',
+      }
+    );
+    expect(countdownRoom.phase).toBe('stop_countdown');
+    expect(countdownRoom.stopTriggeredBy).toBeNull();
+
+    // submitAnswers não faz GET redundante antes do POST
+    getRoomSpy.mockClear();
+    await useCases.submitAnswers(room.id, brunoId, {
+      'Personagem Bíblico': 'Débora',
+      'Livro da Bíblia': 'Deuteronômio',
+      'Cidade, Monte ou Rio Bíblico': 'Derbe',
+    });
+    await useCases.submitAnswers(room.id, carlaId, {
+      'Personagem Bíblico': 'Dalila',
+      'Livro da Bíblia': 'Daniel',
+      'Cidade, Monte ou Rio Bíblico': 'Dã',
+    });
+    await useCases.submitAnswers(room.id, daviId, {
+      'Personagem Bíblico': 'Daniel',
+      'Livro da Bíblia': 'Daniel',
+      'Cidade, Monte ou Rio Bíblico': 'Damasco',
+    });
+    expect(getRoomSpy).not.toHaveBeenCalled();
+
+    const tallied = await useCases.finalizeStopCountdown(room.id);
+    expect(tallied.phase).toBe('tally');
+    expect(getRoomSpy).not.toHaveBeenCalled();
+    expect(tallied.submissions.some((s) => s.playerId === brunoId)).toBe(true);
+    expect(tallied.submissions.some((s) => s.playerId === carlaId)).toBe(true);
+    expect(tallied.submissions.some((s) => s.playerId === daviId)).toBe(true);
+  });
 });

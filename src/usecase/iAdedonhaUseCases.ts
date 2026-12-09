@@ -57,6 +57,11 @@ export interface IAdedonhaUseCases {
     playerId: string,
     answers: Record<string, string>
   ): Promise<AdedonhaRoom>;
+  startTimeOutCountdown(
+    roomId: string,
+    playerId: string,
+    answers: Record<string, string>
+  ): Promise<AdedonhaRoom>;
   finalizeStopCountdown(roomId: string): Promise<AdedonhaRoom>;
   finishRoundByTimeOut(
     roomId: string,
