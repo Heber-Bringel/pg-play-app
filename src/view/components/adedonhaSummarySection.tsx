@@ -18,7 +18,7 @@ export type AdedonhaSummarySectionProps = {
   awards: AdedonhaAwards;
   rankedPlayers: AdedonhaPlayer[];
   isCurrentPlayerHost: boolean;
-  hostNickname?: string | null;
+  moderatorLabel?: string;
   pendingAction?: string | null;
   onAdvanceToNextRound: () => Promise<void>;
   onRestartMatch?: () => Promise<void>;
@@ -32,7 +32,7 @@ export const AdedonhaSummarySection = ({
   awards,
   rankedPlayers,
   isCurrentPlayerHost,
-  hostNickname,
+  moderatorLabel = 'o Moderador',
   pendingAction = null,
   onAdvanceToNextRound,
   onRestartMatch,
@@ -47,13 +47,6 @@ export const AdedonhaSummarySection = ({
   const champion = awards.generalChampion ?? rankedPlayers[0] ?? null;
   const isAdvancingRound = pendingAction === 'next_round';
   const isRestarting = pendingAction === 'restart';
-  const resolvedHostNickname =
-    hostNickname ??
-    room.players.find((p) => p.id === room.hostId)?.nickname ??
-    null;
-  const moderatorLabel = resolvedHostNickname
-    ? `${resolvedHostNickname} (Moderador)`
-    : 'o Moderador';
 
   const buildPlayerHighlight = (player: AdedonhaPlayer): string => {
     const parts: string[] = [];

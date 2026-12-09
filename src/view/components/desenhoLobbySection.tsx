@@ -24,7 +24,7 @@ export type DesenhoLobbySectionProps = {
   room: DesenhoRoom;
   currentPlayerId: string | null;
   isCurrentPlayerHost: boolean;
-  hostNickname?: string | null;
+  moderatorLabel?: string;
   availableCategories: DesenhoCategory[];
   categoryWarning: string | null;
   isStartingMatch?: boolean;
@@ -38,7 +38,7 @@ export const DesenhoLobbySection = ({
   room,
   currentPlayerId,
   isCurrentPlayerHost,
-  hostNickname,
+  moderatorLabel = 'o Moderador',
   availableCategories,
   categoryWarning,
   isStartingMatch = false,
@@ -53,13 +53,6 @@ export const DesenhoLobbySection = ({
   const [activeTab, setActiveTab] = useState<LobbyTab>('play');
 
   const canStart = room.players.length >= 2 && room.players.length <= 16;
-  const resolvedHostNickname =
-    hostNickname ??
-    room.players.find((p) => p.id === room.hostId)?.nickname ??
-    null;
-  const moderatorLabel = resolvedHostNickname
-    ? `${resolvedHostNickname} (Moderador)`
-    : 'o Moderador';
 
   return (
     <View style={styles.container}>

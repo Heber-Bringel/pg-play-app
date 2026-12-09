@@ -37,7 +37,7 @@ export type CidadeDormeDaySectionProps = {
   room: CidadeDormeRoom;
   currentPlayer: CidadeDormePlayer | null;
   isCurrentPlayerHost: boolean;
-  hostNickname?: string | null;
+  moderatorLabel?: string;
   selectedVoteTargetId: string | null;
   secondsRemaining: number;
   /** Andamento da votação (#192): contador e quem ainda falta votar. */
@@ -65,7 +65,7 @@ export const CidadeDormeDaySection = ({
   room,
   currentPlayer,
   isCurrentPlayerHost,
-  hostNickname,
+  moderatorLabel = 'o Moderador',
   selectedVoteTargetId,
   secondsRemaining,
   votingProgress,
@@ -87,13 +87,6 @@ export const CidadeDormeDaySection = ({
 }: CidadeDormeDaySectionProps) => {
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
-  const resolvedHostNickname =
-    hostNickname ??
-    room.players.find((p) => p.id === room.hostId)?.nickname ??
-    null;
-  const moderatorLabel = resolvedHostNickname
-    ? `${resolvedHostNickname} (Moderador)`
-    : 'o Moderador';
 
   const dawnSlideAnim = useRef(new Animated.Value(0)).current;
   const dawnOpacityAnim = useRef(new Animated.Value(1)).current;

@@ -16,7 +16,7 @@ export type DesenhoPodiumSectionProps = {
   awards: DesenhoAwards;
   currentPlayerId: string | null;
   isCurrentPlayerHost: boolean;
-  hostNickname?: string | null;
+  moderatorLabel?: string;
   isRestartingLobby?: boolean;
   onRestartLobby: () => void;
   onExitRoom: () => void;
@@ -32,7 +32,7 @@ export const DesenhoPodiumSection = ({
   awards,
   currentPlayerId,
   isCurrentPlayerHost,
-  hostNickname,
+  moderatorLabel = 'o Moderador',
   isRestartingLobby = false,
   onRestartLobby,
   onExitRoom,
@@ -263,9 +263,7 @@ export const DesenhoPodiumSection = ({
             color={activeTokens.component.banner.info.text}
           />
           <Text allowFontScaling style={styles.waitingText}>
-            {hostNickname
-              ? `Aguardando ${hostNickname} (Moderador) iniciar uma nova partida...`
-              : 'Aguardando o Moderador iniciar uma nova partida...'}
+            {`Aguardando ${moderatorLabel} iniciar uma nova partida...`}
           </Text>
         </View>
       )}

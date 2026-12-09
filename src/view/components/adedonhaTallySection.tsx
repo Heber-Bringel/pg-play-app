@@ -78,7 +78,7 @@ export type AdedonhaTallySectionProps = {
   currentTallyColumnName: string | null;
   submissions: AdedonhaSubmission[];
   isCurrentPlayerHost: boolean;
-  hostNickname?: string | null;
+  moderatorLabel?: string;
   pendingAction?: string | null;
   onRaiseDoubt: (submissionId: string) => Promise<void>;
   onJudgeSubmission: (
@@ -94,7 +94,7 @@ export const AdedonhaTallySection = ({
   currentTallyColumnName,
   submissions,
   isCurrentPlayerHost,
-  hostNickname,
+  moderatorLabel = 'o Moderador',
   pendingAction = null,
   onRaiseDoubt,
   onJudgeSubmission,
@@ -110,13 +110,6 @@ export const AdedonhaTallySection = ({
   const isAdvancing = pendingAction === 'advance_tally';
   const isLastColumn = currentStep >= totalColumns;
   const isLastRound = room.currentRound >= room.config.totalRounds;
-  const resolvedHostNickname =
-    hostNickname ??
-    room.players.find((p) => p.id === room.hostId)?.nickname ??
-    null;
-  const moderatorLabel = resolvedHostNickname
-    ? `${resolvedHostNickname} (Moderador)`
-    : 'o Moderador';
   const advanceButtonLabel = isAdvancing
     ? 'Confirmando...'
     : !isLastColumn

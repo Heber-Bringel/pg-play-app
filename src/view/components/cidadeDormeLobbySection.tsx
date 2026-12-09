@@ -44,7 +44,7 @@ export type CidadeDormeLobbySectionProps = {
   room: CidadeDormeRoom;
   currentPlayerId: string | null;
   isCurrentPlayerHost: boolean;
-  hostNickname?: string | null;
+  moderatorLabel?: string;
   isSettingsOpen?: boolean;
   pinCopied?: boolean;
   pendingAction?: string | null;
@@ -59,7 +59,7 @@ export const CidadeDormeLobbySection = ({
   room,
   currentPlayerId,
   isCurrentPlayerHost,
-  hostNickname,
+  moderatorLabel = 'o Moderador',
   isSettingsOpen = false,
   pinCopied = false,
   pendingAction = null,
@@ -79,13 +79,6 @@ export const CidadeDormeLobbySection = ({
     0,
     room.players.length - room.config.assassinCount - 2
   );
-  const resolvedHostNickname =
-    hostNickname ??
-    room.players.find((p) => p.id === room.hostId)?.nickname ??
-    null;
-  const moderatorLabel = resolvedHostNickname
-    ? `${resolvedHostNickname} (Moderador)`
-    : 'o Moderador';
 
   if (isSettingsOpen) {
     return (

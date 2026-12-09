@@ -270,7 +270,7 @@ export const DesenhoScreen = () => {
             room={room}
             currentPlayerId={state.currentPlayerId}
             isCurrentPlayerHost={state.isCurrentPlayerHost}
-            hostNickname={state.hostNickname}
+            moderatorLabel={state.moderatorLabel}
             availableCategories={ALL_DESENHO_CATEGORIES}
             categoryWarning={state.categoryWarning}
             isStartingMatch={state.pendingAction === 'starting_match'}
@@ -447,9 +447,7 @@ export const DesenhoScreen = () => {
             ) : (
               <View style={styles.infoBanner}>
                 <Text allowFontScaling style={styles.infoText}>
-                  {state.hostNickname
-                    ? `Aguardando ${state.hostNickname} (Moderador) iniciar o próximo turno...`
-                    : 'Aguardando o Moderador iniciar o próximo turno...'}
+                  {`Aguardando ${state.moderatorLabel} iniciar o próximo turno...`}
                 </Text>
               </View>
             )}
@@ -464,7 +462,7 @@ export const DesenhoScreen = () => {
             awards={state.awards}
             currentPlayerId={state.currentPlayerId}
             isCurrentPlayerHost={state.isCurrentPlayerHost}
-            hostNickname={state.hostNickname}
+            moderatorLabel={state.moderatorLabel}
             isRestartingLobby={state.pendingAction === 'restarting_lobby'}
             onRestartLobby={() => {
               void actions.handleRestartLobby();

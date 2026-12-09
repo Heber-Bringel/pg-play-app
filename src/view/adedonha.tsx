@@ -304,7 +304,7 @@ export const AdedonhaScreen = () => {
               room={room}
               currentPlayerId={state.currentPlayerId}
               isCurrentPlayerHost={state.isCurrentPlayerHost}
-              hostNickname={state.hostNickname}
+              moderatorLabel={state.moderatorLabel}
               isSettingsOpen={state.isLobbySettingsOpen}
               pinCopied={state.pinCopied}
               pendingAction={state.pendingAction}
@@ -359,7 +359,7 @@ export const AdedonhaScreen = () => {
               currentTallyColumnName={state.currentTallyColumnName}
               submissions={state.currentColumnSubmissions}
               isCurrentPlayerHost={state.isCurrentPlayerHost}
-              hostNickname={state.hostNickname}
+              moderatorLabel={state.moderatorLabel}
               pendingAction={state.pendingAction}
               onRaiseDoubt={actions.handleRaiseDoubt}
               onJudgeSubmission={actions.handleJudgeSubmission}
@@ -375,7 +375,7 @@ export const AdedonhaScreen = () => {
               awards={state.awards}
               rankedPlayers={state.rankedPlayers}
               isCurrentPlayerHost={state.isCurrentPlayerHost}
-              hostNickname={state.hostNickname}
+              moderatorLabel={state.moderatorLabel}
               pendingAction={state.pendingAction}
               onAdvanceToNextRound={actions.handleAdvanceToNextRound}
               onRestartMatch={actions.handleRestartMatch}
