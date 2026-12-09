@@ -1,10 +1,14 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, {
+  type ComponentRef,
+  useEffect,
+  useMemo,
+  useRef,
+} from 'react';
 import {
-  FlatList,
+  ScrollView,
   StyleSheet,
   Text,
   View,
-  type ListRenderItemInfo,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { DesenhoGuess } from '@/model/entities/multiplayerSession';
@@ -25,7 +29,7 @@ export const DesenhoGuessFeed = ({
 }: DesenhoGuessFeedProps) => {
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
-  const listRef = useRef<FlatList<DesenhoGuessFeedItem> | null>(null);
+  const listRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
 
   useEffect(() => {
     if (guesses.length === 0) {
@@ -34,10 +38,7 @@ export const DesenhoGuessFeed = ({
     listRef.current?.scrollToEnd({ animated: !reduceMotion });
   }, [guesses.length, reduceMotion]);
 
-  const renderItem = ({
-    item,
-    index,
-  }: ListRenderItemInfo<DesenhoGuessFeedItem>) => {
+  const renderGuessItem = (item: DesenhoGuessFeedItem, index: number) => {
     const isOwn = currentPlayerId !== null && item.playerId === currentPlayerId;
     const isLast = index === guesses.length - 1;
     const isCorrect = item.isCorrect;
@@ -77,6 +78,7 @@ export const DesenhoGuessFeed = ({
 
     return (
       <View
+        key={item.id}
         testID={`desenho-guess-row-${item.id}`}
         style={[styles.row, isOwn ? styles.rowOwn : styles.rowOther]}
         accessibilityLiveRegion={isLast ? 'polite' : undefined}
@@ -112,17 +114,15 @@ export const DesenhoGuessFeed = ({
       <Text allowFontScaling style={styles.headerTitle}>
         Palpites da Sala
       </Text>
-      <FlatList
+      <ScrollView
         ref={listRef}
         testID="desenho-guess-feed-list"
-        data={guesses}
-        keyExtractor={(item) => item.id}
-        renderItem={renderItem}
         nestedScrollEnabled
         keyboardShouldPersistTaps="handled"
         style={styles.list}
         contentContainerStyle={styles.listContent}
-        ListEmptyComponent={
+      >
+        {guesses.length === 0 ? (
           <Text
             testID="desenho-guess-feed-empty"
             allowFontScaling
@@ -130,8 +130,10 @@ export const DesenhoGuessFeed = ({
           >
             Nenhum palpite ainda. Seja o primeiro!
           </Text>
-        }
-      />
+        ) : (
+          guesses.map((item, index) => renderGuessItem(item, index))
+        )}
+      </ScrollView>
     </View>
   );
 };

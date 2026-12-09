@@ -6,7 +6,13 @@ export const ActivityIndicator = (props: any) =>
 export const Modal = (props: any) =>
   props.visible ? React.createElement('Modal', props, props.children) : null;
 export const KeyboardAvoidingView = (props: any) => React.createElement('KeyboardAvoidingView', props, props.children);
-export const ScrollView = (props: any) => React.createElement('ScrollView', props, props.children);
+export class ScrollView extends React.Component<any> {
+  scrollToEnd(_params?: { animated?: boolean }) {}
+
+  render() {
+    return React.createElement('ScrollView', this.props, this.props.children);
+  }
+}
 export class FlatList<ItemT = any> extends React.Component<any> {
   scrollToEnd(_params?: { animated?: boolean }) {}
 
