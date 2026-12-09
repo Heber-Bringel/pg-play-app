@@ -6,7 +6,10 @@ export const ActivityIndicator = (props: any) =>
 export const Modal = (props: any) =>
   props.visible ? React.createElement('Modal', props, props.children) : null;
 export const KeyboardAvoidingView = (props: any) => React.createElement('KeyboardAvoidingView', props, props.children);
+// Classe (como no React Native) para aceitar `ref` e os métodos de rolagem.
 export class ScrollView extends React.Component<any> {
+  scrollTo(_params?: { x?: number; y?: number; animated?: boolean }) {}
+
   scrollToEnd(_params?: { animated?: boolean }) {}
 
   render() {
