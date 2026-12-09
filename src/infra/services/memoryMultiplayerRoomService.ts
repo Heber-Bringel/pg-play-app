@@ -331,36 +331,101 @@ function computeDesenhoOsaDistance(a: string, b: string): number {
   return dp[m][n];
 }
 
-function isDesenhoGuessClose(guess: string, secret: string): boolean {
-  const normGuess = normalizeDesenhoText(guess);
-  const normSecret = normalizeDesenhoText(secret);
-  if (!normGuess || !normSecret || normGuess === normSecret) {
-    return false;
-  }
+function normalizeDesenhoGuess(text: string): string {
+  return normalizeDesenhoText(text)
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
-  const compactGuess = normGuess.replace(/\s+/g, '');
-  const compactSecret = normSecret.replace(/\s+/g, '');
-  if (compactGuess.length < 3 || compactSecret.length <= 3) {
+/**
+ * Palavras de ligação ignoradas ao procurar palavras principais de uma frase
+ * (#200): "Jonas e a Baleia" tem como palavras principais "jonas" e "baleia".
+ */
+const DESENHO_LINK_WORDS: ReadonlySet<string> = new Set(
+  ['a', 'o', 'e', 'as', 'os', 'de', 'da', 'do', 'das', 'dos', 'com', 'um', 'uma', 'uns', 'umas', 'na', 'no', 'nas', 'nos', 'em', 'para', 'por', 'pelo', 'pela', 'ao', 'aos']
+);
+
+function extractDesenhoKeywords(normalized: string): string[] {
+  return normalized
+    .split(' ')
+    .filter((w) => w.length >= 3 && !DESENHO_LINK_WORDS.has(w));
+}
+
+/** Artigos ignorados no começo do palpite e da resposta: "o sol" vale "Sol" (#200). */
+const DESENHO_LEADING_ARTICLES: ReadonlySet<string> = new Set(
+  ['a', 'o', 'as', 'os', 'um', 'uma', 'uns', 'umas']
+);
+
+/** Texto normalizado sem o artigo inicial e sem espaços ("uma girafa" -> "girafa"). */
+function compactDesenhoWithoutArticle(normalized: string): string {
+  const words = normalized.split(' ');
+  const rest =
+    words.length > 1 && DESENHO_LEADING_ARTICLES.has(words[0])
+      ? words.slice(1)
+      : words;
+  return rest.join('');
+}
+
+function isDesenhoTypo(guess: string, target: string): boolean {
+  if (guess.length < 3 || target.length <= 3) {
     return false;
-  }
-  if (compactGuess === compactSecret) {
-    return true;
   }
   if (
-    compactGuess === `${compactSecret}s` ||
-    compactGuess === `${compactSecret}es` ||
-    compactSecret === `${compactGuess}s` ||
-    compactSecret === `${compactGuess}es`
+    guess === `${target}s` ||
+    guess === `${target}es` ||
+    target === `${guess}s` ||
+    target === `${guess}es`
   ) {
     return true;
   }
-
-  const maxDist = compactSecret.length <= 6 ? 1 : 2;
-  if (Math.abs(compactGuess.length - compactSecret.length) > maxDist) {
+  const maxDist = target.length <= 6 ? 1 : 2;
+  if (Math.abs(guess.length - target.length) > maxDist) {
     return false;
   }
+  return computeDesenhoOsaDistance(guess, target) <= maxDist;
+}
 
-  return computeDesenhoOsaDistance(compactGuess, compactSecret) <= maxDist;
+function isDesenhoGuessExact(guess: string, secret: string): boolean {
+  const normGuess = normalizeDesenhoGuess(guess);
+  const normSecret = normalizeDesenhoGuess(secret);
+  if (!normGuess || !normSecret) {
+    return false;
+  }
+  return (
+    normGuess.replace(/\s+/g, '') === normSecret.replace(/\s+/g, '') ||
+    compactDesenhoWithoutArticle(normGuess) ===
+      compactDesenhoWithoutArticle(normSecret)
+  );
+}
+
+/** Espelha `evaluateDesenhoGuessProximity` (caso de uso) e `isCloseGuess` (Worker), #200. */
+function isDesenhoGuessClose(guess: string, secret: string): boolean {
+  const normGuess = normalizeDesenhoGuess(guess);
+  const normSecret = normalizeDesenhoGuess(secret);
+  const compactGuess = normGuess.replace(/\s+/g, '');
+  const compactSecret = normSecret.replace(/\s+/g, '');
+  if (!compactGuess || !compactSecret || isDesenhoGuessExact(guess, secret)) {
+    return false;
+  }
+  if (
+    isDesenhoTypo(compactGuess, compactSecret) ||
+    isDesenhoTypo(
+      compactDesenhoWithoutArticle(normGuess),
+      compactDesenhoWithoutArticle(normSecret)
+    )
+  ) {
+    return true;
+  }
+  if (!normSecret.includes(' ')) {
+    return false;
+  }
+  const secretKeywords = extractDesenhoKeywords(normSecret);
+  return extractDesenhoKeywords(normGuess).some((word) =>
+    secretKeywords.some(
+      (keyword) => word === keyword || isDesenhoTypo(word, keyword)
+    )
+  );
 }
 
 function cloneDrawingElement(element: DrawingElement): DrawingElement {
@@ -2364,8 +2429,7 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
 
     const secretWord =
       this.desenhoSecretsByRoom.get(room.id) ?? room.currentSecretWord ?? '';
-    const isCorrect =
-      normalizeDesenhoText(cleanText) === normalizeDesenhoText(secretWord);
+    const isCorrect = isDesenhoGuessExact(cleanText, secretWord);
     const isClose = !isCorrect && isDesenhoGuessClose(cleanText, secretWord);
 
     this.desenhoGuessCounter += 1;

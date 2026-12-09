@@ -7,6 +7,7 @@ import {
   type DesenhoRoom,
   type DrawingElement,
   isCloseGuess,
+  isExactGuess,
   normalizeText,
   RoomEngineError,
   type StartDesenhoTurnInput,
@@ -399,7 +400,7 @@ export function submitDesenhoGuessState(
   }
 
   const secretWord = state.secretWord ?? room.currentSecretWord ?? '';
-  const isCorrect = normalizeText(cleanText) === normalizeText(secretWord);
+  const isCorrect = isExactGuess(cleanText, secretWord);
   const isClose = !isCorrect && isCloseGuess(cleanText, secretWord);
 
   const nextCounter = state.guessCounter + 1;
