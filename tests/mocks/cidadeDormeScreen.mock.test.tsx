@@ -37,6 +37,9 @@ const createMockActions = (): CidadeDormeActions => ({
   handleSelectVoteTarget: jest.fn(),
   handleCastVote: jest.fn(async () => {}),
   handleTallyVotes: jest.fn(async () => {}),
+  handleRequestTallyVotes: jest.fn(async () => {}),
+  handleCancelPartialTally: jest.fn(),
+  handleConfirmPartialTally: jest.fn(async () => {}),
   handleStartNextNight: jest.fn(async () => {}),
   handleRestartMatch: jest.fn(async () => {}),
   handleSetReduceMotion: jest.fn(),
@@ -152,6 +155,10 @@ const baseState: CidadeDormeState = {
   hasSubmittedNightAction: false,
   selectedNightTargetId: 'cd-player-2',
   selectedVoteTargetId: 'cd-player-2',
+  votingProgress: null,
+  isDebateEndedEarly: false,
+  isVotingTimeUp: false,
+  confirmingPartialTally: false,
   secondsRemaining: 15,
   reduceMotion: false,
   phaseTimeline: [
@@ -363,6 +370,15 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
     ).toBeGreaterThan(0);
   });
 
+  const partialProgress = {
+    votesCast: 0,
+    aliveCount: baseRoom.players.filter((p) => p.isAlive).length,
+    missingVoters: baseRoom.players
+      .filter((p) => p.isAlive)
+      .map((p) => ({ id: p.id, nickname: p.nickname })),
+    isComplete: false,
+  };
+
   it('deve renderizar O Dia (Boletim da Manhã, Votação Secreta e Fim de Jogo com Revanche) (RF19, RF20)', async () => {
     const actions = createMockActions();
     jest
@@ -371,6 +387,7 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
         {
           ...baseState,
           selectedVoteTargetId: 'cd-player-2',
+          votingProgress: partialProgress,
           room: {
             ...baseRoom,
             phase: 'day_voting',
@@ -396,7 +413,32 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
       tallyBtn.props.onPress();
     });
     expect(actions.handleCastVote).toHaveBeenCalledTimes(1);
-    expect(actions.handleTallyVotes).toHaveBeenCalledTimes(1);
+    // A tela só pede a apuração; a ViewModel decide se precisa confirmar (#192).
+    expect(actions.handleRequestTallyVotes).toHaveBeenCalledTimes(1);
+    expect(actions.handleTallyVotes).not.toHaveBeenCalled();
+
+    // Com o modal aberto pela ViewModel, "Apurar agora" confirma a apuração parcial.
+    jest
+      .spyOn(cidadeDormeVmModule, 'useCidadeDormeViewModel')
+      .mockReturnValue([
+        {
+          ...baseState,
+          votingProgress: partialProgress,
+          confirmingPartialTally: true,
+          room: { ...baseRoom, phase: 'day_voting' },
+        },
+        actions,
+      ]);
+    act(() => {
+      voteTree.update(<CidadeDormeScreen />);
+    });
+    const confirmPartialBtn = voteTree.root.findByProps({
+      accessibilityLabel: 'Apurar agora',
+    } as any);
+    await act(async () => {
+      confirmPartialBtn.props.onPress();
+    });
+    expect(actions.handleConfirmPartialTally).toHaveBeenCalledTimes(1);
 
     // Tela de Fim de Jogo (Vitória da Cidade)
     jest

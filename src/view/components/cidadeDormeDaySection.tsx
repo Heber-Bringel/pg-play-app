@@ -5,7 +5,9 @@ import type {
   CidadeDormePlayer,
   CidadeDormeRole,
   CidadeDormeRoom,
+  CidadeDormeVotingProgress,
 } from '@/model/entities/multiplayerSession';
+import { ConfirmModal } from '@/view/components/confirmModal';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
@@ -38,12 +40,22 @@ export type CidadeDormeDaySectionProps = {
   hostNickname?: string | null;
   selectedVoteTargetId: string | null;
   secondsRemaining: number;
+  /** Andamento da votação (#192): contador e quem ainda falta votar. */
+  votingProgress: CidadeDormeVotingProgress | null;
+  /** O Moderador abriu a votação antes do tempo do debate acabar (#192). */
+  isDebateEndedEarly: boolean;
+  /** O cronômetro da votação zerou e falta a apuração (#192). */
+  isVotingTimeUp: boolean;
+  /** Modal "Apurar com N/M votos?" aberto (#192). */
+  confirmingPartialTally: boolean;
   reduceMotion?: boolean;
   pendingAction?: string | null;
   onStartVotingPhase: () => Promise<void>;
   onSelectVoteTarget: (targetIdOrSkip: string) => void;
   onCastVote: () => Promise<void>;
-  onTallyVotes: () => Promise<void>;
+  onRequestTallyVotes: () => Promise<void>;
+  onCancelPartialTally: () => void;
+  onConfirmPartialTally: () => Promise<void>;
   onStartNextNight: () => Promise<void>;
   onRestartMatch: () => Promise<void>;
   onExitArena: () => void;
@@ -56,12 +68,18 @@ export const CidadeDormeDaySection = ({
   hostNickname,
   selectedVoteTargetId,
   secondsRemaining,
+  votingProgress,
+  isDebateEndedEarly,
+  isVotingTimeUp,
+  confirmingPartialTally,
   reduceMotion = false,
   pendingAction = null,
   onStartVotingPhase,
   onSelectVoteTarget,
   onCastVote,
-  onTallyVotes,
+  onRequestTallyVotes,
+  onCancelPartialTally,
+  onConfirmPartialTally,
   onStartNextNight,
   onRestartMatch,
   onExitArena,
@@ -157,11 +175,10 @@ export const CidadeDormeDaySection = ({
   );
   const isAlive = Boolean(currentPlayer?.isAlive);
   const hasVoted = Boolean(currentPlayer?.hasVoted);
-  const votedPlayersCount = room.players.filter((p) => p.hasVoted).length;
-  const totalVotesCast = Math.max(
-    votedPlayersCount,
-    Object.keys(room.votesByPlayerId).length
-  );
+  const totalVotesCast = votingProgress?.votesCast ?? 0;
+  const aliveVotersCount = votingProgress?.aliveCount ?? alivePlayers.length;
+  const missingVoters = votingProgress?.missingVoters ?? [];
+  const missingVotersNames = missingVoters.map((p) => p.nickname).join(', ');
 
   const selectedVoteCandidate = votingCandidates.find(
     (p) => p.id === selectedVoteTargetId
@@ -320,6 +337,67 @@ export const CidadeDormeDaySection = ({
 
       {room.phase === 'day_voting' && (
         <View style={styles.sectionBlock}>
+          <View style={styles.timerRow}>
+            <ExpressiveTimer
+              secondsRemaining={secondsRemaining}
+              reduceMotion={reduceMotion}
+            />
+          </View>
+
+          {isDebateEndedEarly && (
+            <View
+              style={styles.waitingCard}
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
+            >
+              <MaterialCommunityIcons
+                name="information-outline"
+                size={activeTokens.semantic.icon.md}
+                color={activeTokens.component.banner.info.text}
+              />
+              <Text allowFontScaling style={styles.waitingText}>
+                O Moderador encerrou o debate antes do tempo. A votação já está
+                aberta: vote em quem você acredita ser o Assassino.
+              </Text>
+            </View>
+          )}
+
+          <View style={styles.cardBox} testID="cidade-dorme-voting-status">
+            <View style={styles.missingVotersHeader}>
+              <Text allowFontScaling style={styles.sectionTitle}>
+                Acompanhamento da Votação
+              </Text>
+              <ExpressiveTag
+                label={`${totalVotesCast}/${aliveVotersCount} votos`}
+                tone={missingVoters.length === 0 ? 'success' : 'action'}
+              />
+            </View>
+
+            {missingVoters.length === 0 ? (
+              <ExpressiveTag
+                label="Todos os jogadores votaram!"
+                icon="check-circle-outline"
+                tone="success"
+              />
+            ) : (
+              <View style={styles.sectionBlock}>
+                <Text allowFontScaling style={styles.sectionSubtitle}>
+                  Faltam votar:
+                </Text>
+                <View style={styles.missingVotersWrap}>
+                  {missingVoters.map((player) => (
+                    <ExpressiveTag
+                      key={player.id}
+                      label={player.nickname}
+                      icon="clock-outline"
+                      tone="neutral"
+                    />
+                  ))}
+                </View>
+              </View>
+            )}
+          </View>
+
           {isAlive ? (
             <View style={styles.sectionBlock}>
               <Text allowFontScaling style={styles.sectionTitle}>
@@ -361,12 +439,29 @@ export const CidadeDormeDaySection = ({
             </View>
           ) : null}
 
+          {isVotingTimeUp && !isCurrentPlayerHost && (
+            <View
+              style={styles.waitingCard}
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
+            >
+              <MaterialCommunityIcons
+                name="clock-outline"
+                size={activeTokens.semantic.icon.md}
+                color={activeTokens.component.banner.info.text}
+              />
+              <Text allowFontScaling style={styles.waitingText}>
+                O tempo de votação acabou. Aguardando o Moderador apurar os votos.
+              </Text>
+            </View>
+          )}
+
           {isCurrentPlayerHost && (
             <ExpressiveButton
               label={
                 pendingAction === 'tally_votes'
                   ? 'Apurando votos...'
-                  : `Apurar Votos (${totalVotesCast}/${alivePlayers.length})`
+                  : `Apurar Votos (${totalVotesCast}/${aliveVotersCount})`
               }
               variant="tonal"
               icon="gavel"
@@ -376,10 +471,28 @@ export const CidadeDormeDaySection = ({
                 pendingAction === 'tally_votes'
               }
               onPress={() => {
-                void onTallyVotes();
+                void onRequestTallyVotes();
               }}
             />
           )}
+
+          <ConfirmModal
+            visible={confirmingPartialTally}
+            icon="gavel"
+            title={`Apurar com ${totalVotesCast}/${aliveVotersCount} votos?`}
+            description={
+              missingVoters.length === 1
+                ? `1 jogador ainda não votou (${missingVotersNames}). Deseja apurar a votação agora mesmo assim?`
+                : `${missingVoters.length} jogadores ainda não votaram (${missingVotersNames}). Deseja apurar a votação agora mesmo assim?`
+            }
+            cancelLabel="Continuar votação"
+            confirmLabel="Apurar agora"
+            confirmIcon="gavel"
+            onCancel={onCancelPartialTally}
+            onConfirm={() => {
+              void onConfirmPartialTally();
+            }}
+          />
         </View>
       )}
 
@@ -935,6 +1048,18 @@ const createStyles = (activeTokens: AppTokens) => {
       fontSize: font.body.size,
       lineHeight: font.body.lineHeight,
       color: banner.info.text,
+    },
+    missingVotersHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      flexWrap: 'wrap',
+      gap: space.xs,
+    },
+    missingVotersWrap: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: space.xs,
     },
   });
 };
