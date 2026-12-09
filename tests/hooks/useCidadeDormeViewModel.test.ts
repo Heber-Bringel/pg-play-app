@@ -311,6 +311,8 @@ describe('useCidadeDormeViewModel — Hook do Cidade Dorme em Sala Multiplayer (
         throw new ValidationError('Erro');
       },
       getRoleMetadata: (role) => useCases.getRoleMetadata(role),
+      getVotingProgress: (r) => useCases.getVotingProgress(r),
+      isDebateEndedEarly: (r) => useCases.isDebateEndedEarly(r),
       startMatch: async () => {
         throw new ValidationError('Erro');
       },
@@ -501,6 +503,8 @@ describe('useCidadeDormeViewModel — Hook do Cidade Dorme em Sala Multiplayer (
       removePlayer: (rid, pid) => baseUseCases.removePlayer(rid, pid),
       updateConfig: (rid, cfg) => baseUseCases.updateConfig(rid, cfg),
       getRoleMetadata: (role) => baseUseCases.getRoleMetadata(role),
+      getVotingProgress: (r) => baseUseCases.getVotingProgress(r),
+      isDebateEndedEarly: (r) => baseUseCases.isDebateEndedEarly(r),
       startMatch: (rid, roles) => baseUseCases.startMatch(rid, roles),
       confirmPlayerReady: (rid, pid, all) =>
         baseUseCases.confirmPlayerReady(rid, pid, all),
@@ -723,6 +727,8 @@ describe('useCidadeDormeViewModel — Hook do Cidade Dorme em Sala Multiplayer (
       removePlayer: async () => currentServerRoom,
       updateConfig: async () => currentServerRoom,
       getRoleMetadata: (role) => baseUseCases.getRoleMetadata(role),
+      getVotingProgress: (r) => baseUseCases.getVotingProgress(r),
+      isDebateEndedEarly: (r) => baseUseCases.isDebateEndedEarly(r),
       startMatch: async () => currentServerRoom,
       confirmPlayerReady: async () => currentServerRoom,
       submitAssassinTarget: async () => currentServerRoom,
@@ -1162,6 +1168,8 @@ describe('useCidadeDormeViewModel — Hook do Cidade Dorme em Sala Multiplayer (
       subscribeToRoom: () => () => {},
       joinRoom: async () => currentServerRoom,
       getRoleMetadata: (role) => useCases.getRoleMetadata(role),
+      getVotingProgress: (r) => useCases.getVotingProgress(r),
+      isDebateEndedEarly: (r) => useCases.isDebateEndedEarly(r),
       createRoom: useCases.createRoom.bind(useCases),
       leaveRoom: useCases.leaveRoom.bind(useCases),
       removePlayer: useCases.removePlayer.bind(useCases),
@@ -1210,5 +1218,86 @@ describe('useCidadeDormeViewModel — Hook do Cidade Dorme em Sala Multiplayer (
     expect(getRoomMock).toHaveBeenCalledWith(currentServerRoom.id);
     expect(guestHarness.getState().room?.version).toBe(11);
     guestHarness.unmount();
+  });
+
+  it('pede confirmação ao apurar com votos faltando, avisa debate encerrado antes e marca tempo esgotado (#192)', async () => {
+    const useCases = new CidadeDormeUseCases(
+      new MemoryMultiplayerRoomService(),
+      new MemoryNarratorAudioService()
+    );
+    const tallySpy = jest.spyOn(useCases, 'tallyVotes');
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+
+    await act(async () => {
+      await harness.getActions().handleCreateRoom('Moderador');
+    });
+    await act(async () => {
+      await harness
+        .getActions()
+        .handleStartMatch(['detetive', 'assassino', 'anjo', 'cidadao', 'cidadao', 'cidadao']);
+    });
+    await act(async () => {
+      await harness.getActions().handleConfirmRoleReady(true);
+    });
+    await act(async () => {
+      await harness.getActions().handleAutoAdvanceNightTurn();
+      await harness.getActions().handleAutoAdvanceNightTurn();
+      await harness.getActions().handleAutoAdvanceNightTurn();
+    });
+    expect(harness.getState().room?.phase).toBe('day_debate');
+    expect(harness.getState().votingProgress).toBeNull();
+
+    // O debate ainda tinha tempo: a votação abre com o aviso para todos.
+    await act(async () => {
+      await harness.getActions().handleStartVotingPhase();
+    });
+    expect(harness.getState().room?.phase).toBe('day_voting');
+    expect(harness.getState().isDebateEndedEarly).toBe(true);
+    expect(harness.getState().isVotingTimeUp).toBe(false);
+
+    act(() => {
+      harness.getActions().handleSelectVoteTarget('skip');
+    });
+    await act(async () => {
+      await harness.getActions().handleCastVote();
+    });
+    const progress = harness.getState().votingProgress!;
+    expect(progress.votesCast).toBe(1);
+    expect(progress.isComplete).toBe(false);
+    expect(progress.missingVoters).toHaveLength(progress.aliveCount - 1);
+
+    // Apurar com votos faltando só abre a confirmação.
+    await act(async () => {
+      await harness.getActions().handleRequestTallyVotes();
+    });
+    expect(harness.getState().confirmingPartialTally).toBe(true);
+    expect(tallySpy).not.toHaveBeenCalled();
+
+    act(() => {
+      harness.getActions().handleCancelPartialTally();
+    });
+    expect(harness.getState().confirmingPartialTally).toBe(false);
+    expect(harness.getState().room?.phase).toBe('day_voting');
+
+    // O cronômetro de 45 s zera, mas a votação só fecha quando o Moderador apura.
+    await act(async () => {
+      jest.advanceTimersByTime(46_000);
+    });
+    expect(harness.getState().isVotingTimeUp).toBe(true);
+    expect(harness.getState().room?.phase).toBe('day_voting');
+
+    await act(async () => {
+      await harness.getActions().handleRequestTallyVotes();
+    });
+    await act(async () => {
+      await harness.getActions().handleConfirmPartialTally();
+    });
+    expect(tallySpy).toHaveBeenCalledTimes(1);
+    expect(harness.getState().confirmingPartialTally).toBe(false);
+    expect(harness.getState().room?.phase).not.toBe('day_voting');
+    expect(harness.getState().votingProgress).toBeNull();
+
+    harness.unmount();
   });
 });
