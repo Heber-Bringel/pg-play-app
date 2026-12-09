@@ -145,6 +145,7 @@ const baseState: CidadeDormeState = {
   isCurrentPlayerHost: true,
   hostNickname: 'Líder do PG',
   nextHostNickname: 'Ana',
+  moderatorLabel: 'Líder do PG (Moderador)',
   hostTransferNotice: null,
   exitConfirmDescription:
     'Ao sair, a moderação da sala será transferida automaticamente para Ana.',
@@ -1487,6 +1488,7 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
         currentPlayerId: 'cd-player-3',
         isCurrentPlayerHost: false,
         hostNickname: 'Ana',
+        moderatorLabel: 'Ana (Moderador)',
         hostTransferNotice:
           'Líder do PG saiu da sala e Ana assumiu a moderação.',
       },

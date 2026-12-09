@@ -673,6 +673,7 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
 
     expect(harness.getState().isCurrentPlayerHost).toBe(false);
     expect(harness.getState().hostNickname).toBe('Heber');
+    expect(harness.getState().moderatorLabel).toBe('Heber (Moderador)');
 
     await act(async () => {
       await useCases.leaveRoom(created.id, created.hostId);
@@ -680,6 +681,7 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
 
     expect(harness.getState().isCurrentPlayerHost).toBe(false);
     expect(harness.getState().hostNickname).toBe('Ana');
+    expect(harness.getState().moderatorLabel).toBe('Ana (Moderador)');
     expect(harness.getState().hostTransferNotice).toBe(
       'Heber saiu da sala e Ana assumiu a moderação.'
     );

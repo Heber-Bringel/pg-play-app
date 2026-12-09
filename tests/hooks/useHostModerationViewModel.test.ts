@@ -3,8 +3,6 @@ import renderer, { act } from 'react-test-renderer';
 import {
   buildExitConfirmDescription,
   buildHostTransferNotice,
-  resolveHostNickname,
-  resolveNextHostNickname,
   useHostModerationViewModel,
   type HostModerationActions,
   type HostModerationParams,
@@ -57,9 +55,7 @@ describe('useHostModerationViewModel — transferência de moderação (#203)', 
     ],
   };
 
-  it('resolve moderador atual, próximo moderador e descrições do modal de saída', () => {
-    expect(resolveHostNickname(initialRoom)).toBe('Heber');
-    expect(resolveNextHostNickname(initialRoom)).toBe('Carla');
+  it('monta descrições do modal de saída e avisos de transferência de moderação', () => {
 
     expect(
       buildExitConfirmDescription({
@@ -115,6 +111,7 @@ describe('useHostModerationViewModel — transferência de moderação (#203)', 
 
     expect(harness.getState().hostNickname).toBe('Heber');
     expect(harness.getState().nextHostNickname).toBe('Carla');
+    expect(harness.getState().moderatorLabel).toBe('Heber (Moderador)');
     expect(harness.getState().hostTransferNotice).toBeNull();
     expect(harness.getState().exitConfirmDescription).toBe(
       'Você será desconectado desta partida multiplayer.'
@@ -137,6 +134,7 @@ describe('useHostModerationViewModel — transferência de moderação (#203)', 
 
     expect(harness.getState().hostNickname).toBe('Carla');
     expect(harness.getState().nextHostNickname).toBe('Lucas');
+    expect(harness.getState().moderatorLabel).toBe('Carla (Moderador)');
     expect(harness.getState().hostTransferNotice).toBe(
       'Heber saiu da sala e você assumiu a moderação.'
     );

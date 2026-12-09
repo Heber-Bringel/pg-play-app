@@ -120,6 +120,7 @@ const baseState: AdedonhaState = {
   isCurrentPlayerHost: true,
   hostNickname: 'Líder do PG',
   nextHostNickname: 'Ana',
+  moderatorLabel: 'Líder do PG (Moderador)',
   hostTransferNotice: null,
   exitConfirmDescription:
     'Ao sair, a moderação da sala será transferida automaticamente para Ana.',
@@ -593,6 +594,7 @@ describe('AdedonhaScreen — Testes de Tela com Mocks de ViewModel (UC08)', () =
         currentPlayerId: 'player-3',
         isCurrentPlayerHost: false,
         hostNickname: 'Ana',
+        moderatorLabel: 'Ana (Moderador)',
         hostTransferNotice:
           'Líder do PG saiu da sala e Ana assumiu a moderação.',
       },

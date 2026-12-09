@@ -722,6 +722,7 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
 
     expect(harness.getState().isCurrentPlayerHost).toBe(false);
     expect(harness.getState().hostNickname).toBe('Heber');
+    expect(harness.getState().moderatorLabel).toBe('Heber (Moderador)');
     expect(harness.getState().hostTransferNotice).toBeNull();
 
     await act(async () => {
@@ -730,6 +731,7 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
 
     expect(harness.getState().isCurrentPlayerHost).toBe(true);
     expect(harness.getState().hostNickname).toBe('Carla');
+    expect(harness.getState().moderatorLabel).toBe('Carla (Moderador)');
     expect(harness.getState().nextHostNickname).toBe('Davi');
     expect(harness.getState().hostTransferNotice).toBe(
       'Heber saiu da sala e você assumiu a moderação.'

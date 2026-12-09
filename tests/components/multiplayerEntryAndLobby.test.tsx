@@ -300,6 +300,7 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
         room={sampleDesenhoRoom}
         currentPlayerId="p2"
         isCurrentPlayerHost={false}
+        moderatorLabel="Roger (Moderador)"
         availableCategories={ALL_CATEGORIES}
         categoryWarning={null}
         onStartMatch={onStartMatch}
@@ -356,6 +357,7 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
         room={sampleAdedonhaRoom}
         currentPlayerId="p2"
         isCurrentPlayerHost={false}
+        moderatorLabel="Heber (Moderador)"
         isSettingsOpen
         suggestedColumns={['Milagre ou Parábola']}
         onSpinRoulette={jest.fn()}

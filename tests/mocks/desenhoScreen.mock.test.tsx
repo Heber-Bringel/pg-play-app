@@ -111,6 +111,7 @@ const createMockState = (overrides: Partial<DesenhoState> = {}): DesenhoState =>
   isCurrentPlayerHost: true,
   hostNickname: 'Líder do PG',
   nextHostNickname: 'Ana',
+  moderatorLabel: 'Líder do PG (Moderador)',
   hostTransferNotice: null,
   exitConfirmDescription:
     'Ao sair, a moderação da sala será transferida automaticamente para Ana.',
@@ -604,6 +605,7 @@ describe('DesenhoScreen — Testes de Tela com Mock (UC12 Multiplayer)', () => {
         currentPlayerId: 'p3',
         isCurrentPlayerHost: false,
         hostNickname: 'Carla',
+        moderatorLabel: 'Carla (Moderador)',
         nextHostNickname: 'Lucas',
         hostTransferNotice: 'Heber saiu da sala e Carla assumiu a moderação.',
         confirmingExit: true,
