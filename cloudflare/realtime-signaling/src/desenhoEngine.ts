@@ -23,6 +23,13 @@ const DEFAULT_CATEGORIES: DesenhoCategory[] = [
   'Comidas',
 ];
 
+function buildDesenhoTurnKey(room: DesenhoRoom): string | null {
+  if (room.phase !== 'drawing') {
+    return null;
+  }
+  return `${room.currentRound}:${room.currentDrawerIndex}:${room.currentDrawerId ?? ''}`;
+}
+
 function cloneDrawingElement(element: DrawingElement): DrawingElement {
   if ('points' in element) {
     return {
@@ -119,6 +126,7 @@ export function createDesenhoState(
     room,
     secretWord: null,
     guessCounter: 0,
+    departedPlayersByNickname: {},
   };
 }
 
@@ -133,6 +141,14 @@ export function joinDesenhoState(
       'Informe um apelido entre 2 e 20 caracteres.',
       400,
       'validation'
+    );
+  }
+
+  if (state.room.phase === 'finished') {
+    throw new RoomEngineError(
+      'Esta partida já terminou. Aguarde o Moderador abrir uma nova rodada e tente novamente.',
+      409,
+      'room_finished'
     );
   }
 
@@ -155,23 +171,50 @@ export function joinDesenhoState(
     );
   }
 
+  const nickKey = normalizeText(cleanNickname);
+  const departedMap = state.departedPlayersByNickname ?? {};
+  const snapshot =
+    state.room.phase !== 'lobby' ? departedMap[nickKey] : undefined;
+  const currentTurnKey = buildDesenhoTurnKey(state.room);
+  const restoredHasGuessed = Boolean(
+    snapshot &&
+      currentTurnKey &&
+      snapshot.guessedTurnKey &&
+      snapshot.guessedTurnKey === currentTurnKey
+  );
+
+  const nextDeparted = { ...departedMap };
+  if (snapshot) {
+    delete nextDeparted[nickKey];
+  }
+
   const newPlayer: DesenhoPlayer = {
     id: playerId,
     nickname: cleanNickname,
     isHost: false,
-    score: 0,
-    drawingScore: 0,
-    firstGuessCount: 0,
-    hasGuessedCurrentTurn: false,
+    score: snapshot?.score ?? 0,
+    drawingScore: snapshot?.drawingScore ?? 0,
+    firstGuessCount: snapshot?.firstGuessCount ?? 0,
+    hasGuessedCurrentTurn: restoredHasGuessed,
   };
+
+  const shouldJoinDrawerOrder =
+    state.room.phase === 'drawing' || state.room.phase === 'turn_summary';
+  const nextDrawerOrder = shouldJoinDrawerOrder
+    ? state.room.drawerOrder.includes(playerId)
+      ? [...state.room.drawerOrder]
+      : [...state.room.drawerOrder, playerId]
+    : [...state.room.drawerOrder];
 
   return {
     player: newPlayer,
     state: {
       ...state,
+      departedPlayersByNickname: nextDeparted,
       room: {
         ...state.room,
         version: state.room.version + 1,
+        drawerOrder: nextDrawerOrder,
         players: [...state.room.players, newPlayer],
       },
     },
@@ -182,6 +225,7 @@ export function leaveDesenhoState(
   state: DesenhoInternalState,
   playerId: string
 ): DesenhoInternalState | null {
+  const leavingPlayer = state.room.players.find((p) => p.id === playerId);
   const remaining = state.room.players.filter((p) => p.id !== playerId);
   if (remaining.length === 0) return null;
 
@@ -194,18 +238,53 @@ export function leaveDesenhoState(
     return { ...p };
   });
 
+  const nextDeparted = { ...(state.departedPlayersByNickname ?? {}) };
+  if (
+    leavingPlayer &&
+    state.room.phase !== 'lobby' &&
+    state.room.phase !== 'finished'
+  ) {
+    nextDeparted[normalizeText(leavingPlayer.nickname)] = {
+      score: leavingPlayer.score,
+      drawingScore: leavingPlayer.drawingScore,
+      firstGuessCount: leavingPlayer.firstGuessCount,
+      guessedTurnKey: leavingPlayer.hasGuessedCurrentTurn
+        ? buildDesenhoTurnKey(state.room)
+        : null,
+    };
+  }
+
+  const leavingDrawerIdx = state.room.drawerOrder.indexOf(playerId);
+  const nextDrawerOrder = state.room.drawerOrder.filter((id) => id !== playerId);
+  let nextDrawerIndex = state.room.currentDrawerIndex;
+  if (
+    leavingDrawerIdx !== -1 &&
+    leavingDrawerIdx < state.room.currentDrawerIndex
+  ) {
+    nextDrawerIndex = Math.max(0, state.room.currentDrawerIndex - 1);
+  } else if (
+    leavingDrawerIdx !== -1 &&
+    leavingDrawerIdx === state.room.currentDrawerIndex &&
+    state.room.currentDrawerIndex > 0 &&
+    (state.room.phase === 'drawing' || state.room.phase === 'turn_summary')
+  ) {
+    nextDrawerIndex = Math.max(0, state.room.currentDrawerIndex - 1);
+  }
+
   const drawerLeftWhileDrawing =
     state.room.phase === 'drawing' && state.room.currentDrawerId === playerId;
 
   return {
     ...state,
+    departedPlayersByNickname: nextDeparted,
     room: {
       ...state.room,
       version: state.room.version + 1,
       hostId: newHostId,
       phase: drawerLeftWhileDrawing ? 'turn_summary' : state.room.phase,
       phaseEndsAt: drawerLeftWhileDrawing ? null : state.room.phaseEndsAt,
-      drawerOrder: state.room.drawerOrder.filter((id) => id !== playerId),
+      drawerOrder: nextDrawerOrder,
+      currentDrawerIndex: nextDrawerIndex,
       players: updatedPlayers,
     },
   };
@@ -522,6 +601,7 @@ export function restartDesenhoLobbyState(
   return {
     ...state,
     secretWord: null,
+    departedPlayersByNickname: {},
     room: {
       ...state.room,
       version: state.room.version + 1,
