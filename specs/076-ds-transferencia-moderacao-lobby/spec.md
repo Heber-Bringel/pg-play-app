@@ -1,4 +1,4 @@
-# Especificação 071 — Aviso de Transferência de Moderação no Lobby Multiplayer
+# Especificação 076 — Aviso de Transferência de Moderação no Lobby Multiplayer
 
 **Issue relacionada:** #203 (`[DS/UX] Transferência silenciosa de moderação ao sair do lobby; sem aviso de quem assumiu`)
 **Módulos afetados:** Desenho Relâmpago, Adedonha Bíblica e Cidade Dorme (salas multiplayer)
