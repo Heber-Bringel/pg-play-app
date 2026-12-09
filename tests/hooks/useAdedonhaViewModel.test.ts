@@ -311,6 +311,11 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
     await act(async () => {
       await harness.getActions().handleTimeOut();
     });
+    expect(harness.getState().room?.phase).toBe('stop_countdown');
+
+    await act(async () => {
+      await harness.getActions().handleFinalizeStopNow();
+    });
     expect(harness.getState().room?.phase).toBe('tally');
 
     await act(async () => {
@@ -364,6 +369,9 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
         throw new ValidationError('Erro');
       },
       startStopCountdown: async () => {
+        throw new ValidationError('Erro');
+      },
+      startTimeOutCountdown: async () => {
         throw new ValidationError('Erro');
       },
       finalizeStopCountdown: async () => {
@@ -486,9 +494,14 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
     });
     expect(harness.getState().secondsRemaining).toBeLessThan(roundDuration);
 
-    // Encerrar por tempo, julgar e reiniciar (revanche)
+    // Encerrar por tempo abre stop_countdown, depois apura e reinicia (revanche)
     await act(async () => {
       await harness.getActions().handleTimeOut();
+    });
+    expect(harness.getState().room?.phase).toBe('stop_countdown');
+
+    await act(async () => {
+      await harness.getActions().handleFinalizeStopNow();
     });
     expect(harness.getState().room?.phase).toBe('tally');
 
@@ -657,5 +670,108 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
     expect(harness.getState().error).toContain('removido da sala');
 
     harness.unmount();
+  });
+
+  it('envia respostas imediatamente ao entrar em stop_countdown, recupera falha com retry manual e calcula missingTallyPlayers (#194)', async () => {
+    const service = new MemoryMultiplayerRoomService();
+    const hostUseCases = new AdedonhaUseCases(service);
+    const created = await hostUseCases.createRoom('Moderador-Heber');
+    await hostUseCases.joinRoom(created.code, 'Bruno');
+    await hostUseCases.joinRoom(created.code, 'Carla');
+    const daviRoom = await hostUseCases.joinRoom(created.code, 'Davi');
+    const anaId = daviRoom.players.find((p) => p.nickname === 'Ana')!.id;
+
+    // Simula aparelho da Ana com ViewModel própria
+    const anaUseCases = new AdedonhaUseCases(service);
+    jest.spyOn(anaUseCases, 'getLocalPlayerId').mockResolvedValue(anaId);
+    let emitAnaRoom!: (room: typeof daviRoom) => void;
+    jest.spyOn(anaUseCases, 'subscribeToRoom').mockImplementation((_id, cb) => {
+      emitAnaRoom = cb;
+      return () => {};
+    });
+
+    const submitSpy = jest
+      .spyOn(anaUseCases, 'submitAnswers')
+      .mockRejectedValueOnce(new DataSourceError('Oscilação de rede'))
+      .mockRejectedValueOnce(new DataSourceError('Oscilação de rede'));
+
+    const anaHarness = createHookHarness(anaUseCases);
+    await anaHarness.mount();
+
+    await act(async () => {
+      jest
+        .spyOn(anaUseCases, 'getRoom')
+        .mockResolvedValueOnce(
+          await service.spinAlphabetRoulette(created.id, 'D')
+        );
+      await anaHarness.getActions().handleJoinDemoRoom();
+    });
+
+    const fillingRoom = await service.openRoundFilling(created.id, 'roulette');
+    act(() => {
+      emitAnaRoom(fillingRoom);
+      anaHarness.getActions().handleChangeAnswer('Personagem Bíblico', 'Davi');
+      anaHarness
+        .getActions()
+        .handleChangeAnswer('Livro da Bíblia', 'Deuteronômio');
+      anaHarness
+        .getActions()
+        .handleChangeAnswer('Cidade, Monte ou Rio Bíblico', 'Damasco');
+    });
+
+    // Entra em stop_countdown: disparo automático imediato falha após 2 tentativas -> status 'failed'
+    const stoppedRoom = await service.triggerAdedonhaStop(
+      created.id,
+      created.hostId,
+      'stop'
+    );
+    await act(async () => {
+      emitAnaRoom(stoppedRoom);
+      await Promise.resolve();
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(700);
+      await Promise.resolve();
+    });
+
+    expect(submitSpy).toHaveBeenCalledTimes(2);
+    expect(anaHarness.getState().submissionSyncStatus).toBe('failed');
+    expect(anaHarness.getState().submissionSyncError).toContain('Oscilação');
+
+    // Agora o reenvio manual funciona mesmo após abrir tally dentro da janela de 3s
+    submitSpy.mockRestore();
+    const talliedRoom = await service.startTallyPhase(
+      created.id,
+      undefined,
+      'stop_countdown'
+    );
+    act(() => {
+      emitAnaRoom(talliedRoom);
+    });
+    expect(
+      anaHarness
+        .getState()
+        .missingTallyPlayers.some((p) => p.id === anaId)
+    ).toBe(true);
+
+    await act(async () => {
+      await anaHarness.getActions().handleRetrySubmitAnswers();
+    });
+
+    expect(anaHarness.getState().submissionSyncStatus).toBe('confirmed');
+    expect(
+      anaHarness
+        .getState()
+        .missingTallyPlayers.some((p) => p.id === anaId)
+    ).toBe(false);
+    expect(
+      anaHarness
+        .getState()
+        .currentColumnSubmissions.some(
+          (s) => s.playerId === anaId && s.answerText === 'Davi'
+        )
+    ).toBe(true);
+
+    anaHarness.unmount();
   });
 });
