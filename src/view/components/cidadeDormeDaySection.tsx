@@ -165,6 +165,10 @@ export const CidadeDormeDaySection = ({
     (player) => !currentPlayer || player.id !== currentPlayer.id
   );
   const isAlive = Boolean(currentPlayer?.isAlive);
+  const isSpectator = Boolean(
+    currentPlayer?.isSpectator ||
+      (currentPlayer && !currentPlayer.isAlive && currentPlayer.role === null)
+  );
   const hasVoted = Boolean(currentPlayer?.hasVoted);
   const totalVotesCast = votingProgress?.votesCast ?? 0;
   const aliveVotersCount = votingProgress?.aliveCount ?? alivePlayers.length;
@@ -205,15 +209,21 @@ export const CidadeDormeDaySection = ({
         <View
           style={styles.spectatorBanner}
           accessibilityRole="alert"
-          accessibilityLabel="Você foi eliminado — Acompanhe em silêncio"
+          accessibilityLabel={
+            isSpectator
+              ? 'Você entrou como espectador — Acompanhe em silêncio até a próxima partida'
+              : 'Você foi eliminado — Acompanhe em silêncio'
+          }
         >
           <MaterialCommunityIcons
-            name="ghost-outline"
+            name={isSpectator ? 'eye-outline' : 'ghost-outline'}
             size={activeTokens.semantic.icon.md}
             color={activeTokens.component.banner.error.text}
           />
           <Text allowFontScaling style={styles.spectatorText}>
-            Você foi eliminado — Acompanhe em silêncio.
+            {isSpectator
+              ? 'Você entrou como espectador — Acompanhe em silêncio até a próxima partida.'
+              : 'Você foi eliminado — Acompanhe em silêncio.'}
           </Text>
         </View>
       )}

@@ -116,6 +116,8 @@ export const AdedonhaScreen = () => {
               nicknamePlaceholder="Ex.: Ana ou Lucas"
               nicknameHelperText="Mínimo de 2 letras para aparecer no placar"
               pinPlaceholder="Ex.: A1B2C3"
+              initialNickname={state.savedNickname}
+              initialRoomCode={state.savedRoomCode}
               demoButtonLabel="Jogar Partida de Exemplo"
               onExitArena={actions.handleExitArena}
               onCreateRoom={actions.handleCreateRoom}

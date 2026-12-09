@@ -489,6 +489,8 @@ export const CidadeDormeScreen = () => {
               nicknamePlaceholder="Ex.: Ana ou Lucas"
               nicknameHelperText="Mínimo de 2 letras para entrar na roda"
               pinPlaceholder="Ex.: A1B2C3"
+              initialNickname={state.savedNickname}
+              initialRoomCode={state.savedRoomCode}
               onExitArena={actions.handleExitArena}
               onCreateRoom={actions.handleCreateRoom}
               onJoinRoom={actions.handleJoinRoom}
