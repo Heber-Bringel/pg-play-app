@@ -4,7 +4,8 @@ export type TimerFeedbackOptions = {
   reduceMotion: boolean;
 };
 
-export type AnswerOutcome = 'correct' | 'wrong';
+// `close`: palpite quase certo do Desenho (#200).
+export type AnswerOutcome = 'correct' | 'close' | 'wrong';
 
 export interface IGameFeedbackUseCases {
   notifyTimerTick(
