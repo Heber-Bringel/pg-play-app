@@ -7,9 +7,10 @@ import {
   type MutableRefObject,
   type SetStateAction,
 } from 'react';
-import type {
-  CidadeDormePhase,
-  CidadeDormeRoom,
+import {
+  CIDADE_DORME_VOTING_SECONDS,
+  type CidadeDormePhase,
+  type CidadeDormeRoom,
 } from '@/model/entities/multiplayerSession';
 import type { ICidadeDormeUseCases } from '@/usecase/iCidadeDormeUseCases';
 
@@ -82,6 +83,9 @@ function getPhaseDurationSeconds(room: CidadeDormeRoom): number {
   }
   if (room.phase === 'day_debate') {
     return room.config.dayDebateSeconds;
+  }
+  if (room.phase === 'day_voting') {
+    return CIDADE_DORME_VOTING_SECONDS;
   }
   return room.config.nightTurnSeconds;
 }
@@ -384,7 +388,9 @@ export function useCidadeDormePhaseTimerViewModel(
   useEffect(() => {
     if (!room) return;
     const isTimedPhase =
-      isPhaseNight(room.phase) || room.phase === 'day_debate';
+      isPhaseNight(room.phase) ||
+      room.phase === 'day_debate' ||
+      room.phase === 'day_voting';
     if (!isTimedPhase) return;
 
     if (room.phaseEndsAt) {

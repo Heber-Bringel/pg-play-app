@@ -1,11 +1,14 @@
-import type {
-  CidadeDormeAlignment,
-  CidadeDormeConfig,
-  CidadeDormePhase,
-  CidadeDormePlayer,
-  CidadeDormeRole,
-  CidadeDormeRoom,
-  CidadeDormeVoiceProfile,
+import {
+  CIDADE_DORME_EARLY_DEBATE_END_CAPTION,
+  CIDADE_DORME_VOTING_SECONDS,
+  type CidadeDormeAlignment,
+  type CidadeDormeConfig,
+  type CidadeDormePhase,
+  type CidadeDormePlayer,
+  type CidadeDormeRole,
+  type CidadeDormeRoom,
+  type CidadeDormeVoiceProfile,
+  type CidadeDormeVotingProgress,
 } from '@/model/entities/multiplayerSession';
 import { ValidationError } from '@/model/errors';
 import type { IMultiplayerRoomService } from '@/model/services/iMultiplayerRoomService';
@@ -201,6 +204,27 @@ export class CidadeDormeUseCases implements ICidadeDormeUseCases {
   getRoleMetadata(role: CidadeDormeRole): CidadeDormeRoleMetadata {
     const meta = ROLE_METADATA_MAP[role];
     return { ...meta };
+  }
+
+  getVotingProgress(room: CidadeDormeRoom): CidadeDormeVotingProgress {
+    const alivePlayers = room.players.filter((p) => p.isAlive);
+    // Um voto pode chegar pelo hasVoted (online, sigiloso) ou pelo mapa de votos (offline).
+    const missingVoters = alivePlayers
+      .filter((p) => !p.hasVoted && !(p.id in room.votesByPlayerId))
+      .map((p) => ({ id: p.id, nickname: p.nickname }));
+    return {
+      votesCast: alivePlayers.length - missingVoters.length,
+      aliveCount: alivePlayers.length,
+      missingVoters,
+      isComplete: missingVoters.length === 0,
+    };
+  }
+
+  isDebateEndedEarly(room: CidadeDormeRoom): boolean {
+    return (
+      room.phase === 'day_voting' &&
+      room.narratorCaption === CIDADE_DORME_EARLY_DEBATE_END_CAPTION
+    );
   }
 
   async createRoom(hostNickname: string): Promise<CidadeDormeRoom> {
@@ -553,12 +577,18 @@ export class CidadeDormeUseCases implements ICidadeDormeUseCases {
       );
     }
 
-    const caption =
-      'O tempo de discussão acabou! Agora, votem pelo celular em quem vocês acreditam ser o Assassino.';
+    const debateEndsAtMs = room.phaseEndsAt
+      ? Date.parse(room.phaseEndsAt)
+      : Number.NaN;
+    const endedEarly =
+      !Number.isNaN(debateEndsAtMs) && debateEndsAtMs > this.now() + 1000;
+    const caption = endedEarly
+      ? CIDADE_DORME_EARLY_DEBATE_END_CAPTION
+      : 'O tempo de discussão acabou! Agora, votem pelo celular em quem vocês acreditam ser o Assassino.';
     const saved = await this.roomService.saveCidadeDormeRoom({
       ...room,
       phase: 'day_voting',
-      phaseEndsAt: null,
+      phaseEndsAt: this.computePhaseEndsAt(CIDADE_DORME_VOTING_SECONDS),
       narratorCaption: caption,
       votesByPlayerId: {},
       players: room.players.map((p) => ({ ...p, hasVoted: false })),
