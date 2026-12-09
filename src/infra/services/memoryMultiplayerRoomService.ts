@@ -7,6 +7,7 @@ import type {
   AdedonhaPhase,
   AdedonhaPlayer,
   AdedonhaRoom,
+  AdedonhaStopReason,
   AdedonhaSubmission,
   AdedonhaTallyVerdict,
   CidadeDormeActionKind,
@@ -25,7 +26,10 @@ import type {
   DesenhoPlayer,
   DesenhoRoom,
 } from '@/model/entities/multiplayerSession';
-import { ADEDONHA_LETTER_REVEAL_SECONDS } from '@/model/entities/multiplayerSession';
+import {
+  ADEDONHA_LATE_SUBMISSION_GRACE_MS,
+  ADEDONHA_LETTER_REVEAL_SECONDS,
+} from '@/model/entities/multiplayerSession';
 import { ConflictError, DataSourceError, ValidationError } from '@/model/errors';
 import type {
   IMultiplayerRoomService,
@@ -96,6 +100,8 @@ function createDefaultRoom(): AdedonhaRoom {
     phase: 'lobby',
     version: 0,
     phaseEndsAt: null,
+    tallyStartedAt: null,
+    tallyLocked: false,
     config: {
       columns: [...DEFAULT_ADEDONHA_COLUMNS],
       selectedPacks: ['Bíblico'],
@@ -113,6 +119,7 @@ function createDefaultRoom(): AdedonhaRoom {
         id: 'player-host',
         nickname: 'Líder do PG',
         isHost: true,
+        isConnected: true,
         score: 0,
         stopCount: 0,
         uniqueAnswersCount: 0,
@@ -121,6 +128,7 @@ function createDefaultRoom(): AdedonhaRoom {
         id: 'player-2',
         nickname: 'Ana',
         isHost: false,
+        isConnected: true,
         score: 0,
         stopCount: 0,
         uniqueAnswersCount: 0,
@@ -129,6 +137,7 @@ function createDefaultRoom(): AdedonhaRoom {
         id: 'player-3',
         nickname: 'Lucas',
         isHost: false,
+        isConnected: true,
         score: 0,
         stopCount: 0,
         uniqueAnswersCount: 0,
@@ -136,6 +145,63 @@ function createDefaultRoom(): AdedonhaRoom {
     ],
     submissions: [],
   };
+}
+
+function normalizeAdedonhaText(text: string): string {
+  return text
+    .trim()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .toUpperCase();
+}
+
+function classifyAdedonhaRoundSubmissions(
+  submissions: AdedonhaSubmission[],
+  roundNumber: number,
+  roundLetter: string | null
+): AdedonhaSubmission[] {
+  const targetLetter = roundLetter ? normalizeAdedonhaText(roundLetter) : '';
+  const frequencyByColumnAndWord = new Map<string, number>();
+
+  for (const sub of submissions) {
+    if (sub.roundNumber !== roundNumber) continue;
+    const normWord = normalizeAdedonhaText(sub.answerText);
+    const isValidInitial =
+      normWord.length >= 2 &&
+      targetLetter.length === 1 &&
+      normWord.startsWith(targetLetter);
+
+    if (isValidInitial) {
+      const key = `${normalizeAdedonhaText(sub.columnName)}::${normWord}`;
+      frequencyByColumnAndWord.set(
+        key,
+        (frequencyByColumnAndWord.get(key) ?? 0) + 1
+      );
+    }
+  }
+
+  return submissions.map((sub) => {
+    if (sub.roundNumber !== roundNumber) {
+      return { ...sub };
+    }
+
+    const normWord = normalizeAdedonhaText(sub.answerText);
+    const isValidInitial =
+      normWord.length >= 2 &&
+      targetLetter.length === 1 &&
+      normWord.startsWith(targetLetter);
+
+    if (!isValidInitial) {
+      return { ...sub, status: 'invalid', points: 0 };
+    }
+
+    const key = `${normalizeAdedonhaText(sub.columnName)}::${normWord}`;
+    const count = frequencyByColumnAndWord.get(key) ?? 0;
+    return count === 1
+      ? { ...sub, status: 'unique', points: 10 }
+      : { ...sub, status: 'repeated', points: 5 };
+  });
 }
 
 function cloneRoom(room: AdedonhaRoom): AdedonhaRoom {
@@ -642,6 +708,8 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
         phase: 'lobby',
         version: 0,
         phaseEndsAt: null,
+        tallyStartedAt: null,
+        tallyLocked: false,
         config: {
           columns: [...initialColumns],
           selectedPacks: ['Bíblico'],
@@ -659,6 +727,7 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
             id: 'player-host',
             nickname: hostNickname,
             isHost: true,
+            isConnected: true,
             score: 0,
             stopCount: 0,
             uniqueAnswersCount: 0,
@@ -667,6 +736,7 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
             id: 'player-2',
             nickname: 'Ana',
             isHost: false,
+            isConnected: true,
             score: 0,
             stopCount: 0,
             uniqueAnswersCount: 0,
@@ -675,6 +745,7 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
             id: 'player-3',
             nickname: 'Lucas',
             isHost: false,
+            isConnected: true,
             score: 0,
             stopCount: 0,
             uniqueAnswersCount: 0,
@@ -725,6 +796,7 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
       id: `player-${this.playerIdCounter}`,
       nickname: cleanNick,
       isHost: false,
+      isConnected: true,
       score: 0,
       stopCount: 0,
       uniqueAnswersCount: 0,
@@ -822,11 +894,30 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
     const updated: AdedonhaRoom = {
       ...room,
       phase: 'roulette',
+      phaseEndsAt: null,
+      tallyStartedAt: null,
+      tallyLocked: false,
       currentLetter: upper,
       usedLetters: updatedUsed,
       currentTallyColumnIndex: 0,
       stopTriggeredBy: null,
       submissions: [],
+    };
+    return this.saveAndNotify(updated);
+  }
+
+  /** Auxiliar de teste para simular queda/retorno de conexão de um jogador. */
+  setAdedonhaPlayerConnection(
+    roomId: string,
+    playerId: string,
+    isConnected: boolean
+  ): AdedonhaRoom {
+    const room = this.resolveRoom(roomId);
+    const updated: AdedonhaRoom = {
+      ...room,
+      players: room.players.map((p) =>
+        p.id === playerId ? { ...p, isConnected } : p
+      ),
     };
     return this.saveAndNotify(updated);
   }
@@ -857,8 +948,24 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
     answers: Record<string, string>
   ): Promise<AdedonhaRoom> {
     const room = this.resolveRoom(roomId);
-    if (room.phase !== 'filling' && room.phase !== 'stop_countdown') {
-      throw new ConflictError('Envio de respostas encerrado para esta rodada.');
+    const isCollecting =
+      room.phase === 'filling' || room.phase === 'stop_countdown';
+    const startedAtMs = room.tallyStartedAt
+      ? Date.parse(room.tallyStartedAt)
+      : NaN;
+    const isWithinTallyGrace =
+      room.phase === 'tally' &&
+      !room.tallyLocked &&
+      room.currentTallyColumnIndex === 0 &&
+      !Number.isNaN(startedAtMs) &&
+      Date.now() - startedAtMs <= ADEDONHA_LATE_SUBMISSION_GRACE_MS;
+
+    if (!isCollecting && !isWithinTallyGrace) {
+      const message =
+        room.phase === 'tally'
+          ? 'A apuração já começou e o prazo de envio desta rodada foi encerrado.'
+          : 'Envio de respostas encerrado para esta rodada.';
+      throw new ConflictError(message);
     }
     const player = room.players.find((p) => p.id === playerId);
     if (!player) {
@@ -927,6 +1034,20 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
       }
     }
 
+    if (isWithinTallyGrace) {
+      const classified = classifyAdedonhaRoundSubmissions(
+        allSubmissions,
+        room.currentRound,
+        room.currentLetter
+      );
+      const updated: AdedonhaRoom = {
+        ...room,
+        submissions: classified,
+        players: this.recalculatePlayersScore(room.players, classified),
+      };
+      return this.saveAndNotify(updated);
+    }
+
     const updated: AdedonhaRoom = {
       ...room,
       submissions: allSubmissions,
@@ -936,7 +1057,8 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
 
   async triggerAdedonhaStop(
     roomId: string,
-    playerId: string
+    playerId: string,
+    reason: AdedonhaStopReason = 'stop'
   ): Promise<AdedonhaRoom> {
     const room = this.resolveRoom(roomId);
     if (room.phase === 'stop_countdown') {
@@ -950,15 +1072,18 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
       throw new DataSourceError('Jogador não encontrado para acionar ADEDONHA.');
     }
 
-    const updatedPlayers = room.players.map((p) =>
-      p.id === playerId ? { ...p, stopCount: p.stopCount + 1 } : p
-    );
+    const isTimeout = reason === 'timeout';
+    const updatedPlayers = isTimeout
+      ? room.players
+      : room.players.map((p) =>
+          p.id === playerId ? { ...p, stopCount: p.stopCount + 1 } : p
+        );
 
     const updated: AdedonhaRoom = {
       ...room,
       phase: 'stop_countdown',
       phaseEndsAt: new Date(Date.now() + 5000).toISOString(),
-      stopTriggeredBy: player.nickname,
+      stopTriggeredBy: isTimeout ? null : player.nickname,
       players: updatedPlayers,
     };
     return this.saveAndNotify(updated);
@@ -966,24 +1091,52 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
 
   async startTallyPhase(
     roomId: string,
-    classifiedSubmissions: AdedonhaSubmission[],
+    classifiedSubmissions?: AdedonhaSubmission[],
     expectedPhase?: AdedonhaPhase
   ): Promise<AdedonhaRoom> {
     const room = this.resolveRoom(roomId);
     if (expectedPhase && room.phase !== expectedPhase) {
       throw new ConflictError('A sala já avançou para outra fase.');
     }
+    if (room.phase === 'tally') {
+      return cloneRoom(room);
+    }
+
+    const merged = room.submissions.map((s) => ({ ...s }));
+    if (Array.isArray(classifiedSubmissions)) {
+      const existingKeys = new Set(
+        merged
+          .filter((s) => s.roundNumber === room.currentRound)
+          .map((s) => `${s.playerId}::${normalizeAdedonhaText(s.columnName)}`)
+      );
+      for (const sub of classifiedSubmissions) {
+        if (sub.roundNumber !== room.currentRound) continue;
+        const key = `${sub.playerId}::${normalizeAdedonhaText(sub.columnName)}`;
+        if (!existingKeys.has(key)) {
+          existingKeys.add(key);
+          merged.push({ ...sub });
+        }
+      }
+    }
+
+    const classified = classifyAdedonhaRoundSubmissions(
+      merged,
+      room.currentRound,
+      room.currentLetter
+    );
     const recalculatedPlayers = this.recalculatePlayersScore(
       room.players,
-      classifiedSubmissions
+      classified
     );
 
     const updated: AdedonhaRoom = {
       ...room,
       phase: 'tally',
       phaseEndsAt: null,
+      tallyStartedAt: new Date().toISOString(),
+      tallyLocked: false,
       currentTallyColumnIndex: 0,
-      submissions: classifiedSubmissions.map((s) => ({ ...s })),
+      submissions: classified,
       players: recalculatedPlayers,
     };
     return this.saveAndNotify(updated);
@@ -1051,6 +1204,7 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
 
     const updated: AdedonhaRoom = {
       ...room,
+      tallyLocked: true,
       submissions: updatedSubmissions,
       players: updatedPlayers,
     };
@@ -1064,6 +1218,7 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
     if (nextIndex < room.config.columns.length) {
       const updated: AdedonhaRoom = {
         ...room,
+        tallyLocked: true,
         currentTallyColumnIndex: nextIndex,
       };
       this.rooms.set(room.id, updated);
@@ -1073,6 +1228,7 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
     const isLastRound = room.currentRound >= room.config.totalRounds;
     const updated: AdedonhaRoom = {
       ...room,
+      tallyLocked: true,
       phase: isLastRound ? 'finished' : 'round_summary',
     };
     return this.saveAndNotify(updated);
@@ -1100,6 +1256,8 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
       currentRound: room.currentRound + 1,
       currentLetter: null,
       phaseEndsAt: null,
+      tallyStartedAt: null,
+      tallyLocked: false,
       currentTallyColumnIndex: 0,
       stopTriggeredBy: null,
     };
@@ -1114,6 +1272,8 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
       currentRound: 1,
       currentLetter: null,
       phaseEndsAt: null,
+      tallyStartedAt: null,
+      tallyLocked: false,
       usedLetters: [],
       currentTallyColumnIndex: 0,
       stopTriggeredBy: null,

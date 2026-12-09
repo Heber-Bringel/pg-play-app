@@ -7,6 +7,7 @@ import type {
   AdedonhaConfig,
   AdedonhaPhase,
   AdedonhaRoom,
+  AdedonhaStopReason,
   AdedonhaSubmission,
   AdedonhaTallyVerdict,
   CidadeDormeConfig,
@@ -591,26 +592,38 @@ export class CloudflareMultiplayerRoomService
 
   async triggerAdedonhaStop(
     roomId: string,
-    playerId: string
+    playerId: string,
+    reason?: AdedonhaStopReason
   ): Promise<AdedonhaRoom> {
     const res = await this.requestJson<{ room: AdedonhaRoom }>(
       `/api/rooms/adedonha/${encodeURIComponent(roomId)}/actions/triggerStop`,
-      { method: 'POST', roomId, body: { playerId } }
+      {
+        method: 'POST',
+        roomId,
+        body: reason ? { playerId, reason } : { playerId },
+      }
     );
     return res.room;
   }
 
   async startTallyPhase(
     roomId: string,
-    classifiedSubmissions: AdedonhaSubmission[],
+    classifiedSubmissions?: AdedonhaSubmission[],
     expectedPhase?: AdedonhaPhase
   ): Promise<AdedonhaRoom> {
+    const body: Record<string, unknown> = {};
+    if (classifiedSubmissions !== undefined) {
+      body.classifiedSubmissions = classifiedSubmissions;
+    }
+    if (expectedPhase !== undefined) {
+      body.expectedPhase = expectedPhase;
+    }
     const res = await this.requestJson<{ room: AdedonhaRoom }>(
       `/api/rooms/adedonha/${encodeURIComponent(roomId)}/actions/startTally`,
       {
         method: 'POST',
         roomId,
-        body: { classifiedSubmissions, expectedPhase },
+        body,
       }
     );
     return res.room;
