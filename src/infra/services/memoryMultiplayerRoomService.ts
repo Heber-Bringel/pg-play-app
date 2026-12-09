@@ -2605,6 +2605,12 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
         'A sala não está aceitando palpites neste momento.'
       );
     }
+    if (
+      room.phaseEndsAt &&
+      Date.now() >= new Date(room.phaseEndsAt).getTime()
+    ) {
+      throw new ValidationError('O tempo do turno já esgotou.');
+    }
     if (room.currentDrawerId === playerId) {
       throw new ValidationError('O desenhista da vez não pode enviar palpites.');
     }

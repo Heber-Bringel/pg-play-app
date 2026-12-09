@@ -481,26 +481,42 @@ export const DesenhoScreen = () => {
             <View style={styles.guessForm}>
               <ExpressiveTextField
                 label="Qual é o desenho?"
-                placeholder="Digite seu palpite..."
+                placeholder={
+                  state.isTurnTimeExpired
+                    ? 'Tempo esgotado — aguardando próximo turno...'
+                    : 'Digite seu palpite...'
+                }
+                helperText={
+                  state.isTurnTimeExpired
+                    ? 'O tempo deste turno acabou. Os palpites estão encerrados.'
+                    : undefined
+                }
                 value={state.guessDraft}
                 maxLength={40}
+                disabled={state.isGuessClosed}
                 onChangeText={actions.handleChangeGuessDraft}
                 onSubmitEditing={() => {
-                  void actions.handleSubmitGuess();
+                  if (!state.isGuessClosed) {
+                    void actions.handleSubmitGuess();
+                  }
                 }}
               />
               <ExpressiveButton
                 label={
-                  state.pendingAction === 'submitting_guess'
-                    ? 'Enviando...'
-                    : 'Enviar Palpite'
+                  state.isTurnTimeExpired
+                    ? 'Tempo Esgotado'
+                    : state.pendingAction === 'submitting_guess'
+                      ? 'Enviando...'
+                      : 'Enviar Palpite'
                 }
                 variant="primaryJumbo"
-                icon="send"
+                icon={state.isTurnTimeExpired ? 'timer-off-outline' : 'send'}
                 loading={state.pendingAction === 'submitting_guess'}
-                disabled={state.pendingAction === 'submitting_guess'}
+                disabled={state.isGuessClosed}
                 onPress={() => {
-                  void actions.handleSubmitGuess();
+                  if (!state.isGuessClosed) {
+                    void actions.handleSubmitGuess();
+                  }
                 }}
               />
             </View>

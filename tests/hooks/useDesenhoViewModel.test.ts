@@ -488,6 +488,8 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
     expect(harness.getState().room?.phase).toBe('drawing');
     expect(harness.getState().isCurrentPlayerDrawer).toBe(false);
     expect(harness.getState().room?.currentSecretWord).toBeNull();
+    expect(harness.getState().isTurnTimeExpired).toBe(false);
+    expect(harness.getState().isGuessClosed).toBe(false);
 
     const drawerView = await useCases.getRoom(created.id, hostId);
     const secret = drawerView.currentSecretWord!;
@@ -634,6 +636,77 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
     });
     secondHarness.unmount();
     expect(leaveSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('deve bloquear alteração de rascunho e envio de palpite quando o turno expirar (Issue #197)', async () => {
+    const roomService = new MemoryMultiplayerRoomService();
+    const realUseCases = new DesenhoUseCases(
+      roomService,
+      new MemoryGameCatalogDataSource(),
+      () => 0
+    );
+    const created = await realUseCases.createRoom('Lucas');
+    const joined = await realUseCases.joinRoom(created.code, 'Ana');
+    const anaId = joined.players[1].id;
+    const started = await realUseCases.startMatch(created.id);
+
+    const submitSpy = jest.spyOn(realUseCases, 'submitGuess');
+    const expiredRoom = {
+      ...started,
+      phaseEndsAt: new Date(Date.now() - 2000).toISOString(),
+    };
+
+    const spiedUseCases: IDesenhoUseCases = {
+      getLocalPlayerId: async () => anaId,
+      getRoom: async () => expiredRoom,
+      createRoom: (nick, cats) => realUseCases.createRoom(nick, cats),
+      joinRoom: async () => expiredRoom,
+      leaveRoom: (id, p) => realUseCases.leaveRoom(id, p),
+      subscribeToRoom: (_id, cb) => {
+        cb(expiredRoom);
+        return () => {};
+      },
+      updateConfig: (id, cfg) => realUseCases.updateConfig(id, cfg),
+      startMatch: (id) => realUseCases.startMatch(id),
+      addElement: (id, d, draft) => realUseCases.addElement(id, d, draft),
+      undoElement: (id, d) => realUseCases.undoElement(id, d),
+      clearCanvas: (id, d) => realUseCases.clearCanvas(id, d),
+      submitGuess: (id, p, t) => realUseCases.submitGuess(id, p, t),
+      finishTurn: (id, r) => realUseCases.finishTurn(id, r),
+      advanceTurn: (id) => realUseCases.advanceTurn(id),
+      restartLobby: (id) => realUseCases.restartLobby(id),
+      getRankedPlayers: (r) => realUseCases.getRankedPlayers(r),
+      getAwards: (r) => realUseCases.getAwards(r),
+    };
+
+    const harness = createHookHarness(spiedUseCases);
+    await harness.mount();
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    // Simular sala carregada como adivinhadora Ana já com tempo expirado
+    await act(async () => {
+      await harness.getActions().handleJoinRoom(created.code, 'Ana');
+    });
+
+    expect(harness.getState().secondsRemaining).toBe(0);
+    expect(harness.getState().isTurnTimeExpired).toBe(true);
+    expect(harness.getState().isGuessClosed).toBe(true);
+
+    act(() => {
+      harness.getActions().handleChangeGuessDraft('Arca de Noé');
+    });
+    expect(harness.getState().guessDraft).toBe('');
+
+    await act(async () => {
+      await harness.getActions().handleSubmitGuess();
+    });
+    expect(submitSpy).not.toHaveBeenCalled();
+    expect(harness.getState().guessFeedback).toBe(
+      'Tempo esgotado! Aguarde o próximo turno.'
+    );
+    harness.unmount();
   });
 
   it('encerra catches silenciosos, expõe errorVisualKind/errorFieldTarget em apelido duplicado, define guessFeedbackTone="error" e avisa jogador expulso (#187, #198)', async () => {

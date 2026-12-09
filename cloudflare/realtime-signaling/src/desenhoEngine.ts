@@ -368,6 +368,16 @@ export function submitDesenhoGuessState(
       'validation'
     );
   }
+  if (
+    room.phaseEndsAt &&
+    Date.now() >= new Date(room.phaseEndsAt).getTime()
+  ) {
+    throw new RoomEngineError(
+      'O tempo do turno já esgotou.',
+      400,
+      'validation'
+    );
+  }
   if (room.currentDrawerId === playerId) {
     throw new RoomEngineError(
       'O desenhista da vez não pode enviar palpites.',

@@ -72,6 +72,8 @@ export type DesenhoState = {
   isRealtimeEnabled: boolean;
   reduceMotion: boolean;
   secondsRemaining: number;
+  isTurnTimeExpired: boolean;
+  isGuessClosed: boolean;
   themeBannerSecondsLeft: number;
   isThemeBannerVisible: boolean;
   isPeekingTheme: boolean;
@@ -205,6 +207,20 @@ function computeSecondsFromEndsAt(
   }
   const diffMs = new Date(phaseEndsAt).getTime() - Date.now();
   return Math.max(0, Math.ceil(diffMs / 1000));
+}
+
+function isDrawingTurnExpired(
+  room: DesenhoRoom | null,
+  secondsRemaining: number
+): boolean {
+  if (!room || room.phase !== 'drawing') {
+    return false;
+  }
+  return (
+    secondsRemaining <= 0 ||
+    (room.phaseEndsAt !== null &&
+      Date.now() >= new Date(room.phaseEndsAt).getTime())
+  );
 }
 
 export function useDesenhoViewModel(
@@ -911,14 +927,25 @@ export function useDesenhoViewModel(
     setThemeBannerSecondsLeft(DESENHO_THEME_PEEK_SECONDS);
   }, [room, isCurrentPlayerDrawer]);
 
-  const handleChangeGuessDraft = useCallback((text: string) => {
-    setGuessDraft(text);
-    setGuessFeedback(null);
-    setGuessFeedbackTone(null);
-  }, []);
+  const handleChangeGuessDraft = useCallback(
+    (text: string) => {
+      if (isDrawingTurnExpired(room, secondsRemaining)) {
+        return;
+      }
+      setGuessDraft(text);
+      setGuessFeedback(null);
+      setGuessFeedbackTone(null);
+    },
+    [room, secondsRemaining]
+  );
 
   const handleSubmitGuess = useCallback(async () => {
     if (!room || !currentPlayerId || room.phase !== 'drawing') return;
+    if (isDrawingTurnExpired(room, secondsRemaining)) {
+      setGuessFeedback('Tempo esgotado! Aguarde o próximo turno.');
+      setGuessFeedbackTone('info');
+      return;
+    }
     if (!startPendingAction('submitting_guess')) return;
     const draftToSend = guessDraft;
     setError(null);
@@ -974,6 +1001,7 @@ export function useDesenhoViewModel(
     clearPendingAction,
     currentPlayerId,
     gameFeedback,
+    secondsRemaining,
     guessDraft,
     room,
     startPendingAction,
@@ -1127,6 +1155,10 @@ export function useDesenhoViewModel(
     room?.phase === 'drawing' && isCurrentPlayerDrawer && redoStack.length > 0
   );
 
+  const isTurnTimeExpired = isDrawingTurnExpired(room, secondsRemaining);
+  const isGuessClosed =
+    isTurnTimeExpired || pendingAction === 'submitting_guess';
+
   const state: DesenhoState = {
     room,
     currentPlayerId,
@@ -1137,6 +1169,8 @@ export function useDesenhoViewModel(
     isRealtimeEnabled: isOnlineMultiplayerEnabled,
     reduceMotion,
     secondsRemaining,
+    isTurnTimeExpired,
+    isGuessClosed,
     themeBannerSecondsLeft,
     isThemeBannerVisible,
     isPeekingTheme,
