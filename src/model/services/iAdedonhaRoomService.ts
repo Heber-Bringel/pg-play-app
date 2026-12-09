@@ -2,6 +2,7 @@ import type {
   AdedonhaConfig,
   AdedonhaPhase,
   AdedonhaRoom,
+  AdedonhaStopReason,
   AdedonhaSubmission,
   AdedonhaTallyVerdict,
 } from '@/model/entities/multiplayerSession';
@@ -35,11 +36,12 @@ export interface IAdedonhaRoomService {
   ): Promise<AdedonhaRoom>;
   triggerAdedonhaStop(
     roomId: string,
-    playerId: string
+    playerId: string,
+    reason?: AdedonhaStopReason
   ): Promise<AdedonhaRoom>;
   startTallyPhase(
     roomId: string,
-    classifiedSubmissions: AdedonhaSubmission[],
+    classifiedSubmissions?: AdedonhaSubmission[],
     expectedPhase?: AdedonhaPhase
   ): Promise<AdedonhaRoom>;
   raiseDoubt(

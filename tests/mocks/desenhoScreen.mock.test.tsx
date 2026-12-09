@@ -59,6 +59,7 @@ const createMockActions = (): DesenhoActions => ({
   handleRetry: jest.fn().mockResolvedValue(undefined),
   handleCancelRequest: jest.fn(),
   handleDismissError: jest.fn(),
+  handleDismissHostTransferNotice: jest.fn(),
 });
 
 const createMockRoom = (overrides: Partial<DesenhoRoom> = {}): DesenhoRoom => ({
@@ -112,10 +113,18 @@ const createMockState = (overrides: Partial<DesenhoState> = {}): DesenhoState =>
   currentPlayer: null,
   currentDrawer: null,
   isCurrentPlayerHost: true,
+  hostNickname: 'Líder do PG',
+  nextHostNickname: 'Ana',
+  moderatorLabel: 'Líder do PG (Moderador)',
+  hostTransferNotice: null,
+  exitConfirmDescription:
+    'Ao sair, a moderação da sala será transferida automaticamente para Ana.',
   isCurrentPlayerDrawer: true,
   isRealtimeEnabled: false,
   reduceMotion: false,
   secondsRemaining: 90,
+  isTurnTimeExpired: false,
+  isGuessClosed: false,
   themeBannerSecondsLeft: 0,
   isThemeBannerVisible: false,
   isPeekingTheme: false,
@@ -517,6 +526,41 @@ describe('DesenhoScreen — Testes de Tela com Mock (UC12 Multiplayer)', () => {
     expect(screen.getByText('Enviar Palpite')).toBeTruthy();
   });
 
+  it.each([
+    ['info', 'Não é isso. Tente outro palpite!', 'close-circle-outline', 'info'],
+    ['warning', 'É quase isso! Você está muito perto.', 'fire', 'warning'],
+    ['success', 'Acertou! +20 pts', 'check-circle', 'success'],
+  ] as const)(
+    'deve diferenciar o retorno do palpite (%s) por texto, ícone e cor, nunca só por cor (Issue #200)',
+    async (tone, message, iconName, bannerKind) => {
+      const guesserRoom = createMockRoom({ phase: 'drawing', currentSecretWord: null });
+      mockUseDesenhoViewModel.mockReturnValue([
+        createMockState({
+          room: guesserRoom,
+          currentPlayerId: 'p2',
+          currentPlayer: guesserRoom.players[1],
+          currentDrawer: guesserRoom.players[0],
+          isCurrentPlayerHost: false,
+          isCurrentPlayerDrawer: false,
+          guessFeedback: message,
+          guessFeedbackTone: tone,
+        }),
+        createMockActions(),
+      ]);
+
+      const screen = await render(<DesenhoScreen />);
+
+      const banner = screen.getByTestId('desenho-guess-feedback-banner');
+      expect(StyleSheet.flatten(banner.props.style).backgroundColor).toBe(
+        tokens.component.banner[bannerKind].bg
+      );
+      expect(screen.getByText(message)).toBeTruthy();
+      const iconWrapper = screen.getByTestId('desenho-guess-feedback-banner-icon');
+      const [iconElement] = React.Children.toArray(iconWrapper.props.children) as React.ReactElement<{ name: string }>[];
+      expect(iconElement.props.name).toBe(iconName);
+    }
+  );
+
   it('deve enviar palpite via onSubmitEditing no dock e exibir feedback imediato de pendingAction (Issue #154)', async () => {
     const actions = createMockActions();
     const guesserRoom = createMockRoom({
@@ -663,6 +707,7 @@ describe('DesenhoScreen — Testes de Tela com Mock (UC12 Multiplayer)', () => {
       createMockState({
         room: createMockRoom({ phase: 'lobby' }),
         confirmingExit: true,
+        exitConfirmDescription: '',
       }),
       actions,
     ]);
@@ -674,5 +719,102 @@ describe('DesenhoScreen — Testes de Tela com Mock (UC12 Multiplayer)', () => {
     ).toBeTruthy();
     expect(screen.getByText('Continuar Jogando')).toBeTruthy();
     expect(screen.getByText('Confirmar Saída')).toBeTruthy();
+  });
+
+  it('deve exibir banner de transferência de moderação e modal de saída nomeando o próximo moderador (#203)', async () => {
+    const actions = createMockActions();
+    mockUseDesenhoViewModel.mockReturnValue([
+      createMockState({
+        room: createMockRoom({
+          hostId: 'p2',
+          players: [
+            {
+              id: 'p2',
+              nickname: 'Carla',
+              isHost: true,
+              score: 0,
+              drawingScore: 0,
+              firstGuessCount: 0,
+              hasGuessedCurrentTurn: false,
+            },
+            {
+              id: 'p3',
+              nickname: 'Lucas',
+              isHost: false,
+              score: 0,
+              drawingScore: 0,
+              firstGuessCount: 0,
+              hasGuessedCurrentTurn: false,
+            },
+          ],
+        }),
+        currentPlayerId: 'p3',
+        isCurrentPlayerHost: false,
+        hostNickname: 'Carla',
+        moderatorLabel: 'Carla (Moderador)',
+        nextHostNickname: 'Lucas',
+        hostTransferNotice: 'Heber saiu da sala e Carla assumiu a moderação.',
+        confirmingExit: true,
+        exitConfirmDescription:
+          'Ao sair, a moderação da sala será transferida automaticamente para Lucas.',
+      }),
+      actions,
+    ]);
+
+    const screen = await render(<DesenhoScreen />);
+    expect(screen.getByTestId('desenho-host-transfer-banner')).toBeTruthy();
+    expect(
+      screen.getByText('Heber saiu da sala e Carla assumiu a moderação.')
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Aguardando Carla (Moderador) iniciar a partida de Desenho Relâmpago.'
+      )
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Ao sair, a moderação da sala será transferida automaticamente para Lucas.'
+      )
+    ).toBeTruthy();
+  });
+
+  it('deve desabilitar campo de palpite e botão de envio quando o tempo esgotar (Issue #197)', async () => {
+    const actions = createMockActions();
+    const guesserRoom = createMockRoom({
+      phase: 'drawing',
+      currentSecretWord: null,
+    });
+
+    mockUseDesenhoViewModel.mockReturnValue([
+      createMockState({
+        room: guesserRoom,
+        currentPlayerId: 'p2',
+        currentPlayer: guesserRoom.players[1],
+        currentDrawer: guesserRoom.players[0],
+        isCurrentPlayerHost: false,
+        isCurrentPlayerDrawer: false,
+        secondsRemaining: 0,
+        isTurnTimeExpired: true,
+        isGuessClosed: true,
+        guessDraft: 'Arca',
+      }),
+      actions,
+    ]);
+
+    const screen = await render(<DesenhoScreen />);
+    const input = screen.getByLabelText('Qual é o desenho?');
+    expect(input.props.editable).toBe(false);
+    expect(
+      screen.getByText(
+        'O tempo deste turno acabou. Os palpites estão encerrados.'
+      )
+    ).toBeTruthy();
+
+    const expiredButton = screen.getByLabelText('Tempo Esgotado');
+    expect(expiredButton.props.accessibilityState).toEqual({ disabled: true });
+
+    await fireEvent(input, 'submitEditing');
+    await fireEvent.press(expiredButton);
+    expect(actions.handleSubmitGuess).not.toHaveBeenCalled();
   });
 });

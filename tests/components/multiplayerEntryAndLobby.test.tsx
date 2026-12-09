@@ -326,6 +326,7 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
         currentPlayerId="p2"
         isCurrentPlayerHost={false}
         isSettingsOpen
+        moderatorLabel="Roger (Moderador)"
         availableCategories={ALL_CATEGORIES}
         categoryWarning={null}
         onStartMatch={onStartMatch}
@@ -338,7 +339,9 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
     );
 
     expect(
-      screen.getByText('Somente o moderador altera as configurações da sala.')
+      screen.getByText(
+        'Somente Roger (Moderador) altera as configurações da sala.'
+      )
     ).toBeTruthy();
     expect(
       screen.getByLabelText('Pacote Transportes').props.accessibilityState
@@ -351,6 +354,7 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
         room={sampleDesenhoRoom}
         currentPlayerId="p2"
         isCurrentPlayerHost={false}
+        moderatorLabel="Roger (Moderador)"
         isSettingsOpen={false}
         availableCategories={ALL_CATEGORIES}
         categoryWarning={null}
@@ -365,7 +369,7 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
     expect(screen.getByText('Ana (Você)')).toBeTruthy();
     expect(
       screen.getByText(
-        'Aguardando o Moderador iniciar a partida de Desenho Relâmpago.'
+        'Aguardando Roger (Moderador) iniciar a partida de Desenho Relâmpago.'
       )
     ).toBeTruthy();
   });
@@ -398,6 +402,7 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
         room={sampleAdedonhaRoom}
         currentPlayerId="p2"
         isCurrentPlayerHost={false}
+        moderatorLabel="Heber (Moderador)"
         isSettingsOpen
         suggestedColumns={['Milagre ou Parábola']}
         onSpinRoulette={jest.fn()}
@@ -414,7 +419,7 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
     expect(adedonhaGuestSettings.getByLabelText('3 rodadas')).toBeTruthy();
     expect(
       adedonhaGuestSettings.getByText(
-        'Somente o moderador altera as configurações da sala.'
+        'Somente Heber (Moderador) altera as configurações da sala.'
       )
     ).toBeTruthy();
     expect(
@@ -600,7 +605,7 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
     );
     expect(adedonhaOnline.getByText('Moderador')).toBeTruthy();
     expect(hasMaterialIcon(adedonhaOnline.toJSON(), 'crown')).toBe(true);
-    expect(adedonhaOnline.getByText('Online')).toBeTruthy();
+    expect(adedonhaOnline.getByLabelText('Modo Multiplayer Online')).toBeTruthy();
     expect(adedonhaOnline.queryByText('Realtime Ativo')).toBeNull();
 
     const cidadeOffline = await render(

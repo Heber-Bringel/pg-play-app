@@ -259,6 +259,29 @@ describe('CloudflareMultiplayerRoomService — HTTP + WebSocket (Adedonha e Cida
     await expect(abortErrService.getAdedonhaRoom('PG1234')).rejects.toThrow(
       DataSourceError
     );
+
+    // Bug 2 (#189): startTallyPhase sempre envia classifiedSubmissions como array e mascara erros crus de JS
+    let capturedBody = '';
+    const tallyService = new CloudflareMultiplayerRoomService(
+      { baseUrl: 'https://pg-play.example.workers.dev' },
+      (async (_url: string, init?: RequestInit) => {
+        capturedBody = String(init?.body ?? '');
+        return {
+          ok: false,
+          status: 500,
+          json: async () => ({
+            error: "Cannot read properties of undefined (reading 'map')",
+          }),
+        };
+      }) as unknown as typeof fetch
+    );
+    await expect(
+      tallyService.startTallyPhase('PG1234', undefined, 'stop_countdown')
+    ).rejects.toThrow(/Não foi possível conectar com a sala online/i);
+    expect(JSON.parse(capturedBody)).toEqual({
+      classifiedSubmissions: [],
+      expectedPhase: 'stop_countdown',
+    });
   });
 });
 
@@ -607,5 +630,61 @@ describe('CloudflareMultiplayerRoomService — sessão persistida, RNF11 e encer
       }),
     });
     expect(sockets[0].close).toHaveBeenCalled();
+  });
+
+  it('deve sanitizar CONFLICT_PHASE para mensagem amigável em resposta 409 da Adedonha (Issue #201)', async () => {
+    const fetchMock = (async () => ({
+      ok: false,
+      status: 409,
+      json: async () => ({
+        error: 'CONFLICT_PHASE: Envio de respostas encerrado para esta rodada.',
+        code: 'conflict',
+      }),
+    })) as unknown as typeof fetch;
+
+    const service = new CloudflareMultiplayerRoomService(
+      { baseUrl: BASE_URL },
+      fetchMock,
+      undefined,
+      undefined,
+      null
+    );
+
+    await expect(service.triggerAdedonhaStop('PG9999', 'p1')).rejects.toThrow(
+      'O tempo de envio desta rodada acabou.'
+    );
+  });
+
+  it('deve filtrar jargão técnico sem diferenciar maiúsculas e códigos internos em UPPER_SNAKE_CASE', async () => {
+    const technicalMessages = [
+      'Network request failed',
+      'Failed to fetch',
+      'Erro no Cloudflare Durable Object',
+      'Supabase indisponível',
+      'INTERNAL_ROOM_FAULT',
+    ];
+
+    for (const rawError of technicalMessages) {
+      const fetchMock = (async () => ({
+        ok: false,
+        status: 500,
+        json: async () => ({
+          error: rawError,
+          code: 'internal',
+        }),
+      })) as unknown as typeof fetch;
+
+      const service = new CloudflareMultiplayerRoomService(
+        { baseUrl: BASE_URL },
+        fetchMock,
+        undefined,
+        undefined,
+        null
+      );
+
+      await expect(service.triggerAdedonhaStop('PG9999', 'p1')).rejects.toThrow(
+        'Não foi possível conectar com a sala online agora. Verifique sua internet e tente novamente.'
+      );
+    }
   });
 });

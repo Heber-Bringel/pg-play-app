@@ -33,6 +33,7 @@ export type AdedonhaLobbySectionProps = {
   currentPlayerId: string | null;
   isCurrentPlayerHost: boolean;
   isRealtimeEnabled?: boolean;
+  moderatorLabel?: string;
   isSettingsOpen?: boolean;
   pinCopied?: boolean;
   pendingAction?: string | null;
@@ -58,6 +59,7 @@ export const AdedonhaLobbySection = ({
   currentPlayerId,
   isCurrentPlayerHost,
   isRealtimeEnabled = false,
+  moderatorLabel = 'o Moderador',
   isSettingsOpen = false,
   pinCopied = false,
   pendingAction = null,
@@ -118,7 +120,7 @@ export const AdedonhaLobbySection = ({
           <View
             style={styles.guestNoticeBanner}
             accessibilityRole="text"
-            accessibilityLabel="Somente o moderador altera as configurações da sala."
+            accessibilityLabel={`Somente ${moderatorLabel} altera as configurações da sala.`}
           >
             <MaterialCommunityIcons
               name="information-outline"
@@ -127,7 +129,7 @@ export const AdedonhaLobbySection = ({
             />
             <View style={styles.guestNoticeContent}>
               <Text allowFontScaling style={styles.guestNoticeTitle}>
-                Somente o moderador altera as configurações da sala.
+                {`Somente ${moderatorLabel} altera as configurações da sala.`}
               </Text>
               <Text allowFontScaling style={styles.guestNoticeSummary}>
                 {`Atual: ${room.config.columns.length} coluna(s) · ${room.config.roundDurationSeconds}s · ${room.config.totalRounds} rodadas`}
@@ -398,24 +400,36 @@ export const AdedonhaLobbySection = ({
                   </Text>
                 </View>
 
-                {player.isHost ? (
+                <View style={styles.playerBadges}>
                   <ExpressiveTag
-                    label="Moderador"
-                    icon="crown"
-                    tone="action"
+                    label={player.isConnected === false ? 'Offline' : 'Online'}
+                    icon={player.isConnected === false ? 'wifi-off' : 'wifi'}
+                    tone={player.isConnected === false ? 'error' : 'success'}
+                    accessibilityLabel={
+                      player.isConnected === false
+                        ? `${player.nickname}: desconectado`
+                        : `${player.nickname}: conectado`
+                    }
                   />
-                ) : isCurrentPlayerHost && onRemovePlayer ? (
-                  <ExpressiveButton
-                    variant="icon"
-                    tone="danger"
-                    icon="trash-can-outline"
-                    disabled={pendingAction === 'remove_player'}
-                    accessibilityLabel={`Remover participante ${player.nickname}`}
-                    onPress={() => {
-                      void onRemovePlayer(player.id);
-                    }}
-                  />
-                ) : null}
+                  {player.isHost ? (
+                    <ExpressiveTag
+                      label="Moderador"
+                      icon="crown"
+                      tone="action"
+                    />
+                  ) : isCurrentPlayerHost && onRemovePlayer ? (
+                    <ExpressiveButton
+                      variant="icon"
+                      tone="danger"
+                      icon="trash-can-outline"
+                      disabled={pendingAction === 'remove_player'}
+                      accessibilityLabel={`Remover participante ${player.nickname}`}
+                      onPress={() => {
+                        void onRemovePlayer(player.id);
+                      }}
+                    />
+                  ) : null}
+                </View>
               </View>
             );
           })}
@@ -453,7 +467,9 @@ export const AdedonhaLobbySection = ({
                       letter={letter}
                       status={isUsed ? 'miss' : 'available'}
                       onPress={(chosen) => {
-                        void onSpinRoulette(chosen);
+                        if (!isSpinning) {
+                          void onSpinRoulette(chosen);
+                        }
                       }}
                     />
                   );
@@ -481,7 +497,7 @@ export const AdedonhaLobbySection = ({
             color={activeTokens.component.banner.info.text}
           />
           <Text allowFontScaling style={styles.waitingText}>
-            Aguardando o Moderador girar a Roleta Expressiva para iniciar a rodada.
+            {`Aguardando ${moderatorLabel} girar a Roleta Expressiva para iniciar a rodada.`}
           </Text>
         </View>
       )}
@@ -596,6 +612,12 @@ const createStyles = (activeTokens: AppTokens) => {
       alignItems: 'center',
       gap: space.sm,
       flex: 1,
+    },
+    playerBadges: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.xs,
+      flexWrap: 'wrap',
     },
     playerAvatar: {
       width: space.xl,

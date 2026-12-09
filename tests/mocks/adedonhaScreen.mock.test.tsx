@@ -26,6 +26,7 @@ const createMockActions = (): AdedonhaActions => ({
   handleSpinRoulette: jest.fn(async () => {}),
   handleChangeAnswer: jest.fn(),
   handleTriggerAdedonha: jest.fn(async () => {}),
+  handleRetrySubmitAnswers: jest.fn(async () => {}),
   handleFinalizeStopNow: jest.fn(async () => {}),
   handleTimeOut: jest.fn(async () => {}),
   handleRaiseDoubt: jest.fn(async () => {}),
@@ -43,6 +44,7 @@ const createMockActions = (): AdedonhaActions => ({
   handleRouletteLock: jest.fn(),
   handleLetterReveal: jest.fn(),
   handleDismissError: jest.fn(),
+  handleDismissHostTransferNotice: jest.fn(),
 });
 
 const baseRoom: AdedonhaRoom = {
@@ -117,6 +119,12 @@ const baseState: AdedonhaState = {
   room: baseRoom,
   currentPlayerId: 'player-host',
   isCurrentPlayerHost: true,
+  hostNickname: 'Líder do PG',
+  nextHostNickname: 'Ana',
+  moderatorLabel: 'Líder do PG (Moderador)',
+  hostTransferNotice: null,
+  exitConfirmDescription:
+    'Ao sair, a moderação da sala será transferida automaticamente para Ana.',
   isRealtimeEnabled: false,
   loading: false,
   isLoadingVisible: false,
@@ -142,6 +150,13 @@ const baseState: AdedonhaState = {
   },
   canTriggerAdedonha: true,
   secondsRemaining: 45,
+  stopLockSecondsRemaining: 0,
+  lostStopRaceWinner: null,
+  incompleteColumnsOnStop: [],
+  submissionSyncStatus: 'confirmed',
+  submissionSyncError: null,
+  submittedPlayersCount: 2,
+  missingTallyPlayers: [],
   currentTallyColumnName: 'Personagem Bíblico',
   currentColumnSubmissions: baseRoom.submissions,
   rankedPlayers: baseRoom.players,
@@ -574,7 +589,10 @@ describe('AdedonhaScreen — Testes de Tela com Mocks de ViewModel (UC08)', () =
     const actions = createMockActions();
     jest
       .spyOn(adedonhaVmModule, 'useAdedonhaViewModel')
-      .mockReturnValue([{ ...baseState, confirmingExit: true }, actions]);
+      .mockReturnValue([
+        { ...baseState, confirmingExit: true, exitConfirmDescription: '' },
+        actions,
+      ]);
 
     let tree!: renderer.ReactTestRenderer;
     act(() => {
@@ -590,5 +608,231 @@ describe('AdedonhaScreen — Testes de Tela com Mocks de ViewModel (UC08)', () =
     );
     expect(texts).toContain('Continuar Jogando');
     expect(texts).toContain('Confirmar Saída');
+  });
+
+  it('deve exibir banner de transferência de moderação e espera com nome do novo moderador (#203)', () => {
+    const actions = createMockActions();
+    jest.spyOn(adedonhaVmModule, 'useAdedonhaViewModel').mockReturnValue([
+      {
+        ...baseState,
+        room: {
+          ...baseRoom,
+          phase: 'lobby',
+          hostId: 'player-2',
+          players: baseRoom.players.map((p) => ({
+            ...p,
+            isHost: p.id === 'player-2',
+          })),
+        },
+        currentPlayerId: 'player-3',
+        isCurrentPlayerHost: false,
+        hostNickname: 'Ana',
+        moderatorLabel: 'Ana (Moderador)',
+        hostTransferNotice:
+          'Líder do PG saiu da sala e Ana assumiu a moderação.',
+      },
+      actions,
+    ]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<AdedonhaScreen />);
+    });
+
+    const texts = tree.root
+      .findAllByType('Text' as any)
+      .map((n) => n.props.children);
+    expect(texts).toContain('Líder do PG saiu da sala e Ana assumiu a moderação.');
+    expect(texts).toContain(
+      'Aguardando Ana (Moderador) girar a Roleta Expressiva para iniciar a rodada.'
+    );
+  });
+
+  it('deve apenas renderizar state.error na tela da Adedonha sem filtrar texto na View (Issue #201)', () => {
+    const actions = createMockActions();
+    jest.spyOn(adedonhaVmModule, 'useAdedonhaViewModel').mockReturnValue([
+      {
+        ...baseState,
+        room: { ...baseRoom, phase: 'filling', currentLetter: 'D' },
+        secondsRemaining: 45,
+        error: null,
+      },
+      actions,
+    ]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<AdedonhaScreen />);
+    });
+
+    const textsWithoutError = tree.root
+      .findAllByType('Text' as any)
+      .map((t) => String(t.props.children));
+    expect(textsWithoutError).not.toContain(
+      'O tempo de envio desta rodada acabou.'
+    );
+
+    jest.spyOn(adedonhaVmModule, 'useAdedonhaViewModel').mockReturnValue([
+      {
+        ...baseState,
+        room: { ...baseRoom, phase: 'round_summary', currentLetter: 'D' },
+        secondsRemaining: 0,
+        error: 'O tempo de envio desta rodada acabou.',
+      },
+      actions,
+    ]);
+
+    act(() => {
+      tree.update(<AdedonhaScreen />);
+    });
+
+    const textsWithError = tree.root
+      .findAllByType('Text' as any)
+      .map((t) => String(t.props.children));
+    expect(textsWithError).toContain('O tempo de envio desta rodada acabou.');
+  });
+
+  it('exibe status real de envio (Enviando/Não enviado + Reenviar agora), presença Online/Offline e jogador sem envio (#194)', async () => {
+    const actions = createMockActions();
+
+    // 1) stop_countdown com falha de envio não deve exibir "Enviado", e sim "Não enviado" + botão "Reenviar agora"
+    jest.spyOn(adedonhaVmModule, 'useAdedonhaViewModel').mockReturnValue([
+      {
+        ...baseState,
+        room: { ...baseRoom, phase: 'stop_countdown' },
+        submissionSyncStatus: 'failed',
+        submissionSyncError: 'Sem conexão com a sala.',
+        submittedPlayersCount: 1,
+      },
+      actions,
+    ]);
+    let failedTree!: renderer.ReactTestRenderer;
+    act(() => {
+      failedTree = renderer.create(<AdedonhaScreen />);
+    });
+    const failedTexts = failedTree.root
+      .findAllByType('Text' as any)
+      .map((t) => String(t.props.children));
+    expect(failedTexts).toContain('Não enviado');
+    expect(failedTexts).not.toContain('Enviado');
+
+    const retryBtn = failedTree.root.findByProps({
+      accessibilityLabel: 'Reenviar agora',
+    } as any);
+    await act(async () => {
+      retryBtn.props.onPress();
+    });
+    expect(actions.handleRetrySubmitAnswers).toHaveBeenCalledTimes(1);
+
+    // 2) Lobby exibe Online e Offline por jogador
+    const roomWithOffline: AdedonhaRoom = {
+      ...baseRoom,
+      players: [
+        { ...baseRoom.players[0], isConnected: true },
+        { ...baseRoom.players[1], isConnected: false },
+      ],
+    };
+    jest.spyOn(adedonhaVmModule, 'useAdedonhaViewModel').mockReturnValue([
+      {
+        ...baseState,
+        room: roomWithOffline,
+      },
+      actions,
+    ]);
+    let lobbyTree!: renderer.ReactTestRenderer;
+    act(() => {
+      lobbyTree = renderer.create(<AdedonhaScreen />);
+    });
+    expect(
+      lobbyTree.root.findAllByProps({
+        accessibilityLabel: 'Líder do PG: conectado',
+      } as any).length
+    ).toBeGreaterThan(0);
+    expect(
+      lobbyTree.root.findAllByProps({
+        accessibilityLabel: 'Ana: desconectado',
+      } as any).length
+    ).toBeGreaterThan(0);
+
+    // 3) Apuração exibe card "(Sem envio registrado)" e presença para jogador sem envio
+    jest.spyOn(adedonhaVmModule, 'useAdedonhaViewModel').mockReturnValue([
+      {
+        ...baseState,
+        room: { ...roomWithOffline, phase: 'tally' },
+        currentColumnSubmissions: [baseRoom.submissions[0]],
+        missingTallyPlayers: [roomWithOffline.players[1]],
+      },
+      actions,
+    ]);
+    let tallyTree!: renderer.ReactTestRenderer;
+    act(() => {
+      tallyTree = renderer.create(<AdedonhaScreen />);
+    });
+    const tallyTexts = tallyTree.root
+      .findAllByType('Text' as any)
+      .map((t) => String(t.props.children));
+    expect(tallyTexts).toContain('(Sem envio registrado)');
+    expect(
+      tallyTree.root.findAllByProps({
+        accessibilityLabel: 'Ana: sem envio registrado (0 pts)',
+      } as any).length
+    ).toBeGreaterThan(0);
+  });
+
+  it('exibe trava de tempo mínimo no botão, feedback de derrota na corrida e alerta de coluna incompleta (#189)', () => {
+    const actions = createMockActions();
+
+    // 1) Botão travado durante os 15s iniciais
+    jest.spyOn(adedonhaVmModule, 'useAdedonhaViewModel').mockReturnValue([
+      {
+        ...baseState,
+        room: { ...baseRoom, phase: 'filling' },
+        canTriggerAdedonha: false,
+        stopLockSecondsRemaining: 12,
+      },
+      actions,
+    ]);
+    let lockedTree!: renderer.ReactTestRenderer;
+    act(() => {
+      lockedTree = renderer.create(<AdedonhaScreen />);
+    });
+    const lockedBtn = lockedTree.root.findByProps({
+      accessibilityLabel: 'ADEDONHA! (libera em 12s)',
+    } as any);
+    expect(lockedBtn.props.disabled).toBe(true);
+
+    // 2) Corrida perdida para Davi + coluna incompleta no stop_countdown
+    jest.spyOn(adedonhaVmModule, 'useAdedonhaViewModel').mockReturnValue([
+      {
+        ...baseState,
+        room: {
+          ...baseRoom,
+          phase: 'stop_countdown',
+          stopTriggeredBy: 'Davi',
+        },
+        lostStopRaceWinner: 'Davi',
+        incompleteColumnsOnStop: ['Livro da Bíblia'],
+        answers: {
+          'Personagem Bíblico': 'Débora',
+          'Livro da Bíblia': '',
+        },
+      },
+      actions,
+    ]);
+    let raceLostTree!: renderer.ReactTestRenderer;
+    act(() => {
+      raceLostTree = renderer.create(<AdedonhaScreen />);
+    });
+    const texts = raceLostTree.root
+      .findAllByType('Text' as any)
+      .map((t) => String(t.props.children));
+    expect(texts).toContain('Davi gritou primeiro!');
+    expect(texts).toContain('Suas respostas foram enviadas para a apuração.');
+    expect(
+      texts.some((t) =>
+        t.includes('A coluna "Livro da Bíblia" não foi concluída a tempo')
+      )
+    ).toBe(true);
+    expect(texts).toContain('Em branco');
   });
 });

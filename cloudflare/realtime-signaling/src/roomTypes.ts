@@ -59,10 +59,13 @@ export type AdedonhaConfig = {
   excludeHardLetters: boolean;
 };
 
+export type AdedonhaStopReason = 'stop' | 'timeout';
+
 export type AdedonhaPlayer = {
   id: string;
   nickname: string;
   isHost: boolean;
+  isConnected?: boolean;
   score: number;
   stopCount: number;
   uniqueAnswersCount: number;
@@ -90,6 +93,9 @@ export type AdedonhaRoom = {
   phase: AdedonhaPhase;
   version: number;
   phaseEndsAt: string | null;
+  stopAvailableAt?: string | null;
+  tallyStartedAt?: string | null;
+  tallyLocked?: boolean;
   config: AdedonhaConfig;
   currentRound: number;
   currentLetter: string | null;
@@ -387,34 +393,94 @@ function computeOsaDistance(a: string, b: string): number {
   return dp[m][n];
 }
 
-export function isCloseGuess(guess: string, secret: string): boolean {
-  const normGuess = normalizeText(guess);
-  const normSecret = normalizeText(secret);
-  if (!normGuess || !normSecret || normGuess === normSecret) {
-    return false;
-  }
+/**
+ * Palavras de ligação ignoradas ao procurar palavras principais de uma frase
+ * (#200): "Jonas e a Baleia" tem como palavras principais "jonas" e "baleia".
+ */
+const DESENHO_LINK_WORDS: ReadonlySet<string> = new Set(
+  ['a', 'o', 'e', 'as', 'os', 'de', 'da', 'do', 'das', 'dos', 'com', 'um', 'uma', 'uns', 'umas', 'na', 'no', 'nas', 'nos', 'em', 'para', 'por', 'pelo', 'pela', 'ao', 'aos']
+);
 
-  const compactGuess = normGuess.replace(/\s+/g, '');
-  const compactSecret = normSecret.replace(/\s+/g, '');
-  if (compactGuess.length < 3 || compactSecret.length <= 3) {
+function extractKeywords(normalized: string): string[] {
+  return normalized
+    .split(' ')
+    .filter((w) => w.length >= 3 && !DESENHO_LINK_WORDS.has(w));
+}
+
+/** Artigos ignorados no começo do palpite e da resposta: "o sol" vale "Sol" (#200). */
+const DESENHO_LEADING_ARTICLES: ReadonlySet<string> = new Set(
+  ['a', 'o', 'as', 'os', 'um', 'uma', 'uns', 'umas']
+);
+
+/** Texto normalizado sem o artigo inicial e sem espaços ("uma girafa" -> "girafa"). */
+function compactWithoutArticle(normalized: string): string {
+  const words = normalized.split(' ');
+  const rest =
+    words.length > 1 && DESENHO_LEADING_ARTICLES.has(words[0])
+      ? words.slice(1)
+      : words;
+  return rest.join('');
+}
+
+function isTypo(guess: string, target: string): boolean {
+  if (guess.length < 3 || target.length <= 3) {
     return false;
-  }
-  if (compactGuess === compactSecret) {
-    return true;
   }
   if (
-    compactGuess === `${compactSecret}s` ||
-    compactGuess === `${compactSecret}es` ||
-    compactSecret === `${compactGuess}s` ||
-    compactSecret === `${compactGuess}es`
+    guess === `${target}s` ||
+    guess === `${target}es` ||
+    target === `${guess}s` ||
+    target === `${guess}es`
   ) {
     return true;
   }
-
-  const maxDist = compactSecret.length <= 6 ? 1 : 2;
-  if (Math.abs(compactGuess.length - compactSecret.length) > maxDist) {
+  const maxDist = target.length <= 6 ? 1 : 2;
+  if (Math.abs(guess.length - target.length) > maxDist) {
     return false;
   }
+  return computeOsaDistance(guess, target) <= maxDist;
+}
 
-  return computeOsaDistance(compactGuess, compactSecret) <= maxDist;
+/**
+ * Acerto do Desenho: a frase inteira, ignorando acentos, maiúsculas, pontuação,
+ * espaços e um artigo no começo (#200).
+ */
+export function isExactGuess(guess: string, secret: string): boolean {
+  const normGuess = normalizeText(guess);
+  const normSecret = normalizeText(secret);
+  if (!normGuess || !normSecret) {
+    return false;
+  }
+  return (
+    normGuess.replace(/\s+/g, '') === normSecret.replace(/\s+/g, '') ||
+    compactWithoutArticle(normGuess) === compactWithoutArticle(normSecret)
+  );
+}
+
+/**
+ * "Quase" do Desenho (#126 e #200): erro de digitação da frase inteira ou, quando o
+ * segredo é uma frase, uma palavra principal dela. Espelha
+ * `evaluateDesenhoGuessProximity` de `src/usecase/desenhoUseCases.ts`.
+ */
+export function isCloseGuess(guess: string, secret: string): boolean {
+  const normGuess = normalizeText(guess);
+  const normSecret = normalizeText(secret);
+  const compactGuess = normGuess.replace(/\s+/g, '');
+  const compactSecret = normSecret.replace(/\s+/g, '');
+  if (!compactGuess || !compactSecret || isExactGuess(guess, secret)) {
+    return false;
+  }
+  if (
+    isTypo(compactGuess, compactSecret) ||
+    isTypo(compactWithoutArticle(normGuess), compactWithoutArticle(normSecret))
+  ) {
+    return true;
+  }
+  if (!normSecret.includes(' ')) {
+    return false;
+  }
+  const secretKeywords = extractKeywords(normSecret);
+  return extractKeywords(normGuess).some((word) =>
+    secretKeywords.some((keyword) => word === keyword || isTypo(word, keyword))
+  );
 }

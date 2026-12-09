@@ -283,9 +283,26 @@ export const AdedonhaScreen = () => {
           <ConfirmModal
             visible={state.confirmingExit}
             {...MULTIPLAYER_EXIT_CONFIRM_PROPS}
+            description={
+              state.exitConfirmDescription ||
+              MULTIPLAYER_EXIT_CONFIRM_PROPS.description
+            }
             onCancel={actions.handleCancelExit}
             onConfirm={actions.handleExitArena}
           />
+
+          {state.hostTransferNotice ? (
+            <FeedbackBanner
+              testID="adedonha-host-transfer-banner"
+              tone="info"
+              icon="crown"
+              title="Moderação transferida"
+              message={state.hostTransferNotice}
+              onDismiss={actions.handleDismissHostTransferNotice}
+              dismissLabel="Fechar aviso de moderação"
+              reduceMotion={state.reduceMotion}
+            />
+          ) : null}
 
           {room.phase === 'lobby' && (
             <AdedonhaLobbySection
@@ -294,6 +311,7 @@ export const AdedonhaScreen = () => {
               currentPlayerId={state.currentPlayerId}
               isCurrentPlayerHost={state.isCurrentPlayerHost}
               isRealtimeEnabled={state.isRealtimeEnabled}
+              moderatorLabel={state.moderatorLabel}
               isSettingsOpen={state.isLobbySettingsOpen}
               pinCopied={state.pinCopied}
               pendingAction={state.pendingAction}
@@ -330,11 +348,18 @@ export const AdedonhaScreen = () => {
               fieldErrors={state.fieldErrors}
               canTriggerAdedonha={state.canTriggerAdedonha}
               secondsRemaining={state.secondsRemaining}
+              stopLockSecondsRemaining={state.stopLockSecondsRemaining}
+              lostStopRaceWinner={state.lostStopRaceWinner}
+              incompleteColumnsOnStop={state.incompleteColumnsOnStop}
               isCurrentPlayerHost={state.isCurrentPlayerHost}
               reduceMotion={state.reduceMotion}
               pendingAction={state.pendingAction}
+              submissionSyncStatus={state.submissionSyncStatus}
+              submissionSyncError={state.submissionSyncError}
+              submittedPlayersCount={state.submittedPlayersCount}
               onChangeAnswer={actions.handleChangeAnswer}
               onTriggerAdedonha={actions.handleTriggerAdedonha}
+              onRetrySubmitAnswers={actions.handleRetrySubmitAnswers}
               onFinalizeStopNow={actions.handleFinalizeStopNow}
               onTimeOut={actions.handleTimeOut}
             />
@@ -347,8 +372,13 @@ export const AdedonhaScreen = () => {
               currentPlayerId={state.currentPlayerId}
               currentTallyColumnName={state.currentTallyColumnName}
               submissions={state.currentColumnSubmissions}
+              missingPlayers={state.missingTallyPlayers}
+              submissionSyncStatus={state.submissionSyncStatus}
+              submissionSyncError={state.submissionSyncError}
               isCurrentPlayerHost={state.isCurrentPlayerHost}
+              moderatorLabel={state.moderatorLabel}
               pendingAction={state.pendingAction}
+              onRetrySubmitAnswers={actions.handleRetrySubmitAnswers}
               onRaiseDoubt={actions.handleRaiseDoubt}
               onJudgeSubmission={actions.handleJudgeSubmission}
               onAdvanceTallyColumn={actions.handleAdvanceTallyColumn}
@@ -363,6 +393,7 @@ export const AdedonhaScreen = () => {
               awards={state.awards}
               rankedPlayers={state.rankedPlayers}
               isCurrentPlayerHost={state.isCurrentPlayerHost}
+              moderatorLabel={state.moderatorLabel}
               pendingAction={state.pendingAction}
               onAdvanceToNextRound={actions.handleAdvanceToNextRound}
               onRestartMatch={actions.handleRestartMatch}

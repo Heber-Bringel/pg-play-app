@@ -1,8 +1,16 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayerRoomService';
-import { ADEDONHA_LETTER_REVEAL_SECONDS } from '@/model/entities/multiplayerSession';
-import { ConflictError, DataSourceError, ValidationError } from '@/model/errors';
+import {
+  ADEDONHA_LETTER_REVEAL_SECONDS,
+  ADEDONHA_MIN_STOP_ELAPSED_SECONDS,
+} from '@/model/entities/multiplayerSession';
+import {
+  ConflictError,
+  DataSourceError,
+  DomainError,
+  ValidationError,
+} from '@/model/errors';
 import { AdedonhaUseCases } from '@/usecase/adedonhaUseCases';
 import type { IAdedonhaUseCases } from '@/usecase/iAdedonhaUseCases';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
@@ -175,6 +183,19 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
         .getActions()
         .handleChangeAnswer('Cidade, Monte ou Rio Bíblico', 'Damasco');
     });
+    // Enquanto o tempo mínimo de 15s (após roleta) não zera, o botão permanece travado
+    expect(harness.getState().stopLockSecondsRemaining).toBe(
+      ADEDONHA_MIN_STOP_ELAPSED_SECONDS
+    );
+    expect(harness.getState().canTriggerAdedonha).toBe(false);
+
+    act(() => {
+      jest.advanceTimersByTime(
+        (ADEDONHA_LETTER_REVEAL_SECONDS + ADEDONHA_MIN_STOP_ELAPSED_SECONDS) *
+          1000
+      );
+    });
+    expect(harness.getState().stopLockSecondsRemaining).toBe(0);
     expect(harness.getState().canTriggerAdedonha).toBe(true);
 
     await act(async () => {
@@ -311,6 +332,11 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
     await act(async () => {
       await harness.getActions().handleTimeOut();
     });
+    expect(harness.getState().room?.phase).toBe('stop_countdown');
+
+    await act(async () => {
+      await harness.getActions().handleFinalizeStopNow();
+    });
     expect(harness.getState().room?.phase).toBe('tally');
 
     await act(async () => {
@@ -355,6 +381,9 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
       spinRoulette: async () => {
         throw new ValidationError('Erro');
       },
+      ensureRoundFillingOpen: async () => {
+        throw new ValidationError('Erro');
+      },
       validateAnswerInitial: () => null,
       canTriggerStop: () => false,
       triggerAdedonha: async () => {
@@ -364,6 +393,9 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
         throw new ValidationError('Erro');
       },
       startStopCountdown: async () => {
+        throw new ValidationError('Erro');
+      },
+      startTimeOutCountdown: async () => {
         throw new ValidationError('Erro');
       },
       finalizeStopCountdown: async () => {
@@ -486,9 +518,14 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
     });
     expect(harness.getState().secondsRemaining).toBeLessThan(roundDuration);
 
-    // Encerrar por tempo, julgar e reiniciar (revanche)
+    // Encerrar por tempo abre stop_countdown, depois apura e reinicia (revanche)
     await act(async () => {
       await harness.getActions().handleTimeOut();
+    });
+    expect(harness.getState().room?.phase).toBe('stop_countdown');
+
+    await act(async () => {
+      await harness.getActions().handleFinalizeStopNow();
     });
     expect(harness.getState().room?.phase).toBe('tally');
 
@@ -724,6 +761,401 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
     });
     expect(harness.getState().answers).toEqual({});
     expect(harness.getState().fieldErrors[firstColumn]).toBeNull();
+
+    harness.unmount();
+  });
+
+  it('notifica transferência de moderação e atualiza descrição do modal ao sair o anfitrião (#203)', async () => {
+    const service = new MemoryMultiplayerRoomService();
+    const useCases = new AdedonhaUseCases(service);
+
+    const created = await useCases.createRoom('Heber');
+
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+    await act(async () => {
+      await harness.getActions().handleJoinRoom(created.code, 'Carla');
+    });
+
+    expect(harness.getState().isCurrentPlayerHost).toBe(false);
+    expect(harness.getState().hostNickname).toBe('Heber');
+    expect(harness.getState().moderatorLabel).toBe('Heber (Moderador)');
+
+    await act(async () => {
+      await useCases.leaveRoom(created.id, created.hostId);
+    });
+
+    expect(harness.getState().isCurrentPlayerHost).toBe(false);
+    expect(harness.getState().hostNickname).toBe('Ana');
+    expect(harness.getState().moderatorLabel).toBe('Ana (Moderador)');
+    expect(harness.getState().hostTransferNotice).toBe(
+      'Heber saiu da sala e Ana assumiu a moderação.'
+    );
+    expect(harness.getState().exitConfirmDescription).toBe(
+      'A rodada continua para os outros jogadores da sala.'
+    );
+
+    harness.unmount();
+  });
+
+  it('deve mapear CONFLICT_PHASE para mensagem amigável e limpar erro ao mudar de fase (Issue #201)', async () => {
+    const baseUseCases = new AdedonhaUseCases(new MemoryMultiplayerRoomService());
+    let subscriberCallback:
+      | ((room: Awaited<ReturnType<IAdedonhaUseCases['getRoom']>>) => void)
+      | null = null;
+    const created = await baseUseCases.createRoom('Host201');
+    const demoRoom = await baseUseCases.joinRoom(created.code, 'Marta201');
+
+    jest
+      .spyOn(baseUseCases, 'getLocalPlayerId')
+      .mockResolvedValue(demoRoom.players[1].id);
+    jest
+      .spyOn(baseUseCases, 'subscribeToRoom')
+      .mockImplementation((_roomId, cb) => {
+        subscriberCallback = cb;
+        return () => {};
+      });
+    jest.spyOn(baseUseCases, 'joinRoom').mockResolvedValue(demoRoom);
+    jest.spyOn(baseUseCases, 'getRoom').mockResolvedValue(demoRoom);
+    jest.spyOn(baseUseCases, 'submitAnswers').mockResolvedValue(demoRoom);
+    jest.spyOn(baseUseCases, 'finalizeStopCountdown').mockRejectedValue(
+      new DomainError(
+        'CONFLICT_PHASE: Envio de respostas encerrado para esta rodada.'
+      )
+    );
+
+    const harness = createHookHarness(baseUseCases);
+    await harness.mount();
+
+    await act(async () => {
+      await harness.getActions().handleJoinRoom(demoRoom.code, 'Marta201');
+    });
+
+    await act(async () => {
+      await harness.getActions().handleFinalizeStopNow();
+    });
+
+    expect(harness.getState().error).toBe('O tempo de envio desta rodada acabou.');
+    expect(harness.getState().error).not.toContain('CONFLICT_PHASE');
+
+    act(() => {
+      subscriberCallback?.({
+        ...demoRoom,
+        version: demoRoom.version + 1,
+        phase: 'round_summary',
+      });
+    });
+
+    expect(harness.getState().error).toBeNull();
+    harness.unmount();
+  });
+
+  it('não deve expor erro de envio encerrado enquanto a fase filling ainda aceita respostas (Issue #201)', async () => {
+    const baseUseCases = new AdedonhaUseCases(new MemoryMultiplayerRoomService());
+    const created = await baseUseCases.createRoom('HostFilling');
+    const joined = await baseUseCases.joinRoom(created.code, 'MartaFilling');
+    const started = await baseUseCases.spinRoulette(joined.id, 'D');
+    const fillingRoom = {
+      ...started,
+      phase: 'filling' as const,
+      roundEndsAt: new Date(Date.now() + 45_000).toISOString(),
+    };
+
+    jest
+      .spyOn(baseUseCases, 'getLocalPlayerId')
+      .mockResolvedValue(fillingRoom.players[1].id);
+    jest
+      .spyOn(baseUseCases, 'subscribeToRoom')
+      .mockImplementation((_roomId, cb) => {
+        cb(fillingRoom);
+        return () => {};
+      });
+    jest.spyOn(baseUseCases, 'joinRoom').mockResolvedValue(fillingRoom);
+    jest.spyOn(baseUseCases, 'getRoom').mockResolvedValue(fillingRoom);
+    jest.spyOn(baseUseCases, 'submitAnswers').mockResolvedValue(fillingRoom);
+    jest.spyOn(baseUseCases, 'finalizeStopCountdown').mockRejectedValue(
+      new DomainError(
+        'CONFLICT_PHASE: Envio de respostas encerrado para esta rodada.'
+      )
+    );
+
+    const harness = createHookHarness(baseUseCases);
+    await harness.mount();
+
+    await act(async () => {
+      await harness.getActions().handleJoinRoom(fillingRoom.code, 'MartaFilling');
+    });
+
+    expect(harness.getState().room?.phase).toBe('filling');
+    expect(harness.getState().secondsRemaining).toBeGreaterThan(0);
+
+    await act(async () => {
+      await harness.getActions().handleFinalizeStopNow();
+    });
+
+    expect(harness.getState().error).toBeNull();
+    harness.unmount();
+  });
+
+  it('envia respostas imediatamente ao entrar em stop_countdown, recupera falha com retry manual e calcula missingTallyPlayers (#194)', async () => {
+    const service = new MemoryMultiplayerRoomService();
+    const hostUseCases = new AdedonhaUseCases(service);
+    const created = await hostUseCases.createRoom('Moderador-Heber');
+    await hostUseCases.joinRoom(created.code, 'Bruno');
+    await hostUseCases.joinRoom(created.code, 'Carla');
+    const daviRoom = await hostUseCases.joinRoom(created.code, 'Davi');
+    const anaId = daviRoom.players.find((p) => p.nickname === 'Ana')!.id;
+
+    // Simula aparelho da Ana com ViewModel própria
+    const anaUseCases = new AdedonhaUseCases(service);
+    jest.spyOn(anaUseCases, 'getLocalPlayerId').mockResolvedValue(anaId);
+    let emitAnaRoom!: (room: typeof daviRoom) => void;
+    jest.spyOn(anaUseCases, 'subscribeToRoom').mockImplementation((_id, cb) => {
+      emitAnaRoom = cb;
+      return () => {};
+    });
+
+    const submitSpy = jest
+      .spyOn(anaUseCases, 'submitAnswers')
+      .mockRejectedValueOnce(new DataSourceError('Oscilação de rede'))
+      .mockRejectedValueOnce(new DataSourceError('Oscilação de rede'));
+
+    const anaHarness = createHookHarness(anaUseCases);
+    await anaHarness.mount();
+
+    await act(async () => {
+      jest
+        .spyOn(anaUseCases, 'getRoom')
+        .mockResolvedValueOnce(
+          await service.spinAlphabetRoulette(created.id, 'D')
+        );
+      await anaHarness.getActions().handleJoinDemoRoom();
+    });
+
+    const fillingRoom = await service.openRoundFilling(created.id, 'roulette');
+    act(() => {
+      emitAnaRoom(fillingRoom);
+      anaHarness.getActions().handleChangeAnswer('Personagem Bíblico', 'Davi');
+      anaHarness
+        .getActions()
+        .handleChangeAnswer('Livro da Bíblia', 'Deuteronômio');
+      anaHarness
+        .getActions()
+        .handleChangeAnswer('Cidade, Monte ou Rio Bíblico', 'Damasco');
+    });
+
+    // Entra em stop_countdown: disparo automático imediato falha após 2 tentativas -> status 'failed'
+    act(() => {
+      jest.advanceTimersByTime(
+        (ADEDONHA_LETTER_REVEAL_SECONDS + ADEDONHA_MIN_STOP_ELAPSED_SECONDS) *
+          1000
+      );
+    });
+    const stoppedRoom = await service.triggerAdedonhaStop(
+      created.id,
+      created.hostId,
+      'stop'
+    );
+    await act(async () => {
+      emitAnaRoom(stoppedRoom);
+      await Promise.resolve();
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(700);
+      await Promise.resolve();
+    });
+
+    expect(submitSpy).toHaveBeenCalledTimes(2);
+    expect(anaHarness.getState().submissionSyncStatus).toBe('failed');
+    expect(anaHarness.getState().submissionSyncError).toContain('Oscilação');
+
+    // Agora o reenvio manual funciona mesmo após abrir tally dentro da janela de 3s
+    submitSpy.mockRestore();
+    const talliedRoom = await service.startTallyPhase(
+      created.id,
+      undefined,
+      'stop_countdown'
+    );
+    act(() => {
+      emitAnaRoom(talliedRoom);
+    });
+    expect(
+      anaHarness
+        .getState()
+        .missingTallyPlayers.some((p) => p.id === anaId)
+    ).toBe(true);
+
+    await act(async () => {
+      await anaHarness.getActions().handleRetrySubmitAnswers();
+    });
+
+    expect(anaHarness.getState().submissionSyncStatus).toBe('confirmed');
+    expect(
+      anaHarness
+        .getState()
+        .missingTallyPlayers.some((p) => p.id === anaId)
+    ).toBe(false);
+    expect(
+      anaHarness
+        .getState()
+        .currentColumnSubmissions.some(
+          (s) => s.playerId === anaId && s.answerText === 'Davi'
+        )
+    ).toBe(true);
+
+    anaHarness.unmount();
+  });
+
+  it('expõe lostStopRaceWinner na corrida de cliques e incompleteColumnsOnStop para coluna em andamento (#189)', async () => {
+    const service = new MemoryMultiplayerRoomService();
+    const useCases = new AdedonhaUseCases(service);
+    const created = await useCases.createRoom('Moderador');
+    const anaRoom = await useCases.joinRoom(created.code, 'Davi');
+    const daviId = anaRoom.players.find((p) => p.nickname === 'Davi')!.id;
+
+    const hostHarness = createHookHarness(useCases);
+    await hostHarness.mount();
+
+    await act(async () => {
+      jest.spyOn(useCases, 'getLocalPlayerId').mockResolvedValue(created.hostId);
+      await hostHarness.getActions().handleJoinDemoRoom();
+    });
+
+    await act(async () => {
+      await hostHarness.getActions().handleSpinRoulette('D');
+    });
+
+    act(() => {
+      hostHarness.getActions().handleChangeAnswer('Personagem Bíblico', 'Davi');
+      hostHarness.getActions().handleChangeAnswer('Livro da Bíblia', 'Daniel');
+      // 3ª coluna deixada com 1 letra (incompleta)
+      hostHarness
+        .getActions()
+        .handleChangeAnswer('Cidade, Monte ou Rio Bíblico', 'D');
+    });
+    expect(hostHarness.getState().incompleteColumnsOnStop).toEqual([
+      'Cidade, Monte ou Rio Bíblico',
+    ]);
+
+    act(() => {
+      jest.advanceTimersByTime(
+        (ADEDONHA_LETTER_REVEAL_SECONDS + ADEDONHA_MIN_STOP_ELAPSED_SECONDS) *
+          1000
+      );
+    });
+
+    // Davi ganha a corrida de cliques antes do Moderador
+    const roomId = hostHarness.getState().room!.id;
+    await service.triggerAdedonhaStop(roomId, daviId, 'stop');
+
+    // Moderador preenche a 3ª coluna e clica ADEDONHA! em seguida
+    act(() => {
+      hostHarness
+        .getActions()
+        .handleChangeAnswer('Cidade, Monte ou Rio Bíblico', 'Damasco');
+    });
+    await act(async () => {
+      await hostHarness.getActions().handleTriggerAdedonha();
+    });
+
+    expect(hostHarness.getState().lostStopRaceWinner).toBe('Davi');
+    expect(hostHarness.getState().submissionSyncStatus).toBe('confirmed');
+    expect(hostHarness.getState().error).toBeNull();
+
+    hostHarness.unmount();
+  });
+
+  it('aplica trava de 15s sem stopAvailableAt, destrava sala presa em roulette e limita submittedPlayersCount aos jogadores ativos (#189)', async () => {
+    const service = new MemoryMultiplayerRoomService();
+    const useCases = new AdedonhaUseCases(service);
+    const created = await useCases.createRoom('Moderador');
+
+    const legacyUseCases = new AdedonhaUseCases(service);
+    let emitRoom!: (room: typeof created) => void;
+    jest.spyOn(legacyUseCases, 'subscribeToRoom').mockImplementation((_id, cb) => {
+      emitRoom = cb;
+      return () => {};
+    });
+
+    const harness = createHookHarness(legacyUseCases);
+    await harness.mount();
+
+    await act(async () => {
+      const ok = await harness.getActions().handleJoinRoom(created.code, 'Rebeca');
+      expect(ok).toBe(true);
+    });
+
+    // 1) Sala recebida sem `stopAvailableAt` (Worker antigo) deve manter trava de 15s via phaseEndsAt
+    const joinedRoom = harness.getState().room!;
+    const now = Date.now();
+    const legacyFilling = {
+      ...joinedRoom,
+      version: joinedRoom.version + 1,
+      phase: 'filling' as const,
+      currentLetter: 'B',
+      phaseEndsAt: new Date(now + (5 + 90) * 1000).toISOString(),
+      stopAvailableAt: undefined,
+    };
+    act(() => {
+      emitRoom(legacyFilling);
+    });
+    expect(harness.getState().stopLockSecondsRemaining).toBe(15);
+    expect(harness.getState().canTriggerAdedonha).toBe(false);
+
+    // 2) Submissões com 1 ID que saiu da sala nunca produzem "6/5"
+    act(() => {
+      emitRoom({
+        ...legacyFilling,
+        version: legacyFilling.version + 1,
+        players: joinedRoom.players,
+        submissions: [
+          ...joinedRoom.players.map((p, i) => ({
+            id: `sub-${i}`,
+            roomId: created.id,
+            roundNumber: 1,
+            playerId: p.id,
+            playerNickname: p.nickname,
+            columnName: 'Personagem Bíblico',
+            answerText: 'Barnabé',
+            status: 'pending' as const,
+            doubtCount: 0,
+            points: 0,
+          })),
+          {
+            id: 'sub-ghost',
+            roomId: created.id,
+            roundNumber: 1,
+            playerId: 'ghost-player',
+            playerNickname: 'Saiu',
+            columnName: 'Personagem Bíblico',
+            answerText: 'Boaz',
+            status: 'pending' as const,
+            doubtCount: 0,
+            points: 0,
+          },
+        ],
+      });
+    });
+    expect(harness.getState().submittedPlayersCount).toBe(
+      joinedRoom.players.length
+    );
+
+    // 3) Sala presa em 'roulette' é destravada automaticamente pelo host após 1200ms
+    const rouletteRoom = await service.spinAlphabetRoulette(created.id, 'B');
+    const ensureSpy = jest.spyOn(legacyUseCases, 'ensureRoundFillingOpen');
+    act(() => {
+      emitRoom({
+        ...rouletteRoom,
+        version: legacyFilling.version + 2,
+        hostId: harness.getState().currentPlayerId!,
+      });
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(1_300);
+      await Promise.resolve();
+    });
+    expect(ensureSpy).toHaveBeenCalledWith(created.id);
+    expect(harness.getState().room?.phase).toBe('filling');
 
     harness.unmount();
   });

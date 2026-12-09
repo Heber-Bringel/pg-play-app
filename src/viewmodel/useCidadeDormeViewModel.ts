@@ -24,6 +24,9 @@ import {
   type CidadeDormeTimelineStepId,
 } from '@/viewmodel/useCidadeDormePhaseTimerViewModel';
 import {
+  useHostModerationViewModel,
+} from '@/viewmodel/useHostModerationViewModel';
+import {
   useCidadeDormeRoomSyncViewModel,
   type CidadeDormePendingAction,
 } from '@/viewmodel/useCidadeDormeRoomSyncViewModel';
@@ -44,6 +47,11 @@ export type CidadeDormeState = {
   currentPlayer: CidadeDormePlayer | null;
   currentRoleMeta: CidadeDormeRoleMetadata | null;
   isCurrentPlayerHost: boolean;
+  hostNickname: string | null;
+  nextHostNickname: string | null;
+  moderatorLabel: string;
+  hostTransferNotice: string | null;
+  exitConfirmDescription: string;
   isRealtimeEnabled: boolean;
   isNightPhase: boolean;
   isRoleVisible: boolean;
@@ -80,6 +88,7 @@ export type CidadeDormeState = {
   errorVisualKind: ErrorVisualKind | null;
   errorFieldTarget: ErrorFieldTarget | null;
   confirmingExit: boolean;
+  voteOutcomeSummary: string | null;
 };
 
 export type CidadeDormeActions = {
@@ -128,6 +137,7 @@ export type CidadeDormeActions = {
   handleCancelExit: () => void;
   handleExitArena: () => void;
   handleDismissError: () => void;
+  handleDismissHostTransferNotice: () => void;
   handleRetry: () => Promise<void>;
   handleCancelRequest: () => void;
 };
@@ -184,6 +194,13 @@ export function useCidadeDormeViewModel(
   const isCurrentPlayerHost = Boolean(
     room && (!currentPlayerId || room.hostId === currentPlayerId)
   );
+  const [hostModerationState, hostModerationActions] =
+    useHostModerationViewModel({
+      room,
+      isCurrentPlayerHost,
+      defaultExitDescription:
+        'A sessão continua para os demais jogadores da roda.',
+    });
 
   const [lobbyState, lobbyActions] = useCidadeDormeLobbyViewModel({
     useCase,
@@ -731,6 +748,7 @@ export function useCidadeDormeViewModel(
   const eliminatedCount = room
     ? room.players.filter((p) => !p.isAlive).length
     : 0;
+  const voteOutcomeSummary = room ? useCase.formatVoteOutcome(room) : null;
 
   const state: CidadeDormeState = {
     room,
@@ -738,6 +756,11 @@ export function useCidadeDormeViewModel(
     currentPlayer,
     currentRoleMeta,
     isCurrentPlayerHost,
+    hostNickname: hostModerationState.hostNickname,
+    nextHostNickname: hostModerationState.nextHostNickname,
+    moderatorLabel: hostModerationState.moderatorLabel,
+    hostTransferNotice: hostModerationState.hostTransferNotice,
+    exitConfirmDescription: hostModerationState.exitConfirmDescription,
     isRealtimeEnabled: isOnlineMultiplayerEnabled,
     isNightPhase: phaseState.isNightPhase,
     isRoleVisible: phaseState.isRoleVisible,
@@ -769,6 +792,7 @@ export function useCidadeDormeViewModel(
     errorVisualKind,
     errorFieldTarget,
     confirmingExit,
+    voteOutcomeSummary,
   };
 
   const actions: CidadeDormeActions = {
@@ -809,6 +833,8 @@ export function useCidadeDormeViewModel(
     handleCancelExit: syncActions.handleCancelExit,
     handleExitArena: syncActions.handleExitArena,
     handleDismissError: clearError,
+    handleDismissHostTransferNotice:
+      hostModerationActions.handleDismissHostTransferNotice,
     handleRetry: syncActions.handleRetry,
     handleCancelRequest: syncActions.handleCancelRequest,
   };

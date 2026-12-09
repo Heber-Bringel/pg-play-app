@@ -22,6 +22,7 @@ export type DesenhoLobbySectionProps = {
   currentPlayerId: string | null;
   isCurrentPlayerHost: boolean;
   isRealtimeEnabled?: boolean;
+  moderatorLabel?: string;
   isSettingsOpen?: boolean;
   pinCopied?: boolean;
   availableCategories: DesenhoCategory[];
@@ -40,6 +41,7 @@ export const DesenhoLobbySection = ({
   currentPlayerId,
   isCurrentPlayerHost,
   isRealtimeEnabled = false,
+  moderatorLabel = 'o Moderador',
   isSettingsOpen = false,
   pinCopied = false,
   availableCategories,
@@ -67,7 +69,7 @@ export const DesenhoLobbySection = ({
           <View
             style={styles.guestNoticeBanner}
             accessibilityRole="text"
-            accessibilityLabel="Somente o moderador altera as configurações da sala."
+            accessibilityLabel={`Somente ${moderatorLabel} altera as configurações da sala.`}
           >
             <MaterialCommunityIcons
               name="information-outline"
@@ -76,7 +78,7 @@ export const DesenhoLobbySection = ({
             />
             <View style={styles.guestNoticeContent}>
               <Text allowFontScaling style={styles.guestNoticeTitle}>
-                Somente o moderador altera as configurações da sala.
+                {`Somente ${moderatorLabel} altera as configurações da sala.`}
               </Text>
               <Text allowFontScaling style={styles.guestNoticeSummary}>
                 {`Atual: ${room.config.categories.length} pacote(s) · ${room.config.turnDurationSeconds}s · ${room.config.totalRounds} ${roundsLabel}`}
@@ -316,7 +318,7 @@ export const DesenhoLobbySection = ({
             color={activeTokens.component.banner.info.text}
           />
           <Text allowFontScaling style={styles.waitingText}>
-            Aguardando o Moderador iniciar a partida de Desenho Relâmpago.
+            {`Aguardando ${moderatorLabel} iniciar a partida de Desenho Relâmpago.`}
           </Text>
         </View>
       )}

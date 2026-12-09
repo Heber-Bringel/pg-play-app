@@ -1,10 +1,12 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import {
-  FlatList,
+  Animated,
+  ScrollView,
   StyleSheet,
   Text,
   View,
-  type ListRenderItemInfo,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { DesenhoGuess } from '@/model/entities/multiplayerSession';
@@ -18,6 +20,67 @@ export type DesenhoGuessFeedProps = {
   reduceMotion?: boolean;
 };
 
+type GuessRowEntranceProps = {
+  animate: boolean;
+  testID: string;
+  style: StyleProp<ViewStyle>;
+  accessibilityLiveRegion?: 'polite';
+  children: ReactNode;
+};
+
+/**
+ * Bolha que chega com a lista já aberta entra subindo e crescendo (mola
+ * `spatial`) com fade (mola `effects`), no padrão M3 Expressive (#200). As
+ * bolhas que já estavam na lista, ou com "Reduzir movimento", ficam paradas.
+ */
+const GuessRowEntrance = ({
+  animate,
+  testID,
+  style,
+  accessibilityLiveRegion,
+  children,
+}: GuessRowEntranceProps) => {
+  const { motion, space } = useTheme().semantic;
+  const opacity = useRef(new Animated.Value(animate ? 0 : 1)).current;
+  const translateY = useRef(new Animated.Value(animate ? space.sm : 0)).current;
+  const scale = useRef(
+    new Animated.Value(animate ? motion.scale.pressedSubtle : motion.scale.rest)
+  ).current;
+  // A entrada roda uma única vez, quando a bolha monta.
+  const animateOnMountRef = useRef(animate);
+
+  useEffect(() => {
+    if (!animateOnMountRef.current) return undefined;
+    const spatial = {
+      damping: motion.spring.spatial.damping,
+      stiffness: motion.spring.spatial.stiffness,
+      useNativeDriver: true,
+    };
+    const entrance = Animated.parallel([
+      Animated.spring(translateY, { toValue: 0, ...spatial }),
+      Animated.spring(scale, { toValue: motion.scale.rest, ...spatial }),
+      Animated.spring(opacity, {
+        toValue: 1,
+        damping: motion.spring.effects.damping,
+        stiffness: motion.spring.effects.stiffness,
+        useNativeDriver: true,
+      }),
+    ]);
+    entrance.start();
+    return () => entrance.stop();
+  }, [motion, opacity, scale, translateY]);
+
+  return (
+    <Animated.View
+      testID={testID}
+      accessibilityLiveRegion={accessibilityLiveRegion}
+      style={[style, { opacity, transform: [{ translateY }, { scale }] }]}
+    >
+      {children}
+    </Animated.View>
+  );
+};
+
 export const DesenhoGuessFeed = ({
   guesses,
   currentPlayerId,
@@ -25,7 +88,13 @@ export const DesenhoGuessFeed = ({
 }: DesenhoGuessFeedProps) => {
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
-  const listRef = useRef<FlatList<DesenhoGuessFeedItem> | null>(null);
+  // ScrollView simples (não FlatList): o feed fica dentro do ScrollView da tela e
+  // tem altura máxima, então lista virtualizada aninhada só gera aviso.
+  const listRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
+  // Palpites já presentes quando a lista abriu não animam; só os que chegam depois.
+  const initialGuessIdsRef = useRef<Set<string>>(
+    new Set(guesses.map((g) => g.id))
+  );
 
   useEffect(() => {
     if (guesses.length === 0) {
@@ -34,10 +103,7 @@ export const DesenhoGuessFeed = ({
     listRef.current?.scrollToEnd({ animated: !reduceMotion });
   }, [guesses.length, reduceMotion]);
 
-  const renderItem = ({
-    item,
-    index,
-  }: ListRenderItemInfo<DesenhoGuessFeedItem>) => {
+  const renderItem = (item: DesenhoGuessFeedItem, index: number) => {
     const isOwn = currentPlayerId !== null && item.playerId === currentPlayerId;
     const isLast = index === guesses.length - 1;
     const isCorrect = item.isCorrect;
@@ -76,7 +142,9 @@ export const DesenhoGuessFeed = ({
         : item.text;
 
     return (
-      <View
+      <GuessRowEntrance
+        key={item.id}
+        animate={!reduceMotion && !initialGuessIdsRef.current.has(item.id)}
         testID={`desenho-guess-row-${item.id}`}
         style={[styles.row, isOwn ? styles.rowOwn : styles.rowOther]}
         accessibilityLiveRegion={isLast ? 'polite' : undefined}
@@ -103,7 +171,7 @@ export const DesenhoGuessFeed = ({
             </Text>
           </View>
         </View>
-      </View>
+      </GuessRowEntrance>
     );
   };
 
@@ -112,17 +180,15 @@ export const DesenhoGuessFeed = ({
       <Text allowFontScaling style={styles.headerTitle}>
         Palpites da Sala
       </Text>
-      <FlatList
+      <ScrollView
         ref={listRef}
         testID="desenho-guess-feed-list"
-        data={guesses}
-        keyExtractor={(item) => item.id}
-        renderItem={renderItem}
         nestedScrollEnabled
         keyboardShouldPersistTaps="handled"
         style={styles.list}
         contentContainerStyle={styles.listContent}
-        ListEmptyComponent={
+      >
+        {guesses.length === 0 ? (
           <Text
             testID="desenho-guess-feed-empty"
             allowFontScaling
@@ -130,8 +196,10 @@ export const DesenhoGuessFeed = ({
           >
             Nenhum palpite ainda. Seja o primeiro!
           </Text>
-        }
-      />
+        ) : (
+          guesses.map(renderItem)
+        )}
+      </ScrollView>
     </View>
   );
 };

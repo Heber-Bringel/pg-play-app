@@ -90,6 +90,28 @@ describe('GameFeedbackUseCases — vibração de acerto e erro (#77)', () => {
     });
   });
 
+  it('palpite "quase" do Desenho vibra só um toque curto, sem som de erro (#200)', async () => {
+    const haptic = new MemoryHapticService();
+    const sound = new MemorySoundService();
+    const pref = new MemorySoundPreferenceDataSource({ enabled: true });
+    const useCases = new GameFeedbackUseCases(haptic, sound, pref);
+
+    await useCases.notifyAnswer('close');
+
+    expect(haptic.getFeedbackCounts()).toEqual({
+      hits: 0,
+      pulses: 0,
+      expired: 0,
+      answersWrong: 0,
+      lettersWrong: 1,
+    });
+    expect(sound.getSoundCounts()).toMatchObject({
+      correct: 0,
+      wrong: 0,
+      letterWrong: 0,
+    });
+  });
+
   it('letra errada vibra um toque curto e letra certa não vibra', async () => {
     const haptic = new MemoryHapticService();
     const useCases = new GameFeedbackUseCases(haptic);

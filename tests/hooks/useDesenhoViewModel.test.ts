@@ -1,13 +1,16 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import { MemoryGameCatalogDataSource } from '@/infra/datasources/memoryGameCatalogDataSource';
+import { MemoryHapticService } from '@/infra/services/memoryHapticService';
 import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayerRoomService';
 import { ConflictError, DataSourceError, ValidationError } from '@/model/errors';
 import {
   DesenhoUseCases,
   normalizeDesenhoGuessText,
 } from '@/usecase/desenhoUseCases';
+import { GameFeedbackUseCases } from '@/usecase/gameFeedbackUseCases';
 import type { IDesenhoUseCases } from '@/usecase/iDesenhoUseCases';
+import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
 import {
   DESENHO_THEME_INITIAL_SECONDS,
   DESENHO_THEME_PEEK_SECONDS,
@@ -17,12 +20,15 @@ import {
 } from '@/viewmodel/useDesenhoViewModel';
 import { mockReplace } from '../__mocks__/expo-router';
 
-function createHookHarness(useCases: IDesenhoUseCases) {
+function createHookHarness(
+  useCases: IDesenhoUseCases,
+  gameFeedback?: IGameFeedbackUseCases
+) {
   let latestState!: DesenhoState;
   let latestActions!: DesenhoActions;
 
   const Host = () => {
-    const [state, actions] = useDesenhoViewModel(useCases);
+    const [state, actions] = useDesenhoViewModel(useCases, gameFeedback);
     latestState = state;
     latestActions = actions;
     return null;
@@ -467,7 +473,9 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
     const created = await useCases.createRoom('Roger');
     const hostId = created.hostId;
 
-    const harness = createHookHarness(useCases);
+    // Vibração do palpite (#200): erro, toque curto no "quase" e sucesso no acerto.
+    const haptic = new MemoryHapticService();
+    const harness = createHookHarness(useCases, new GameFeedbackUseCases(haptic));
     await harness.mount();
 
     await act(async () => {
@@ -481,6 +489,8 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
     expect(harness.getState().room?.phase).toBe('drawing');
     expect(harness.getState().isCurrentPlayerDrawer).toBe(false);
     expect(harness.getState().room?.currentSecretWord).toBeNull();
+    expect(harness.getState().isTurnTimeExpired).toBe(false);
+    expect(harness.getState().isGuessClosed).toBe(false);
 
     const drawerView = await useCases.getRoom(created.id, hostId);
     const secret = drawerView.currentSecretWord!;
@@ -493,7 +503,7 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
       await harness.getActions().handleSubmitGuess();
     });
     expect(harness.getState().guessFeedback).toBe(
-      'Palpite enviado! Continue tentando.'
+      'Não é isso. Tente outro palpite!'
     );
     expect(harness.getState().guessFeedbackTone).toBe('info');
     expect(harness.getState().currentPlayer?.hasGuessedCurrentTurn).toBe(false);
@@ -532,6 +542,11 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
     expect(harness.getState().guessFeedback).toBe('Acertou! +20 pts');
     expect(harness.getState().guessFeedbackTone).toBe('success');
     expect(harness.getState().currentPlayer?.hasGuessedCurrentTurn).toBe(true);
+    expect(haptic.getFeedbackCounts()).toMatchObject({
+      hits: 1,
+      answersWrong: 1,
+      lettersWrong: 1,
+    });
 
     harness.unmount();
   });
@@ -623,6 +638,78 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
     });
     secondHarness.unmount();
     expect(leaveSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('deve bloquear alteração de rascunho e envio de palpite quando o turno expirar (Issue #197)', async () => {
+    const roomService = new MemoryMultiplayerRoomService();
+    const realUseCases = new DesenhoUseCases(
+      roomService,
+      new MemoryGameCatalogDataSource(),
+      () => 0
+    );
+    const created = await realUseCases.createRoom('Lucas');
+    const joined = await realUseCases.joinRoom(created.code, 'Ana');
+    const anaId = joined.players[1].id;
+    const started = await realUseCases.startMatch(created.id);
+
+    const submitSpy = jest.spyOn(realUseCases, 'submitGuess');
+    const expiredRoom = {
+      ...started,
+      phaseEndsAt: new Date(Date.now() - 2000).toISOString(),
+    };
+
+    const spiedUseCases: IDesenhoUseCases = {
+      getLocalPlayerId: async () => anaId,
+      getRoom: async () => expiredRoom,
+      createRoom: (nick, cats) => realUseCases.createRoom(nick, cats),
+      joinRoom: async () => expiredRoom,
+      leaveRoom: (id, p) => realUseCases.leaveRoom(id, p),
+      subscribeToRoom: (_id, cb) => {
+        cb(expiredRoom);
+        return () => {};
+      },
+      updateConfig: (id, cfg) => realUseCases.updateConfig(id, cfg),
+      startMatch: (id) => realUseCases.startMatch(id),
+      addElement: (id, d, draft) => realUseCases.addElement(id, d, draft),
+      undoElement: (id, d) => realUseCases.undoElement(id, d),
+      clearCanvas: (id, d) => realUseCases.clearCanvas(id, d),
+      submitGuess: (id, p, t) => realUseCases.submitGuess(id, p, t),
+      nudgeDrawer: (id, p) => realUseCases.nudgeDrawer(id, p),
+      finishTurn: (id, r) => realUseCases.finishTurn(id, r),
+      advanceTurn: (id) => realUseCases.advanceTurn(id),
+      restartLobby: (id) => realUseCases.restartLobby(id),
+      getRankedPlayers: (r) => realUseCases.getRankedPlayers(r),
+      getAwards: (r) => realUseCases.getAwards(r),
+    };
+
+    const harness = createHookHarness(spiedUseCases);
+    await harness.mount();
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    // Simular sala carregada como adivinhadora Ana já com tempo expirado
+    await act(async () => {
+      await harness.getActions().handleJoinRoom(created.code, 'Ana');
+    });
+
+    expect(harness.getState().secondsRemaining).toBe(0);
+    expect(harness.getState().isTurnTimeExpired).toBe(true);
+    expect(harness.getState().isGuessClosed).toBe(true);
+
+    act(() => {
+      harness.getActions().handleChangeGuessDraft('Arca de Noé');
+    });
+    expect(harness.getState().guessDraft).toBe('');
+
+    await act(async () => {
+      await harness.getActions().handleSubmitGuess();
+    });
+    expect(submitSpy).not.toHaveBeenCalled();
+    expect(harness.getState().guessFeedback).toBe(
+      'Tempo esgotado! Aguarde o próximo turno.'
+    );
+    harness.unmount();
   });
 
   it('encerra catches silenciosos, expõe errorVisualKind/errorFieldTarget em apelido duplicado, define guessFeedbackTone="error" e avisa jogador expulso (#187, #198)', async () => {
@@ -1014,6 +1101,48 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
     expect(harness.getState().isNudgeOnCooldown).toBe(true);
     expect(harness.getState().room?.nudgeCount).toBe(1);
     expect(harness.getState().room?.lastNudgedBy).toBe('Heber');
+
+    harness.unmount();
+  });
+
+  it('atualiza hostNickname, exitConfirmDescription e hostTransferNotice ao transferir moderação no lobby (#203)', async () => {
+    const roomService = new MemoryMultiplayerRoomService();
+    const useCases = new DesenhoUseCases(
+      roomService,
+      new MemoryGameCatalogDataSource(),
+      () => 0
+    );
+
+    const created = await useCases.createRoom('Heber');
+
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+    await act(async () => {
+      await harness.getActions().handleJoinRoom(created.code, 'Carla');
+    });
+    await act(async () => {
+      await useCases.joinRoom(created.code, 'Davi');
+    });
+
+    expect(harness.getState().isCurrentPlayerHost).toBe(false);
+    expect(harness.getState().hostNickname).toBe('Heber');
+    expect(harness.getState().moderatorLabel).toBe('Heber (Moderador)');
+    expect(harness.getState().hostTransferNotice).toBeNull();
+
+    await act(async () => {
+      await useCases.leaveRoom(created.id, created.hostId);
+    });
+
+    expect(harness.getState().isCurrentPlayerHost).toBe(true);
+    expect(harness.getState().hostNickname).toBe('Carla');
+    expect(harness.getState().moderatorLabel).toBe('Carla (Moderador)');
+    expect(harness.getState().nextHostNickname).toBe('Davi');
+    expect(harness.getState().hostTransferNotice).toBe(
+      'Heber saiu da sala e você assumiu a moderação.'
+    );
+    expect(harness.getState().exitConfirmDescription).toBe(
+      'Ao sair, a moderação da sala será transferida automaticamente para Davi.'
+    );
 
     harness.unmount();
   });

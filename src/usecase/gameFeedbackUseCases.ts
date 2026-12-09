@@ -25,6 +25,7 @@ export const TIMER_CRITICAL_SECONDS = 10;
 // Resposta e letra:
 //   - acerto: vibração de sucesso + som de acerto;
 //   - erro: vibração de erro + som de erro;
+//   - quase (palpite do Desenho, #200): só um toque curto, sem som;
 //   - letra errada (Forca): toque curto + som discreto de letra errada;
 //   - passe/pular (Mímica e Quem Sou Eu): toque médio + som curto de passe.
 // Contagem pré-jogo (issue #99, spec 035):
@@ -102,6 +103,11 @@ export class GameFeedbackUseCases implements IGameFeedbackUseCases {
       if (this.soundService && (await this.isSoundEnabled())) {
         await this.soundService.playCorrect();
       }
+      return;
+    }
+    if (outcome === 'close') {
+      // "Quase" do Desenho (#200): só um toque curto, sem som de erro.
+      await this.hapticService.triggerLetterWrong();
       return;
     }
     await this.hapticService.triggerAnswerWrong();

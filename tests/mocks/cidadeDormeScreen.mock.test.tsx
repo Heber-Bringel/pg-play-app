@@ -55,6 +55,7 @@ const createMockActions = (): CidadeDormeActions => ({
   handleClosePlayersModal: jest.fn(),
   handleCopyPin: jest.fn(),
   handleDismissError: jest.fn(),
+  handleDismissHostTransferNotice: jest.fn(),
 });
 
 const baseRoom: CidadeDormeRoom = {
@@ -143,6 +144,12 @@ const baseState: CidadeDormeState = {
     icon: 'magnify',
   },
   isCurrentPlayerHost: true,
+  hostNickname: 'Líder do PG',
+  nextHostNickname: 'Ana',
+  moderatorLabel: 'Líder do PG (Moderador)',
+  hostTransferNotice: null,
+  exitConfirmDescription:
+    'Ao sair, a moderação da sala será transferida automaticamente para Ana.',
   isRealtimeEnabled: false,
   isNightPhase: false,
   isRoleVisible: false,
@@ -179,6 +186,7 @@ const baseState: CidadeDormeState = {
   isPlayersModalVisible: false,
   isLobbySettingsOpen: false,
   pinCopied: false,
+  voteOutcomeSummary: null,
 };
 
 describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', () => {
@@ -650,7 +658,7 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
       guestLobbyTexts.some(
         (t) =>
           t.props.children ===
-          'Somente o moderador altera as configurações da sala.'
+          'Somente Líder do PG (Moderador) altera as configurações da sala.'
       )
     ).toBe(true);
 
@@ -1545,7 +1553,12 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
     jest
       .spyOn(cidadeDormeVmModule, 'useCidadeDormeViewModel')
       .mockReturnValue([
-        { ...baseState, confirmingExit: true, isNightPhase: true },
+        {
+          ...baseState,
+          confirmingExit: true,
+          isNightPhase: true,
+          exitConfirmDescription: '',
+        },
         actions,
       ]);
 
@@ -1563,5 +1576,83 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
     );
     expect(texts).toContain('Continuar Jogando');
     expect(texts).toContain('Confirmar Saída');
+  });
+
+  it('deve exibir banner de transferência de moderação e espera com nome do novo moderador (#203)', () => {
+    const actions = createMockActions();
+    jest.spyOn(cidadeDormeVmModule, 'useCidadeDormeViewModel').mockReturnValue([
+      {
+        ...baseState,
+        room: {
+          ...baseRoom,
+          phase: 'lobby',
+          hostId: 'cd-player-2',
+          players: baseRoom.players.map((p) => ({
+            ...p,
+            isHost: p.id === 'cd-player-2',
+          })),
+        },
+        currentPlayerId: 'cd-player-3',
+        isCurrentPlayerHost: false,
+        hostNickname: 'Ana',
+        moderatorLabel: 'Ana (Moderador)',
+        hostTransferNotice:
+          'Líder do PG saiu da sala e Ana assumiu a moderação.',
+      },
+      actions,
+    ]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<CidadeDormeScreen />);
+    });
+
+    const texts = tree.root
+      .findAllByType('Text' as any)
+      .map((n) => n.props.children);
+    expect(texts).toContain('Líder do PG saiu da sala e Ana assumiu a moderação.');
+    expect(texts).toContain(
+      'Aguardando Ana (Moderador) distribuir os papéis secretos da partida.'
+    );
+  });
+
+  it('deve exibir voteOutcomeSummary real na fase vote_result sem o texto genérico anterior (Issue #199)', () => {
+    const actions = createMockActions();
+    jest.spyOn(cidadeDormeVmModule, 'useCidadeDormeViewModel').mockReturnValue([
+      {
+        ...baseState,
+        room: {
+          ...baseRoom,
+          phase: 'vote_result',
+          voteReport: {
+            roundNumber: 1,
+            eliminatedPlayerId: null,
+            eliminatedNickname: null,
+            eliminatedRole: null,
+            tieOrSkipped: true,
+            voteCounts: { 'cd-player-1': 1, 'cd-player-2': 1 },
+            skipCount: 0,
+          },
+        },
+        voteOutcomeSummary:
+          'Houve empate entre Moderador e Ana (1 voto cada). 3 de 5 jogadores não votaram.',
+      },
+      actions,
+    ]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<CidadeDormeScreen />);
+    });
+
+    const texts = tree.root
+      .findAllByType('Text' as any)
+      .map((t) => String(t.props.children));
+    expect(texts).toContain(
+      'Houve empate entre Moderador e Ana (1 voto cada). 3 de 5 jogadores não votaram.'
+    );
+    expect(texts).not.toContain(
+      'Houve empate ou maioria em Pular Voto na cidade.'
+    );
   });
 });

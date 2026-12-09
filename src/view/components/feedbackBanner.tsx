@@ -6,7 +6,7 @@ import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { useTheme, type AppTokens, type ThemeMode } from '@/view/theme';
 
-export type FeedbackBannerTone = 'error' | 'warning';
+export type FeedbackBannerTone = 'error' | 'warning' | 'info';
 
 export type FeedbackBannerProps = {
   message: string;
@@ -71,14 +71,21 @@ export const FeedbackBanner = ({
     return () => animation.stop();
   }, [message, reduceMotion, progress, motion.duration.short]);
 
-  const tonePalette = tone === 'warning' ? banner.warning : banner.error;
+  const tonePalette =
+    tone === 'warning'
+      ? banner.warning
+      : tone === 'info'
+        ? banner.info
+        : banner.error;
   const resolvedIcon: keyof typeof MaterialCommunityIcons.glyphMap =
     icon ??
     (kind === 'connection'
       ? 'wifi-off'
       : tone === 'warning'
         ? 'alert-outline'
-        : 'alert-circle');
+        : tone === 'info'
+          ? 'information-outline'
+          : 'alert-circle');
 
   const translateY = progress.interpolate({
     inputRange: [0, 1],
@@ -92,8 +99,8 @@ export const FeedbackBanner = ({
   return (
     <Animated.View
       testID={testID}
-      accessibilityRole="alert"
-      accessibilityLiveRegion="assertive"
+      accessibilityRole={tone === 'info' ? 'summary' : 'alert'}
+      accessibilityLiveRegion={tone === 'info' ? 'polite' : 'assertive'}
       style={[
         styles.container,
         {

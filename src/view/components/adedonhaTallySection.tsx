@@ -2,14 +2,17 @@ import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type {
+  AdedonhaPlayer,
   AdedonhaRoom,
   AdedonhaSubmission,
   AdedonhaSubmissionStatus,
+  AdedonhaSubmissionSyncStatus,
   AdedonhaTallyVerdict,
 } from '@/model/entities/multiplayerSession';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip, type ChipTone } from '@/view/components/expressiveChip';
 import { ExpressiveTag, type TagTone } from '@/view/components/expressiveTag';
+import { FeedbackBanner } from '@/view/components/feedbackBanner';
 import { useTheme, type AppTokens } from '@/view/theme';
 
 type VerdictOption = {
@@ -77,8 +80,13 @@ export type AdedonhaTallySectionProps = {
   currentPlayerId?: string | null;
   currentTallyColumnName: string | null;
   submissions: AdedonhaSubmission[];
+  missingPlayers?: AdedonhaPlayer[];
+  submissionSyncStatus?: AdedonhaSubmissionSyncStatus;
+  submissionSyncError?: string | null;
   isCurrentPlayerHost: boolean;
+  moderatorLabel?: string;
   pendingAction?: string | null;
+  onRetrySubmitAnswers?: () => Promise<void>;
   onRaiseDoubt: (submissionId: string) => Promise<void>;
   onJudgeSubmission: (
     submissionId: string,
@@ -92,8 +100,13 @@ export const AdedonhaTallySection = ({
   currentPlayerId = null,
   currentTallyColumnName,
   submissions,
+  missingPlayers = [],
+  submissionSyncStatus = 'idle',
+  submissionSyncError = null,
   isCurrentPlayerHost,
+  moderatorLabel = 'o Moderador',
   pendingAction = null,
+  onRetrySubmitAnswers,
   onRaiseDoubt,
   onJudgeSubmission,
   onAdvanceTallyColumn,
@@ -101,6 +114,10 @@ export const AdedonhaTallySection = ({
 }: AdedonhaTallySectionProps) => {
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
+  const playerById = useMemo(
+    () => new Map(room.players.map((p) => [p.id, p])),
+    [room.players]
+  );
 
   const totalColumns = Math.max(1, room.config.columns.length);
   const currentStep = Math.min(totalColumns, room.currentTallyColumnIndex + 1);
@@ -139,9 +156,37 @@ export const AdedonhaTallySection = ({
         </View>
       </View>
 
+      {submissionSyncStatus === 'failed' && (
+        <FeedbackBanner
+          message={
+            submissionSyncError ??
+            'Suas respostas desta rodada não foram registradas na apuração.'
+          }
+          kind="connection"
+          primaryActionLabel={
+            !room.tallyLocked &&
+            room.currentTallyColumnIndex === 0 &&
+            onRetrySubmitAnswers
+              ? 'Reenviar agora'
+              : undefined
+          }
+          onPrimaryAction={
+            !room.tallyLocked &&
+            room.currentTallyColumnIndex === 0 &&
+            onRetrySubmitAnswers
+              ? () => {
+                  void onRetrySubmitAnswers();
+                }
+              : undefined
+          }
+        />
+      )}
+
       <View style={styles.submissionList}>
         {submissions.map((sub) => {
           const badge = getStatusTagMeta(sub.status, sub.points);
+          const owner = playerById.get(sub.playerId);
+          const isOffline = owner?.isConnected === false;
           const isOwnSubmission = Boolean(
             currentPlayerId && sub.playerId === currentPlayerId
           );
@@ -168,6 +213,16 @@ export const AdedonhaTallySection = ({
                 </View>
 
                 <View style={styles.submissionBadges}>
+                  <ExpressiveTag
+                    label={isOffline ? 'Offline' : 'Online'}
+                    icon={isOffline ? 'wifi-off' : 'wifi'}
+                    tone={isOffline ? 'error' : 'success'}
+                    accessibilityLabel={
+                      isOffline
+                        ? `${sub.playerNickname}: desconectado`
+                        : `${sub.playerNickname}: conectado`
+                    }
+                  />
                   {sub.doubtCount > 0 && (
                     <ExpressiveTag
                       label={`${sub.doubtCount}`}
@@ -238,6 +293,53 @@ export const AdedonhaTallySection = ({
             </View>
           );
         })}
+
+        {missingPlayers.map((player) => {
+          const isOwn = Boolean(
+            currentPlayerId && player.id === currentPlayerId
+          );
+          const isOffline = player.isConnected === false;
+          return (
+            <View
+              key={`missing-${player.id}`}
+              style={styles.submissionCard}
+            >
+              <View style={styles.submissionHeader}>
+                <View style={styles.submissionPlayerInfo}>
+                  <Text
+                    allowFontScaling
+                    numberOfLines={1}
+                    style={styles.submissionPlayerName}
+                  >
+                    {isOwn ? `${player.nickname} (Você)` : player.nickname}
+                  </Text>
+                  <Text allowFontScaling style={styles.missingAnswerText}>
+                    (Sem envio registrado)
+                  </Text>
+                </View>
+
+                <View style={styles.submissionBadges}>
+                  <ExpressiveTag
+                    label={isOffline ? 'Offline' : 'Online'}
+                    icon={isOffline ? 'wifi-off' : 'wifi'}
+                    tone={isOffline ? 'error' : 'success'}
+                    accessibilityLabel={
+                      isOffline
+                        ? `${player.nickname}: desconectado`
+                        : `${player.nickname}: conectado`
+                    }
+                  />
+                  <ExpressiveTag
+                    label="Sem envio (0 pts)"
+                    icon="minus-circle-outline"
+                    tone="neutral"
+                    accessibilityLabel={`${player.nickname}: sem envio registrado (0 pts)`}
+                  />
+                </View>
+              </View>
+            </View>
+          );
+        })}
       </View>
 
       {isCurrentPlayerHost ? (
@@ -261,7 +363,7 @@ export const AdedonhaTallySection = ({
             color={activeTokens.component.banner.info.text}
           />
           <Text allowFontScaling style={styles.waitingBannerText}>
-            Aguardando o Moderador confirmar os vereditos e avançar a coluna.
+            {`Aguardando ${moderatorLabel} confirmar os vereditos e avançar a coluna.`}
           </Text>
         </View>
       )}
@@ -362,6 +464,12 @@ const createStyles = (activeTokens: AppTokens) => {
       lineHeight: font.subtitle.lineHeight,
       fontWeight: font.subtitle.weight,
       color: color.onSurface,
+    },
+    missingAnswerText: {
+      fontFamily: font.body.family,
+      fontSize: font.body.size,
+      lineHeight: font.body.lineHeight,
+      color: color.onSurfaceMuted,
     },
     submissionBadges: {
       flexDirection: 'row',
