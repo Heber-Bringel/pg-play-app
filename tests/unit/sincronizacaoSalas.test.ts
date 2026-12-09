@@ -57,10 +57,18 @@ describe('Sincronização de salas multiplayer (Spec 019)', () => {
     expect(filling.version).toBeGreaterThan(v0);
     expect(filling.phaseEndsAt).not.toBeNull();
 
-    const [stop1, stop2] = await Promise.all([
-      service.triggerAdedonhaStop(room.id, room.hostId),
-      service.triggerAdedonhaStop(room.id, 'player-2'),
-    ]);
+    const futureMs = Date.parse(filling.stopAvailableAt!) + 1_000;
+    const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(futureMs);
+    let stop1!: Awaited<ReturnType<typeof service.triggerAdedonhaStop>>;
+    let stop2!: Awaited<ReturnType<typeof service.triggerAdedonhaStop>>;
+    try {
+      [stop1, stop2] = await Promise.all([
+        service.triggerAdedonhaStop(room.id, room.hostId),
+        service.triggerAdedonhaStop(room.id, 'player-2'),
+      ]);
+    } finally {
+      nowSpy.mockRestore();
+    }
 
     expect(stop1.phase).toBe('stop_countdown');
     expect(stop2.phase).toBe('stop_countdown');

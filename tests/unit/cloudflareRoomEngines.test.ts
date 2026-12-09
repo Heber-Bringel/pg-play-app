@@ -1,5 +1,7 @@
 import {
   ADEDONHA_LATE_SUBMISSION_GRACE_MS,
+  ADEDONHA_LETTER_REVEAL_SECONDS,
+  ADEDONHA_MIN_STOP_ELAPSED_SECONDS,
   advanceTallyColumn,
   createAdedonhaRoom,
   joinAdedonhaRoom,
@@ -36,19 +38,21 @@ describe('Cloudflare Durable Object Room Engines', () => {
     let room = createAdedonhaRoom('ABCD23', 'p1', 'Douglas');
     room = joinAdedonhaRoom(room, 'p2', 'Rebeca').room;
     room = spinAlphabetRoulette(room, 'D');
-    room = openRoundFilling(room, 'roulette');
+    room = openRoundFilling(room, 'roulette', 0);
     room = submitPlayerAnswers(room, 'p1', {
       'Personagem Bíblico': 'Davi',
       'Livro da Bíblia': 'Daniel',
       'Cidade, Monte ou Rio Bíblico': 'Damasco',
     });
 
-    const stopped = triggerAdedonhaStop(room, 'p1');
+    const unlockMs =
+      (ADEDONHA_LETTER_REVEAL_SECONDS + ADEDONHA_MIN_STOP_ELAPSED_SECONDS) * 1000;
+    const stopped = triggerAdedonhaStop(room, 'p1', 'stop', unlockMs);
     expect(stopped.phase).toBe('stop_countdown');
     expect(stopped.stopTriggeredBy).toBe('Douglas');
 
     // Chamada concorrente após stop já acionado retorna idempotente sem incrementar stopCount
-    const secondStop = triggerAdedonhaStop(stopped, 'p2');
+    const secondStop = triggerAdedonhaStop(stopped, 'p2', 'stop', unlockMs + 10);
     expect(secondStop.players.find((p) => p.id === 'p2')?.stopCount).toBe(0);
 
     const tallied = startTallyPhase(stopped, stopped.submissions, 'stop_countdown');
@@ -193,10 +197,12 @@ describe('Cloudflare Durable Object Room Engines', () => {
     room = joinAdedonhaRoom(room, 'p5', 'Davi').room;
 
     room = spinAlphabetRoulette(room, 'D');
-    room = openRoundFilling(room, 'roulette');
+    room = openRoundFilling(room, 'roulette', 0);
 
-    // Davi grita ADEDONHA e todos enviam respostas simultaneamente
-    room = triggerAdedonhaStop(room, 'p5', 'stop', 1_000);
+    // Davi grita ADEDONHA após o tempo mínimo e todos enviam respostas simultaneamente
+    const afterMinTimeMs =
+      (ADEDONHA_LETTER_REVEAL_SECONDS + ADEDONHA_MIN_STOP_ELAPSED_SECONDS) * 1000;
+    room = triggerAdedonhaStop(room, 'p5', 'stop', afterMinTimeMs);
     expect(room.stopTriggeredBy).toBe('Davi');
 
     room = submitPlayerAnswers(room, 'p1', {
@@ -293,5 +299,39 @@ describe('Cloudflare Durable Object Room Engines', () => {
     expect(stoppedByTimeout.phase).toBe('stop_countdown');
     expect(stoppedByTimeout.stopTriggeredBy).toBeNull();
     expect(stoppedByTimeout.players.every((p) => p.stopCount === 0)).toBe(true);
+  });
+
+  it('AdedonhaEngine (#189): bloqueia grito antes dos 15s e garante vencedor único em 3 gritos simultâneos', () => {
+    let room = createAdedonhaRoom('GR1890', 'p1', 'Moderador');
+    room = joinAdedonhaRoom(room, 'p2', 'Davi').room;
+    room = joinAdedonhaRoom(room, 'p3', 'Carla').room;
+    room = joinAdedonhaRoom(room, 'p4', 'Bruno').room;
+
+    room = spinAlphabetRoulette(room, 'D');
+    room = openRoundFilling(room, 'roulette', 10_000);
+
+    // 10s após abrir (ainda dentro dos 5s de roleta + 15s mínimos = 20s): rejeitado com 409
+    try {
+      triggerAdedonhaStop(room, 'p2', 'stop', 20_000);
+      throw new Error('Deveria bloquear grito antes do tempo mínimo');
+    } catch (err: unknown) {
+      expect(err).toBeInstanceOf(RoomEngineError);
+      expect((err as RoomEngineError).status).toBe(409);
+      expect((err as RoomEngineError).code).toBe('conflict');
+      expect((err as RoomEngineError).message).toContain('Aguarde mais');
+    }
+
+    // Após 20s (5s roleta + 15s mínimos), Davi, Carla e Bruno clicam quase ao mesmo tempo
+    const afterMinMs =
+      10_000 +
+      (ADEDONHA_LETTER_REVEAL_SECONDS + ADEDONHA_MIN_STOP_ELAPSED_SECONDS) * 1000;
+    const afterDavi = triggerAdedonhaStop(room, 'p2', 'stop', afterMinMs);
+    const afterCarla = triggerAdedonhaStop(afterDavi, 'p3', 'stop', afterMinMs + 5);
+    const afterBruno = triggerAdedonhaStop(afterCarla, 'p4', 'stop', afterMinMs + 10);
+
+    expect(afterBruno.stopTriggeredBy).toBe('Davi');
+    expect(afterBruno.players.find((p) => p.id === 'p2')?.stopCount).toBe(1);
+    expect(afterBruno.players.find((p) => p.id === 'p3')?.stopCount).toBe(0);
+    expect(afterBruno.players.find((p) => p.id === 'p4')?.stopCount).toBe(0);
   });
 });

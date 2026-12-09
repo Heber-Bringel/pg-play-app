@@ -1,7 +1,10 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayerRoomService';
-import { ADEDONHA_LETTER_REVEAL_SECONDS } from '@/model/entities/multiplayerSession';
+import {
+  ADEDONHA_LETTER_REVEAL_SECONDS,
+  ADEDONHA_MIN_STOP_ELAPSED_SECONDS,
+} from '@/model/entities/multiplayerSession';
 import { ConflictError, DataSourceError, ValidationError } from '@/model/errors';
 import { AdedonhaUseCases } from '@/usecase/adedonhaUseCases';
 import type { IAdedonhaUseCases } from '@/usecase/iAdedonhaUseCases';
@@ -175,6 +178,19 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
         .getActions()
         .handleChangeAnswer('Cidade, Monte ou Rio Bíblico', 'Damasco');
     });
+    // Enquanto o tempo mínimo de 15s (após roleta) não zera, o botão permanece travado
+    expect(harness.getState().stopLockSecondsRemaining).toBe(
+      ADEDONHA_MIN_STOP_ELAPSED_SECONDS
+    );
+    expect(harness.getState().canTriggerAdedonha).toBe(false);
+
+    act(() => {
+      jest.advanceTimersByTime(
+        (ADEDONHA_LETTER_REVEAL_SECONDS + ADEDONHA_MIN_STOP_ELAPSED_SECONDS) *
+          1000
+      );
+    });
+    expect(harness.getState().stopLockSecondsRemaining).toBe(0);
     expect(harness.getState().canTriggerAdedonha).toBe(true);
 
     await act(async () => {
@@ -358,6 +374,9 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
       },
       getAvailableLetters: () => [],
       spinRoulette: async () => {
+        throw new ValidationError('Erro');
+      },
+      ensureRoundFillingOpen: async () => {
         throw new ValidationError('Erro');
       },
       validateAnswerInitial: () => null,
@@ -720,6 +739,12 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
     });
 
     // Entra em stop_countdown: disparo automático imediato falha após 2 tentativas -> status 'failed'
+    act(() => {
+      jest.advanceTimersByTime(
+        (ADEDONHA_LETTER_REVEAL_SECONDS + ADEDONHA_MIN_STOP_ELAPSED_SECONDS) *
+          1000
+      );
+    });
     const stoppedRoom = await service.triggerAdedonhaStop(
       created.id,
       created.hostId,
@@ -773,5 +798,159 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
     ).toBe(true);
 
     anaHarness.unmount();
+  });
+
+  it('expõe lostStopRaceWinner na corrida de cliques e incompleteColumnsOnStop para coluna em andamento (#189)', async () => {
+    const service = new MemoryMultiplayerRoomService();
+    const useCases = new AdedonhaUseCases(service);
+    const created = await useCases.createRoom('Moderador');
+    const anaRoom = await useCases.joinRoom(created.code, 'Davi');
+    const daviId = anaRoom.players.find((p) => p.nickname === 'Davi')!.id;
+
+    const hostHarness = createHookHarness(useCases);
+    await hostHarness.mount();
+
+    await act(async () => {
+      jest.spyOn(useCases, 'getLocalPlayerId').mockResolvedValue(created.hostId);
+      await hostHarness.getActions().handleJoinDemoRoom();
+    });
+
+    await act(async () => {
+      await hostHarness.getActions().handleSpinRoulette('D');
+    });
+
+    act(() => {
+      hostHarness.getActions().handleChangeAnswer('Personagem Bíblico', 'Davi');
+      hostHarness.getActions().handleChangeAnswer('Livro da Bíblia', 'Daniel');
+      // 3ª coluna deixada com 1 letra (incompleta)
+      hostHarness
+        .getActions()
+        .handleChangeAnswer('Cidade, Monte ou Rio Bíblico', 'D');
+    });
+    expect(hostHarness.getState().incompleteColumnsOnStop).toEqual([
+      'Cidade, Monte ou Rio Bíblico',
+    ]);
+
+    act(() => {
+      jest.advanceTimersByTime(
+        (ADEDONHA_LETTER_REVEAL_SECONDS + ADEDONHA_MIN_STOP_ELAPSED_SECONDS) *
+          1000
+      );
+    });
+
+    // Davi ganha a corrida de cliques antes do Moderador
+    const roomId = hostHarness.getState().room!.id;
+    await service.triggerAdedonhaStop(roomId, daviId, 'stop');
+
+    // Moderador preenche a 3ª coluna e clica ADEDONHA! em seguida
+    act(() => {
+      hostHarness
+        .getActions()
+        .handleChangeAnswer('Cidade, Monte ou Rio Bíblico', 'Damasco');
+    });
+    await act(async () => {
+      await hostHarness.getActions().handleTriggerAdedonha();
+    });
+
+    expect(hostHarness.getState().lostStopRaceWinner).toBe('Davi');
+    expect(hostHarness.getState().submissionSyncStatus).toBe('confirmed');
+    expect(hostHarness.getState().error).toBeNull();
+
+    hostHarness.unmount();
+  });
+
+  it('aplica trava de 15s sem stopAvailableAt, destrava sala presa em roulette e limita submittedPlayersCount aos jogadores ativos (#189)', async () => {
+    const service = new MemoryMultiplayerRoomService();
+    const useCases = new AdedonhaUseCases(service);
+    const created = await useCases.createRoom('Moderador');
+
+    const legacyUseCases = new AdedonhaUseCases(service);
+    let emitRoom!: (room: typeof created) => void;
+    jest.spyOn(legacyUseCases, 'subscribeToRoom').mockImplementation((_id, cb) => {
+      emitRoom = cb;
+      return () => {};
+    });
+
+    const harness = createHookHarness(legacyUseCases);
+    await harness.mount();
+
+    await act(async () => {
+      const ok = await harness.getActions().handleJoinRoom(created.code, 'Rebeca');
+      expect(ok).toBe(true);
+    });
+
+    // 1) Sala recebida sem `stopAvailableAt` (Worker antigo) deve manter trava de 15s via phaseEndsAt
+    const joinedRoom = harness.getState().room!;
+    const now = Date.now();
+    const legacyFilling = {
+      ...joinedRoom,
+      version: joinedRoom.version + 1,
+      phase: 'filling' as const,
+      currentLetter: 'B',
+      phaseEndsAt: new Date(now + (5 + 90) * 1000).toISOString(),
+      stopAvailableAt: undefined,
+    };
+    act(() => {
+      emitRoom(legacyFilling);
+    });
+    expect(harness.getState().stopLockSecondsRemaining).toBe(15);
+    expect(harness.getState().canTriggerAdedonha).toBe(false);
+
+    // 2) Submissões com 1 ID que saiu da sala nunca produzem "6/5"
+    act(() => {
+      emitRoom({
+        ...legacyFilling,
+        version: legacyFilling.version + 1,
+        players: joinedRoom.players,
+        submissions: [
+          ...joinedRoom.players.map((p, i) => ({
+            id: `sub-${i}`,
+            roomId: created.id,
+            roundNumber: 1,
+            playerId: p.id,
+            playerNickname: p.nickname,
+            columnName: 'Personagem Bíblico',
+            answerText: 'Barnabé',
+            status: 'pending' as const,
+            doubtCount: 0,
+            points: 0,
+          })),
+          {
+            id: 'sub-ghost',
+            roomId: created.id,
+            roundNumber: 1,
+            playerId: 'ghost-player',
+            playerNickname: 'Saiu',
+            columnName: 'Personagem Bíblico',
+            answerText: 'Boaz',
+            status: 'pending' as const,
+            doubtCount: 0,
+            points: 0,
+          },
+        ],
+      });
+    });
+    expect(harness.getState().submittedPlayersCount).toBe(
+      joinedRoom.players.length
+    );
+
+    // 3) Sala presa em 'roulette' é destravada automaticamente pelo host após 1200ms
+    const rouletteRoom = await service.spinAlphabetRoulette(created.id, 'B');
+    const ensureSpy = jest.spyOn(legacyUseCases, 'ensureRoundFillingOpen');
+    act(() => {
+      emitRoom({
+        ...rouletteRoom,
+        version: legacyFilling.version + 2,
+        hostId: harness.getState().currentPlayerId!,
+      });
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(1_300);
+      await Promise.resolve();
+    });
+    expect(ensureSpy).toHaveBeenCalledWith(created.id);
+    expect(harness.getState().room?.phase).toBe('filling');
+
+    harness.unmount();
   });
 });

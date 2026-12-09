@@ -143,6 +143,9 @@ const baseState: AdedonhaState = {
   },
   canTriggerAdedonha: true,
   secondsRemaining: 45,
+  stopLockSecondsRemaining: 0,
+  lostStopRaceWinner: null,
+  incompleteColumnsOnStop: [],
   submissionSyncStatus: 'confirmed',
   submissionSyncError: null,
   submittedPlayersCount: 2,
@@ -660,5 +663,62 @@ describe('AdedonhaScreen — Testes de Tela com Mocks de ViewModel (UC08)', () =
         accessibilityLabel: 'Ana: sem envio registrado (0 pts)',
       } as any).length
     ).toBeGreaterThan(0);
+  });
+
+  it('exibe trava de tempo mínimo no botão, feedback de derrota na corrida e alerta de coluna incompleta (#189)', () => {
+    const actions = createMockActions();
+
+    // 1) Botão travado durante os 15s iniciais
+    jest.spyOn(adedonhaVmModule, 'useAdedonhaViewModel').mockReturnValue([
+      {
+        ...baseState,
+        room: { ...baseRoom, phase: 'filling' },
+        canTriggerAdedonha: false,
+        stopLockSecondsRemaining: 12,
+      },
+      actions,
+    ]);
+    let lockedTree!: renderer.ReactTestRenderer;
+    act(() => {
+      lockedTree = renderer.create(<AdedonhaScreen />);
+    });
+    const lockedBtn = lockedTree.root.findByProps({
+      accessibilityLabel: 'ADEDONHA! (libera em 12s)',
+    } as any);
+    expect(lockedBtn.props.disabled).toBe(true);
+
+    // 2) Corrida perdida para Davi + coluna incompleta no stop_countdown
+    jest.spyOn(adedonhaVmModule, 'useAdedonhaViewModel').mockReturnValue([
+      {
+        ...baseState,
+        room: {
+          ...baseRoom,
+          phase: 'stop_countdown',
+          stopTriggeredBy: 'Davi',
+        },
+        lostStopRaceWinner: 'Davi',
+        incompleteColumnsOnStop: ['Livro da Bíblia'],
+        answers: {
+          'Personagem Bíblico': 'Débora',
+          'Livro da Bíblia': '',
+        },
+      },
+      actions,
+    ]);
+    let raceLostTree!: renderer.ReactTestRenderer;
+    act(() => {
+      raceLostTree = renderer.create(<AdedonhaScreen />);
+    });
+    const texts = raceLostTree.root
+      .findAllByType('Text' as any)
+      .map((t) => String(t.props.children));
+    expect(texts).toContain('Davi gritou primeiro!');
+    expect(texts).toContain('Suas respostas foram enviadas para a apuração.');
+    expect(
+      texts.some((t) =>
+        t.includes('A coluna "Livro da Bíblia" não foi concluída a tempo')
+      )
+    ).toBe(true);
+    expect(texts).toContain('Em branco');
   });
 });
