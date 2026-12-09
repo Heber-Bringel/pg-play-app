@@ -93,6 +93,7 @@ export type AdedonhaRoom = {
   phase: AdedonhaPhase;
   version: number;
   phaseEndsAt: string | null;
+  stopAvailableAt?: string | null;
   tallyStartedAt?: string | null;
   tallyLocked?: boolean;
   config: AdedonhaConfig;
