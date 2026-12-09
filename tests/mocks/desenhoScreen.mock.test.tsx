@@ -491,6 +491,41 @@ describe('DesenhoScreen — Testes de Tela com Mock (UC12 Multiplayer)', () => {
     expect(screen.getByText('Enviar Palpite')).toBeTruthy();
   });
 
+  it.each([
+    ['info', 'Não é isso. Tente outro palpite!', 'close-circle-outline', 'info'],
+    ['warning', 'É quase isso! Você está muito perto.', 'fire', 'warning'],
+    ['success', 'Acertou! +20 pts', 'check-circle', 'success'],
+  ] as const)(
+    'deve diferenciar o retorno do palpite (%s) por texto, ícone e cor, nunca só por cor (Issue #200)',
+    async (tone, message, iconName, bannerKind) => {
+      const guesserRoom = createMockRoom({ phase: 'drawing', currentSecretWord: null });
+      mockUseDesenhoViewModel.mockReturnValue([
+        createMockState({
+          room: guesserRoom,
+          currentPlayerId: 'p2',
+          currentPlayer: guesserRoom.players[1],
+          currentDrawer: guesserRoom.players[0],
+          isCurrentPlayerHost: false,
+          isCurrentPlayerDrawer: false,
+          guessFeedback: message,
+          guessFeedbackTone: tone,
+        }),
+        createMockActions(),
+      ]);
+
+      const screen = await render(<DesenhoScreen />);
+
+      const banner = screen.getByTestId('desenho-guess-feedback-banner');
+      expect(StyleSheet.flatten(banner.props.style).backgroundColor).toBe(
+        tokens.component.banner[bannerKind].bg
+      );
+      expect(screen.getByText(message)).toBeTruthy();
+      const iconWrapper = screen.getByTestId('desenho-guess-feedback-banner-icon');
+      const [iconElement] = React.Children.toArray(iconWrapper.props.children) as React.ReactElement<{ name: string }>[];
+      expect(iconElement.props.name).toBe(iconName);
+    }
+  );
+
   it('deve enviar palpite via onSubmitEditing no dock e exibir feedback imediato de pendingAction (Issue #154)', async () => {
     const actions = createMockActions();
     const guesserRoom = createMockRoom({
