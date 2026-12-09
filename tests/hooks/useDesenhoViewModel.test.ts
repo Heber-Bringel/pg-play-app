@@ -2,7 +2,7 @@ import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import { MemoryGameCatalogDataSource } from '@/infra/datasources/memoryGameCatalogDataSource';
 import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayerRoomService';
-import { ConflictError, DataSourceError } from '@/model/errors';
+import { ConflictError, DataSourceError, ValidationError } from '@/model/errors';
 import {
   DesenhoUseCases,
   normalizeDesenhoGuessText,
@@ -268,6 +268,7 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
       undoElement: (id, drawer) => realUseCases.undoElement(id, drawer),
       clearCanvas: (id, drawer) => realUseCases.clearCanvas(id, drawer),
       submitGuess: (id, pid, txt) => realUseCases.submitGuess(id, pid, txt),
+      nudgeDrawer: (id, pid) => realUseCases.nudgeDrawer(id, pid),
       finishTurn: (id, reason) => realUseCases.finishTurn(id, reason),
       advanceTurn: (id) => realUseCases.advanceTurn(id),
       restartLobby: (id) => realUseCases.restartLobby(id),
@@ -569,6 +570,7 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
       undoElement: (id, d) => realUseCases.undoElement(id, d),
       clearCanvas: (id, d) => realUseCases.clearCanvas(id, d),
       submitGuess: (id, p, t) => realUseCases.submitGuess(id, p, t),
+      nudgeDrawer: (id, p) => realUseCases.nudgeDrawer(id, p),
       finishTurn: (id, r) => realUseCases.finishTurn(id, r),
       advanceTurn: (id) => realUseCases.advanceTurn(id),
       restartLobby: (id) => realUseCases.restartLobby(id),
@@ -697,6 +699,321 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
     });
     expect(harness.getState().room).toBeNull();
     expect(harness.getState().error).toContain('removido da sala');
+
+    harness.unmount();
+  });
+
+  it('deve sincronizar 5 clientes com clock skew (-3s a +6s) dentro de <=1s e sem estourar 90s (Issue #195 / Spec 073)', async () => {
+    const serverNowMs = new Date('2026-12-08T20:00:00.000Z').getTime();
+    const serverNowIso = new Date(serverNowMs).toISOString();
+    const phaseEndsAtIso = new Date(serverNowMs + 90_000).toISOString();
+
+    const baseRoom = await new MemoryMultiplayerRoomService().createDesenhoRoom(
+      'Moderador'
+    );
+    const snapshot = {
+      ...baseRoom,
+      phase: 'drawing' as const,
+      version: 2,
+      phaseEndsAt: phaseEndsAtIso,
+      serverNow: serverNowIso,
+      config: { ...baseRoom.config, turnDurationSeconds: 90 as const },
+      currentDrawerId: baseRoom.hostId,
+      currentDrawerIndex: 0,
+      drawerOrder: [baseRoom.hostId],
+      currentRound: 1,
+      currentSecretWord: 'Arca',
+      currentCardCategory: 'Bíblico' as const,
+    };
+
+    const skewOffsetsMs = [-3000, -1000, 0, 2000, 6000];
+    const observedSeconds: number[] = [];
+
+    for (const skewMs of skewOffsetsMs) {
+      jest.setSystemTime(serverNowMs + skewMs);
+      const roomService = new MemoryMultiplayerRoomService();
+      const realUseCases = new DesenhoUseCases(
+        roomService,
+        new MemoryGameCatalogDataSource()
+      );
+      jest.spyOn(realUseCases, 'getRoom').mockResolvedValue(snapshot);
+      jest
+        .spyOn(realUseCases, 'getLocalPlayerId')
+        .mockResolvedValue(baseRoom.hostId);
+
+      const harness = createHookHarness(realUseCases);
+      await harness.mount();
+      await act(async () => {
+        await harness.getActions().handleJoinDemoRoom();
+      });
+
+      observedSeconds.push(harness.getState().secondsRemaining);
+      harness.unmount();
+    }
+
+    for (const secs of observedSeconds) {
+      expect(secs).toBeLessThanOrEqual(90);
+      expect(secs).toBeGreaterThanOrEqual(89);
+    }
+    expect(Math.max(...observedSeconds) - Math.min(...observedSeconds)).toBeLessThanOrEqual(1);
+  });
+
+  it('não deve congelar nem atrasar o cronômetro quando o modal de saída (confirmingExit) fica aberto por 5s (Issue #195 / Spec 073)', async () => {
+    const roomService = new MemoryMultiplayerRoomService();
+    const useCases = new DesenhoUseCases(
+      roomService,
+      new MemoryGameCatalogDataSource(),
+      () => 0
+    );
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+
+    await act(async () => {
+      await harness.getActions().handleJoinDemoRoom();
+    });
+    await act(async () => {
+      await harness.getActions().handleStartMatch();
+    });
+    expect(harness.getState().secondsRemaining).toBe(90);
+
+    act(() => {
+      harness.getActions().handleRequestExit();
+    });
+    expect(harness.getState().confirmingExit).toBe(true);
+
+    act(() => {
+      jest.advanceTimersByTime(5000);
+    });
+    act(() => {
+      harness.getActions().handleCancelExit();
+    });
+
+    expect(harness.getState().confirmingExit).toBe(false);
+    expect(harness.getState().secondsRemaining).toBe(85);
+
+    harness.unmount();
+  });
+
+  it('deve disparar alerta inicial ao desenhista, ativar aviso aos 15s, cutucar com cooldown e pular turno aos 30s sem traço (Issue #190 / Spec 071)', async () => {
+    const roomService = new MemoryMultiplayerRoomService();
+    const useCases = new DesenhoUseCases(
+      roomService,
+      new MemoryGameCatalogDataSource(),
+      () => 0
+    );
+    const feedbackMock = {
+      notifyTimerTick: jest.fn().mockResolvedValue(undefined),
+      notifyAnswer: jest.fn().mockResolvedValue(undefined),
+      notifyLetterGuess: jest.fn().mockResolvedValue(undefined),
+      notifyPass: jest.fn().mockResolvedValue(undefined),
+      notifyCountdownStep: jest.fn().mockResolvedValue(undefined),
+      notifyGameStart: jest.fn().mockResolvedValue(undefined),
+      notifyRouletteSpin: jest.fn().mockResolvedValue(undefined),
+      notifyRouletteLock: jest.fn().mockResolvedValue(undefined),
+      notifyLetterReveal: jest.fn().mockResolvedValue(undefined),
+      notifyDrawerTurnStart: jest.fn().mockResolvedValue(undefined),
+      notifyDrawerNudge: jest.fn().mockResolvedValue(undefined),
+      startPreGameCountdown: jest.fn(() => () => {}),
+    };
+
+    let latestState!: DesenhoState;
+    let latestActions!: DesenhoActions;
+    const Host = () => {
+      const [state, actions] = useDesenhoViewModel(useCases, feedbackMock);
+      latestState = state;
+      latestActions = actions;
+      return null;
+    };
+
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(React.createElement(Host));
+    });
+
+    await act(async () => {
+      await latestActions.handleJoinDemoRoom();
+    });
+    await act(async () => {
+      await latestActions.handleStartMatch();
+    });
+
+    // Desenhista recebe alerta inicial exatamente 1 vez
+    expect(feedbackMock.notifyDrawerTurnStart).toHaveBeenCalledTimes(1);
+    expect(latestState.hasDrawerStarted).toBe(false);
+    expect(latestState.isDrawerInactiveWarning).toBe(false);
+
+    // Avança 15s sem traço -> aviso de inatividade + lembrete automático ao desenhista
+    act(() => {
+      jest.advanceTimersByTime(15_000);
+    });
+    expect(latestState.isDrawerInactiveWarning).toBe(true);
+    expect(latestState.nudgeNotice).toContain('primeiro traço');
+    expect(feedbackMock.notifyDrawerNudge).toHaveBeenCalledTimes(1);
+
+    // Avança mais 15s (total 30s sem traço) -> turno pulado com 'drawer_inactive'
+    await act(async () => {
+      jest.advanceTimersByTime(15_000);
+    });
+    expect(latestState.room?.phase).toBe('turn_summary');
+    expect(latestState.room?.lastTurnEndReason).toBe('drawer_inactive');
+
+    act(() => {
+      tree.unmount();
+    });
+  });
+
+  it('não deve pular automaticamente o turno do próximo desenhista ao avançar após turno encerrado por inatividade ou tempo esgotado', async () => {
+    const roomService = new MemoryMultiplayerRoomService();
+    const useCases = new DesenhoUseCases(
+      roomService,
+      new MemoryGameCatalogDataSource(),
+      () => 0
+    );
+    const feedbackMock = {
+      notifyTimerTick: jest.fn().mockResolvedValue(undefined),
+      notifyAnswer: jest.fn().mockResolvedValue(undefined),
+      notifyLetterGuess: jest.fn().mockResolvedValue(undefined),
+      notifyPass: jest.fn().mockResolvedValue(undefined),
+      notifyCountdownStep: jest.fn().mockResolvedValue(undefined),
+      notifyGameStart: jest.fn().mockResolvedValue(undefined),
+      notifyRouletteSpin: jest.fn().mockResolvedValue(undefined),
+      notifyRouletteLock: jest.fn().mockResolvedValue(undefined),
+      notifyLetterReveal: jest.fn().mockResolvedValue(undefined),
+      notifyDrawerTurnStart: jest.fn().mockResolvedValue(undefined),
+      notifyDrawerNudge: jest.fn().mockResolvedValue(undefined),
+      startPreGameCountdown: jest.fn(() => () => {}),
+    };
+
+    let latestState!: DesenhoState;
+    let latestActions!: DesenhoActions;
+    const Host = () => {
+      const [state, actions] = useDesenhoViewModel(useCases, feedbackMock);
+      latestState = state;
+      latestActions = actions;
+      return null;
+    };
+
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(React.createElement(Host));
+    });
+
+    await act(async () => {
+      await latestActions.handleCreateRoom('Roger');
+    });
+    await act(async () => {
+      await roomService.joinDesenhoRoom(latestState.room!.code, 'Heber');
+    });
+    await act(async () => {
+      await latestActions.handleStartMatch();
+    });
+
+    expect(latestState.room?.phase).toBe('drawing');
+    expect(latestState.currentDrawer?.nickname).toBe('Roger');
+
+    // Turno 1: Roger fica 30s sem desenhar -> turno pulado por inatividade (secondsRemaining = 60)
+    await act(async () => {
+      jest.advanceTimersByTime(30_000);
+    });
+    expect(latestState.room?.phase).toBe('turn_summary');
+    expect(latestState.room?.lastTurnEndReason).toBe('drawer_inactive');
+    expect(feedbackMock.notifyDrawerNudge).toHaveBeenCalledTimes(1);
+
+    // Avança para o Turno 2 (Heber) -> NÃO deve pular o turno de Heber nem disparar aviso falso
+    await act(async () => {
+      await latestActions.handleAdvanceTurn();
+    });
+
+    expect(latestState.room?.phase).toBe('drawing');
+    expect(latestState.room?.currentDrawerIndex).toBe(1);
+    expect(latestState.currentDrawer?.nickname).toBe('Heber');
+    expect(latestState.secondsRemaining).toBe(90);
+    expect(latestState.isDrawerInactiveWarning).toBe(false);
+    expect(latestState.nudgeNotice).toBeNull();
+    expect(feedbackMock.notifyDrawerNudge).toHaveBeenCalledTimes(1);
+
+    // Após 5s do turno de Heber, o turno continua normalmente em andamento
+    await act(async () => {
+      jest.advanceTimersByTime(5_000);
+    });
+    expect(latestState.room?.phase).toBe('drawing');
+    expect(latestState.secondsRemaining).toBe(85);
+    expect(latestState.isDrawerInactiveWarning).toBe(false);
+
+    act(() => {
+      tree.unmount();
+    });
+  });
+
+  it('deve reverter o cooldown da cutucada quando o servidor rejeitar a ação de cutucar', async () => {
+    const roomService = new MemoryMultiplayerRoomService();
+    const realUseCases = new DesenhoUseCases(
+      roomService,
+      new MemoryGameCatalogDataSource(),
+      () => 0
+    );
+    const created = await realUseCases.createRoom('Roger');
+    const joined = await realUseCases.joinRoom(created.code, 'Heber');
+    const heber = joined.players.find((p) => p.nickname === 'Heber')!;
+    await realUseCases.startMatch(created.id);
+
+    const controlledUseCases: IDesenhoUseCases = {
+      getLocalPlayerId: async () => heber.id,
+      getRoom: (id, viewerId) => realUseCases.getRoom(id, viewerId),
+      subscribeToRoom: (id, cb) => realUseCases.subscribeToRoom(id, cb),
+      createRoom: (h, c) => realUseCases.createRoom(h, c),
+      joinRoom: (c, n) => realUseCases.joinRoom(c, n),
+      leaveRoom: (id, p) => realUseCases.leaveRoom(id, p),
+      updateConfig: (id, cfg) => realUseCases.updateConfig(id, cfg),
+      startMatch: (id) => realUseCases.startMatch(id),
+      addElement: (id, d, el) => realUseCases.addElement(id, d, el),
+      undoElement: (id, d) => realUseCases.undoElement(id, d),
+      clearCanvas: (id, d) => realUseCases.clearCanvas(id, d),
+      submitGuess: (id, p, t) => realUseCases.submitGuess(id, p, t),
+      nudgeDrawer: jest
+        .fn()
+        .mockRejectedValueOnce(
+          new ValidationError('Esta ação não está disponível no Desenho Relâmpago.')
+        )
+        .mockImplementation((id, pid) => realUseCases.nudgeDrawer(id, pid)),
+      finishTurn: (id, r) => realUseCases.finishTurn(id, r),
+      advanceTurn: (id) => realUseCases.advanceTurn(id),
+      restartLobby: (id) => realUseCases.restartLobby(id),
+      getRankedPlayers: (r) => realUseCases.getRankedPlayers(r),
+      getAwards: (r) => realUseCases.getAwards(r),
+    };
+
+    const harness = createHookHarness(controlledUseCases);
+    await harness.mount();
+
+    await act(async () => {
+      await harness.getActions().handleJoinDemoRoom();
+    });
+
+    // Avança 15s para liberar o banner de inatividade para o adivinhador (Heber)
+    act(() => {
+      jest.advanceTimersByTime(15_000);
+    });
+    expect(harness.getState().isCurrentPlayerDrawer).toBe(false);
+    expect(harness.getState().isDrawerInactiveWarning).toBe(true);
+
+    // 1ª tentativa falha -> exibe erro e reverte cooldown para permitir nova tentativa
+    await act(async () => {
+      await harness.getActions().handleNudgeDrawer();
+    });
+    expect(harness.getState().error).toBe(
+      'Esta ação não está disponível no Desenho Relâmpago.'
+    );
+    expect(harness.getState().isNudgeOnCooldown).toBe(false);
+
+    // 2ª tentativa funciona -> limpa erro, incrementa nudgeCount e ativa cooldown
+    await act(async () => {
+      await harness.getActions().handleNudgeDrawer();
+    });
+    expect(harness.getState().error).toBeNull();
+    expect(harness.getState().isNudgeOnCooldown).toBe(true);
+    expect(harness.getState().room?.nudgeCount).toBe(1);
+    expect(harness.getState().room?.lastNudgedBy).toBe('Heber');
 
     harness.unmount();
   });

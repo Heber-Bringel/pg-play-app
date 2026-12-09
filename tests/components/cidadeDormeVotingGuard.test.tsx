@@ -22,7 +22,7 @@ function createVotingRoom(overrides: Partial<CidadeDormeRoom> = {}): CidadeDorme
       assassinCount: 1,
       revealRoleOnDeath: true,
       narratorVoice: 'masculina',
-      nightTurnSeconds: 15,
+      nightTurnSeconds: 30,
       dayDebateSeconds: 120,
     },
     players: [

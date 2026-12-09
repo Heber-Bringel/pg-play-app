@@ -24,6 +24,7 @@ import type {
   DesenhoGuess,
   DesenhoPlayer,
   DesenhoRoom,
+  DesenhoTurnEndReason,
 } from '@/model/entities/multiplayerSession';
 import { ADEDONHA_LETTER_REVEAL_SECONDS } from '@/model/entities/multiplayerSession';
 import { ConflictError, DataSourceError, ValidationError } from '@/model/errors';
@@ -230,7 +231,7 @@ function createDefaultCidadeDormeRoom(): CidadeDormeRoom {
       narratorVoice: 'masculina',
       assassinCount: 1,
       dayDebateSeconds: 120,
-      nightTurnSeconds: 15,
+      nightTurnSeconds: 30,
       revealRoleOnDeath: true,
     },
     currentRound: 1,
@@ -400,6 +401,10 @@ function createDefaultDesenhoRoom(): DesenhoRoom {
     usedCardIds: [],
     elements: [],
     guesses: [],
+    hasDrawerStarted: false,
+    nudgeCount: 0,
+    lastNudgedBy: null,
+    lastTurnEndReason: null,
     players: [
       {
         id: 'desenho-player-1',
@@ -1318,7 +1323,7 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
           narratorVoice: 'masculina',
           assassinCount: 1,
           dayDebateSeconds: 120,
-          nightTurnSeconds: 15,
+          nightTurnSeconds: 30,
           revealRoleOnDeath: true,
         },
         currentRound: 1,
@@ -1777,7 +1782,7 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
       caption = `A cidade acorda! Todos podem abrir os olhos. Triste notícia na cidade: ${attacked.nickname} foi eliminado durante a noite.`;
     } else {
       caption =
-        'A cidade acorda! Todos podem abrir os olhos. Ninguém foi eliminado durante a noite.';
+        'A cidade acorda! Todos podem abrir os olhos. Nenhuma vítima foi escolhida a tempo durante a noite.';
     }
 
     const updated: CidadeDormeRoom = {
@@ -2038,6 +2043,7 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
     } else {
       cloned.currentSecretWord = null;
     }
+    cloned.serverNow = new Date().toISOString();
     return cloned;
   }
 
@@ -2103,6 +2109,10 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
       usedCardIds: [],
       elements: [],
       guesses: [],
+      hasDrawerStarted: false,
+      nudgeCount: 0,
+      lastNudgedBy: null,
+      lastTurnEndReason: null,
       players: [
         {
           id: hostId,
@@ -2218,6 +2228,11 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
       hostId: nextHostId,
       phase: nextPhase,
       phaseEndsAt: nextPhase === 'drawing' ? room.phaseEndsAt : null,
+      lastTurnEndReason: drawerLeft
+        ? 'drawer_left'
+        : allRemainingGuessed
+          ? 'all_guessed'
+          : room.lastTurnEndReason ?? null,
       drawerOrder: room.drawerOrder.filter((id) => id !== playerId),
       players: updatedPlayers,
     };
@@ -2253,10 +2268,14 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
     }
     this.desenhoSecretsByRoom.set(room.id, input.secretWord);
 
+    const phaseEndsAt = new Date(
+      Date.now() + room.config.turnDurationSeconds * 1000
+    ).toISOString();
+
     const updated: DesenhoRoom = {
       ...room,
       phase: 'drawing',
-      phaseEndsAt: input.phaseEndsAt,
+      phaseEndsAt,
       currentRound: input.currentRound,
       drawerOrder: [...input.drawerOrder],
       currentDrawerIndex: input.currentDrawerIndex,
@@ -2266,6 +2285,10 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
       usedCardIds: [...input.usedCardIds],
       elements: [],
       guesses: [],
+      hasDrawerStarted: false,
+      nudgeCount: 0,
+      lastNudgedBy: null,
+      lastTurnEndReason: null,
       players: room.players.map((p) => ({
         ...p,
         hasGuessedCurrentTurn: false,
@@ -2288,6 +2311,7 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
     }
     const updated: DesenhoRoom = {
       ...room,
+      hasDrawerStarted: true,
       elements: [...room.elements, cloneDrawingElement(element)],
     };
     return this.saveAndNotifyDesenho(updated, drawerId);
@@ -2430,6 +2454,9 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
       ...room,
       phase: allGuessed ? 'turn_summary' : room.phase,
       phaseEndsAt: allGuessed ? null : room.phaseEndsAt,
+      lastTurnEndReason: allGuessed
+        ? 'all_guessed'
+        : room.lastTurnEndReason ?? null,
       guesses: [...room.guesses, guessRecord],
       players: updatedPlayers,
     };
@@ -2443,15 +2470,55 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
     };
   }
 
-  async finishDesenhoTurn(roomId: string): Promise<DesenhoRoom> {
+  async nudgeDesenhoDrawer(
+    roomId: string,
+    playerId: string
+  ): Promise<DesenhoRoom> {
     const room = this.resolveDesenhoRoom(roomId);
     if (room.phase !== 'drawing') {
+      throw new ValidationError(
+        'Só é possível cutucar o desenhista durante um turno em andamento.'
+      );
+    }
+    if (room.currentDrawerId === playerId) {
+      throw new ValidationError(
+        'O desenhista da vez não pode cutucar a si mesmo.'
+      );
+    }
+    const player = room.players.find((p) => p.id === playerId);
+    if (!player) {
+      throw new ValidationError('Jogador não encontrado nesta sala.');
+    }
+    if (room.hasDrawerStarted || room.elements.length > 0) {
+      throw new ValidationError('O desenhista já começou o desenho!');
+    }
+    const updated: DesenhoRoom = {
+      ...room,
+      nudgeCount: (room.nudgeCount ?? 0) + 1,
+      lastNudgedBy: player.nickname,
+    };
+    return this.saveAndNotifyDesenho(updated, playerId);
+  }
+
+  async finishDesenhoTurn(
+    roomId: string,
+    reason?: DesenhoTurnEndReason
+  ): Promise<DesenhoRoom> {
+    const room = this.resolveDesenhoRoom(roomId);
+    if (room.phase !== 'drawing') {
+      return this.projectDesenhoRoomForViewer(room);
+    }
+    if (
+      reason === 'drawer_inactive' &&
+      (room.hasDrawerStarted || room.elements.length > 0)
+    ) {
       return this.projectDesenhoRoomForViewer(room);
     }
     const updated: DesenhoRoom = {
       ...room,
       phase: 'turn_summary',
       phaseEndsAt: null,
+      lastTurnEndReason: reason ?? 'timeout',
     };
     return this.saveAndNotifyDesenho(updated);
   }
@@ -2482,6 +2549,10 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
       usedCardIds: [],
       elements: [],
       guesses: [],
+      hasDrawerStarted: false,
+      nudgeCount: 0,
+      lastNudgedBy: null,
+      lastTurnEndReason: null,
       players: room.players.map((p) => ({
         ...p,
         score: 0,

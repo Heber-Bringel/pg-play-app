@@ -72,13 +72,23 @@ export const AdedonhaFillingSection = ({
       currentPlayer.nickname === room.stopTriggeredBy
   );
 
+  const isRoundActiveForReveal =
+    room.phase === 'roulette' || room.phase === 'filling';
   const roundKey =
-    room.phase === 'filling' && room.currentLetter
+    isRoundActiveForReveal && room.currentLetter
       ? `${room.currentRound}:${room.currentLetter}`
       : null;
   const lastAnimatedRoundRef = useRef<string | null>(null);
-  const [isRouletteAnimating, setIsRouletteAnimating] = useState<boolean>(false);
+  const [revealedRoundKey, setRevealedRoundKey] = useState<string | null>(null);
   const [isCelebrating, setIsCelebrating] = useState<boolean>(false);
+  const isRouletteAnimating = Boolean(
+    roundKey && !reduceMotion && revealedRoundKey !== roundKey
+  );
+  const isLetterConcealed = Boolean(
+    (room.phase === 'roulette' && !reduceMotion) ||
+      isRouletteAnimating ||
+      !room.currentLetter
+  );
   const letterScale = useRef(new Animated.Value(1)).current;
   const letterDrop = useRef(new Animated.Value(0)).current;
   const reelEntrance = useRef(new Animated.Value(1)).current;
@@ -91,17 +101,19 @@ export const AdedonhaFillingSection = ({
   // Nova rodada: mostra o rolo da Roleta Expressiva (uma vez por rodada:letra).
   useEffect(() => {
     if (!roundKey || !room.currentLetter) {
-      setIsRouletteAnimating(false);
+      setIsCelebrating(false);
       return;
     }
 
     if (lastAnimatedRoundRef.current === roundKey) {
       return;
     }
+    const hadPreviousRound = lastAnimatedRoundRef.current !== null;
     lastAnimatedRoundRef.current = roundKey;
 
     if (reduceMotion) {
-      setIsRouletteAnimating(false);
+      setRevealedRoundKey(roundKey);
+      setIsCelebrating(false);
       letterScale.setValue(1);
       letterDrop.setValue(0);
       // Sem animação, mas o início da rodada ainda é marcado com som/vibração.
@@ -109,8 +121,9 @@ export const AdedonhaFillingSection = ({
       return;
     }
 
-    setIsCelebrating(false);
-    setIsRouletteAnimating(true);
+    if (hadPreviousRound) {
+      setIsCelebrating(false);
+    }
     reelEntrance.setValue(0);
     Animated.spring(reelEntrance, {
       toValue: 1,
@@ -140,7 +153,7 @@ export const AdedonhaFillingSection = ({
     if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
     settleTimerRef.current = setTimeout(() => {
       settleTimerRef.current = null;
-      setIsRouletteAnimating(false);
+      setRevealedRoundKey(roundKey);
       setIsCelebrating(false);
       letterDrop.setValue(-space.xl);
       letterScale.setValue(LETTER_IMPACT_SCALE);
@@ -165,6 +178,7 @@ export const AdedonhaFillingSection = ({
     motion.duration.medium,
     motion.spring.spatial.damping,
     motion.spring.spatial.stiffness,
+    roundKey,
     space.xl,
   ]);
 
@@ -347,7 +361,7 @@ export const AdedonhaFillingSection = ({
           ]}
           accessibilityLiveRegion="polite"
           accessibilityLabel={
-            isRouletteAnimating
+            isLetterConcealed
               ? 'Letra da rodada: aguardando a roleta'
               : `Letra sorteada: ${room.currentLetter}`
           }
@@ -365,7 +379,7 @@ export const AdedonhaFillingSection = ({
               maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
               style={styles.heroLetterText}
             >
-              {isRouletteAnimating ? '?' : room.currentLetter ?? '?'}
+              {isLetterConcealed ? '?' : room.currentLetter ?? '?'}
             </Text>
           </Animated.View>
         </Animated.View>
@@ -445,9 +459,22 @@ export const AdedonhaFillingSection = ({
             key={columnName}
             label={columnName}
             value={answers[columnName] ?? ''}
-            placeholder={`Começa com ${room.currentLetter ?? ''}...`}
-            helperText={`Digite uma resposta iniciada por ${room.currentLetter ?? ''}`}
-            errorText={fieldErrors[columnName] ?? undefined}
+            disabled={isLetterConcealed}
+            placeholder={
+              isLetterConcealed
+                ? 'Sorteando a letra da rodada...'
+                : `Começa com ${room.currentLetter ?? ''}...`
+            }
+            helperText={
+              isLetterConcealed
+                ? 'Aguarde a roleta revelar a letra'
+                : `Digite uma resposta iniciada por ${room.currentLetter ?? ''}`
+            }
+            errorText={
+              isLetterConcealed
+                ? undefined
+                : (fieldErrors[columnName] ?? undefined)
+            }
             icon="pencil-outline"
             maxLength={40}
             onChangeText={(text) => onChangeAnswer(columnName, text)}
@@ -465,7 +492,7 @@ export const AdedonhaFillingSection = ({
           variant="primaryJumbo"
           icon="hand-back-right"
           loading={isTriggeringStop}
-          disabled={!canTriggerAdedonha || isTriggeringStop}
+          disabled={isLetterConcealed || !canTriggerAdedonha || isTriggeringStop}
           onPress={() => {
             void onTriggerAdedonha();
           }}

@@ -183,6 +183,32 @@ export class GameFeedbackUseCases implements IGameFeedbackUseCases {
     }
   }
 
+  async notifyDrawerTurnStart(options: TimerFeedbackOptions): Promise<void> {
+    // Alerta inicial do desenhista (issue #190): respeita Reduzir movimento e som.
+    const [, soundEnabled] = await Promise.all([
+      !options.reduceMotion
+        ? this.hapticService.triggerHit()
+        : Promise.resolve(),
+      this.isSoundEnabled(),
+    ]);
+    if (this.soundService && soundEnabled) {
+      await this.soundService.playGameStart();
+    }
+  }
+
+  async notifyDrawerNudge(options: TimerFeedbackOptions): Promise<void> {
+    // Cutucada / lembrete de inatividade do desenhista (issue #190).
+    const [, soundEnabled] = await Promise.all([
+      !options.reduceMotion
+        ? this.hapticService.triggerTimerPulse()
+        : Promise.resolve(),
+      this.isSoundEnabled(),
+    ]);
+    if (this.soundService && soundEnabled) {
+      await this.soundService.playTimerTick();
+    }
+  }
+
   startPreGameCountdown({
     reduceMotion,
     onStep,

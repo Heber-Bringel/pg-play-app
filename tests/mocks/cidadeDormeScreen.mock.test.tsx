@@ -27,6 +27,7 @@ const createMockActions = (): CidadeDormeActions => ({
   handleConfirmRoleReady: jest.fn(async () => {}),
   handleToggleNightCardVisibility: jest.fn(),
   handleHideNightCard: jest.fn(),
+  handleDismissMissedNightActionNotice: jest.fn(),
   handleSelectNightTarget: jest.fn(),
   handleConfirmAssassinTarget: jest.fn(async () => {}),
   handleConfirmAngelProtection: jest.fn(async () => {}),
@@ -67,7 +68,7 @@ const baseRoom: CidadeDormeRoom = {
     narratorVoice: 'masculina',
     assassinCount: 1,
     dayDebateSeconds: 120,
-    nightTurnSeconds: 15,
+    nightTurnSeconds: 30,
     revealRoleOnDeath: true,
   },
   currentRound: 1,
@@ -147,13 +148,15 @@ const baseState: CidadeDormeState = {
   isRoleVisible: false,
   isNightCardRevealed: false,
   hasSubmittedNightAction: false,
+  confirmedNightActionLabel: null,
+  missedNightActionNotice: null,
   selectedNightTargetId: 'cd-player-2',
   selectedVoteTargetId: 'cd-player-2',
   votingProgress: null,
   isDebateEndedEarly: false,
   isVotingTimeUp: false,
   confirmingPartialTally: false,
-  secondsRemaining: 15,
+  secondsRemaining: 30,
   reduceMotion: false,
   phaseTimeline: [
     { id: 'night', label: 'Noite', isActive: false, isCompleted: false },
@@ -651,7 +654,7 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
       )
     ).toBe(true);
 
-    // 3. Noite do Assassino: exclui a si mesmo e aliados em allyAssassinIds + exibe feedback após agir
+    // 3. Noite do Assassino: exclui a si mesmo e aliados em allyAssassinIds antes de confirmar
     jest
       .spyOn(cidadeDormeVmModule, 'useCidadeDormeViewModel')
       .mockReturnValue([
@@ -660,7 +663,7 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
           isNightPhase: true,
           isNightCardRevealed: true,
           isCurrentPlayerHost: false,
-          hasSubmittedNightAction: true,
+          hasSubmittedNightAction: false,
           currentPlayerId: 'cd-player-2',
           currentPlayer: baseRoom.players[1],
           room: {
@@ -678,7 +681,6 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
     act(() => {
       assassinNightTree = renderer.create(<CidadeDormeScreen />);
     });
-    const nightTexts = assassinNightTree.root.findAllByType('Text' as any);
     const nightTargetButtons = assassinNightTree.root
       .findAllByType('Pressable' as any)
       .map((p) => String(p.props.accessibilityLabel ?? ''));
@@ -687,12 +689,41 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
     expect(
       nightTargetButtons.some((l) => l.includes(': Líder do PG'))
     ).toBe(true);
-    expect(
-      nightTexts.some(
-        (t) =>
-          t.props.children === 'Escolha registrada — aguarde o fim do turno.'
-      )
-    ).toBe(true);
+
+    // 3b. Após confirmar ação noturna: exibe card de confirmação explícita com "Ocultar Agora" e bloqueia reenvio (Spec 072)
+    jest
+      .spyOn(cidadeDormeVmModule, 'useCidadeDormeViewModel')
+      .mockReturnValue([
+        {
+          ...baseState,
+          isNightPhase: true,
+          isNightCardRevealed: true,
+          isCurrentPlayerHost: false,
+          hasSubmittedNightAction: true,
+          confirmedNightActionLabel: 'Alvo confirmado: Líder do PG',
+          currentPlayerId: 'cd-player-2',
+          currentPlayer: baseRoom.players[1],
+          room: {
+            ...baseRoom,
+            phase: 'night_assassin',
+            allyAssassinIds: ['cd-player-3'],
+            players: baseRoom.players.map((p) =>
+              p.id === 'cd-player-2' ? p : { ...p, role: null }
+            ),
+          },
+        },
+        actions,
+      ]);
+    let confirmedNightTree!: renderer.ReactTestRenderer;
+    act(() => {
+      confirmedNightTree = renderer.create(<CidadeDormeScreen />);
+    });
+    const confirmedTexts = confirmedNightTree.root
+      .findAllByType('Text' as any)
+      .map((t) => String(t.props.children ?? ''));
+    expect(confirmedTexts).toContain('Ação Registrada');
+    expect(confirmedTexts).toContain('Alvo confirmado: Líder do PG');
+    expect(confirmedTexts).toContain('Ocultar Agora');
 
     // 4. Votação do Dia: exclui próprio jogador, usa SelectableOptionItem sem A-D e ícones corretos
     jest
@@ -1462,5 +1493,75 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
     expect(
       scrolls.some((node) => node.props.automaticallyAdjustKeyboardInsets === true)
     ).toBe(true);
+  });
+
+  it('deve exibir "Nenhuma vítima foi escolhida a tempo" no Boletim do Amanhecer e o FeedbackBanner individual quando o turno expira (Issue #193 / Spec 072)', () => {
+    const actions = createMockActions();
+    jest
+      .spyOn(cidadeDormeVmModule, 'useCidadeDormeViewModel')
+      .mockReturnValue([
+        {
+          ...baseState,
+          isNightPhase: false,
+          missedNightActionNotice:
+            'O tempo do seu turno de Assassino esgotou antes da confirmação do alvo.',
+          room: {
+            ...baseRoom,
+            phase: 'day_debate',
+            narratorCaption:
+              'A cidade acorda! Todos podem abrir os olhos. Nenhuma vítima foi escolhida a tempo durante a noite.',
+            dawnReport: {
+              roundNumber: 1,
+              attackedPlayerId: null,
+              attackedNickname: null,
+              savedByAngel: false,
+              eliminatedPlayerId: null,
+              eliminatedNickname: null,
+              eliminatedRole: null,
+            },
+          },
+        },
+        actions,
+      ]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<CidadeDormeScreen />);
+    });
+
+    const texts = tree.root
+      .findAllByType('Text' as any)
+      .map((t) => String(t.props.children ?? ''));
+    expect(texts).toContain('Nenhuma vítima foi escolhida a tempo');
+    expect(
+      texts.some((t) =>
+        t.includes('O tempo do seu turno de Assassino esgotou')
+      )
+    ).toBe(true);
+  });
+
+  it('deve exibir redação unificada no ConfirmModal de saída da sala (Issue #202 / Spec 075)', () => {
+    const actions = createMockActions();
+    jest
+      .spyOn(cidadeDormeVmModule, 'useCidadeDormeViewModel')
+      .mockReturnValue([
+        { ...baseState, confirmingExit: true, isNightPhase: true },
+        actions,
+      ]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<CidadeDormeScreen />);
+    });
+
+    const texts = tree.root
+      .findAllByType('Text' as any)
+      .map((t) => String(t.props.children ?? ''));
+    expect(texts).toContain('Deseja sair da sala?');
+    expect(texts).toContain(
+      'A partida continua para os demais jogadores da sala.'
+    );
+    expect(texts).toContain('Continuar Jogando');
+    expect(texts).toContain('Confirmar Saída');
   });
 });

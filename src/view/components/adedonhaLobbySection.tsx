@@ -32,6 +32,7 @@ export type AdedonhaLobbySectionProps = {
   room: AdedonhaRoom;
   currentPlayerId: string | null;
   isCurrentPlayerHost: boolean;
+  isRealtimeEnabled?: boolean;
   isSettingsOpen?: boolean;
   pinCopied?: boolean;
   pendingAction?: string | null;
@@ -56,6 +57,7 @@ export const AdedonhaLobbySection = ({
   room,
   currentPlayerId,
   isCurrentPlayerHost,
+  isRealtimeEnabled = false,
   isSettingsOpen = false,
   pinCopied = false,
   pendingAction = null,
@@ -350,10 +352,22 @@ export const AdedonhaLobbySection = ({
           <Text allowFontScaling style={styles.sectionTitle}>
             Jogadores na Roda
           </Text>
-          <ExpressiveTag
-            label={`${room.players.length} / 16`}
-            tone={room.players.length >= 2 ? 'success' : 'neutral'}
-          />
+          <View style={styles.headerTagsRow}>
+            <ExpressiveTag
+              label={isRealtimeEnabled ? 'Online' : 'Prática Local'}
+              icon={isRealtimeEnabled ? 'cloud-check-outline' : 'lan'}
+              tone="action"
+              accessibilityLabel={
+                isRealtimeEnabled
+                  ? 'Modo Multiplayer Online'
+                  : 'Modo Prática Local'
+              }
+            />
+            <ExpressiveTag
+              label={`${room.players.length} / 16`}
+              tone={room.players.length >= 2 ? 'success' : 'neutral'}
+            />
+          </View>
         </View>
 
         <View style={styles.playerList}>
@@ -385,7 +399,11 @@ export const AdedonhaLobbySection = ({
                 </View>
 
                 {player.isHost ? (
-                  <ExpressiveTag label="Moderador" tone="action" />
+                  <ExpressiveTag
+                    label="Moderador"
+                    icon="crown"
+                    tone="action"
+                  />
                 ) : isCurrentPlayerHost && onRemovePlayer ? (
                   <ExpressiveButton
                     variant="icon"
@@ -517,6 +535,12 @@ const createStyles = (activeTokens: AppTokens) => {
       padding: space.md,
       gap: space.sm,
       elevation: elevation.card,
+    },
+    headerTagsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: space.xs,
     },
     cardHeaderRow: {
       flexDirection: 'row',

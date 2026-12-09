@@ -17,6 +17,8 @@ jest.mock('@/di/container', () => ({
     notifyTimerTick: jest.fn().mockResolvedValue(undefined),
     notifyAnswerHit: jest.fn().mockResolvedValue(undefined),
     notifyAnswerWrong: jest.fn().mockResolvedValue(undefined),
+    notifyDrawerTurnStart: jest.fn().mockResolvedValue(undefined),
+    notifyDrawerNudge: jest.fn().mockResolvedValue(undefined),
   },
 }));
 
@@ -40,7 +42,8 @@ describe('Integração Real — Desenho Relâmpago Multiplayer (UC12)', () => {
     await fireEvent.press(
       screen.getByText('Jogar Partida de Exemplo')
     );
-    expect(screen.getByText('Sala DR2026 · Sala de Espera')).toBeTruthy();
+    expect(screen.getByText('Sala de Espera')).toBeTruthy();
+    expect(screen.getByText('DR2026')).toBeTruthy();
 
     await fireEvent.press(screen.getByText('Começar Partida!'));
     expect(screen.getByTestId('desenho-initial-theme-card')).toBeTruthy();

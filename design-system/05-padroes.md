@@ -78,15 +78,15 @@ Este documento descreve os fluxos completos de interação do **PG PLAY**, conec
 - **Componentes usados:** [Botão](04-componentes/botao.md) (`Delineado`, `Primário Jumbo` e `Ícone`), [Tag](04-componentes/tag.md), [Card de Minigame](04-componentes/card-de-jogo.md), [Campo de Texto](04-componentes/campo-de-texto.md), [Chip](04-componentes/chip.md) (`role="tab"`, `flexGrow`), [Modal de Confirmação](04-componentes/modal-confirmacao.md).
 - **Passos:**
   1. **Etapa de Inscrição Pré-Sala (`!room` — `MultiplayerEntrySection`):**
-     - O topo exibe o botão `Delineado` *"Voltar"* (`arrow-left`) à esquerda e uma `ExpressiveTag` (`tone="action"`) à direita indicando *"Realtime Ativo"* (`cloud-check-outline`) ou *"Modo Offline"* (`lan`).
+     - O topo exibe o botão `Delineado` *"Voltar"* (`arrow-left`) à esquerda e uma `ExpressiveTag` (`tone="action"`) à direita indicando *"Online"* (`cloud-check-outline`) ou *"Prática Local"* (`lan`).
      - Abaixo do [Card de Minigame](04-componentes/card-de-jogo.md) de apresentação, um único card *"Identificação na Sala"* (`card.padding`, `elevation.card`) concentra o campo *"Seu Apelido"* (`account-outline`, `maxLength={20}`) e duas abas com `ExpressiveChip` (`role="tab"`, `flexGrow`): *"Criar Sala"* (`plus-box-outline`) e *"Entrar com PIN"* (`login`).
      - Na aba *"Criar Sala"*, exibe apenas um botão `Primário Jumbo` (*"Criar Sala (Moderador)"*, `crown-outline`); na aba *"Entrar com PIN"*, exibe o campo *"Código PIN da Sala"* (`pound`, `maxLength={6}`) seguido de um único botão `Primário Jumbo` (*"Entrar na Sala"*, `account-arrow-right`).
-     - Quando o modo offline está ativo (`!isRealtimeEnabled`) e o minigame oferece sala de demonstração, exibe rodapé discreto com botão `Delineado` (*"Entrar na Sala Demo Offline (...)"*, `play-circle-outline`).
-  2. **Etapa de Lobby da Sala (`room.phase === 'lobby'`):**
-     - O topo exibe o botão `Delineado` *"Sair"* (acionando `ConfirmModal`) e uma única `ExpressiveTag` (`tone="action"`) com o código `PIN` da sala e a fase/rodada.
-     - Abaixo do [Card de Minigame](04-componentes/card-de-jogo.md) do Lobby (`"Sala [PIN] · Lobby Multiplayer"`), duas abas com `ExpressiveChip` (`role="tab"`, `flexGrow`) organizam o conteúdo sem rolagem excessiva:
-       - **Aba 1 (Sala / Jogo):** abre obrigatoriamente com o card *"Participantes na Sala"*, identificando o Moderador com ícone `crown` (`tone="action"`), demais jogadores com `account` (`tone="neutral"`) e o aparelho local com sufixo `" (Você)"`, seguido do card de ação `Primário Jumbo` do Moderador ou do `waitingCard` informativo (`banner.info.bg` + `clock-outline`) para convidados.
-       - **Aba 2 (Parâmetros / Conteúdo — `tune-variant`):** apresenta os parâmetros e pacotes/colunas da partida editáveis pelo Moderador e em modo somente leitura (`disabled`) para convidados, precedidos por banner informativo (`information-outline`).
+     - Quando o modo local está ativo (`!isRealtimeEnabled`) e o minigame oferece sala de demonstração, exibe rodapé discreto com botão `Delineado` (*"Jogar Partida de Exemplo"*, `play-circle-outline`).
+  2. **Etapa de Sala de Espera (`room.phase === 'lobby'`):**
+     - O topo exibe o botão `Delineado` *"Sair"* (acionando `ConfirmModal` com redação única: título *"Deseja sair da sala?"*, descrição *"A partida continua para os demais jogadores da sala."*, botões *"Continuar Jogando"* e *"Confirmar Saída"*) e uma `ExpressiveTag` (`tone="action"`) com o código `PIN` da sala e a fase/rodada.
+     - O cabeçalho da Sala de Espera exibe também a `ExpressiveTag` amigável de modo (*"Online"* com `cloud-check-outline` ou *"Prática Local"* com `lan`, `tone="action"`).
+     - A seção *"Participantes na Sala"* / *"Jogadores na Roda"* identifica o Moderador nos 3 jogos com o mesmo indicador `ExpressiveTag` (`icon="crown"`, `label="Moderador"`, `tone="action"`), demais jogadores de forma consistente e o aparelho local com sufixo `" (Você)"`, seguido do botão `Primário Jumbo` do Moderador ou do `waitingCard` informativo (`banner.info.bg` + `clock-outline`) para convidados.
+     - Em **Regras da Partida** (`tune-variant` / `cog-outline`), os parâmetros e pacotes/colunas são editáveis pelo Moderador e somente leitura (`disabled`) para convidados, precedidos por banner informativo (`information-outline`).
 - **Estados que precisam de tela:**
 
 | Situação | O que o usuário vê | Componentes e tokens |
