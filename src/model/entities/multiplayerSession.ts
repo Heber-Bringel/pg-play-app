@@ -18,7 +18,7 @@ export type AdedonhaSubmissionStatus =
   | 'repeated'
   | 'invalid';
 
-export type AdedonhaTallyVerdict = 'unique' | 'repeated' | 'invalid';
+export type AdedonhaTallyVerdict = 'valid' | 'invalid';
 
 export type AdedonhaPack =
   | 'Bíblico'

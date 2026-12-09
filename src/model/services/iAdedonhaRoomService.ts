@@ -52,8 +52,7 @@ export interface IAdedonhaRoomService {
   judgeSubmission(
     roomId: string,
     submissionId: string,
-    verdict: AdedonhaTallyVerdict,
-    points: number
+    verdict: AdedonhaTallyVerdict
   ): Promise<AdedonhaRoom>;
   advanceTallyColumn(roomId: string): Promise<AdedonhaRoom>;
   advanceToNextRound(
