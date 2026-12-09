@@ -20,8 +20,10 @@ import {
 import {
   addDesenhoElementState,
   createDesenhoState,
+  finishDesenhoTurnState,
   joinDesenhoState,
   leaveDesenhoState,
+  nudgeDesenhoDrawerState,
   projectDesenhoForViewer,
   startDesenhoTurnState,
   submitDesenhoGuessState,
@@ -180,5 +182,43 @@ describe('Cloudflare Durable Object Room Engines', () => {
       expect((err as RoomEngineError).code).toBe('duplicate_nickname');
       expect((err as RoomEngineError).message).toContain('Escolha outro apelido');
     }
+  });
+
+  it('DesenhoEngine: permite cutucada de adivinhadores, rejeita auto-cutucada e protege finishTurn(drawer_inactive)', () => {
+    let state = createDesenhoState('DR2026', 'p1', 'Roger');
+    state = joinDesenhoState(state, 'p2', 'Heber').state;
+    state = startDesenhoTurnState(state, {
+      drawerId: 'p1',
+      drawerOrder: ['p1', 'p2'],
+      currentDrawerIndex: 0,
+      currentRound: 1,
+      cardId: 'card-1',
+      secretWord: 'Arca',
+      category: 'Bíblico',
+      usedCardIds: ['card-1'],
+      expectedPhase: 'lobby',
+    });
+
+    expect(() => nudgeDesenhoDrawerState(state, 'p1')).toThrow(RoomEngineError);
+
+    state = nudgeDesenhoDrawerState(state, 'p2');
+    expect(state.room.nudgeCount).toBe(1);
+    expect(state.room.lastNudgedBy).toBe('Heber');
+
+    state = addDesenhoElementState(state, 'p1', {
+      id: 'el-1',
+      tool: 'line',
+      colorId: 'ink',
+      widthId: 'thin',
+      fillMode: 'stroke',
+      start: { x: 0, y: 0 },
+      end: { x: 50, y: 50 },
+    });
+    expect(state.room.hasDrawerStarted).toBe(true);
+    expect(() => nudgeDesenhoDrawerState(state, 'p2')).toThrow(RoomEngineError);
+
+    // Guarda idempotente impede pular turno quando o desenhista já começou
+    const afterInactiveAttempt = finishDesenhoTurnState(state, 'drawer_inactive');
+    expect(afterInactiveAttempt.room.phase).toBe('drawing');
   });
 });

@@ -100,6 +100,7 @@ describe('CloudflareMultiplayerRoomService — Desenho Relâmpago (UC12)', () =>
       expectedPhase: 'lobby',
     });
 
+    await service.nudgeDesenhoDrawer('DR8888', 'p2');
     await service.addDesenhoElement('DR8888', 'p1', {
       id: 'el-1',
       tool: 'line',
@@ -121,6 +122,7 @@ describe('CloudflareMultiplayerRoomService — Desenho Relâmpago (UC12)', () =>
     expect(calledPaths).toEqual([
       '/api/rooms/desenho/create',
       '/api/rooms/desenho/DR8888/actions/startTurn',
+      '/api/rooms/desenho/DR8888/actions/nudgeDrawer',
       '/api/rooms/desenho/DR8888/actions/addElement',
       '/api/rooms/desenho/DR8888/actions/submitGuess',
       '/api/rooms/desenho/DR8888/actions/finishTurn',

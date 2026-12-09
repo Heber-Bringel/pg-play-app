@@ -64,14 +64,20 @@ describe('CidadeDormeUseCases — Dedução Social com Narrador por Áudio (UC07
     room = await useCases.updateConfig(room.id, {
       narratorVoice: 'feminina',
       dayDebateSeconds: 180,
-      nightTurnSeconds: 20,
+      nightTurnSeconds: 45,
       revealRoleOnDeath: false,
     });
 
     expect(room.config.narratorVoice).toBe('feminina');
     expect(room.config.dayDebateSeconds).toBe(180);
-    expect(room.config.nightTurnSeconds).toBe(20);
+    expect(room.config.nightTurnSeconds).toBe(45);
     expect(room.config.revealRoleOnDeath).toBe(false);
+
+    await expect(
+      useCases.updateConfig(room.id, {
+        nightTurnSeconds: 15 as unknown as 30,
+      })
+    ).rejects.toThrow(ValidationError);
 
     // Remover jogadores até restarem 4
     const nonHosts = room.players.filter((p) => !p.isHost);
@@ -587,7 +593,7 @@ describe('CidadeDormeUseCases — Dedução Social com Narrador por Áudio (UC07
     expect(dawn1.dawnReport?.savedByAngel).toBe(false);
     expect(dawn1.dawnReport?.eliminatedPlayerId).toBe('cd-player-3');
     expect(night1AssassinEndsAt).toBe(
-      new Date(1_700_000_000_000 + 15_000).toISOString()
+      new Date(1_700_000_000_000 + 30_000).toISOString()
     );
 
     // Votação elimina o Detetive (cd-player-1) por engano

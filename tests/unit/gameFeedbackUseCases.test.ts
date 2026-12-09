@@ -333,4 +333,29 @@ describe('GameFeedbackUseCases — contagem pré-jogo "3, 2, 1, VAI!" (#99)', ()
     expect(haptic.getCounts().hits).toBe(1);
     expect(sound.getSoundCounts().correct).toBe(0);
   });
+
+  it('deve disparar notifyDrawerTurnStart e notifyDrawerNudge respeitando som e Reduzir movimento (Issue #190 / Spec 071)', async () => {
+    const haptic = new MemoryHapticService();
+    const sound = new MemorySoundService();
+    const pref = new MemorySoundPreferenceDataSource({ enabled: true });
+    const useCases = new GameFeedbackUseCases(haptic, sound, pref);
+
+    await useCases.notifyDrawerTurnStart({ reduceMotion: false });
+    await useCases.notifyDrawerNudge({ reduceMotion: false });
+    expect(haptic.getFeedbackCounts()).toMatchObject({ hits: 1, pulses: 1 });
+    expect(sound.getSoundCounts()).toMatchObject({ gameStart: 1, timerTick: 1 });
+
+    // Com Reduzir movimento ativo: suprime vibração mas mantém som
+    await useCases.notifyDrawerTurnStart({ reduceMotion: true });
+    await useCases.notifyDrawerNudge({ reduceMotion: true });
+    expect(haptic.getFeedbackCounts()).toMatchObject({ hits: 1, pulses: 1 });
+    expect(sound.getSoundCounts()).toMatchObject({ gameStart: 2, timerTick: 2 });
+
+    // Com som desligado: não reproduz áudio
+    await pref.setSoundPreference({ enabled: false });
+    await useCases.notifyDrawerTurnStart({ reduceMotion: false });
+    await useCases.notifyDrawerNudge({ reduceMotion: false });
+    expect(haptic.getFeedbackCounts()).toMatchObject({ hits: 2, pulses: 2 });
+    expect(sound.getSoundCounts()).toMatchObject({ gameStart: 2, timerTick: 2 });
+  });
 });
