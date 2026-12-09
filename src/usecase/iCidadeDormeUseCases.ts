@@ -4,6 +4,7 @@ import type {
   CidadeDormeRole,
   CidadeDormeRoom,
   CidadeDormeVoiceProfile,
+  CidadeDormeVotingProgress,
 } from '@/model/entities/multiplayerSession';
 
 export type CidadeDormeRoleMetadata = {
@@ -61,6 +62,10 @@ export interface ICidadeDormeUseCases {
     expectedRound?: number
   ): Promise<CidadeDormeRoom>;
   startVotingPhase(roomId: string): Promise<CidadeDormeRoom>;
+  /** Quantos vivos já votaram e quem ainda falta, sem expor os votos (#192). */
+  getVotingProgress(room: CidadeDormeRoom): CidadeDormeVotingProgress;
+  /** O Moderador abriu a votação antes do cronômetro do debate zerar (#192). */
+  isDebateEndedEarly(room: CidadeDormeRoom): boolean;
   castVote(
     roomId: string,
     voterPlayerId: string,

@@ -132,6 +132,24 @@ export type CidadeDormeConfig = {
   revealRoleOnDeath: boolean;
 };
 
+/** Duração padrão (em segundos) da janela de votação secreta no Cidade Dorme (#192). */
+export const CIDADE_DORME_VOTING_SECONDS = 45;
+
+/** Legenda do narrador quando o Moderador encerra o debate antes do cronômetro zerar (#192). */
+export const CIDADE_DORME_EARLY_DEBATE_END_CAPTION =
+  'O Moderador encerrou o debate antecipadamente. Votem pelo celular em quem vocês acreditam ser o Assassino.';
+
+/**
+ * Andamento da votação secreta (#192). Lista só QUEM ainda não votou,
+ * nunca em quem cada jogador votou (sigilo do voto).
+ */
+export type CidadeDormeVotingProgress = {
+  votesCast: number;
+  aliveCount: number;
+  missingVoters: { id: string; nickname: string }[];
+  isComplete: boolean;
+};
+
 export type CidadeDormeDetectiveVerdict = {
   targetPlayerId: string;
   targetNickname: string;
