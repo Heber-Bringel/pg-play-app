@@ -16,6 +16,7 @@ import type { ICidadeDormeUseCases } from '@/usecase/iCidadeDormeUseCases';
 const COUNTDOWN_TICK_MS = 250;
 const NIGHT_SYNC_WATCHDOG_INTERVAL_MS = 600;
 const NIGHT_SYNC_WATCHDOG_MAX_ATTEMPTS = 8;
+const NIGHT_ACTION_AUTO_HIDE_MS = 3_000;
 const NIGHT_VERDICT_AUTO_HIDE_MS = 4_000;
 const DAWN_HIGHLIGHT_DURATION_MS = 4_000;
 
@@ -98,6 +99,7 @@ export function computeSecondsRemaining(room: CidadeDormeRoom): number {
 export type CidadeDormePhaseTimerOptions = {
   useCase: ICidadeDormeUseCases;
   room: CidadeDormeRoom | null;
+  activePlayerId?: string;
   isCurrentPlayerHost: boolean;
   isMountedRef: MutableRefObject<boolean>;
   activeTimeoutsRef: MutableRefObject<Set<ReturnType<typeof setTimeout>>>;
@@ -119,6 +121,8 @@ export type CidadeDormePhaseTimerState = {
   isRoleVisible: boolean;
   isNightCardRevealed: boolean;
   hasSubmittedNightAction: boolean;
+  confirmedNightActionLabel: string | null;
+  missedNightActionNotice: string | null;
   selectedNightTargetId: string | null;
   selectedVoteTargetId: string | null;
   secondsRemaining: number;
@@ -130,13 +134,16 @@ export type CidadeDormePhaseTimerActions = {
   setIsRoleVisible: Dispatch<SetStateAction<boolean>>;
   setIsNightCardRevealed: Dispatch<SetStateAction<boolean>>;
   setHasSubmittedNightAction: Dispatch<SetStateAction<boolean>>;
+  setConfirmedNightActionLabel: Dispatch<SetStateAction<string | null>>;
   clearNightHideTimeout: () => void;
+  scheduleNightActionAutoHide: (delayMs?: number) => void;
   scheduleNightVerdictAutoHide: () => void;
   syncPhaseTimerAndSelection: (nextRoom: CidadeDormeRoom) => void;
   resetPhaseState: () => void;
   handleToggleRoleVisibility: () => void;
   handleToggleNightCardVisibility: () => void;
   handleHideNightCard: () => void;
+  handleDismissMissedNightActionNotice: () => void;
   handleSelectNightTarget: (targetPlayerId: string) => void;
   handleSelectVoteTarget: (targetIdOrSkip: string) => void;
   handleSetReduceMotion: (enabled: boolean) => void;
@@ -148,6 +155,7 @@ export function useCidadeDormePhaseTimerViewModel(
   const {
     useCase,
     room,
+    activePlayerId = '',
     isCurrentPlayerHost,
     isMountedRef,
     activeTimeoutsRef,
@@ -164,16 +172,27 @@ export function useCidadeDormePhaseTimerViewModel(
     useState<boolean>(false);
   const [hasSubmittedNightAction, setHasSubmittedNightAction] =
     useState<boolean>(false);
+  const [confirmedNightActionLabel, setConfirmedNightActionLabel] = useState<
+    string | null
+  >(null);
+  const [missedNightActionNotice, setMissedNightActionNotice] = useState<
+    string | null
+  >(null);
   const [selectedNightTargetId, setSelectedNightTargetId] = useState<
     string | null
   >(null);
   const [selectedVoteTargetId, setSelectedVoteTargetId] = useState<
     string | null
   >(null);
-  const [secondsRemaining, setSecondsRemaining] = useState<number>(15);
+  const [secondsRemaining, setSecondsRemaining] = useState<number>(30);
   const [reduceMotion, setReduceMotion] = useState<boolean>(false);
 
   const lastPhaseKeyRef = useRef<string | null>(null);
+  const previousPhaseRef = useRef<CidadeDormePhase | null>(null);
+  const hasSubmittedNightActionRef = useRef<boolean>(false);
+  hasSubmittedNightActionRef.current = hasSubmittedNightAction;
+  const activePlayerIdRef = useRef<string>(activePlayerId);
+  activePlayerIdRef.current = activePlayerId;
   const lastSpokenKeyRef = useRef<string | null>(null);
   const autoAdvancedPhaseKeyRef = useRef<string | null>(null);
   const nightHideTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -207,25 +226,73 @@ export function useCidadeDormePhaseTimerViewModel(
     };
   }, [useCase]);
 
+  const scheduleNightActionAutoHide = useCallback(
+    (delayMs: number = NIGHT_ACTION_AUTO_HIDE_MS): void => {
+      clearNightHideTimeout();
+      const timeoutId = setTimeout(() => {
+        activeTimeoutsRef.current.delete(timeoutId);
+        if (nightHideTimeoutRef.current === timeoutId) {
+          nightHideTimeoutRef.current = null;
+        }
+        if (isMountedRef.current) {
+          setIsNightCardRevealed(false);
+        }
+      }, delayMs);
+      nightHideTimeoutRef.current = timeoutId;
+      activeTimeoutsRef.current.add(timeoutId);
+    },
+    [activeTimeoutsRef, clearNightHideTimeout, isMountedRef]
+  );
+
   const scheduleNightVerdictAutoHide = useCallback((): void => {
-    clearNightHideTimeout();
-    const timeoutId = setTimeout(() => {
-      activeTimeoutsRef.current.delete(timeoutId);
-      if (nightHideTimeoutRef.current === timeoutId) {
-        nightHideTimeoutRef.current = null;
-      }
-      if (isMountedRef.current) {
-        setIsNightCardRevealed(false);
-      }
-    }, NIGHT_VERDICT_AUTO_HIDE_MS);
-    nightHideTimeoutRef.current = timeoutId;
-    activeTimeoutsRef.current.add(timeoutId);
-  }, [activeTimeoutsRef, clearNightHideTimeout, isMountedRef]);
+    scheduleNightActionAutoHide(NIGHT_VERDICT_AUTO_HIDE_MS);
+  }, [scheduleNightActionAutoHide]);
 
   const syncPhaseTimerAndSelection = useCallback(
     (nextRoom: CidadeDormeRoom) => {
       const phaseKey = `${nextRoom.id}:${nextRoom.currentRound}:${nextRoom.phase}`;
       if (lastPhaseKeyRef.current !== phaseKey) {
+        const prevPhase = previousPhaseRef.current;
+        const playerId = activePlayerIdRef.current || nextRoom.hostId;
+        const localPlayer = nextRoom.players.find((p) => p.id === playerId);
+
+        if (
+          prevPhase &&
+          isPhaseNight(prevPhase) &&
+          !hasSubmittedNightActionRef.current &&
+          localPlayer?.isAlive
+        ) {
+          const missedAssassin =
+            prevPhase === 'night_assassin' && localPlayer.role === 'assassino';
+          const missedAngel =
+            prevPhase === 'night_angel' && localPlayer.role === 'anjo';
+          const missedDetective =
+            prevPhase === 'night_detective' && localPlayer.role === 'detetive';
+
+          if (missedAssassin) {
+            setMissedNightActionNotice(
+              'O tempo do seu turno de Assassino esgotou antes da confirmação do alvo.'
+            );
+          } else if (missedAngel) {
+            setMissedNightActionNotice(
+              'O tempo do seu turno de Anjo esgotou antes da confirmação da proteção.'
+            );
+          } else if (missedDetective) {
+            setMissedNightActionNotice(
+              'O tempo do seu turno de Detetive esgotou antes da confirmação da investigação.'
+            );
+          }
+        }
+
+        if (
+          nextRoom.phase === 'lobby' ||
+          nextRoom.phase === 'role_reveal' ||
+          nextRoom.phase === 'finished'
+        ) {
+          setMissedNightActionNotice(null);
+        }
+
+        previousPhaseRef.current = nextRoom.phase;
         lastPhaseKeyRef.current = phaseKey;
         autoAdvancedPhaseKeyRef.current = null;
         clearNightHideTimeout();
@@ -234,6 +301,7 @@ export function useCidadeDormePhaseTimerViewModel(
         setSelectedNightTargetId(null);
         setSelectedVoteTargetId(null);
         setHasSubmittedNightAction(false);
+        setConfirmedNightActionLabel(null);
         setSecondsRemaining(computeSecondsRemaining(nextRoom));
         if (nextRoom.phase !== 'role_reveal') {
           setIsRoleVisible(false);
@@ -279,11 +347,14 @@ export function useCidadeDormePhaseTimerViewModel(
     clearDawnHighlightTimeout();
     lastSpokenKeyRef.current = null;
     lastPhaseKeyRef.current = null;
+    previousPhaseRef.current = null;
     autoAdvancedPhaseKeyRef.current = null;
     setIsRoleVisible(false);
     setIsNightCardRevealed(false);
     setIsDawnHighlightActive(false);
     setHasSubmittedNightAction(false);
+    setConfirmedNightActionLabel(null);
+    setMissedNightActionNotice(null);
     setSelectedNightTargetId(null);
     setSelectedVoteTargetId(null);
   }, [clearDawnHighlightTimeout, clearNightHideTimeout]);
@@ -425,6 +496,10 @@ export function useCidadeDormePhaseTimerViewModel(
     setIsNightCardRevealed(false);
   }, [clearNightHideTimeout]);
 
+  const handleDismissMissedNightActionNotice = useCallback((): void => {
+    setMissedNightActionNotice(null);
+  }, []);
+
   const handleSelectNightTarget = useCallback(
     (targetPlayerId: string): void => {
       setError(null);
@@ -453,6 +528,8 @@ export function useCidadeDormePhaseTimerViewModel(
     isRoleVisible,
     isNightCardRevealed,
     hasSubmittedNightAction,
+    confirmedNightActionLabel,
+    missedNightActionNotice,
     selectedNightTargetId,
     selectedVoteTargetId,
     secondsRemaining,
@@ -464,13 +541,16 @@ export function useCidadeDormePhaseTimerViewModel(
     setIsRoleVisible,
     setIsNightCardRevealed,
     setHasSubmittedNightAction,
+    setConfirmedNightActionLabel,
     clearNightHideTimeout,
+    scheduleNightActionAutoHide,
     scheduleNightVerdictAutoHide,
     syncPhaseTimerAndSelection,
     resetPhaseState,
     handleToggleRoleVisibility,
     handleToggleNightCardVisibility,
     handleHideNightCard,
+    handleDismissMissedNightActionNotice,
     handleSelectNightTarget,
     handleSelectVoteTarget,
     handleSetReduceMotion,
