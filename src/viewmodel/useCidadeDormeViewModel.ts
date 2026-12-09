@@ -78,6 +78,7 @@ export type CidadeDormeState = {
   errorVisualKind: ErrorVisualKind | null;
   errorFieldTarget: ErrorFieldTarget | null;
   confirmingExit: boolean;
+  voteOutcomeSummary: string | null;
 };
 
 export type CidadeDormeActions = {
@@ -707,6 +708,7 @@ export function useCidadeDormeViewModel(
   const eliminatedCount = room
     ? room.players.filter((p) => !p.isAlive).length
     : 0;
+  const voteOutcomeSummary = room ? useCase.formatVoteOutcome(room) : null;
 
   const state: CidadeDormeState = {
     room,
@@ -743,6 +745,7 @@ export function useCidadeDormeViewModel(
     errorVisualKind,
     errorFieldTarget,
     confirmingExit,
+    voteOutcomeSummary,
   };
 
   const actions: CidadeDormeActions = {

@@ -313,6 +313,7 @@ describe('useCidadeDormeViewModel — Hook do Cidade Dorme em Sala Multiplayer (
       getRoleMetadata: (role) => useCases.getRoleMetadata(role),
       getVotingProgress: (r) => useCases.getVotingProgress(r),
       isDebateEndedEarly: (r) => useCases.isDebateEndedEarly(r),
+      formatVoteOutcome: (r) => useCases.formatVoteOutcome(r),
       startMatch: async () => {
         throw new ValidationError('Erro');
       },
@@ -505,6 +506,7 @@ describe('useCidadeDormeViewModel — Hook do Cidade Dorme em Sala Multiplayer (
       getRoleMetadata: (role) => baseUseCases.getRoleMetadata(role),
       getVotingProgress: (r) => baseUseCases.getVotingProgress(r),
       isDebateEndedEarly: (r) => baseUseCases.isDebateEndedEarly(r),
+      formatVoteOutcome: (r) => baseUseCases.formatVoteOutcome(r),
       startMatch: (rid, roles) => baseUseCases.startMatch(rid, roles),
       confirmPlayerReady: (rid, pid, all) =>
         baseUseCases.confirmPlayerReady(rid, pid, all),
@@ -729,6 +731,7 @@ describe('useCidadeDormeViewModel — Hook do Cidade Dorme em Sala Multiplayer (
       getRoleMetadata: (role) => baseUseCases.getRoleMetadata(role),
       getVotingProgress: (r) => baseUseCases.getVotingProgress(r),
       isDebateEndedEarly: (r) => baseUseCases.isDebateEndedEarly(r),
+      formatVoteOutcome: (r) => baseUseCases.formatVoteOutcome(r),
       startMatch: async () => currentServerRoom,
       confirmPlayerReady: async () => currentServerRoom,
       submitAssassinTarget: async () => currentServerRoom,
@@ -1170,6 +1173,7 @@ describe('useCidadeDormeViewModel — Hook do Cidade Dorme em Sala Multiplayer (
       getRoleMetadata: (role) => useCases.getRoleMetadata(role),
       getVotingProgress: (r) => useCases.getVotingProgress(r),
       isDebateEndedEarly: (r) => useCases.isDebateEndedEarly(r),
+      formatVoteOutcome: (r) => useCases.formatVoteOutcome(r),
       createRoom: useCases.createRoom.bind(useCases),
       leaveRoom: useCases.leaveRoom.bind(useCases),
       removePlayer: useCases.removePlayer.bind(useCases),
@@ -1219,6 +1223,64 @@ describe('useCidadeDormeViewModel — Hook do Cidade Dorme em Sala Multiplayer (
     expect(guestHarness.getState().room?.version).toBe(11);
     guestHarness.unmount();
   });
+
+  it('deve expor voteOutcomeSummary delegado para useCase.formatVoteOutcome (Issue #199)', async () => {
+    const useCases = new CidadeDormeUseCases(
+      new MemoryMultiplayerRoomService(),
+      new MemoryNarratorAudioService()
+    );
+    const created = await useCases.createRoom('Davi');
+    const roomWithoutReport = { ...created, voteReport: null };
+    const roomWithTie = {
+      ...created,
+      phase: 'vote_result' as const,
+      players: [
+        { ...created.players[0], id: 'p1', nickname: 'Davi' },
+        { id: 'p2', nickname: 'Bruno', isHost: false, isAlive: true, isReady: true, role: 'cidadao' as const, hasVoted: false },
+        { id: 'p3', nickname: 'Ana', isHost: false, isAlive: true, isReady: true, role: 'anjo' as const, hasVoted: false },
+        { id: 'p4', nickname: 'Lucas', isHost: false, isAlive: true, isReady: true, role: 'detetive' as const, hasVoted: false },
+        { id: 'p5', nickname: 'Marta', isHost: false, isAlive: true, isReady: true, role: 'assassino' as const, hasVoted: false },
+      ],
+      voteReport: {
+        roundNumber: 1,
+        eliminatedPlayerId: null,
+        eliminatedNickname: null,
+        eliminatedRole: null,
+        tieOrSkipped: true,
+        voteCounts: { p1: 1, p2: 1 },
+        skipCount: 0,
+      },
+    };
+
+    const formatSpy = jest.spyOn(useCases, 'formatVoteOutcome');
+    let subscriber: ((r: typeof created) => void) | null = null;
+    jest.spyOn(useCases, 'createRoom').mockResolvedValue(roomWithoutReport);
+    jest.spyOn(useCases, 'subscribeToRoom').mockImplementation((_id, cb) => {
+      subscriber = cb;
+      cb(roomWithoutReport);
+      return () => {};
+    });
+
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+
+    await act(async () => {
+      await harness.getActions().handleCreateRoom('Davi');
+    });
+    expect(harness.getState().voteOutcomeSummary).toBeNull();
+
+    act(() => {
+      subscriber?.({ ...roomWithTie, version: roomWithoutReport.version + 1 });
+    });
+
+    expect(formatSpy).toHaveBeenCalled();
+    expect(harness.getState().voteOutcomeSummary).toBe(
+      'Houve empate entre Davi e Bruno (1 voto cada). 3 de 5 jogadores não votaram.'
+    );
+    harness.unmount();
+  });
+
+
 
   it('pede confirmação ao apurar com votos faltando, avisa debate encerrado antes e marca tempo esgotado (#192)', async () => {
     const useCases = new CidadeDormeUseCases(

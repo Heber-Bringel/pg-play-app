@@ -176,6 +176,7 @@ const baseState: CidadeDormeState = {
   isPlayersModalVisible: false,
   isLobbySettingsOpen: false,
   pinCopied: false,
+  voteOutcomeSummary: null,
 };
 
 describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', () => {
@@ -1462,5 +1463,45 @@ describe('CidadeDormeScreen — Testes de Tela com Mocks de ViewModel (UC07)', (
     expect(
       scrolls.some((node) => node.props.automaticallyAdjustKeyboardInsets === true)
     ).toBe(true);
+  });
+
+  it('deve exibir voteOutcomeSummary real na fase vote_result sem o texto genérico anterior (Issue #199)', () => {
+    const actions = createMockActions();
+    jest.spyOn(cidadeDormeVmModule, 'useCidadeDormeViewModel').mockReturnValue([
+      {
+        ...baseState,
+        room: {
+          ...baseRoom,
+          phase: 'vote_result',
+          voteReport: {
+            roundNumber: 1,
+            eliminatedPlayerId: null,
+            eliminatedNickname: null,
+            eliminatedRole: null,
+            tieOrSkipped: true,
+            voteCounts: { 'cd-player-1': 1, 'cd-player-2': 1 },
+            skipCount: 0,
+          },
+        },
+        voteOutcomeSummary:
+          'Houve empate entre Moderador e Ana (1 voto cada). 3 de 5 jogadores não votaram.',
+      },
+      actions,
+    ]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<CidadeDormeScreen />);
+    });
+
+    const texts = tree.root
+      .findAllByType('Text' as any)
+      .map((t) => String(t.props.children));
+    expect(texts).toContain(
+      'Houve empate entre Moderador e Ana (1 voto cada). 3 de 5 jogadores não votaram.'
+    );
+    expect(texts).not.toContain(
+      'Houve empate ou maioria em Pular Voto na cidade.'
+    );
   });
 });
