@@ -417,8 +417,8 @@ describe('AdedonhaScreen — Testes de Tela com Mocks de ViewModel (UC08)', () =
     const doubtBtn = tallyTree.root.findByProps({
       accessibilityLabel: 'Levantar Dúvida · Ana',
     } as any);
-    const uniqueBtn = tallyTree.root.findByProps({
-      accessibilityLabel: 'Validar Única (+10) · Líder do PG',
+    const validBtn = tallyTree.root.findByProps({
+      accessibilityLabel: 'Validar resposta · Líder do PG',
     } as any);
     const nextColBtn = tallyTree.root.findByProps({
       accessibilityLabel: 'Confirmar e Próxima Coluna',
@@ -426,14 +426,14 @@ describe('AdedonhaScreen — Testes de Tela com Mocks de ViewModel (UC08)', () =
 
     act(() => {
       doubtBtn.props.onPress();
-      uniqueBtn.props.onPress();
+      validBtn.props.onPress();
       nextColBtn.props.onPress();
     });
 
     expect(actions.handleRaiseDoubt).toHaveBeenCalledWith('sub-2');
     expect(actions.handleJudgeSubmission).toHaveBeenCalledWith(
       'sub-1',
-      'unique'
+      'valid'
     );
     expect(actions.handleAdvanceTallyColumn).toHaveBeenCalledTimes(1);
 
@@ -809,5 +809,93 @@ describe('AdedonhaScreen — Testes de Tela com Mocks de ViewModel (UC08)', () =
       )
     ).toBe(true);
     expect(texts).toContain('Em branco');
+  });
+
+  it('exibe apenas controles Válida e Inválida na apuração, sem botão Repetida (+5), e bloqueia Válida em branco (#217)', () => {
+    const actions = createMockActions();
+    jest.spyOn(adedonhaVmModule, 'useAdedonhaViewModel').mockReturnValue([
+      {
+        ...baseState,
+        room: {
+          ...baseRoom,
+          phase: 'tally',
+          submissions: [
+            {
+              id: 'sub-rep',
+              roomId: baseRoom.id,
+              roundNumber: 1,
+              columnName: 'Personagem Bíblico',
+              playerId: 'player-host',
+              playerNickname: 'Líder do PG',
+              answerText: 'Davi',
+              status: 'repeated',
+              points: 5,
+              doubtCount: 0,
+            },
+            {
+              id: 'sub-blank',
+              roomId: baseRoom.id,
+              roundNumber: 1,
+              columnName: 'Personagem Bíblico',
+              playerId: 'player-2',
+              playerNickname: 'Ana',
+              answerText: '   ',
+              status: 'invalid',
+              points: 0,
+              doubtCount: 0,
+            },
+          ],
+        },
+        isCurrentPlayerHost: true,
+        currentTallyColumnName: 'Personagem Bíblico',
+        currentColumnSubmissions: [
+          {
+            id: 'sub-rep',
+            roomId: baseRoom.id,
+            roundNumber: 1,
+            columnName: 'Personagem Bíblico',
+            playerId: 'player-host',
+            playerNickname: 'Líder do PG',
+            answerText: 'Davi',
+            status: 'repeated',
+            points: 5,
+            doubtCount: 0,
+          },
+          {
+            id: 'sub-blank',
+            roomId: baseRoom.id,
+            roundNumber: 1,
+            columnName: 'Personagem Bíblico',
+            playerId: 'player-2',
+            playerNickname: 'Ana',
+            answerText: '   ',
+            status: 'invalid',
+            points: 0,
+            doubtCount: 0,
+          },
+        ],
+      },
+      actions,
+    ]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<AdedonhaScreen />);
+    });
+
+    const texts = tree.root
+      .findAllByType('Text' as any)
+      .map((t) => String(t.props.children));
+    expect(texts).toContain('Válida');
+    expect(texts).toContain('Inválida');
+    expect(texts).not.toContain('Repetida (+5)');
+    expect(texts).not.toContain('Única (+10)');
+    expect(texts).toContain('Repetida (+5 pts)');
+    expect(texts).toContain('Inválida (0 pts)');
+
+    const blankValidBtn = tree.root.findByProps({
+      accessibilityLabel: 'Validar resposta · Ana',
+    } as any);
+    expect(blankValidBtn.props.disabled).toBe(true);
   });
 });

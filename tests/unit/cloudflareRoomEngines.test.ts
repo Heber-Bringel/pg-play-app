@@ -299,8 +299,7 @@ describe('Cloudflare Durable Object Room Engines', () => {
     const lockedByJudge = judgeSubmission(
       afterLateCarla,
       anaBook!.id,
-      'unique',
-      10
+      'valid'
     );
     expect(lockedByJudge.tallyLocked).toBe(true);
     expect(() =>
@@ -355,5 +354,69 @@ describe('Cloudflare Durable Object Room Engines', () => {
     expect(afterBruno.players.find((p) => p.id === 'p2')?.stopCount).toBe(1);
     expect(afterBruno.players.find((p) => p.id === 'p3')?.stopCount).toBe(0);
     expect(afterBruno.players.find((p) => p.id === 'p4')?.stopCount).toBe(0);
+  });
+
+  it('AdedonhaEngine (#217): judgeSubmission recalcula duplicidade em cascata e bloqueia resposta em branco', () => {
+    let room = createAdedonhaRoom('RP2170', 'p1', 'Heber', ['Personagem', 'Lugar']);
+    room = joinAdedonhaRoom(room, 'p2', 'Ana').room;
+    room = spinAlphabetRoulette(room, 'D');
+    room = openRoundFilling(room, 'roulette', 1_000);
+    room = submitPlayerAnswers(room, 'p1', { Personagem: 'Davi', Lugar: '' });
+    room = submitPlayerAnswers(room, 'p2', { Personagem: '  dávi ', Lugar: '' });
+    room = startTallyPhase(room, undefined, 'filling', 2_000);
+
+    const subP1 = room.submissions.find(
+      (s) => s.playerId === 'p1' && s.columnName === 'Personagem'
+    )!;
+    const subP2 = room.submissions.find(
+      (s) => s.playerId === 'p2' && s.columnName === 'Personagem'
+    )!;
+    expect(subP1.status).toBe('repeated');
+    expect(subP2.status).toBe('repeated');
+
+    // Invalidar p2 promove p1 para unique (+10)
+    const afterInvalid = judgeSubmission(room, subP2.id, 'invalid');
+    expect(
+      afterInvalid.submissions.find((s) => s.id === subP1.id)?.status
+    ).toBe('unique');
+    expect(
+      afterInvalid.submissions.find((s) => s.id === subP1.id)?.points
+    ).toBe(10);
+    expect(afterInvalid.players.find((p) => p.id === 'p1')?.score).toBe(10);
+    expect(afterInvalid.players.find((p) => p.id === 'p2')?.score).toBe(0);
+
+    // Revalidar p2 rebaixa ambos para repeated (+5)
+    const afterRevalidate = judgeSubmission(afterInvalid, subP2.id, 'valid');
+    expect(
+      afterRevalidate.submissions.find((s) => s.id === subP1.id)?.status
+    ).toBe('repeated');
+    expect(
+      afterRevalidate.submissions.find((s) => s.id === subP2.id)?.status
+    ).toBe('repeated');
+    expect(afterRevalidate.players.find((p) => p.id === 'p1')?.score).toBe(5);
+    expect(afterRevalidate.players.find((p) => p.id === 'p2')?.score).toBe(5);
+
+    // Resposta em branco rejeitada com 400
+    const blankRoom = {
+      ...afterRevalidate,
+      submissions: [
+        ...afterRevalidate.submissions,
+        {
+          id: 'blank-sub',
+          roomId: afterRevalidate.id,
+          roundNumber: 1,
+          columnName: 'Personagem',
+          playerId: 'p3',
+          playerNickname: 'Lucas',
+          answerText: '   ',
+          status: 'invalid' as const,
+          points: 0,
+          doubtCount: 0,
+        },
+      ],
+    };
+    expect(() => judgeSubmission(blankRoom, 'blank-sub', 'valid')).toThrow(
+      RoomEngineError
+    );
   });
 });
