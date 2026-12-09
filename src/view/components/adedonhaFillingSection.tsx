@@ -1,13 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Modal, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import type { AdedonhaRoom } from '@/model/entities/multiplayerSession';
+import type {
+  AdedonhaRoom,
+  AdedonhaSubmissionSyncStatus,
+} from '@/model/entities/multiplayerSession';
 import { AdedonhaLetterCelebration } from '@/view/components/adedonhaLetterCelebration';
 import { AdedonhaLetterReel } from '@/view/components/adedonhaLetterReel';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTextField } from '@/view/components/expressiveTextField';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
+import { FeedbackBanner } from '@/view/components/feedbackBanner';
 import { SafeModalContainer } from '@/view/components/safeModalContainer';
 import { useTheme, type AppTokens } from '@/view/theme';
 
@@ -32,8 +36,12 @@ export type AdedonhaFillingSectionProps = {
   isCurrentPlayerHost: boolean;
   reduceMotion?: boolean;
   pendingAction?: string | null;
+  submissionSyncStatus?: AdedonhaSubmissionSyncStatus;
+  submissionSyncError?: string | null;
+  submittedPlayersCount?: number;
   onChangeAnswer: (columnName: string, value: string) => void;
   onTriggerAdedonha: () => Promise<void>;
+  onRetrySubmitAnswers?: () => Promise<void>;
   onFinalizeStopNow: () => Promise<void>;
   onTimeOut: () => Promise<void>;
 };
@@ -52,8 +60,12 @@ export const AdedonhaFillingSection = ({
   isCurrentPlayerHost,
   reduceMotion = false,
   pendingAction = null,
+  submissionSyncStatus = 'idle',
+  submissionSyncError = null,
+  submittedPlayersCount = 0,
   onChangeAnswer,
   onTriggerAdedonha,
+  onRetrySubmitAnswers,
   onFinalizeStopNow,
   onTimeOut,
   feedback,
@@ -242,6 +254,25 @@ export const AdedonhaFillingSection = ({
   ]);
 
   if (isStopCountdown) {
+    const syncTag =
+      submissionSyncStatus === 'confirmed'
+        ? {
+            label: 'Enviado',
+            icon: 'check' as const,
+            tone: 'success' as const,
+          }
+        : submissionSyncStatus === 'failed'
+          ? {
+              label: 'Não enviado',
+              icon: 'alert-circle-outline' as const,
+              tone: 'error' as const,
+            }
+          : {
+              label: 'Enviando...',
+              icon: 'cloud-upload-outline' as const,
+              tone: 'action' as const,
+            };
+
     return (
       <View style={styles.container}>
         <Animated.View
@@ -269,7 +300,9 @@ export const AdedonhaFillingSection = ({
               <Text allowFontScaling style={styles.stopAlertTitle}>
                 {isTriggeredByMe
                   ? 'Você gritou ADEDONHA!'
-                  : `PAREM! ${room.stopTriggeredBy ?? 'Um jogador'} gritou ADEDONHA!`}
+                  : room.stopTriggeredBy
+                    ? `PAREM! ${room.stopTriggeredBy} gritou ADEDONHA!`
+                    : 'Tempo esgotado!'}
               </Text>
               <Text allowFontScaling style={styles.stopAlertSub}>
                 {isTriggeredByMe
@@ -289,8 +322,42 @@ export const AdedonhaFillingSection = ({
             <Text allowFontScaling style={styles.summaryTitle}>
               {`Suas Respostas (${room.currentLetter ?? '?'})`}
             </Text>
-            <ExpressiveTag label="Enviado" icon="check" tone="success" />
+            <View style={styles.summaryTags}>
+              <ExpressiveTag
+                label={`Sala: ${submittedPlayersCount}/${room.players.length}`}
+                icon="account-check-outline"
+                tone={
+                  submittedPlayersCount >= room.players.length
+                    ? 'success'
+                    : 'neutral'
+                }
+                accessibilityLabel={`${submittedPlayersCount} de ${room.players.length} jogadores enviaram respostas`}
+              />
+              <ExpressiveTag
+                label={syncTag.label}
+                icon={syncTag.icon}
+                tone={syncTag.tone}
+              />
+            </View>
           </View>
+
+          {submissionSyncStatus === 'failed' && (
+            <FeedbackBanner
+              message={
+                submissionSyncError ??
+                'Não foi possível confirmar o envio das suas respostas. Toque para reenviar.'
+              }
+              kind="connection"
+              primaryActionLabel="Reenviar agora"
+              onPrimaryAction={
+                onRetrySubmitAnswers
+                  ? () => {
+                      void onRetrySubmitAnswers();
+                    }
+                  : undefined
+              }
+            />
+          )}
 
           <View style={styles.sentList}>
             {room.config.columns.map((columnName) => {
@@ -333,6 +400,7 @@ export const AdedonhaFillingSection = ({
             }}
           />
         )}
+        {feedback}
       </View>
     );
   }
@@ -617,7 +685,14 @@ const createStyles = (activeTokens: AppTokens) => {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
+      flexWrap: 'wrap',
       gap: space.sm,
+    },
+    summaryTags: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: space.xs,
     },
     summaryTitle: {
       fontFamily: font.subtitle.family,
