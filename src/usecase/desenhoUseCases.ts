@@ -41,11 +41,41 @@ export type DesenhoGuessProximity = 'exact' | 'close' | 'miss';
 
 export function normalizeDesenhoGuessText(text: string): string {
   return text
-    .trim()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ')
-    .toLowerCase();
+    .trim();
+}
+
+/**
+ * Palavras de ligação ignoradas ao procurar palavras principais de uma frase
+ * (#200): "Jonas e a Baleia" tem como palavras principais "jonas" e "baleia".
+ */
+const DESENHO_LINK_WORDS: ReadonlySet<string> = new Set(
+  ['a', 'o', 'e', 'as', 'os', 'de', 'da', 'do', 'das', 'dos', 'com', 'um', 'uma', 'uns', 'umas', 'na', 'no', 'nas', 'nos', 'em', 'para', 'por', 'pelo', 'pela', 'ao', 'aos']
+);
+
+function extractDesenhoKeywords(normalized: string): string[] {
+  return normalized
+    .split(' ')
+    .filter((w) => w.length >= 3 && !DESENHO_LINK_WORDS.has(w));
+}
+
+/** Artigos ignorados no começo do palpite e da resposta: "o sol" vale "Sol" (#200). */
+const DESENHO_LEADING_ARTICLES: ReadonlySet<string> = new Set(
+  ['a', 'o', 'as', 'os', 'um', 'uma', 'uns', 'umas']
+);
+
+/** Texto normalizado sem o artigo inicial e sem espaços ("uma girafa" -> "girafa"). */
+function compactDesenhoWithoutArticle(normalized: string): string {
+  const words = normalized.split(' ');
+  const rest =
+    words.length > 1 && DESENHO_LEADING_ARTICLES.has(words[0])
+      ? words.slice(1)
+      : words;
+  return rest.join('');
 }
 
 function computeDesenhoOsaDistance(a: string, b: string): number {
@@ -88,38 +118,73 @@ function computeDesenhoOsaDistance(a: string, b: string): number {
   return dp[m][n];
 }
 
+/** Erro de digitação ou variação de plural entre dois textos já compactados. */
+function isDesenhoTypo(guess: string, target: string): boolean {
+  if (guess.length < 3 || target.length <= 3) {
+    return false;
+  }
+  if (
+    guess === `${target}s` ||
+    guess === `${target}es` ||
+    target === `${guess}s` ||
+    target === `${guess}es`
+  ) {
+    return true;
+  }
+  const maxDist = target.length <= 6 ? 1 : 2;
+  if (Math.abs(guess.length - target.length) > maxDist) {
+    return false;
+  }
+  return computeDesenhoOsaDistance(guess, target) <= maxDist;
+}
+
+/**
+ * Regra de correspondência do palpite (#126 e #200):
+ * - `exact`: a frase inteira, sem diferenciar acentos, maiúsculas, pontuação e espaços
+ *   e ignorando um artigo no começo ("o sol" vale "Sol");
+ * - `close`: erro de digitação da frase inteira ou, quando o segredo é uma frase,
+ *   alguma palavra do palpite coincide com uma palavra principal dela
+ *   (palavras de 3 letras só valem iguais);
+ * - `miss`: qualquer outro palpite.
+ */
 export function evaluateDesenhoGuessProximity(
   guess: string,
   secret: string
 ): DesenhoGuessProximity {
-  const compactGuess = normalizeDesenhoGuessText(guess).replace(/\s+/g, '');
-  const compactSecret = normalizeDesenhoGuessText(secret).replace(/\s+/g, '');
+  const normGuess = normalizeDesenhoGuessText(guess);
+  const normSecret = normalizeDesenhoGuessText(secret);
+  const compactGuess = normGuess.replace(/\s+/g, '');
+  const compactSecret = normSecret.replace(/\s+/g, '');
 
   if (!compactGuess || !compactSecret) {
     return 'miss';
   }
-  if (compactGuess === compactSecret) {
+  const bareGuess = compactDesenhoWithoutArticle(normGuess);
+  const bareSecret = compactDesenhoWithoutArticle(normSecret);
+  if (compactGuess === compactSecret || bareGuess === bareSecret) {
     return 'exact';
   }
-  if (compactGuess.length < 3 || compactSecret.length <= 3) {
-    return 'miss';
-  }
   if (
-    compactGuess === `${compactSecret}s` ||
-    compactGuess === `${compactSecret}es` ||
-    compactSecret === `${compactGuess}s` ||
-    compactSecret === `${compactGuess}es`
+    isDesenhoTypo(compactGuess, compactSecret) ||
+    isDesenhoTypo(bareGuess, bareSecret)
   ) {
     return 'close';
   }
 
-  const maxDist = compactSecret.length <= 6 ? 1 : 2;
-  if (Math.abs(compactGuess.length - compactSecret.length) > maxDist) {
-    return 'miss';
+  if (normSecret.includes(' ')) {
+    const secretKeywords = extractDesenhoKeywords(normSecret);
+    const guessWords = extractDesenhoKeywords(normGuess);
+    const hitsKeyword = guessWords.some((word) =>
+      secretKeywords.some(
+        (keyword) => word === keyword || isDesenhoTypo(word, keyword)
+      )
+    );
+    if (hitsKeyword) {
+      return 'close';
+    }
   }
 
-  const dist = computeDesenhoOsaDistance(compactGuess, compactSecret);
-  return dist <= maxDist ? 'close' : 'miss';
+  return 'miss';
 }
 
 export class DesenhoUseCases implements IDesenhoUseCases {

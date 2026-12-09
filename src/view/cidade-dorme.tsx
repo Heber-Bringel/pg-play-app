@@ -390,6 +390,7 @@ const CidadeDormeRoomContent = ({
             <CidadeDormeDaySection
               feedback={actionFeedback}
               room={room}
+              voteOutcomeSummary={state.voteOutcomeSummary}
               currentPlayer={state.currentPlayer}
               isCurrentPlayerHost={state.isCurrentPlayerHost}
               moderatorLabel={state.moderatorLabel}

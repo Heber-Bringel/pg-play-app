@@ -80,6 +80,8 @@ export type DesenhoState = {
   isRealtimeEnabled: boolean;
   reduceMotion: boolean;
   secondsRemaining: number;
+  isTurnTimeExpired: boolean;
+  isGuessClosed: boolean;
   themeBannerSecondsLeft: number;
   isThemeBannerVisible: boolean;
   isPeekingTheme: boolean;
@@ -214,6 +216,20 @@ function computeSecondsFromEndsAt(
   }
   const diffMs = new Date(phaseEndsAt).getTime() - Date.now();
   return Math.max(0, Math.ceil(diffMs / 1000));
+}
+
+function isDrawingTurnExpired(
+  room: DesenhoRoom | null,
+  secondsRemaining: number
+): boolean {
+  if (!room || room.phase !== 'drawing') {
+    return false;
+  }
+  return (
+    secondsRemaining <= 0 ||
+    (room.phaseEndsAt !== null &&
+      Date.now() >= new Date(room.phaseEndsAt).getTime())
+  );
 }
 
 export function useDesenhoViewModel(
@@ -927,14 +943,25 @@ export function useDesenhoViewModel(
     setThemeBannerSecondsLeft(DESENHO_THEME_PEEK_SECONDS);
   }, [room, isCurrentPlayerDrawer]);
 
-  const handleChangeGuessDraft = useCallback((text: string) => {
-    setGuessDraft(text);
-    setGuessFeedback(null);
-    setGuessFeedbackTone(null);
-  }, []);
+  const handleChangeGuessDraft = useCallback(
+    (text: string) => {
+      if (isDrawingTurnExpired(room, secondsRemaining)) {
+        return;
+      }
+      setGuessDraft(text);
+      setGuessFeedback(null);
+      setGuessFeedbackTone(null);
+    },
+    [room, secondsRemaining]
+  );
 
   const handleSubmitGuess = useCallback(async () => {
     if (!room || !currentPlayerId || room.phase !== 'drawing') return;
+    if (isDrawingTurnExpired(room, secondsRemaining)) {
+      setGuessFeedback('Tempo esgotado! Aguarde o próximo turno.');
+      setGuessFeedbackTone('info');
+      return;
+    }
     if (!startPendingAction('submitting_guess')) return;
     const draftToSend = guessDraft;
     setError(null);
@@ -952,15 +979,19 @@ export function useDesenhoViewModel(
       lastVersionRef.current = result.room.version;
       setRoom(result.room);
       setGuessDraft('');
+      // Vibração do palpite (#200): sucesso no acerto, toque curto no "quase" e erro no resto.
       if (result.isCorrect) {
         setGuessFeedback(`Acertou! +${result.pointsAwarded} pts`);
         setGuessFeedbackTone('success');
+        void gameFeedback.notifyAnswer('correct');
       } else if (result.isClose) {
         setGuessFeedback('É quase isso! Você está muito perto.');
         setGuessFeedbackTone('warning');
+        void gameFeedback.notifyAnswer('close');
       } else {
-        setGuessFeedback('Palpite enviado! Continue tentando.');
+        setGuessFeedback('Não é isso. Tente outro palpite!');
         setGuessFeedbackTone('info');
+        void gameFeedback.notifyAnswer('wrong');
       }
     } catch (err: unknown) {
       if (err instanceof DomainError && err.code === 'PLAYER_KICKED') {
@@ -985,6 +1016,8 @@ export function useDesenhoViewModel(
     applyError,
     clearPendingAction,
     currentPlayerId,
+    gameFeedback,
+    secondsRemaining,
     guessDraft,
     room,
     startPendingAction,
@@ -1138,6 +1171,10 @@ export function useDesenhoViewModel(
     room?.phase === 'drawing' && isCurrentPlayerDrawer && redoStack.length > 0
   );
 
+  const isTurnTimeExpired = isDrawingTurnExpired(room, secondsRemaining);
+  const isGuessClosed =
+    isTurnTimeExpired || pendingAction === 'submitting_guess';
+
   const state: DesenhoState = {
     room,
     currentPlayerId,
@@ -1153,6 +1190,8 @@ export function useDesenhoViewModel(
     isRealtimeEnabled: isOnlineMultiplayerEnabled,
     reduceMotion,
     secondsRemaining,
+    isTurnTimeExpired,
+    isGuessClosed,
     themeBannerSecondsLeft,
     isThemeBannerVisible,
     isPeekingTheme,

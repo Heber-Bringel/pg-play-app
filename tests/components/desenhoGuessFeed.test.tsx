@@ -1,5 +1,5 @@
 import React from 'react';
-import { FlatList, StyleSheet } from 'react-native';
+import { Animated, ScrollView, StyleSheet } from 'react-native';
 import { render } from '@testing-library/react-native';
 import {
   DesenhoGuessFeed,
@@ -28,7 +28,7 @@ describe('DesenhoGuessFeed — Feed Dedicado de Palpites (UC12 / Issue #125)', (
 
   it('deve exibir estado vazio e não chamar scrollToEnd quando não houver palpites', async () => {
     const scrollToEndSpy = jest
-      .spyOn(FlatList.prototype, 'scrollToEnd')
+      .spyOn(ScrollView.prototype, 'scrollToEnd')
       .mockImplementation(() => {});
 
     const screen = await render(
@@ -147,7 +147,7 @@ describe('DesenhoGuessFeed — Feed Dedicado de Palpites (UC12 / Issue #125)', (
 
   it('deve executar auto-scroll respeitando reduceMotion (RNF09)', async () => {
     const scrollToEndSpy = jest
-      .spyOn(FlatList.prototype, 'scrollToEnd')
+      .spyOn(ScrollView.prototype, 'scrollToEnd')
       .mockImplementation(() => {});
 
     const initialGuesses = [createGuess({ id: 'g-1', text: 'barco' })];
@@ -174,5 +174,64 @@ describe('DesenhoGuessFeed — Feed Dedicado de Palpites (UC12 / Issue #125)', (
     );
 
     expect(scrollToEndSpy).toHaveBeenCalledWith({ animated: false });
+  });
+});
+
+describe('DesenhoGuessFeed — entrada com mola das bolhas novas (Issue #200)', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  const springTargets = (spy: jest.SpyInstance) =>
+    spy.mock.calls.map(([, config]) => (config as { toValue: number }).toValue);
+
+  it('não anima as bolhas que já estavam na lista e anima só a que chega depois', async () => {
+    jest.spyOn(ScrollView.prototype, 'scrollToEnd').mockImplementation(() => {});
+    const springSpy = jest.spyOn(Animated, 'spring');
+    const first = createGuess({ id: 'g-1', text: 'barco' });
+
+    const screen = await render(
+      <DesenhoGuessFeed guesses={[first]} currentPlayerId="p1" reduceMotion={false} />
+    );
+    expect(springSpy).not.toHaveBeenCalled();
+
+    await screen.rerender(
+      <DesenhoGuessFeed
+        guesses={[first, createGuess({ id: 'g-2', text: 'Quase lá!', isClose: true })]}
+        currentPlayerId="p1"
+        reduceMotion={false}
+      />
+    );
+
+    const { spatial, effects } = tokens.semantic.motion.spring;
+    expect(springSpy).toHaveBeenCalledTimes(3);
+    expect(springSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ toValue: 0, ...spatial })
+    );
+    expect(springSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ toValue: 1, ...effects })
+    );
+    expect(springTargets(springSpy)).toContain(tokens.semantic.motion.scale.rest);
+  });
+
+  it('com "Reduzir movimento" a bolha nova aparece sem mola', async () => {
+    jest.spyOn(ScrollView.prototype, 'scrollToEnd').mockImplementation(() => {});
+    const springSpy = jest.spyOn(Animated, 'spring');
+    const first = createGuess({ id: 'g-1' });
+
+    const screen = await render(
+      <DesenhoGuessFeed guesses={[first]} currentPlayerId="p1" reduceMotion />
+    );
+    await screen.rerender(
+      <DesenhoGuessFeed
+        guesses={[first, createGuess({ id: 'g-2', text: 'navio' })]}
+        currentPlayerId="p1"
+        reduceMotion
+      />
+    );
+
+    expect(springSpy).not.toHaveBeenCalled();
   });
 });

@@ -35,6 +35,7 @@ export type CidadeDormeDaySectionProps = {
   /** Aviso de espera/erro do servidor (#185), exibido junto às ações da fase. */
   feedback?: React.ReactNode;
   room: CidadeDormeRoom;
+  voteOutcomeSummary?: string | null;
   currentPlayer: CidadeDormePlayer | null;
   isCurrentPlayerHost: boolean;
   moderatorLabel?: string;
@@ -63,6 +64,7 @@ export type CidadeDormeDaySectionProps = {
 
 export const CidadeDormeDaySection = ({
   room,
+  voteOutcomeSummary,
   currentPlayer,
   isCurrentPlayerHost,
   moderatorLabel = 'o Moderador',
@@ -531,9 +533,10 @@ export const CidadeDormeDaySection = ({
             </Text>
 
             <Text allowFontScaling style={styles.sectionSubtitle}>
-              {room.voteReport?.eliminatedNickname
-                ? `A maioria simples votou pela eliminação de ${room.voteReport.eliminatedNickname}.`
-                : 'Houve empate ou maioria em Pular Voto na cidade.'}
+              {voteOutcomeSummary ??
+                (room.voteReport?.eliminatedNickname
+                  ? `A maioria simples votou pela eliminação de ${room.voteReport.eliminatedNickname}.`
+                  : 'Não houve consenso na votação.')}
             </Text>
           </View>
 

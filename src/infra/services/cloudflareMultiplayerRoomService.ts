@@ -7,6 +7,7 @@ import type {
   AdedonhaConfig,
   AdedonhaPhase,
   AdedonhaRoom,
+  AdedonhaStopReason,
   AdedonhaSubmission,
   AdedonhaTallyVerdict,
   CidadeDormeConfig,
@@ -81,7 +82,14 @@ function isSessionEntry(value: unknown): value is SessionEntry {
 }
 
 const TECHNICAL_JARGON_REGEX =
-  /supabase|cloudflare|durable\s*object|\brpc\b|\banon\b|sess[ãa]o\s+an[ôo]nima|\bapi\b|em\s+mem[óo]ria|armazenamento|submiss[ãa]o|banco\s+de|\bstack\b|http\s*\d+|network\s*request\s*failed|failed\s*to\s*fetch|econnrefused/i;
+  /supabase|cloudflare|durable\s*object|\brpc\b|\banon\b|sess[ãa]o\s+an[ôo]nima|\bapi\b|em\s+mem[óo]ria|armazenamento|submiss[ãa]o|banco\s+de|\bstack\b|http\s*\d+|network\s*request\s*failed|failed\s*to\s*fetch|econnrefused|cannot\s+read\s+propert|typeerror|\bundefined\b/i;
+const TECHNICAL_CODE_REGEX = /\b[A-Z]{2,}(?:_[A-Z0-9]+)+\b/;
+
+function isTechnicalMessage(message: string): boolean {
+  return (
+    TECHNICAL_JARGON_REGEX.test(message) || TECHNICAL_CODE_REGEX.test(message)
+  );
+}
 
 function toFriendlyErrorMessage(
   rawMessage: string | undefined,
@@ -89,14 +97,17 @@ function toFriendlyErrorMessage(
   code?: string
 ): string {
   const cleaned = (rawMessage ?? '').trim();
+  if (/conflict_phase/i.test(cleaned) || (status === 409 && /envio.*encerrado/i.test(cleaned))) {
+    return 'O tempo de envio desta rodada acabou.';
+  }
   if (code === 'duplicate_nickname') {
-    if (cleaned && !TECHNICAL_JARGON_REGEX.test(cleaned)) {
+    if (cleaned && !isTechnicalMessage(cleaned)) {
       return cleaned;
     }
     return 'Este apelido já está em uso nesta sala. Escolha outro apelido e tente novamente.';
   }
   if (code === 'wrong_game') {
-    if (cleaned && !TECHNICAL_JARGON_REGEX.test(cleaned)) {
+    if (cleaned && !isTechnicalMessage(cleaned)) {
       return cleaned;
     }
     return 'Este código PIN pertence a outro jogo. Abra o jogo correspondente para entrar.';
@@ -104,7 +115,7 @@ function toFriendlyErrorMessage(
   if (code === 'player_kicked') {
     return 'Você foi removido da sala pelo Moderador.';
   }
-  if (cleaned && !TECHNICAL_JARGON_REGEX.test(cleaned)) {
+  if (cleaned && !isTechnicalMessage(cleaned)) {
     return cleaned;
   }
   if (status === 404) {
@@ -591,26 +602,38 @@ export class CloudflareMultiplayerRoomService
 
   async triggerAdedonhaStop(
     roomId: string,
-    playerId: string
+    playerId: string,
+    reason?: AdedonhaStopReason
   ): Promise<AdedonhaRoom> {
     const res = await this.requestJson<{ room: AdedonhaRoom }>(
       `/api/rooms/adedonha/${encodeURIComponent(roomId)}/actions/triggerStop`,
-      { method: 'POST', roomId, body: { playerId } }
+      {
+        method: 'POST',
+        roomId,
+        body: reason ? { playerId, reason } : { playerId },
+      }
     );
     return res.room;
   }
 
   async startTallyPhase(
     roomId: string,
-    classifiedSubmissions: AdedonhaSubmission[],
+    classifiedSubmissions?: AdedonhaSubmission[],
     expectedPhase?: AdedonhaPhase
   ): Promise<AdedonhaRoom> {
+    const body: Record<string, unknown> = {
+      // Sempre envia um array para manter compatibilidade com workers que fazem `.map(...)` sem null-check (#189).
+      classifiedSubmissions: classifiedSubmissions ?? [],
+    };
+    if (expectedPhase !== undefined) {
+      body.expectedPhase = expectedPhase;
+    }
     const res = await this.requestJson<{ room: AdedonhaRoom }>(
       `/api/rooms/adedonha/${encodeURIComponent(roomId)}/actions/startTally`,
       {
         method: 'POST',
         roomId,
-        body: { classifiedSubmissions, expectedPhase },
+        body,
       }
     );
     return res.room;

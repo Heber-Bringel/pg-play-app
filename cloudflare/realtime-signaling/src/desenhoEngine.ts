@@ -7,6 +7,7 @@ import {
   type DesenhoRoom,
   type DrawingElement,
   isCloseGuess,
+  isExactGuess,
   normalizeText,
   RoomEngineError,
   type StartDesenhoTurnInput,
@@ -367,6 +368,16 @@ export function submitDesenhoGuessState(
       'validation'
     );
   }
+  if (
+    room.phaseEndsAt &&
+    Date.now() >= new Date(room.phaseEndsAt).getTime()
+  ) {
+    throw new RoomEngineError(
+      'O tempo do turno já esgotou.',
+      400,
+      'validation'
+    );
+  }
   if (room.currentDrawerId === playerId) {
     throw new RoomEngineError(
       'O desenhista da vez não pode enviar palpites.',
@@ -399,7 +410,7 @@ export function submitDesenhoGuessState(
   }
 
   const secretWord = state.secretWord ?? room.currentSecretWord ?? '';
-  const isCorrect = normalizeText(cleanText) === normalizeText(secretWord);
+  const isCorrect = isExactGuess(cleanText, secretWord);
   const isClose = !isCorrect && isCloseGuess(cleanText, secretWord);
 
   const nextCounter = state.guessCounter + 1;
