@@ -82,7 +82,7 @@ function isSessionEntry(value: unknown): value is SessionEntry {
 }
 
 const TECHNICAL_JARGON_REGEX =
-  /supabase|cloudflare|durable\s*object|\brpc\b|\banon\b|sess[ãa]o\s+an[ôo]nima|\bapi\b|em\s+mem[óo]ria|armazenamento|submiss[ãa]o|banco\s+de|\bstack\b|http\s*\d+|network\s*request\s*failed|failed\s*to\s*fetch|econnrefused/i;
+  /supabase|cloudflare|durable\s*object|\brpc\b|\banon\b|sess[ãa]o\s+an[ôo]nima|\bapi\b|em\s+mem[óo]ria|armazenamento|submiss[ãa]o|banco\s+de|\bstack\b|http\s*\d+|network\s*request\s*failed|failed\s*to\s*fetch|econnrefused|cannot\s+read\s+propert|typeerror|\bundefined\b/i;
 
 function toFriendlyErrorMessage(
   rawMessage: string | undefined,
@@ -611,10 +611,10 @@ export class CloudflareMultiplayerRoomService
     classifiedSubmissions?: AdedonhaSubmission[],
     expectedPhase?: AdedonhaPhase
   ): Promise<AdedonhaRoom> {
-    const body: Record<string, unknown> = {};
-    if (classifiedSubmissions !== undefined) {
-      body.classifiedSubmissions = classifiedSubmissions;
-    }
+    const body: Record<string, unknown> = {
+      // Sempre envia um array para manter compatibilidade com workers que fazem `.map(...)` sem null-check (#189).
+      classifiedSubmissions: classifiedSubmissions ?? [],
+    };
     if (expectedPhase !== undefined) {
       body.expectedPhase = expectedPhase;
     }

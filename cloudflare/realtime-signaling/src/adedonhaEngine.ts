@@ -18,6 +18,12 @@ import {
 export const ADEDONHA_LETTER_REVEAL_SECONDS = 5;
 
 /**
+ * Tempo mínimo (em segundos) após a revelação da letra antes de liberar
+ * o grito ADEDONHA! (#189).
+ */
+export const ADEDONHA_MIN_STOP_ELAPSED_SECONDS = 15;
+
+/**
  * Janela de tolerância (em ms) após o início da Apuração para aceitar
  * respostas atrasadas por rede instável antes do primeiro julgamento (#194).
  */
@@ -149,6 +155,7 @@ export function createAdedonhaRoom(
     phase: 'lobby',
     version: 1,
     phaseEndsAt: null,
+    stopAvailableAt: null,
     tallyStartedAt: null,
     tallyLocked: false,
     config: {
@@ -329,6 +336,7 @@ export function spinAlphabetRoulette(
     version: room.version + 1,
     phase: 'roulette',
     phaseEndsAt: null,
+    stopAvailableAt: null,
     tallyStartedAt: null,
     tallyLocked: false,
     currentLetter: upper,
@@ -342,7 +350,8 @@ export function spinAlphabetRoulette(
 
 export function openRoundFilling(
   room: AdedonhaRoom,
-  expectedPhase?: AdedonhaPhase
+  expectedPhase?: AdedonhaPhase,
+  nowMs = Date.now()
 ): AdedonhaRoom {
   if (expectedPhase && room.phase !== expectedPhase) {
     throw new RoomEngineError(
@@ -358,8 +367,13 @@ export function openRoundFilling(
     phase: 'filling',
     // O cronômetro só começa depois da revelação da letra pela roleta (#209).
     phaseEndsAt: new Date(
-      Date.now() +
+      nowMs +
         (ADEDONHA_LETTER_REVEAL_SECONDS + room.config.roundDurationSeconds) * 1000
+    ).toISOString(),
+    // O grito ADEDONHA! só é liberado após o tempo mínimo de preenchimento (#189).
+    stopAvailableAt: new Date(
+      nowMs +
+        (ADEDONHA_LETTER_REVEAL_SECONDS + ADEDONHA_MIN_STOP_ELAPSED_SECONDS) * 1000
     ).toISOString(),
   };
 }
@@ -468,6 +482,30 @@ export function triggerAdedonhaStop(
   }
 
   const isTimeout = reason === 'timeout';
+  if (!isTimeout) {
+    let unlockMs: number | null = null;
+    if (room.stopAvailableAt) {
+      const parsed = Date.parse(room.stopAvailableAt);
+      if (!Number.isNaN(parsed)) unlockMs = parsed;
+    } else if (room.phase === 'filling' && room.phaseEndsAt) {
+      const endsAtMs = Date.parse(room.phaseEndsAt);
+      if (!Number.isNaN(endsAtMs)) {
+        unlockMs =
+          endsAtMs -
+          room.config.roundDurationSeconds * 1000 +
+          ADEDONHA_MIN_STOP_ELAPSED_SECONDS * 1000;
+      }
+    }
+    if (unlockMs !== null && nowMs < unlockMs) {
+      const waitSeconds = Math.max(1, Math.ceil((unlockMs - nowMs) / 1000));
+      throw new RoomEngineError(
+        `Aguarde mais ${waitSeconds}s antes de gritar ADEDONHA!`,
+        409,
+        'conflict'
+      );
+    }
+  }
+
   return {
     ...room,
     version: room.version + 1,
@@ -655,6 +693,7 @@ export function advanceToNextRound(
     currentRound: room.currentRound + 1,
     currentLetter: null,
     phaseEndsAt: null,
+    stopAvailableAt: null,
     tallyStartedAt: null,
     tallyLocked: false,
     currentTallyColumnIndex: 0,
@@ -670,6 +709,7 @@ export function restartAdedonhaMatch(room: AdedonhaRoom): AdedonhaRoom {
     currentRound: 1,
     currentLetter: null,
     phaseEndsAt: null,
+    stopAvailableAt: null,
     tallyStartedAt: null,
     tallyLocked: false,
     usedLetters: [],

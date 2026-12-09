@@ -447,7 +447,9 @@ export const AdedonhaLobbySection = ({
                       letter={letter}
                       status={isUsed ? 'miss' : 'available'}
                       onPress={(chosen) => {
-                        void onSpinRoulette(chosen);
+                        if (!isSpinning) {
+                          void onSpinRoulette(chosen);
+                        }
                       }}
                     />
                   );

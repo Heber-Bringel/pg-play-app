@@ -327,6 +327,9 @@ export const AdedonhaScreen = () => {
               fieldErrors={state.fieldErrors}
               canTriggerAdedonha={state.canTriggerAdedonha}
               secondsRemaining={state.secondsRemaining}
+              stopLockSecondsRemaining={state.stopLockSecondsRemaining}
+              lostStopRaceWinner={state.lostStopRaceWinner}
+              incompleteColumnsOnStop={state.incompleteColumnsOnStop}
               isCurrentPlayerHost={state.isCurrentPlayerHost}
               reduceMotion={state.reduceMotion}
               pendingAction={state.pendingAction}

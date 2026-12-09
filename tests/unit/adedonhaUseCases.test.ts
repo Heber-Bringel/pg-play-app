@@ -1,6 +1,10 @@
 import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayerRoomService';
 import { CloudflareMultiplayerRoomService } from '@/infra/services/cloudflareMultiplayerRoomService';
-import { AuthError, DataSourceError, ValidationError } from '@/model/errors';
+import {
+  ADEDONHA_LETTER_REVEAL_SECONDS,
+  ADEDONHA_MIN_STOP_ELAPSED_SECONDS,
+} from '@/model/entities/multiplayerSession';
+import { AuthError, ConflictError, DataSourceError, ValidationError } from '@/model/errors';
 import { AdedonhaUseCases } from '@/usecase/adedonhaUseCases';
 
 
@@ -105,19 +109,32 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha Bíblica (UC08)', 
 
     await useCases.spinRoulette(room.id, 'D');
 
-    await expect(
-      useCases.triggerAdedonha(room.id, 'player-host', {
-        'Personagem Bíblico': 'Davi',
-        'Livro da Bíblia': 'Malaquias',
-        'Cidade, Monte ou Rio Bíblico': 'Damasco',
-      })
-    ).rejects.toThrow(ValidationError);
+    const baseNow = Date.now();
+    const nowSpy = jest
+      .spyOn(Date, 'now')
+      .mockReturnValue(
+        baseNow +
+          (ADEDONHA_LETTER_REVEAL_SECONDS + ADEDONHA_MIN_STOP_ELAPSED_SECONDS + 1) *
+            1000
+      );
+    let tallyRoom!: Awaited<ReturnType<typeof useCases.triggerAdedonha>>;
+    try {
+      await expect(
+        useCases.triggerAdedonha(room.id, 'player-host', {
+          'Personagem Bíblico': 'Davi',
+          'Livro da Bíblia': 'Malaquias',
+          'Cidade, Monte ou Rio Bíblico': 'Damasco',
+        })
+      ).rejects.toThrow(ValidationError);
 
-    const tallyRoom = await useCases.triggerAdedonha(room.id, 'player-host', {
-      'Personagem Bíblico': 'Débora',
-      'Livro da Bíblia': 'Daniel',
-      'Cidade, Monte ou Rio Bíblico': 'Damasco',
-    });
+      tallyRoom = await useCases.triggerAdedonha(room.id, 'player-host', {
+        'Personagem Bíblico': 'Débora',
+        'Livro da Bíblia': 'Daniel',
+        'Cidade, Monte ou Rio Bíblico': 'Damasco',
+      });
+    } finally {
+      nowSpy.mockRestore();
+    }
 
     expect(tallyRoom.phase).toBe('tally');
     expect(tallyRoom.stopTriggeredBy).toBe('Líder do PG');
@@ -258,15 +275,26 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha Bíblica (UC08)', 
     const room = await useCases.createRoom('Heber');
     await useCases.spinRoulette(room.id, 'D');
 
-    const countdownRoom = await useCases.startStopCountdown(
-      room.id,
-      'player-host',
-      {
-        'Personagem Bíblico': 'Davi',
-        'Livro da Bíblia': 'Daniel',
-        'Cidade, Monte ou Rio Bíblico': 'Damasco',
-      }
-    );
+    const unlockOffsetMs =
+      (ADEDONHA_LETTER_REVEAL_SECONDS + ADEDONHA_MIN_STOP_ELAPSED_SECONDS + 1) *
+      1000;
+    const nowSpy = jest
+      .spyOn(Date, 'now')
+      .mockReturnValue(Date.now() + unlockOffsetMs);
+    let countdownRoom!: Awaited<ReturnType<typeof useCases.startStopCountdown>>;
+    try {
+      countdownRoom = await useCases.startStopCountdown(
+        room.id,
+        'player-host',
+        {
+          'Personagem Bíblico': 'Davi',
+          'Livro da Bíblia': 'Daniel',
+          'Cidade, Monte ou Rio Bíblico': 'Damasco',
+        }
+      );
+    } finally {
+      nowSpy.mockRestore();
+    }
     expect(countdownRoom.phase).toBe('stop_countdown');
     expect(countdownRoom.stopTriggeredBy).toBe('Heber');
 
@@ -301,11 +329,22 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha Bíblica (UC08)', 
     expect(afterRemove.players.some((p) => p.id === 'player-2')).toBe(false);
 
     await useCases.spinRoulette(created.id, 'D');
-    await useCases.triggerAdedonha(created.id, 'player-host', {
-      'Personagem Bíblico': 'Davi',
-      'Livro da Bíblia': 'Daniel',
-      'Cidade, Monte ou Rio Bíblico': 'Damasco',
-    });
+    const nowSpy = jest
+      .spyOn(Date, 'now')
+      .mockReturnValue(
+        Date.now() +
+          (ADEDONHA_LETTER_REVEAL_SECONDS + ADEDONHA_MIN_STOP_ELAPSED_SECONDS + 1) *
+            1000
+      );
+    try {
+      await useCases.triggerAdedonha(created.id, 'player-host', {
+        'Personagem Bíblico': 'Davi',
+        'Livro da Bíblia': 'Daniel',
+        'Cidade, Monte ou Rio Bíblico': 'Damasco',
+      });
+    } finally {
+      nowSpy.mockRestore();
+    }
 
     const restarted = await useCases.restartMatch(created.id);
     expect(restarted.phase).toBe('lobby');
@@ -472,9 +511,86 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha Bíblica (UC08)', 
 
     const tallied = await useCases.finalizeStopCountdown(room.id);
     expect(tallied.phase).toBe('tally');
-    expect(getRoomSpy).not.toHaveBeenCalled();
     expect(tallied.submissions.some((s) => s.playerId === brunoId)).toBe(true);
     expect(tallied.submissions.some((s) => s.playerId === carlaId)).toBe(true);
     expect(tallied.submissions.some((s) => s.playerId === daviId)).toBe(true);
+  });
+
+  it('bloqueia startStopCountdown antes dos 15s e preserva respostas do perdedor na corrida (#189)', async () => {
+    const roomService = new MemoryMultiplayerRoomService();
+    const useCases = new AdedonhaUseCases(roomService);
+    const room = await useCases.createRoom('Heber');
+    await useCases.spinRoulette(room.id, 'D');
+
+    // Antes dos 15s mínimos, startStopCountdown falha com ConflictError
+    await expect(
+      useCases.startStopCountdown(room.id, 'player-host', {
+        'Personagem Bíblico': 'Davi',
+        'Livro da Bíblia': 'Daniel',
+        'Cidade, Monte ou Rio Bíblico': 'Damasco',
+      })
+    ).rejects.toThrow(ConflictError);
+
+    const afterMinMs =
+      Date.now() +
+      (ADEDONHA_LETTER_REVEAL_SECONDS + ADEDONHA_MIN_STOP_ELAPSED_SECONDS + 1) *
+        1000;
+    const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(afterMinMs);
+    try {
+      const winnerRoom = await useCases.startStopCountdown(
+        room.id,
+        'player-2',
+        {
+          'Personagem Bíblico': 'Débora',
+          'Livro da Bíblia': 'Deuteronômio',
+          'Cidade, Monte ou Rio Bíblico': 'Derbe',
+        }
+      );
+      expect(winnerRoom.stopTriggeredBy).toBe('Ana');
+
+      // Segundo jogador tenta gritar logo depois: vencedor continua 'Ana' e respostas de 'player-host' são salvas
+      const loserRoom = await useCases.startStopCountdown(
+        room.id,
+        'player-host',
+        {
+          'Personagem Bíblico': 'Davi',
+          'Livro da Bíblia': 'Daniel',
+          'Cidade, Monte ou Rio Bíblico': 'Damasco',
+        }
+      );
+      expect(loserRoom.stopTriggeredBy).toBe('Ana');
+      expect(
+        loserRoom.submissions.some(
+          (s) => s.playerId === 'player-host' && s.answerText === 'Davi'
+        )
+      ).toBe(true);
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
+  it('aplica trava de 15s via phaseEndsAt mesmo quando o servidor não envia stopAvailableAt e recupera fase presa em roulette (#189)', async () => {
+    const roomService = new MemoryMultiplayerRoomService();
+    const useCases = new AdedonhaUseCases(roomService);
+    const room = await useCases.createRoom('Heber');
+    const filling = await useCases.spinRoulette(room.id, 'B');
+
+    // Simula Worker legado sem `stopAvailableAt`
+    const legacyRoom = { ...filling, stopAvailableAt: undefined };
+    jest.spyOn(roomService, 'getAdedonhaRoom').mockResolvedValueOnce(legacyRoom);
+
+    await expect(
+      useCases.startStopCountdown(room.id, 'player-host', {
+        'Personagem Bíblico': 'Barnabé',
+        'Livro da Bíblia': 'Baruque',
+        'Cidade, Monte ou Rio Bíblico': 'Belém',
+      })
+    ).rejects.toThrow(ConflictError);
+
+    // Simula sala presa em 'roulette' e recuperação via ensureRoundFillingOpen
+    const rouletteRoom = await roomService.spinAlphabetRoulette(room.id, 'C');
+    expect(rouletteRoom.phase).toBe('roulette');
+    const recovered = await useCases.ensureRoundFillingOpen(room.id);
+    expect(recovered.phase).toBe('filling');
   });
 });

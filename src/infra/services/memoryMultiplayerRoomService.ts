@@ -29,6 +29,7 @@ import type {
 import {
   ADEDONHA_LATE_SUBMISSION_GRACE_MS,
   ADEDONHA_LETTER_REVEAL_SECONDS,
+  ADEDONHA_MIN_STOP_ELAPSED_SECONDS,
 } from '@/model/entities/multiplayerSession';
 import { ConflictError, DataSourceError, ValidationError } from '@/model/errors';
 import type {
@@ -100,6 +101,7 @@ function createDefaultRoom(): AdedonhaRoom {
     phase: 'lobby',
     version: 0,
     phaseEndsAt: null,
+    stopAvailableAt: null,
     tallyStartedAt: null,
     tallyLocked: false,
     config: {
@@ -708,6 +710,7 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
         phase: 'lobby',
         version: 0,
         phaseEndsAt: null,
+        stopAvailableAt: null,
         tallyStartedAt: null,
         tallyLocked: false,
         config: {
@@ -895,6 +898,7 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
       ...room,
       phase: 'roulette',
       phaseEndsAt: null,
+      stopAvailableAt: null,
       tallyStartedAt: null,
       tallyLocked: false,
       currentLetter: upper,
@@ -937,6 +941,11 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
       phaseEndsAt: new Date(
         Date.now() +
           (ADEDONHA_LETTER_REVEAL_SECONDS + room.config.roundDurationSeconds) * 1000
+      ).toISOString(),
+      // O grito ADEDONHA! só é liberado após o tempo mínimo de preenchimento (#189).
+      stopAvailableAt: new Date(
+        Date.now() +
+          (ADEDONHA_LETTER_REVEAL_SECONDS + ADEDONHA_MIN_STOP_ELAPSED_SECONDS) * 1000
       ).toISOString(),
     };
     return this.saveAndNotify(updated);
@@ -1073,6 +1082,28 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
     }
 
     const isTimeout = reason === 'timeout';
+    if (!isTimeout) {
+      let unlockMs: number | null = null;
+      if (room.stopAvailableAt) {
+        const parsed = Date.parse(room.stopAvailableAt);
+        if (!Number.isNaN(parsed)) unlockMs = parsed;
+      } else if (room.phase === 'filling' && room.phaseEndsAt) {
+        const endsAtMs = Date.parse(room.phaseEndsAt);
+        if (!Number.isNaN(endsAtMs)) {
+          unlockMs =
+            endsAtMs -
+            room.config.roundDurationSeconds * 1000 +
+            ADEDONHA_MIN_STOP_ELAPSED_SECONDS * 1000;
+        }
+      }
+      const nowMs = Date.now();
+      if (unlockMs !== null && nowMs < unlockMs) {
+        const waitSeconds = Math.max(1, Math.ceil((unlockMs - nowMs) / 1000));
+        throw new ConflictError(
+          `Aguarde mais ${waitSeconds}s antes de gritar ADEDONHA!`
+        );
+      }
+    }
     const updatedPlayers = isTimeout
       ? room.players
       : room.players.map((p) =>
@@ -1256,6 +1287,7 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
       currentRound: room.currentRound + 1,
       currentLetter: null,
       phaseEndsAt: null,
+      stopAvailableAt: null,
       tallyStartedAt: null,
       tallyLocked: false,
       currentTallyColumnIndex: 0,
@@ -1272,6 +1304,7 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
       currentRound: 1,
       currentLetter: null,
       phaseEndsAt: null,
+      stopAvailableAt: null,
       tallyStartedAt: null,
       tallyLocked: false,
       usedLetters: [],
