@@ -631,4 +631,37 @@ describe('CloudflareMultiplayerRoomService — sessão persistida, RNF11 e encer
       'O tempo de envio desta rodada acabou.'
     );
   });
+
+  it('deve filtrar jargão técnico sem diferenciar maiúsculas e códigos internos em UPPER_SNAKE_CASE', async () => {
+    const technicalMessages = [
+      'Network request failed',
+      'Failed to fetch',
+      'Erro no Cloudflare Durable Object',
+      'Supabase indisponível',
+      'INTERNAL_ROOM_FAULT',
+    ];
+
+    for (const rawError of technicalMessages) {
+      const fetchMock = (async () => ({
+        ok: false,
+        status: 500,
+        json: async () => ({
+          error: rawError,
+          code: 'internal',
+        }),
+      })) as unknown as typeof fetch;
+
+      const service = new CloudflareMultiplayerRoomService(
+        { baseUrl: BASE_URL },
+        fetchMock,
+        undefined,
+        undefined,
+        null
+      );
+
+      await expect(service.triggerAdedonhaStop('PG9999', 'p1')).rejects.toThrow(
+        'Não foi possível conectar com a sala online agora. Verifique sua internet e tente novamente.'
+      );
+    }
+  });
 });

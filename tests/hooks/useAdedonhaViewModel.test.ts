@@ -715,4 +715,51 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
     expect(harness.getState().error).toBeNull();
     harness.unmount();
   });
+
+  it('não deve expor erro de envio encerrado enquanto a fase filling ainda aceita respostas (Issue #201)', async () => {
+    const baseUseCases = new AdedonhaUseCases(new MemoryMultiplayerRoomService());
+    const created = await baseUseCases.createRoom('HostFilling');
+    const joined = await baseUseCases.joinRoom(created.code, 'MartaFilling');
+    const started = await baseUseCases.spinRoulette(joined.id, 'D');
+    const fillingRoom = {
+      ...started,
+      phase: 'filling' as const,
+      roundEndsAt: new Date(Date.now() + 45_000).toISOString(),
+    };
+
+    jest
+      .spyOn(baseUseCases, 'getLocalPlayerId')
+      .mockResolvedValue(fillingRoom.players[1].id);
+    jest
+      .spyOn(baseUseCases, 'subscribeToRoom')
+      .mockImplementation((_roomId, cb) => {
+        cb(fillingRoom);
+        return () => {};
+      });
+    jest.spyOn(baseUseCases, 'joinRoom').mockResolvedValue(fillingRoom);
+    jest.spyOn(baseUseCases, 'getRoom').mockResolvedValue(fillingRoom);
+    jest.spyOn(baseUseCases, 'submitAnswers').mockResolvedValue(fillingRoom);
+    jest.spyOn(baseUseCases, 'finalizeStopCountdown').mockRejectedValue(
+      new DomainError(
+        'CONFLICT_PHASE: Envio de respostas encerrado para esta rodada.'
+      )
+    );
+
+    const harness = createHookHarness(baseUseCases);
+    await harness.mount();
+
+    await act(async () => {
+      await harness.getActions().handleJoinRoom(fillingRoom.code, 'MartaFilling');
+    });
+
+    expect(harness.getState().room?.phase).toBe('filling');
+    expect(harness.getState().secondsRemaining).toBeGreaterThan(0);
+
+    await act(async () => {
+      await harness.getActions().handleFinalizeStopNow();
+    });
+
+    expect(harness.getState().error).toBeNull();
+    harness.unmount();
+  });
 });

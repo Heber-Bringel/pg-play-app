@@ -570,14 +570,14 @@ describe('AdedonhaScreen — Testes de Tela com Mocks de ViewModel (UC08)', () =
     ).toBe(true);
   });
 
-  it('não deve exibir banner de envio encerrado enquanto a fase filling ainda aceita respostas (Issue #201)', () => {
+  it('deve apenas renderizar state.error na tela da Adedonha sem filtrar texto na View (Issue #201)', () => {
     const actions = createMockActions();
     jest.spyOn(adedonhaVmModule, 'useAdedonhaViewModel').mockReturnValue([
       {
         ...baseState,
         room: { ...baseRoom, phase: 'filling', currentLetter: 'D' },
         secondsRemaining: 45,
-        error: 'O tempo de envio desta rodada acabou.',
+        error: null,
       },
       actions,
     ]);
@@ -587,9 +587,30 @@ describe('AdedonhaScreen — Testes de Tela com Mocks de ViewModel (UC08)', () =
       tree = renderer.create(<AdedonhaScreen />);
     });
 
-    const texts = tree.root
+    const textsWithoutError = tree.root
       .findAllByType('Text' as any)
       .map((t) => String(t.props.children));
-    expect(texts).not.toContain('O tempo de envio desta rodada acabou.');
+    expect(textsWithoutError).not.toContain(
+      'O tempo de envio desta rodada acabou.'
+    );
+
+    jest.spyOn(adedonhaVmModule, 'useAdedonhaViewModel').mockReturnValue([
+      {
+        ...baseState,
+        room: { ...baseRoom, phase: 'round_summary', currentLetter: 'D' },
+        secondsRemaining: 0,
+        error: 'O tempo de envio desta rodada acabou.',
+      },
+      actions,
+    ]);
+
+    act(() => {
+      tree.update(<AdedonhaScreen />);
+    });
+
+    const textsWithError = tree.root
+      .findAllByType('Text' as any)
+      .map((t) => String(t.props.children));
+    expect(textsWithError).toContain('O tempo de envio desta rodada acabou.');
   });
 });
