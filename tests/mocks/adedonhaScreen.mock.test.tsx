@@ -569,4 +569,26 @@ describe('AdedonhaScreen — Testes de Tela com Mocks de ViewModel (UC08)', () =
       scrolls.some((node) => node.props.automaticallyAdjustKeyboardInsets === true)
     ).toBe(true);
   });
+
+  it('deve exibir redação unificada no ConfirmModal de saída da sala (Issue #202 / Spec 075)', () => {
+    const actions = createMockActions();
+    jest
+      .spyOn(adedonhaVmModule, 'useAdedonhaViewModel')
+      .mockReturnValue([{ ...baseState, confirmingExit: true }, actions]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<AdedonhaScreen />);
+    });
+
+    const texts = tree.root
+      .findAllByType('Text' as any)
+      .map((t) => String(t.props.children ?? ''));
+    expect(texts).toContain('Deseja sair da sala?');
+    expect(texts).toContain(
+      'A partida continua para os demais jogadores da sala.'
+    );
+    expect(texts).toContain('Continuar Jogando');
+    expect(texts).toContain('Confirmar Saída');
+  });
 });
