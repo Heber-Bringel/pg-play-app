@@ -36,7 +36,7 @@ const VOICE_OPTIONS: Array<{
 
 const ASSASSIN_OPTIONS: CidadeDormeAssassinCount[] = [1, 2, 3];
 const DEBATE_DURATION_OPTIONS: CidadeDormeDayDebateDuration[] = [60, 120, 180];
-const NIGHT_TURN_OPTIONS: CidadeDormeNightTurnDuration[] = [15, 20];
+const NIGHT_TURN_OPTIONS: CidadeDormeNightTurnDuration[] = [30, 45, 60];
 
 export type CidadeDormeLobbySectionProps = {
   /** Aviso de espera/erro do servidor (#185), exibido junto às ações da fase. */
@@ -44,6 +44,7 @@ export type CidadeDormeLobbySectionProps = {
   room: CidadeDormeRoom;
   currentPlayerId: string | null;
   isCurrentPlayerHost: boolean;
+  isRealtimeEnabled?: boolean;
   isSettingsOpen?: boolean;
   pinCopied?: boolean;
   pendingAction?: string | null;
@@ -58,6 +59,7 @@ export const CidadeDormeLobbySection = ({
   room,
   currentPlayerId,
   isCurrentPlayerHost,
+  isRealtimeEnabled = false,
   isSettingsOpen = false,
   pinCopied = false,
   pendingAction = null,
@@ -260,10 +262,22 @@ export const CidadeDormeLobbySection = ({
           <Text allowFontScaling style={styles.sectionTitle}>
             Jogadores na Roda
           </Text>
-          <ExpressiveTag
-            label={`${room.players.length} / 16`}
-            tone={canStart ? 'success' : 'neutral'}
-          />
+          <View style={styles.headerTagsRow}>
+            <ExpressiveTag
+              label={isRealtimeEnabled ? 'Online' : 'Prática Local'}
+              icon={isRealtimeEnabled ? 'cloud-check-outline' : 'lan'}
+              tone="action"
+              accessibilityLabel={
+                isRealtimeEnabled
+                  ? 'Modo Multiplayer Online'
+                  : 'Modo Prática Local'
+              }
+            />
+            <ExpressiveTag
+              label={`${room.players.length} / 16`}
+              tone={canStart ? 'success' : 'neutral'}
+            />
+          </View>
         </View>
 
         <View style={styles.playerList}>
@@ -293,7 +307,11 @@ export const CidadeDormeLobbySection = ({
                 </View>
 
                 {player.isHost ? (
-                  <ExpressiveTag label="Moderador" tone="action" />
+                  <ExpressiveTag
+                    label="Moderador"
+                    icon="crown"
+                    tone="action"
+                  />
                 ) : isCurrentPlayerHost ? (
                   <ExpressiveButton
                     variant="icon"
@@ -416,7 +434,14 @@ const createStyles = (activeTokens: AppTokens) => {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
+      flexWrap: 'wrap',
       gap: space.sm,
+    },
+    headerTagsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: space.xs,
     },
     playerList: {
       gap: space.sm,
