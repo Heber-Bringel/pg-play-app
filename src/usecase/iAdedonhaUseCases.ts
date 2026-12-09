@@ -74,6 +74,11 @@ export interface IAdedonhaUseCases {
     submissionId: string,
     playerId: string
   ): Promise<AdedonhaRoom>;
+  previewJudgeSubmission(
+    room: AdedonhaRoom,
+    submissionId: string,
+    verdict: AdedonhaTallyVerdict
+  ): AdedonhaRoom;
   judgeSubmission(
     roomId: string,
     submissionId: string,

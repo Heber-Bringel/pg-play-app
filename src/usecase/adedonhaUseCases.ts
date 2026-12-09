@@ -632,6 +632,96 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
     );
   }
 
+  previewJudgeSubmission(
+    room: AdedonhaRoom,
+    submissionId: string,
+    verdict: AdedonhaTallyVerdict
+  ): AdedonhaRoom {
+    const target = room.submissions.find((s) => s.id === submissionId);
+    if (!target) {
+      return room;
+    }
+    if (verdict === 'valid' && target.answerText.trim().length === 0) {
+      return room;
+    }
+
+    const withVerdict = room.submissions.map((s) =>
+      s.id === submissionId
+        ? {
+            ...s,
+            status: (verdict === 'valid' ? 'unique' : 'invalid') as AdedonhaSubmission['status'],
+            points:
+              verdict === 'valid'
+                ? ADEDONHA_UNIQUE_POINTS
+                : ADEDONHA_INVALID_POINTS,
+          }
+        : s
+    );
+
+    const targetColumnKey = normalizeBiblicalText(target.columnName);
+    const frequencyByWord = new Map<string, number>();
+    for (const sub of withVerdict) {
+      if (
+        sub.roundNumber !== target.roundNumber ||
+        normalizeBiblicalText(sub.columnName) !== targetColumnKey ||
+        sub.status === 'invalid' ||
+        sub.answerText.trim().length === 0
+      ) {
+        continue;
+      }
+      const normWord = normalizeBiblicalText(sub.answerText);
+      frequencyByWord.set(normWord, (frequencyByWord.get(normWord) ?? 0) + 1);
+    }
+
+    const recalculatedSubmissions = withVerdict.map((sub) => {
+      if (
+        sub.roundNumber !== target.roundNumber ||
+        normalizeBiblicalText(sub.columnName) !== targetColumnKey
+      ) {
+        return sub;
+      }
+      if (sub.status === 'invalid' || sub.answerText.trim().length === 0) {
+        return {
+          ...sub,
+          status: 'invalid' as const,
+          points: ADEDONHA_INVALID_POINTS,
+        };
+      }
+      const normWord = normalizeBiblicalText(sub.answerText);
+      const count = frequencyByWord.get(normWord) ?? 0;
+      if (count <= 1) {
+        return {
+          ...sub,
+          status: 'unique' as const,
+          points: ADEDONHA_UNIQUE_POINTS,
+        };
+      }
+      return {
+        ...sub,
+        status: 'repeated' as const,
+        points: ADEDONHA_REPEATED_POINTS,
+      };
+    });
+
+    const recalculatedPlayers = room.players.map((player) => {
+      const playerSubs = recalculatedSubmissions.filter(
+        (s) => s.playerId === player.id
+      );
+      return {
+        ...player,
+        score: playerSubs.reduce((acc, s) => acc + s.points, 0),
+        uniqueAnswersCount: playerSubs.filter((s) => s.status === 'unique')
+          .length,
+      };
+    });
+
+    return {
+      ...room,
+      submissions: recalculatedSubmissions,
+      players: recalculatedPlayers,
+    };
+  }
+
   async judgeSubmission(
     roomId: string,
     submissionId: string,
@@ -643,18 +733,10 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
       );
     }
 
-    const points =
-      verdict === 'unique'
-        ? ADEDONHA_UNIQUE_POINTS
-        : verdict === 'repeated'
-        ? ADEDONHA_REPEATED_POINTS
-        : ADEDONHA_INVALID_POINTS;
-
     return this.roomService.judgeSubmission(
       roomId,
       submissionId.trim(),
-      verdict,
-      points
+      verdict
     );
   }
 
