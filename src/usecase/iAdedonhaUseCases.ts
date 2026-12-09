@@ -33,6 +33,7 @@ export interface IAdedonhaUseCases {
     roomId: string,
     preferredLetter?: string
   ): Promise<AdedonhaRoom>;
+  ensureRoundFillingOpen(roomId: string): Promise<AdedonhaRoom>;
   validateAnswerInitial(
     answer: string,
     roundLetter: string | null

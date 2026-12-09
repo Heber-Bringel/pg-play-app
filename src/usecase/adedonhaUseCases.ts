@@ -1,11 +1,12 @@
-import type {
-  AdedonhaAwards,
-  AdedonhaConfig,
-  AdedonhaPack,
-  AdedonhaPlayer,
-  AdedonhaRoom,
-  AdedonhaSubmission,
-  AdedonhaTallyVerdict,
+import {
+  resolveAdedonhaStopUnlockMs,
+  type AdedonhaAwards,
+  type AdedonhaConfig,
+  type AdedonhaPack,
+  type AdedonhaPlayer,
+  type AdedonhaRoom,
+  type AdedonhaSubmission,
+  type AdedonhaTallyVerdict,
 } from '@/model/entities/multiplayerSession';
 import { ConflictError, ValidationError } from '@/model/errors';
 import type { IMultiplayerRoomService } from '@/model/services/iMultiplayerRoomService';
@@ -378,6 +379,31 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
       if (err instanceof ConflictError) {
         return this.roomService.getAdedonhaRoom(room.id);
       }
+      if (!(err instanceof ValidationError)) {
+        await new Promise<void>((resolve) => setTimeout(resolve, 350));
+        try {
+          return await this.roomService.openRoundFilling(room.id, 'roulette');
+        } catch (retryErr: unknown) {
+          if (retryErr instanceof ConflictError) {
+            return this.roomService.getAdedonhaRoom(room.id);
+          }
+          throw retryErr;
+        }
+      }
+      throw err;
+    }
+  }
+
+  async ensureRoundFillingOpen(roomId: string): Promise<AdedonhaRoom> {
+    if (!roomId.trim()) {
+      throw new ValidationError('Sala inválida para iniciar o preenchimento.');
+    }
+    try {
+      return await this.roomService.openRoundFilling(roomId, 'roulette');
+    } catch (err: unknown) {
+      if (err instanceof ConflictError) {
+        return this.roomService.getAdedonhaRoom(roomId);
+      }
       throw err;
     }
   }
@@ -455,6 +481,19 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
     return this.roomService.submitPlayerAnswers(roomId, playerId, answers);
   }
 
+  private assertMinStopElapsed(room: AdedonhaRoom): void {
+    if (room.phase !== 'filling') return;
+    const unlockMs = resolveAdedonhaStopUnlockMs(room);
+    if (unlockMs === null) return;
+    const nowMs = Date.now();
+    if (nowMs < unlockMs) {
+      const waitSeconds = Math.max(1, Math.ceil((unlockMs - nowMs) / 1000));
+      throw new ConflictError(
+        `Aguarde mais ${waitSeconds}s antes de gritar ADEDONHA!`
+      );
+    }
+  }
+
   async startStopCountdown(
     roomId: string,
     playerId: string,
@@ -462,6 +501,7 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
   ): Promise<AdedonhaRoom> {
     const room = await this.roomService.getAdedonhaRoom(roomId);
     this.validateStopAnswers(room, answers);
+    this.assertMinStopElapsed(room);
     await this.roomService.submitPlayerAnswers(room.id, playerId, answers);
     return this.roomService.triggerAdedonhaStop(room.id, playerId, 'stop');
   }
@@ -499,15 +539,27 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
     if (!roomId.trim()) {
       throw new ValidationError('Nenhuma rodada em andamento para apurar.');
     }
+    const room = await this.roomService.getAdedonhaRoom(roomId);
+    if (room.phase === 'tally') {
+      return room;
+    }
+    if (!room.currentLetter) {
+      throw new ValidationError('Nenhuma rodada em andamento para apurar.');
+    }
+    const classified = this.classifySubmissions(
+      room.submissions ?? [],
+      room.currentRound,
+      room.currentLetter
+    );
     try {
       return await this.roomService.startTallyPhase(
-        roomId,
-        undefined,
+        room.id,
+        classified,
         'stop_countdown'
       );
     } catch (err: unknown) {
       if (err instanceof ConflictError) {
-        return this.roomService.getAdedonhaRoom(roomId);
+        return this.roomService.getAdedonhaRoom(room.id);
       }
       throw err;
     }
@@ -520,6 +572,7 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
   ): Promise<AdedonhaRoom> {
     const room = await this.roomService.getAdedonhaRoom(roomId);
     this.validateStopAnswers(room, answers);
+    this.assertMinStopElapsed(room);
 
     await this.roomService.submitPlayerAnswers(room.id, playerId, answers);
     const stoppedRoom = await this.roomService.triggerAdedonhaStop(
