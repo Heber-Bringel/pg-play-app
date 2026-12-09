@@ -166,7 +166,36 @@ describe('VersiculoUseCases', () => {
       passagesPerTeam: 1,
       translationId: 'por_blj',
     });
-    expect(listSpy).toHaveBeenCalledWith(['Evangelhos'], 'por_blj');
+    expect(listSpy).toHaveBeenCalledWith(
+      ['Evangelhos'],
+      'por_blj',
+      expect.any(Function)
+    );
+  });
+
+  it('informa offlineNotice quando HelloAoVerseDataSource recorre ao fallback local e valida teamId vazio (#187)', async () => {
+    const offlineUseCases = new VersiculoUseCases(
+      new HelloAoVerseDataSource(new MemoryVerseDataSource()),
+      new MemoryTeamDataSource()
+    );
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = jest.fn().mockRejectedValue(new TypeError('Failed to fetch'));
+
+    try {
+      const match = await offlineUseCases.prepareMatch({
+        packs: ['Evangelhos'],
+        durationSeconds: 45,
+        passagesPerTeam: 1,
+        translationId: 'por_onbv',
+      });
+      expect(match.offlineNotice).toContain('Bíblia Livre');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+
+    await expect(offlineUseCases.recordTeamScore('   ', 10)).rejects.toThrow(
+      ValidationError
+    );
   });
 });
 
@@ -218,13 +247,35 @@ describe('HelloAoVerseDataSource', () => {
     expect(phil?.blanks[0].options).toContain(phil?.blanks[0].answer);
   });
 
-  it('faz fallback automático para MemoryVerseDataSource quando a rede falha', async () => {
-    globalThis.fetch = jest.fn().mockRejectedValue(new Error('Network offline'));
+  it('faz fallback automático para MemoryVerseDataSource quando a rede falha e dispara callback offline', async () => {
+    globalThis.fetch = jest.fn().mockRejectedValue(new TypeError('Network offline'));
 
+    const onFallback = jest.fn();
     const dataSource = new HelloAoVerseDataSource(new MemoryVerseDataSource());
-    const passages = await dataSource.listPassages(['Evangelhos']);
+    const passages = await dataSource.listPassages(['Evangelhos'], 'por_onbv', onFallback);
 
     expect(passages.length).toBeGreaterThanOrEqual(3);
     expect(passages[0].reference).toContain('João');
+    expect(onFallback).toHaveBeenCalledWith({
+      requestedTranslationId: 'por_onbv',
+      actualTranslationLabel: 'Bíblia Livre',
+    });
+  });
+
+  it('converte TypeError de rede em DataSourceError com code CONNECTION e cause', async () => {
+    const networkErr = new TypeError('Network request failed');
+    globalThis.fetch = jest.fn().mockRejectedValue(networkErr);
+
+    const dataSource = new HelloAoVerseDataSource();
+    await expect(
+      (
+        dataSource as unknown as {
+          fetchChapter: (t: 'por_onbv', b: string, c: number) => Promise<unknown>;
+        }
+      ).fetchChapter('por_onbv', 'PSA', 23)
+    ).rejects.toMatchObject({
+      code: 'CONNECTION',
+      cause: networkErr,
+    });
   });
 });

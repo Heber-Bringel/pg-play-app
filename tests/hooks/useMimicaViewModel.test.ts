@@ -423,7 +423,7 @@ describe('useMimicaViewModel — Hook da Arena de Mímica Expressiva (UC03)', ()
 
     // Tentar desmarcar todas as categorias na Mímica deve preservar a última e exibir categoryWarning (RF28)
     const allCats = [...harness.getState().selectedCategories];
-    for (let i = 0; i < allCats.length - 1; i += 1) {
+    for (let i = 1; i < allCats.length; i += 1) {
       await act(async () => {
         await harness.getActions().handleToggleCategory(allCats[i]);
       });
@@ -486,5 +486,66 @@ describe('useMimicaViewModel — Hook da Arena de Mímica Expressiva (UC03)', ()
     expect(errorHarness.getState().error).toBe('Erro simulado ao carregar equipes.');
 
     errorHarness.unmount();
+  });
+
+  it('deve registrar inlineError em falha de jogada e pausar o timer sem bloquear a sessão (T025)', async () => {
+    const useCases = new PgPlayUseCases(
+      new MemoryTeamDataSource(),
+      new MemoryGameCatalogDataSource(),
+      new MemoryMatchSettingsDataSource()
+    );
+    jest.spyOn(useCases, 'scoreMimicaHit').mockRejectedValueOnce(new Error('falha transitória'));
+
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+
+    act(() => {
+      harness.getActions().handleStartTurn();
+    });
+    finishPreGameCountdown();
+    expect(harness.getState().phase).toBe('playing');
+
+    const secondsBefore = harness.getState().secondsRemaining;
+    await act(async () => {
+      await harness.getActions().handleHit();
+    });
+    expect(harness.getState().error).toBeNull();
+    expect(harness.getState().inlineError).toBe(
+      'Não foi possível registrar o acerto na rodada. Tente novamente.'
+    );
+
+    act(() => {
+      jest.advanceTimersByTime(3000);
+    });
+    expect(harness.getState().secondsRemaining).toBe(secondsBefore);
+
+    act(() => {
+      harness.getActions().handleDismissInlineError();
+    });
+    expect(harness.getState().inlineError).toBeNull();
+    harness.unmount();
+
+    const retryUseCases = new PgPlayUseCases(
+      new MemoryTeamDataSource(),
+      new MemoryGameCatalogDataSource(),
+      new MemoryMatchSettingsDataSource()
+    );
+    jest
+      .spyOn(retryUseCases, 'listTeams')
+      .mockRejectedValueOnce(new Error('falha temporária'));
+    const retryHarness = createHookHarness(retryUseCases);
+    await retryHarness.mount();
+    expect(retryHarness.getState().error).toBe(
+      'Não foi possível carregar a Arena de Mímica Expressiva. Tente novamente.'
+    );
+
+    await act(async () => {
+      await retryHarness.getActions().handleRetry();
+    });
+    expect(retryHarness.getState().error).toBeNull();
+    expect(retryHarness.getState().teams.length).toBeGreaterThanOrEqual(2);
+    expect(retryHarness.getState().phase).toBe('pass-turn');
+
+    retryHarness.unmount();
   });
 });

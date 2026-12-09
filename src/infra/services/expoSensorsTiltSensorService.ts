@@ -1,5 +1,6 @@
 import { Accelerometer } from 'expo-sensors';
 import type { TiltGesture } from '@/model/entities/quemSouEuCard';
+import { DataSourceError, type DomainError } from '@/model/errors';
 import type { ITiltSensorService } from '@/model/services/iTiltSensorService';
 
 const DEFAULT_COOLDOWN_MS = 1000;
@@ -18,7 +19,8 @@ export class ExpoSensorsTiltSensorService implements ITiltSensorService {
 
   subscribe(
     onGesture: (gesture: TiltGesture) => void,
-    cooldownMs: number = DEFAULT_COOLDOWN_MS
+    cooldownMs: number = DEFAULT_COOLDOWN_MS,
+    onError?: (error: DomainError) => void
   ): () => void {
     let lastTriggerAt = 0;
     // Exige que o celular passe pela posição neutra antes do primeiro gesto,
@@ -61,7 +63,13 @@ export class ExpoSensorsTiltSensorService implements ITiltSensorService {
           // Ignora falha ao remover listener em ambientes sem sensor ativo.
         }
       };
-    } catch {
+    } catch (err: unknown) {
+      onError?.(
+        new DataSourceError(
+          'Não foi possível ativar o sensor de inclinação. Use o Modo Botões para continuar.',
+          { code: 'UNKNOWN', cause: err }
+        )
+      );
       return () => {};
     }
   }

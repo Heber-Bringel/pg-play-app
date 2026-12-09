@@ -9,12 +9,13 @@ import {
 import { ArenaTopBar } from '@/view/components/arenaTopBar';
 import { ConfirmModal } from '@/view/components/confirmModal';
 import { EmptyStateCard } from '@/view/components/emptyStateCard';
+import { ErrorStateCard } from '@/view/components/errorStateCard';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
+import { FeedbackBanner } from '@/view/components/feedbackBanner';
 import { ForcaPlaySection } from '@/view/components/forcaPlaySection';
 import { ForcaResultSection } from '@/view/components/forcaResultSection';
 import { ForcaSetupSection } from '@/view/components/forcaSetupSection';
-import { StatusBannerCard } from '@/view/components/statusBannerCard';
 import { TurnCountdownOverlay } from '@/view/components/turnCountdownOverlay';
 import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
@@ -55,6 +56,7 @@ export const ForcaScreen = () => {
   useReduceMotion(actions.handleSetReduceMotion);
   useHardwareBackGuard(
     !state.loading &&
+      !state.error &&
       state.phase !== 'setup' &&
       state.phase !== 'finished' &&
       !state.confirmingExit,
@@ -178,22 +180,17 @@ export const ForcaScreen = () => {
                   activeTokens.semantic.space.lg + insets.bottom,
               },
             ]}
-            accessibilityLiveRegion="assertive"
           >
-            <StatusBannerCard
-              title="Atenção na Arena"
+            <ErrorStateCard
+              testID="forca-error-card"
+              title="Não conseguimos carregar a Forca"
               description={state.error}
-              badgeLabel="Erro"
-              tone="error"
-              icon="alert-circle"
-            />
-            <ExpressiveButton
-              label="Tentar Novamente"
-              variant="primary"
-              icon="play"
-              onPress={() => {
+              kind={state.errorVisualKind ?? 'generic'}
+              onRetry={() => {
                 void actions.handleRetry();
               }}
+              secondaryActionLabel="Voltar aos Jogos"
+              onSecondaryAction={actions.handleConfirmExit}
             />
           </View>
         </View>
@@ -330,6 +327,9 @@ export const ForcaScreen = () => {
             categories={ALL_FORCA_CATEGORIES}
             selectedCategories={state.selectedCategories}
             categoryWarning={state.categoryWarning}
+            difficultyWarning={state.difficultyWarning}
+            inlineError={state.inlineError}
+            inlineErrorVisualKind={state.inlineErrorVisualKind}
             difficulty={state.difficulty}
             difficultyChips={DIFFICULTY_CHIPS}
             maxAttempts={state.maxAttempts}
@@ -348,9 +348,36 @@ export const ForcaScreen = () => {
             onSelectRounds={(rounds) => {
               void actions.handleSelectRounds(rounds);
             }}
+            onDismissCategoryWarning={actions.handleDismissCategoryWarning}
+            onDismissDifficultyWarning={actions.handleDismissDifficultyWarning}
+            onDismissInlineError={actions.handleDismissInlineError}
             onStartMatch={actions.handleStartMatch}
           />
         )}
+
+        {state.phase !== 'setup' && state.inlineError && (
+          <FeedbackBanner
+            testID="forca-inline-error"
+            message={state.inlineError}
+            kind={state.inlineErrorVisualKind ?? 'generic'}
+            onDismiss={actions.handleDismissInlineError}
+          />
+        )}
+
+        {(state.phase === 'playing' || state.phase === 'word-result') &&
+          state.currentPuzzle === null && (
+            <ErrorStateCard
+              testID="forca-missing-puzzle-card"
+              title="Palavra indisponível"
+              description="Não há uma palavra ativa para esta rodada. Recarregue a arena ou volte aos jogos."
+              kind="validation"
+              onRetry={() => {
+                void actions.handleRetry();
+              }}
+              secondaryActionLabel="Voltar aos Jogos"
+              onSecondaryAction={actions.handleConfirmExit}
+            />
+          )}
 
         {state.phase === 'pass-turn' && state.preGameStep !== null && (
           <View style={styles.contentSection}>
@@ -386,7 +413,8 @@ export const ForcaScreen = () => {
           />
         )}
 
-        {(state.phase === 'word-result' || state.phase === 'finished') && (
+        {(state.phase === 'word-result' && state.currentPuzzle !== null ||
+          state.phase === 'finished') && (
           <ForcaResultSection
             mode={state.phase === 'finished' ? 'finished' : 'word-result'}
             wordWon={state.wordWon}

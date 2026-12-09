@@ -18,9 +18,10 @@ import {
   type QuizQuestionCountOption,
   type QuizSettings,
 } from '@/model/entities/matchSettings';
+import type { ErrorVisualKind } from '@/model/entities/errorFeedback';
 import type { PreGameCountdownStep } from '@/model/entities/preGameCountdown';
 import type { Team } from '@/model/entities/team';
-import { DomainError } from '@/model/errors';
+import { DomainError, toErrorVisualKind } from '@/model/errors';
 import type { IPgPlayUseCases } from '@/usecase/iPgPlayUseCases';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
 
@@ -74,7 +75,11 @@ export type QuizState = {
   confirmingExit: boolean;
   loading: boolean;
   error: string | null;
+  errorVisualKind: ErrorVisualKind | null;
+  inlineError: string | null;
+  inlineErrorVisualKind: ErrorVisualKind | null;
   categoryWarning: string | null;
+  difficultyWarning: string | null;
   difficulty: DifficultyFilter;
 };
 
@@ -93,6 +98,9 @@ export type QuizActions = {
   handleConfirmExit: () => void;
   handleGoToScoreboard: () => void;
   handleGoToTeams: () => void;
+  handleDismissInlineError: () => void;
+  handleDismissCategoryWarning: () => void;
+  handleDismissDifficultyWarning: () => void;
   handleRetry: () => Promise<void>;
 };
 
@@ -147,9 +155,11 @@ export function useQuizViewModel(
     const previousSeconds = previousSecondsRef.current;
     previousSecondsRef.current = secondsRemaining;
     // Mudar só o reduceMotion repete o mesmo segundo, e o UseCase ignora.
-    void gameFeedback.notifyTimerTick(previousSeconds, secondsRemaining, {
-      reduceMotion,
-    });
+    void gameFeedback
+      .notifyTimerTick(previousSeconds, secondsRemaining, {
+        reduceMotion,
+      })
+      .catch(() => {});
   }, [secondsRemaining, reduceMotion, gameFeedback]);
 
   const handleSetReduceMotion = useCallback((enabled: boolean) => {
@@ -162,40 +172,52 @@ export function useQuizViewModel(
   const [confirmingExit, setConfirmingExit] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [errorVisualKind, setErrorVisualKind] = useState<ErrorVisualKind | null>(null);
+  const [inlineError, setInlineError] = useState<string | null>(null);
+  const [inlineErrorVisualKind, setInlineErrorVisualKind] =
+    useState<ErrorVisualKind | null>(null);
   const [categoryWarning, setCategoryWarning] = useState<string | null>(null);
+  const [difficultyWarning, setDifficultyWarning] = useState<string | null>(null);
 
   const loadData = useCallback(
     async (categoriesToLoad: QuizCategory[] = ALL_QUIZ_CATEGORIES) => {
       setLoading(true);
       setError(null);
+      setErrorVisualKind(null);
+      setInlineError(null);
+      setInlineErrorVisualKind(null);
       setCategoryWarning(null);
+      setDifficultyWarning(null);
       try {
         const [loadedTeams, settings] = await Promise.all([
           useCase.listTeams(),
           useCase.getMatchSettings(),
         ]);
         setDifficulty(settings.quiz.difficulty);
+        setTurnDurationSeconds(settings.quiz.durationSeconds);
+        setSecondsRemaining(settings.quiz.durationSeconds);
+        setConfiguredQuestionCount(settings.quiz.questionCount);
+
+        if (loadedTeams.length < 2) {
+          setTeams(loadedTeams);
+          setPhase('pass-turn');
+          return;
+        }
+
         const loadedQuestions = await useCase.listQuizQuestions(
           categoriesToLoad,
           settings.quiz.difficulty
         );
 
-        if (loadedTeams.length < 2) {
-          setError('São necessárias pelo menos 2 equipes para jogar o Quiz Relâmpago.');
-          setTeams(loadedTeams);
-          return;
-        }
-
         if (loadedQuestions.length === 0) {
+          setTeams(loadedTeams);
           setError('Nenhuma pergunta encontrada para os temas selecionados.');
+          setErrorVisualKind('validation');
           return;
         }
 
         setTeams(loadedTeams);
         setQuestions(shuffleDeck(loadedQuestions, randomFnRef.current));
-        setTurnDurationSeconds(settings.quiz.durationSeconds);
-        setSecondsRemaining(settings.quiz.durationSeconds);
-        setConfiguredQuestionCount(settings.quiz.questionCount);
         setCurrentTeamIndex(0);
         setCurrentQuestionIndex(0);
         setSelectedOptionKey(null);
@@ -206,8 +228,10 @@ export function useQuizViewModel(
       } catch (err: unknown) {
         if (err instanceof DomainError) {
           setError(err.message);
+          setErrorVisualKind(toErrorVisualKind(err));
         } else {
-          setError('Não foi possível inicializar a Arena de Quiz.');
+          setError('Não foi possível inicializar a Arena de Quiz. Tente novamente.');
+          setErrorVisualKind('generic');
         }
       } finally {
         setLoading(false);
@@ -270,15 +294,35 @@ export function useQuizViewModel(
     setPhase('playing');
   }, [turnDurationSeconds]);
 
+  const matchPlan = useCase.planQuizMatch(
+    configuredQuestionCount,
+    questions.length,
+    teams.length
+  );
+  const totalQuestions = matchPlan.totalQuestions;
+  const availableQuestionCounts = useCase.listAvailableQuizQuestionCounts(questions.length);
+  const isLastQuestion = currentQuestionIndex + 1 >= totalQuestions;
+
   const handleStartTurn = useCallback(() => {
     if (preGameStep !== null) {
       return;
     }
     if (!currentTeam) {
-      setError('Cadastre pelo menos 2 equipes antes de iniciar o Quiz.');
+      setInlineError('Cadastre pelo menos 2 equipes antes de iniciar o Quiz.');
+      setInlineErrorVisualKind('validation');
       return;
     }
+    if (totalQuestions === 0 || questions.length === 0) {
+      setInlineError(
+        'Nenhuma pergunta disponível para todas as equipes com os filtros escolhidos.'
+      );
+      setInlineErrorVisualKind('validation');
+      return;
+    }
+    setInlineError(null);
+    setInlineErrorVisualKind(null);
     setCategoryWarning(null);
+    setDifficultyWarning(null);
     cancelPreGameRef.current = gameFeedback.startPreGameCountdown({
       reduceMotion,
       onStep: setPreGameStep,
@@ -288,7 +332,7 @@ export function useQuizViewModel(
         beginTurn();
       },
     });
-  }, [preGameStep, currentTeam, gameFeedback, reduceMotion, beginTurn]);
+  }, [preGameStep, currentTeam, totalQuestions, questions.length, gameFeedback, reduceMotion, beginTurn]);
 
   const handleSelectOption = useCallback(
     async (key: QuizOptionKey) => {
@@ -302,31 +346,28 @@ export function useQuizViewModel(
       setAnswerOutcome(match ? 'correct' : 'wrong');
       setPhase('answered');
       // Só a escolha da equipe vibra; o tempo esgotado já tem a vibração própria.
-      void gameFeedback.notifyAnswer(match ? 'correct' : 'wrong');
+      void gameFeedback.notifyAnswer(match ? 'correct' : 'wrong').catch(() => {});
 
       const delta = match ? 10 : 0;
       setTurnScoreDelta(delta);
 
       try {
+        setInlineError(null);
+        setInlineErrorVisualKind(null);
         const updatedTeams = await useCase.scoreQuizAnswer(currentTeam.id, match, 10);
         setTeams(updatedTeams);
       } catch (err: unknown) {
         if (err instanceof DomainError) {
-          setError(err.message);
+          setInlineError(err.message);
+          setInlineErrorVisualKind(toErrorVisualKind(err));
+        } else {
+          setInlineError('Não foi possível salvar a pontuação desta resposta. Tente novamente.');
+          setInlineErrorVisualKind('generic');
         }
       }
     },
     [phase, currentQuestion, currentTeam, selectedOptionKey, useCase, gameFeedback]
   );
-
-  const matchPlan = useCase.planQuizMatch(
-    configuredQuestionCount,
-    questions.length,
-    teams.length
-  );
-  const totalQuestions = matchPlan.totalQuestions;
-  const availableQuestionCounts = useCase.listAvailableQuizQuestionCounts(questions.length);
-  const isLastQuestion = currentQuestionIndex + 1 >= totalQuestions;
 
   let questionCountNotice: string | null = null;
   if (questions.length > 0 && totalQuestions !== configuredQuestionCount) {
@@ -371,15 +412,18 @@ export function useQuizViewModel(
   // O chip responde na hora; se o UseCase rejeitar, volta ao que está salvo.
   const saveSettings = useCallback(
     async (changes: Partial<QuizSettings>) => {
-      setError(null);
+      setInlineError(null);
+      setInlineErrorVisualKind(null);
       applySettings(changes);
       try {
         await useCase.updateQuizSettings(changes);
       } catch (err: unknown) {
         if (err instanceof DomainError) {
-          setError(err.message);
+          setInlineError(err.message);
+          setInlineErrorVisualKind(toErrorVisualKind(err));
         } else {
-          setError('Não foi possível salvar as configurações da partida.');
+          setInlineError('Não foi possível salvar as configurações da partida. Tente novamente.');
+          setInlineErrorVisualKind('generic');
         }
         try {
           const stored = await useCase.getMatchSettings();
@@ -411,6 +455,7 @@ export function useQuizViewModel(
 
       try {
         setCategoryWarning(null);
+        setDifficultyWarning(null);
         const filteredQuestions = await useCase.listQuizQuestions(nextCategories, difficulty);
         setSelectedCategories(nextCategories);
         setQuestions(shuffleDeck(filteredQuestions, randomFnRef.current));
@@ -429,7 +474,7 @@ export function useQuizViewModel(
   // Troca o nível só se a combinação com os pacotes atuais tiver itens (RF29, Spec 042).
   const handleSelectDifficulty = useCallback(
     async (nextDifficulty: DifficultyFilter) => {
-      setCategoryWarning(null);
+      setDifficultyWarning(null);
       try {
         const filteredQuestions = await useCase.listQuizQuestions(
           selectedCategories,
@@ -440,9 +485,9 @@ export function useQuizViewModel(
         await saveSettings({ difficulty: nextDifficulty });
       } catch (err: unknown) {
         if (err instanceof DomainError) {
-          setCategoryWarning(err.message);
+          setDifficultyWarning(err.message);
         } else {
-          setCategoryWarning('Não foi possível trocar o nível de dificuldade.');
+          setDifficultyWarning('Não foi possível trocar o nível de dificuldade.');
         }
       }
     },
@@ -469,6 +514,19 @@ export function useQuizViewModel(
   const handleGoToTeams = useCallback(() => {
     router.push('/teams');
   }, [router]);
+
+  const handleDismissInlineError = useCallback(() => {
+    setInlineError(null);
+    setInlineErrorVisualKind(null);
+  }, []);
+
+  const handleDismissCategoryWarning = useCallback(() => {
+    setCategoryWarning(null);
+  }, []);
+
+  const handleDismissDifficultyWarning = useCallback(() => {
+    setDifficultyWarning(null);
+  }, []);
 
   const handleRetry = useCallback(async () => {
     await loadData(selectedCategories);
@@ -501,7 +559,11 @@ export function useQuizViewModel(
     confirmingExit,
     loading,
     error,
+    errorVisualKind,
+    inlineError,
+    inlineErrorVisualKind,
     categoryWarning,
+    difficultyWarning,
   };
 
   const actions: QuizActions = {
@@ -519,6 +581,9 @@ export function useQuizViewModel(
     handleConfirmExit,
     handleGoToScoreboard,
     handleGoToTeams,
+    handleDismissInlineError,
+    handleDismissCategoryWarning,
+    handleDismissDifficultyWarning,
     handleRetry,
   };
 

@@ -123,4 +123,20 @@ describe('AsyncStorageTeamDataSource', () => {
     await expect(dataSource.addScore('t1', 10)).rejects.toThrow(DataSourceError);
     await expect(dataSource.resetScores()).rejects.toThrow(DataSourceError);
   });
+
+  it('recupera JSON corrompido com equipes padrão e preserva code STORAGE e cause em falha real', async () => {
+    mockedAsyncStorage.getItem.mockResolvedValueOnce('{json_corrompido');
+    mockedAsyncStorage.setItem.mockResolvedValueOnce(undefined);
+
+    const recovered = await dataSource.listTeams();
+    expect(recovered).toHaveLength(2);
+    expect(mockedAsyncStorage.setItem).toHaveBeenCalledTimes(1);
+
+    const diskErr = new Error('Falha física');
+    mockedAsyncStorage.getItem.mockRejectedValueOnce(diskErr);
+    await expect(dataSource.listTeams()).rejects.toMatchObject({
+      code: 'STORAGE',
+      cause: diskErr,
+    });
+  });
 });

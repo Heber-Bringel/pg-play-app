@@ -2,6 +2,8 @@ import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import { MemoryTeamDataSource } from '@/infra/datasources/memoryTeamDataSource';
 import { MemoryVerseDataSource } from '@/infra/datasources/memoryVerseDataSource';
+import type { IVerseDataSource } from '@/model/datasources/iVerseDataSource';
+import type { VersePassage } from '@/model/entities/versePassage';
 import { VersiculoUseCases } from '@/usecase/versiculoUseCases';
 import { useVersiculoViewModel } from '@/viewmodel/useVersiculoViewModel';
 import { PRE_GAME_GO_MS, PRE_GAME_STEP_MS } from '@/model/entities/preGameCountdown';
@@ -197,5 +199,76 @@ describe('useVersiculoViewModel', () => {
     expect(mockReplace).toHaveBeenCalledWith('/');
 
     hook.unmount();
+  });
+
+  it('separa loadError ao carregar equipes e expõe offlineNotice com descarte em fallback de tradução (T029)', async () => {
+    const { useCase, teamDs } = buildUseCase();
+    jest.spyOn(teamDs, 'listTeams').mockRejectedValueOnce(new Error('storage failure'));
+
+    const failHook = renderVersiculoHook(useCase);
+    await failHook.mount();
+    expect(failHook.state.teams).toEqual([]);
+    expect(failHook.state.loadError).toBe(
+      'Não foi possível carregar as equipes. Tente novamente.'
+    );
+    expect(failHook.state.error).toBeNull();
+
+    await act(async () => {
+      await failHook.actions.reloadTeams();
+    });
+    expect(failHook.state.loadError).toBeNull();
+    expect(failHook.state.teams).toHaveLength(2);
+    failHook.unmount();
+
+    const samplePassages: VersePassage[] = [
+      {
+        id: 'p1',
+        reference: 'João 3:16',
+        pack: 'Evangelhos',
+        translation: 'Bíblia Livre',
+        textWithBlanks: 'Porque Deus ___ (1) o mundo.',
+        fullText: 'Porque Deus amou o mundo.',
+        blanks: [
+          {
+            index: 1,
+            answer: 'amou',
+            options: ['amou', 'criou', 'salvou', 'guiou'],
+          },
+        ],
+      },
+    ];
+    const fallbackVerseDs: IVerseDataSource = {
+      listPassages: async (_packs, _translationId, onFallbackToOffline) => {
+        onFallbackToOffline?.({
+          requestedTranslationId: 'por_onbv',
+          actualTranslationLabel: 'Bíblia Livre',
+        });
+        return samplePassages;
+      },
+    };
+    const teamDsOffline = new MemoryTeamDataSource([
+      { id: 't1', name: 'Alfa', score: 0 },
+      { id: 't2', name: 'Beta', score: 0 },
+    ]);
+    const offlineUseCase = new VersiculoUseCases(fallbackVerseDs, teamDsOffline);
+    const offlineHook = renderVersiculoHook(offlineUseCase);
+    await offlineHook.mount();
+
+    act(() => {
+      offlineHook.actions.selectPassagesPerTeam(1);
+    });
+    await act(async () => {
+      await offlineHook.actions.startMatch();
+    });
+
+    expect(offlineHook.state.phase).toBe('handoff');
+    expect(offlineHook.state.offlineNotice).toContain('Bíblia Livre');
+
+    act(() => {
+      offlineHook.actions.dismissOfflineNotice();
+    });
+    expect(offlineHook.state.offlineNotice).toBeNull();
+
+    offlineHook.unmount();
   });
 });

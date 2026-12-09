@@ -1,5 +1,8 @@
 import type { ITeamDataSource } from '@/model/datasources/iTeamDataSource';
-import type { IVerseDataSource } from '@/model/datasources/iVerseDataSource';
+import type {
+  IVerseDataSource,
+  VerseOfflineFallbackInfo,
+} from '@/model/datasources/iVerseDataSource';
 import type { Team } from '@/model/entities/team';
 import type {
   VerseBlankResult,
@@ -86,9 +89,13 @@ export class VersiculoUseCases implements IVersiculoUseCases {
       );
     }
 
+    let offlineFallback: VerseOfflineFallbackInfo | null = null;
     const availablePassages = await this.verseDataSource.listPassages(
       config.packs,
-      translationId
+      translationId,
+      (info) => {
+        offlineFallback = info;
+      }
     );
     if (availablePassages.length === 0) {
       throw new ValidationError(
@@ -118,6 +125,11 @@ export class VersiculoUseCases implements IVersiculoUseCases {
 
     selectedPassages.forEach((passage) => this.usedPassageIds.add(passage.id));
 
+    const offlineNotice =
+      offlineFallback !== null
+        ? `Modo offline ativo: carregamos passagens locais na tradução ${(offlineFallback as VerseOfflineFallbackInfo).actualTranslationLabel}.`
+        : null;
+
     return {
       teams,
       passages: selectedPassages,
@@ -126,6 +138,7 @@ export class VersiculoUseCases implements IVersiculoUseCases {
         translationId,
         packs: [...config.packs],
       },
+      offlineNotice,
     };
   }
 
@@ -176,9 +189,13 @@ export class VersiculoUseCases implements IVersiculoUseCases {
   }
 
   async recordTeamScore(teamId: string, points: number): Promise<void> {
+    const cleanTeamId = teamId.trim();
+    if (!cleanTeamId) {
+      throw new ValidationError('Equipe inválida para registrar pontuação.');
+    }
     if (points < 0) {
       throw new ValidationError('A pontuação não pode ser negativa.');
     }
-    await this.teamDataSource.addScore(teamId, points);
+    await this.teamDataSource.addScore(cleanTeamId, points);
   }
 }

@@ -2,8 +2,10 @@ import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { ForcaCategory } from '@/model/entities/arenaChallenge';
 import type { DifficultyFilter } from '@/model/entities/difficulty';
+import type { ErrorVisualKind } from '@/model/entities/errorFeedback';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
+import { FeedbackBanner } from '@/view/components/feedbackBanner';
 import { useTheme, type AppTokens } from '@/view/theme';
 
 export type ForcaDifficultyChipOption = {
@@ -15,6 +17,9 @@ export type ForcaSetupSectionProps = {
   categories: readonly ForcaCategory[];
   selectedCategories: ForcaCategory[];
   categoryWarning: string | null;
+  difficultyWarning?: string | null;
+  inlineError?: string | null;
+  inlineErrorVisualKind?: ErrorVisualKind | null;
   difficulty: DifficultyFilter;
   difficultyChips: readonly ForcaDifficultyChipOption[];
   maxAttempts: number;
@@ -25,6 +30,9 @@ export type ForcaSetupSectionProps = {
   onSelectDifficulty: (difficulty: DifficultyFilter) => void;
   onSelectAttempts: (attempts: number) => void;
   onSelectRounds: (rounds: number) => void;
+  onDismissCategoryWarning?: () => void;
+  onDismissDifficultyWarning?: () => void;
+  onDismissInlineError?: () => void;
   onStartMatch: () => void;
 };
 
@@ -32,6 +40,9 @@ export const ForcaSetupSection = ({
   categories,
   selectedCategories,
   categoryWarning,
+  difficultyWarning,
+  inlineError,
+  inlineErrorVisualKind,
   difficulty,
   difficultyChips,
   maxAttempts,
@@ -42,6 +53,9 @@ export const ForcaSetupSection = ({
   onSelectDifficulty,
   onSelectAttempts,
   onSelectRounds,
+  onDismissCategoryWarning,
+  onDismissDifficultyWarning,
+  onDismissInlineError,
   onStartMatch,
 }: ForcaSetupSectionProps) => {
   const activeTokens = useTheme();
@@ -82,15 +96,13 @@ export const ForcaSetupSection = ({
             })}
           </View>
           {categoryWarning && (
-            <View style={styles.warningBanner} accessibilityLiveRegion="polite">
-              <Text
-                allowFontScaling
-                maxFontSizeMultiplier={maxScale}
-                style={styles.warningText}
-              >
-                {categoryWarning}
-              </Text>
-            </View>
+            <FeedbackBanner
+              testID="forca-category-warning"
+              tone="warning"
+              kind="validation"
+              message={categoryWarning}
+              onDismiss={onDismissCategoryWarning}
+            />
           )}
         </View>
 
@@ -117,6 +129,15 @@ export const ForcaSetupSection = ({
               );
             })}
           </View>
+          {difficultyWarning && (
+            <FeedbackBanner
+              testID="forca-difficulty-warning"
+              tone="warning"
+              kind="validation"
+              message={difficultyWarning}
+              onDismiss={onDismissDifficultyWarning}
+            />
+          )}
           <Text
             allowFontScaling
             maxFontSizeMultiplier={maxScale}
@@ -139,6 +160,15 @@ export const ForcaSetupSection = ({
               );
             })}
           </View>
+          {difficultyWarning && (
+            <FeedbackBanner
+              testID="forca-difficulty-warning"
+              tone="warning"
+              kind="validation"
+              message={difficultyWarning}
+              onDismiss={onDismissDifficultyWarning}
+            />
+          )}
           <Text
             allowFontScaling
             maxFontSizeMultiplier={maxScale}
@@ -165,6 +195,14 @@ export const ForcaSetupSection = ({
       </View>
 
       <View style={styles.bottomAction}>
+        {inlineError && (
+          <FeedbackBanner
+            testID="forca-setup-inline-error"
+            message={inlineError}
+            kind={inlineErrorVisualKind ?? 'generic'}
+            onDismiss={onDismissInlineError}
+          />
+        )}
         <ExpressiveButton
           label="Começar Partida"
           variant="primaryJumbo"
@@ -177,7 +215,7 @@ export const ForcaSetupSection = ({
 };
 
 const createStyles = (activeTokens: AppTokens) => {
-  const { color, font, radius, space, border } = activeTokens.semantic;
+  const { color, font, space, border } = activeTokens.semantic;
   const { card } = activeTokens.component;
 
   return StyleSheet.create({
@@ -228,19 +266,6 @@ const createStyles = (activeTokens: AppTokens) => {
       flexDirection: 'row',
       flexWrap: 'wrap',
       gap: space.sm,
-    },
-    warningBanner: {
-      backgroundColor: color.errorContainer,
-      borderRadius: radius.md,
-      paddingHorizontal: space.md,
-      paddingVertical: space.sm,
-    },
-    warningText: {
-      fontFamily: font.caption.family,
-      fontSize: font.caption.size,
-      fontWeight: font.caption.weight,
-      lineHeight: font.caption.lineHeight,
-      color: color.onErrorContainer,
     },
     bottomAction: {
       gap: space.sm,

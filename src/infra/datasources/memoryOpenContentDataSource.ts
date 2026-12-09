@@ -4955,8 +4955,11 @@ export class MemoryOpenContentDataSource implements IOpenContentDataSource {
   private copy<T>(read: () => T[]): T[] {
     try {
       return read();
-    } catch {
-      throw new DataSourceError('Não foi possível carregar os pacotes de conteúdo aberto.');
+    } catch (err: unknown) {
+      throw new DataSourceError(
+        'Não foi possível carregar os pacotes de conteúdo aberto. Tente novamente.',
+        { code: 'STORAGE', cause: err }
+      );
     }
   }
 }

@@ -30,6 +30,8 @@ const createMockActions = (): MimicaActions => ({
   handleGoToTeams: jest.fn(),
   handleGoToScoreboard: jest.fn(),
   handleRetry: jest.fn(async () => {}),
+  handleDismissInlineError: jest.fn(),
+  handleDismissCategoryWarning: jest.fn(),
 });
 
 const baseState: MimicaState = {
@@ -58,6 +60,9 @@ const baseState: MimicaState = {
   confirmingExit: false,
   loading: false,
   error: null,
+  errorVisualKind: null,
+  inlineError: null,
+  inlineErrorVisualKind: null,
   categoryWarning: null,
 };
 
@@ -93,7 +98,7 @@ describe('MimicaScreen — Testes de Tela com Mocks de ViewModel (UC03)', () => 
     jest.useRealTimers();
   });
 
-  it('deve renderizar o estado de erro semântico e permitir tentar novamente', () => {
+  it('deve renderizar o ErrorStateCard com tentar novamente e voltar aos jogos', () => {
     const actions = createMockActions();
     jest
       .spyOn(mimicaVmModule, 'useMimicaViewModel')
@@ -112,11 +117,37 @@ describe('MimicaScreen — Testes de Tela com Mocks de ViewModel (UC03)', () => 
       texts.some((t) => t.props.children === 'Falha ao carregar banco de palavras.')
     ).toBe(true);
 
-    const retryBtn = tree.root.findByProps({ accessibilityLabel: 'Tentar Novamente' } as any);
+    const retryBtn = tree.root.findByProps({ accessibilityLabel: 'Tentar novamente' } as any);
+    const backBtn = tree.root.findByProps({ accessibilityLabel: 'Voltar aos Jogos' } as any);
     act(() => {
       retryBtn.props.onPress();
+      backBtn.props.onPress();
     });
     expect(actions.handleRetry).toHaveBeenCalledTimes(1);
+    expect(actions.handleConfirmExit).toHaveBeenCalledTimes(1);
+  });
+
+  it('deve renderizar FeedbackBanner inline para inlineError e categoryWarning na Mímica', () => {
+    const actions = createMockActions();
+    jest
+      .spyOn(mimicaVmModule, 'useMimicaViewModel')
+      .mockReturnValue([
+        {
+          ...baseState,
+          inlineError: 'Erro ao registrar pontuação da carta.',
+          categoryWarning: 'Selecione pelo menos um pacote de categoria para a Mímica.',
+        },
+        actions,
+      ]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<MimicaScreen />);
+    });
+
+    const texts = tree.root.findAllByType('Text' as any).map((t) => t.props.children);
+    expect(texts).toContain('Erro ao registrar pontuação da carta.');
+    expect(texts).toContain('Selecione pelo menos um pacote de categoria para a Mímica.');
   });
 
   it('deve renderizar o estado vazio quando houver menos de 2 equipes cadastradas', () => {

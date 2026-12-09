@@ -198,4 +198,29 @@ describe('QuemSouEuUseCases (UC09 / RF32–RF34)', () => {
 
     expect(gestures).toEqual(['hit', 'pass']);
   });
+
+  it('propaga onError em subscribeTiltSensor quando a inscrição no sensor falha (#187)', () => {
+    const cardDs = new MemoryQuemSouEuDataSource();
+    const teamDs = new MemoryTeamDataSource();
+    const sensorErr = new ValidationError('Sensor indisponível');
+    const failingSensor = {
+      isAvailable: async () => true,
+      subscribe: (
+        _onGesture: (gesture: 'hit' | 'pass') => void,
+        _cooldownMs?: number,
+        onError?: (err: ValidationError) => void
+      ) => {
+        onError?.(sensorErr);
+        return () => {};
+      },
+    };
+    const useCases = new QuemSouEuUseCases(cardDs, teamDs, failingSensor);
+    const received: unknown[] = [];
+
+    useCases.subscribeTiltSensor(() => {}, 1000, (err) => {
+      received.push(err);
+    });
+
+    expect(received).toEqual([sensorErr]);
+  });
 });
