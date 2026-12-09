@@ -654,12 +654,11 @@ export class CloudflareMultiplayerRoomService
   async judgeSubmission(
     roomId: string,
     submissionId: string,
-    verdict: AdedonhaTallyVerdict,
-    points: number
+    verdict: AdedonhaTallyVerdict
   ): Promise<AdedonhaRoom> {
     const res = await this.requestJson<{ room: AdedonhaRoom }>(
       `/api/rooms/adedonha/${encodeURIComponent(roomId)}/actions/judgeSubmission`,
-      { method: 'POST', roomId, body: { submissionId, verdict, points } }
+      { method: 'POST', roomId, body: { submissionId, verdict } }
     );
     return res.room;
   }

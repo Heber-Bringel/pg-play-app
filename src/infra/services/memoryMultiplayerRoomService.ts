@@ -1231,11 +1231,65 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
     return this.saveAndNotify(updated);
   }
 
+  private recalculateAdedonhaColumnDuplicity(
+    submissions: AdedonhaSubmission[],
+    roundNumber: number,
+    columnName: string
+  ): AdedonhaSubmission[] {
+    const targetColumnKey = normalizeAdedonhaText(columnName);
+    const frequencyByWord = new Map<string, number>();
+
+    for (const sub of submissions) {
+      if (
+        sub.roundNumber !== roundNumber ||
+        normalizeAdedonhaText(sub.columnName) !== targetColumnKey ||
+        sub.status === 'invalid' ||
+        sub.answerText.trim().length === 0
+      ) {
+        continue;
+      }
+      const normWord = normalizeAdedonhaText(sub.answerText);
+      frequencyByWord.set(normWord, (frequencyByWord.get(normWord) ?? 0) + 1);
+    }
+
+    return submissions.map((sub) => {
+      if (
+        sub.roundNumber !== roundNumber ||
+        normalizeAdedonhaText(sub.columnName) !== targetColumnKey
+      ) {
+        return sub;
+      }
+
+      if (sub.status === 'invalid' || sub.answerText.trim().length === 0) {
+        return {
+          ...sub,
+          status: 'invalid',
+          points: 0,
+        };
+      }
+
+      const normWord = normalizeAdedonhaText(sub.answerText);
+      const count = frequencyByWord.get(normWord) ?? 0;
+      if (count <= 1) {
+        return {
+          ...sub,
+          status: 'unique',
+          points: 10,
+        };
+      }
+
+      return {
+        ...sub,
+        status: 'repeated',
+        points: 5,
+      };
+    });
+  }
+
   async judgeSubmission(
     roomId: string,
     submissionId: string,
-    verdict: AdedonhaTallyVerdict,
-    points: number
+    verdict: AdedonhaTallyVerdict
   ): Promise<AdedonhaRoom> {
     const room = this.resolveRoom(roomId);
     const target = room.submissions.find((s) => s.id === submissionId);
@@ -1243,8 +1297,26 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
       throw new DataSourceError('Resposta não encontrada para julgamento.');
     }
 
-    const updatedSubmissions = room.submissions.map((s) =>
-      s.id === submissionId ? { ...s, status: verdict, points } : s
+    if (verdict === 'valid' && target.answerText.trim().length === 0) {
+      throw new ValidationError(
+        'Não é possível validar uma resposta em branco.'
+      );
+    }
+
+    const withVerdict = room.submissions.map((s) =>
+      s.id === submissionId
+        ? {
+            ...s,
+            status: (verdict === 'valid' ? 'unique' : 'invalid') as AdedonhaSubmission['status'],
+            points: verdict === 'valid' ? 10 : 0,
+          }
+        : s
+    );
+
+    const updatedSubmissions = this.recalculateAdedonhaColumnDuplicity(
+      withVerdict,
+      target.roundNumber,
+      target.columnName
     );
 
     const updatedPlayers = this.recalculatePlayersScore(
