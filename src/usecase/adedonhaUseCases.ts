@@ -449,11 +449,10 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
     playerId: string,
     answers: Record<string, string>
   ): Promise<AdedonhaRoom> {
-    const room = await this.roomService.getAdedonhaRoom(roomId);
-    if (!room.currentLetter) {
+    if (!roomId.trim()) {
       throw new ValidationError('Nenhuma rodada ativa para enviar respostas.');
     }
-    return this.roomService.submitPlayerAnswers(room.id, playerId, answers);
+    return this.roomService.submitPlayerAnswers(roomId, playerId, answers);
   }
 
   async startStopCountdown(
@@ -464,20 +463,54 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
     const room = await this.roomService.getAdedonhaRoom(roomId);
     this.validateStopAnswers(room, answers);
     await this.roomService.submitPlayerAnswers(room.id, playerId, answers);
-    return this.roomService.triggerAdedonhaStop(room.id, playerId);
+    return this.roomService.triggerAdedonhaStop(room.id, playerId, 'stop');
+  }
+
+  async startTimeOutCountdown(
+    roomId: string,
+    playerId: string,
+    answers: Record<string, string>
+  ): Promise<AdedonhaRoom> {
+    if (!roomId.trim()) {
+      throw new ValidationError('Nenhuma rodada em andamento para encerrar.');
+    }
+    try {
+      await this.roomService.submitPlayerAnswers(roomId, playerId, answers);
+    } catch (err: unknown) {
+      if (!(err instanceof ConflictError)) {
+        throw err;
+      }
+    }
+    try {
+      return await this.roomService.triggerAdedonhaStop(
+        roomId,
+        playerId,
+        'timeout'
+      );
+    } catch (err: unknown) {
+      if (err instanceof ConflictError) {
+        return this.roomService.getAdedonhaRoom(roomId);
+      }
+      throw err;
+    }
   }
 
   async finalizeStopCountdown(roomId: string): Promise<AdedonhaRoom> {
-    const room = await this.roomService.getAdedonhaRoom(roomId);
-    if (!room.currentLetter) {
+    if (!roomId.trim()) {
       throw new ValidationError('Nenhuma rodada em andamento para apurar.');
     }
-    const classified = this.classifySubmissions(
-      room.submissions,
-      room.currentRound,
-      room.currentLetter
-    );
-    return this.roomService.startTallyPhase(room.id, classified);
+    try {
+      return await this.roomService.startTallyPhase(
+        roomId,
+        undefined,
+        'stop_countdown'
+      );
+    } catch (err: unknown) {
+      if (err instanceof ConflictError) {
+        return this.roomService.getAdedonhaRoom(roomId);
+      }
+      throw err;
+    }
   }
 
   async triggerAdedonha(
