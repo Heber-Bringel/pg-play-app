@@ -26,11 +26,13 @@ import { AdedonhaUseCases } from '@/usecase/adedonhaUseCases';
 import { CidadeDormeUseCases } from '@/usecase/cidadeDormeUseCases';
 import { DesenhoUseCases } from '@/usecase/desenhoUseCases';
 import { GameFeedbackUseCases } from '@/usecase/gameFeedbackUseCases';
+import { HostModerationUseCases } from '@/usecase/hostModerationUseCases';
 import { MultiplayerEntryPreferenceUseCases } from '@/usecase/multiplayerEntryPreferenceUseCases';
 import type { IAdedonhaUseCases } from '@/usecase/iAdedonhaUseCases';
 import type { ICidadeDormeUseCases } from '@/usecase/iCidadeDormeUseCases';
 import type { IDesenhoUseCases } from '@/usecase/iDesenhoUseCases';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
+import type { IHostModerationUseCases } from '@/usecase/iHostModerationUseCases';
 import type { IMultiplayerEntryPreferenceUseCases } from '@/usecase/iMultiplayerEntryPreferenceUseCases';
 import type { IPgPlayUseCases } from '@/usecase/iPgPlayUseCases';
 import type { IQuemSouEuUseCases } from '@/usecase/iQuemSouEuUseCases';
@@ -137,3 +139,6 @@ export const desenhoUseCases: IDesenhoUseCases = new DesenhoUseCases(
 
 export const multiplayerEntryPreferenceUseCases: IMultiplayerEntryPreferenceUseCases =
   new MultiplayerEntryPreferenceUseCases(multiplayerEntryPreferenceDataSource);
+
+export const hostModerationUseCases: IHostModerationUseCases =
+  new HostModerationUseCases();

@@ -282,10 +282,23 @@ export const AdedonhaScreen = () => {
           <ConfirmModal
             visible={state.confirmingExit}
             title="Deseja sair da sala da Adedonha?"
-            description="A rodada continua para os outros jogadores da sala."
+            description={state.exitConfirmDescription}
             onCancel={actions.handleCancelExit}
             onConfirm={actions.handleExitArena}
           />
+
+          {state.hostTransferNotice ? (
+            <FeedbackBanner
+              testID="adedonha-host-transfer-banner"
+              tone="info"
+              icon="crown"
+              title="Moderação transferida"
+              message={state.hostTransferNotice}
+              onDismiss={actions.handleDismissHostTransferNotice}
+              dismissLabel="Fechar aviso de moderação"
+              reduceMotion={state.reduceMotion}
+            />
+          ) : null}
 
           {room.phase === 'lobby' && (
             <AdedonhaLobbySection
@@ -293,6 +306,7 @@ export const AdedonhaScreen = () => {
               room={room}
               currentPlayerId={state.currentPlayerId}
               isCurrentPlayerHost={state.isCurrentPlayerHost}
+              moderatorLabel={state.moderatorLabel}
               isSettingsOpen={state.isLobbySettingsOpen}
               pinCopied={state.pinCopied}
               pendingAction={state.pendingAction}
@@ -357,6 +371,7 @@ export const AdedonhaScreen = () => {
               submissionSyncStatus={state.submissionSyncStatus}
               submissionSyncError={state.submissionSyncError}
               isCurrentPlayerHost={state.isCurrentPlayerHost}
+              moderatorLabel={state.moderatorLabel}
               pendingAction={state.pendingAction}
               onRetrySubmitAnswers={actions.handleRetrySubmitAnswers}
               onRaiseDoubt={actions.handleRaiseDoubt}
@@ -373,6 +388,7 @@ export const AdedonhaScreen = () => {
               awards={state.awards}
               rankedPlayers={state.rankedPlayers}
               isCurrentPlayerHost={state.isCurrentPlayerHost}
+              moderatorLabel={state.moderatorLabel}
               pendingAction={state.pendingAction}
               onAdvanceToNextRound={actions.handleAdvanceToNextRound}
               onRestartMatch={actions.handleRestartMatch}

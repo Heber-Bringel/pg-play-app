@@ -44,6 +44,7 @@ const createMockActions = (): AdedonhaActions => ({
   handleRouletteLock: jest.fn(),
   handleLetterReveal: jest.fn(),
   handleDismissError: jest.fn(),
+  handleDismissHostTransferNotice: jest.fn(),
 });
 
 const baseRoom: AdedonhaRoom = {
@@ -118,6 +119,12 @@ const baseState: AdedonhaState = {
   room: baseRoom,
   currentPlayerId: 'player-host',
   isCurrentPlayerHost: true,
+  hostNickname: 'Líder do PG',
+  nextHostNickname: 'Ana',
+  moderatorLabel: 'Líder do PG (Moderador)',
+  hostTransferNotice: null,
+  exitConfirmDescription:
+    'Ao sair, a moderação da sala será transferida automaticamente para Ana.',
   isRealtimeEnabled: false,
   savedNickname: '',
   savedRoomCode: '',
@@ -578,6 +585,88 @@ describe('AdedonhaScreen — Testes de Tela com Mocks de ViewModel (UC08)', () =
     expect(
       scrolls.some((node) => node.props.automaticallyAdjustKeyboardInsets === true)
     ).toBe(true);
+  });
+
+  it('deve exibir banner de transferência de moderação e espera com nome do novo moderador (#203)', () => {
+    const actions = createMockActions();
+    jest.spyOn(adedonhaVmModule, 'useAdedonhaViewModel').mockReturnValue([
+      {
+        ...baseState,
+        room: {
+          ...baseRoom,
+          phase: 'lobby',
+          hostId: 'player-2',
+          players: baseRoom.players.map((p) => ({
+            ...p,
+            isHost: p.id === 'player-2',
+          })),
+        },
+        currentPlayerId: 'player-3',
+        isCurrentPlayerHost: false,
+        hostNickname: 'Ana',
+        moderatorLabel: 'Ana (Moderador)',
+        hostTransferNotice:
+          'Líder do PG saiu da sala e Ana assumiu a moderação.',
+      },
+      actions,
+    ]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<AdedonhaScreen />);
+    });
+
+    const texts = tree.root
+      .findAllByType('Text' as any)
+      .map((n) => n.props.children);
+    expect(texts).toContain('Líder do PG saiu da sala e Ana assumiu a moderação.');
+    expect(texts).toContain(
+      'Aguardando Ana (Moderador) girar a Roleta Expressiva para iniciar a rodada.'
+    );
+  });
+
+  it('deve apenas renderizar state.error na tela da Adedonha sem filtrar texto na View (Issue #201)', () => {
+    const actions = createMockActions();
+    jest.spyOn(adedonhaVmModule, 'useAdedonhaViewModel').mockReturnValue([
+      {
+        ...baseState,
+        room: { ...baseRoom, phase: 'filling', currentLetter: 'D' },
+        secondsRemaining: 45,
+        error: null,
+      },
+      actions,
+    ]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<AdedonhaScreen />);
+    });
+
+    const textsWithoutError = tree.root
+      .findAllByType('Text' as any)
+      .map((t) => String(t.props.children));
+    expect(textsWithoutError).not.toContain(
+      'O tempo de envio desta rodada acabou.'
+    );
+
+    jest.spyOn(adedonhaVmModule, 'useAdedonhaViewModel').mockReturnValue([
+      {
+        ...baseState,
+        room: { ...baseRoom, phase: 'round_summary', currentLetter: 'D' },
+        secondsRemaining: 0,
+        error: 'O tempo de envio desta rodada acabou.',
+      },
+      actions,
+    ]);
+
+    act(() => {
+      tree.update(<AdedonhaScreen />);
+    });
+
+    const textsWithError = tree.root
+      .findAllByType('Text' as any)
+      .map((t) => String(t.props.children));
+    expect(textsWithError).toContain('O tempo de envio desta rodada acabou.');
   });
 
   it('exibe status real de envio (Enviando/Não enviado + Reenviar agora), presença Online/Offline e jogador sem envio (#194)', async () => {

@@ -392,4 +392,31 @@ describe('DesenhoUseCases — Sala Multiplayer, Formas Geométricas e Palpites (
       code: 'ROOM_FINISHED',
     });
   });
+
+  it('deve rejeitar palpite após tempo esgotado sem registrar ou pontuar (Issue #197)', async () => {
+    const { useCases } = buildSut();
+    const room = await useCases.createRoom('Roger');
+    const afterAna = await useCases.joinRoom(room.code, 'Ana');
+    const ana = afterAna.players[1];
+
+    const started = await useCases.startMatch(room.id);
+    const drawerView = await useCases.getRoom(room.id, room.hostId);
+
+    const baseNow = Date.now();
+    const nowSpy = jest
+      .spyOn(Date, 'now')
+      .mockReturnValue(baseNow + started.config.turnDurationSeconds * 1000 + 5000);
+
+    try {
+      await expect(
+        useCases.submitGuess(room.id, ana.id, drawerView.currentSecretWord!)
+      ).rejects.toThrow('O tempo do turno já esgotou.');
+    } finally {
+      nowSpy.mockRestore();
+    }
+
+    const updated = await useCases.getRoom(room.id, room.hostId);
+    expect(updated.guesses).toHaveLength(0);
+    expect(updated.players.find((p) => p.id === ana.id)?.score).toBe(0);
+  });
 });

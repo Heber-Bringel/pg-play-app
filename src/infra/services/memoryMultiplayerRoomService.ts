@@ -880,7 +880,6 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
     if (this.localPlayerIdByRoom.get(roomId) === playerId) {
       this.localPlayerIdByRoom.delete(roomId);
     }
-
     const leavingPlayer = room.players.find((p) => p.id === playerId);
     const remaining = room.players.filter((p) => p.id !== playerId);
     if (remaining.length === 0) {
@@ -2780,6 +2779,12 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
       throw new ValidationError(
         'A sala não está aceitando palpites neste momento.'
       );
+    }
+    if (
+      room.phaseEndsAt &&
+      Date.now() >= new Date(room.phaseEndsAt).getTime()
+    ) {
+      throw new ValidationError('O tempo do turno já esgotou.');
     }
     if (room.currentDrawerId === playerId) {
       throw new ValidationError('O desenhista da vez não pode enviar palpites.');

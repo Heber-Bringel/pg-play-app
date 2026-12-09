@@ -3,6 +3,7 @@ import { act, fireEvent, render } from '@testing-library/react-native';
 import { MemoryGameCatalogDataSource } from '@/infra/datasources/memoryGameCatalogDataSource';
 import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayerRoomService';
 import { DesenhoUseCases } from '@/usecase/desenhoUseCases';
+import { HostModerationUseCases } from '@/usecase/hostModerationUseCases';
 import { DesenhoScreen } from '@/view/desenho';
 
 let mockRoomService: MemoryMultiplayerRoomService;
@@ -12,6 +13,7 @@ jest.mock('@/di/container', () => ({
   get desenhoUseCases() {
     return mockDesenhoUseCases;
   },
+  hostModerationUseCases: new HostModerationUseCases(),
   isOnlineMultiplayerEnabled: false,
   gameFeedbackUseCases: {
     notifyTimerTick: jest.fn().mockResolvedValue(undefined),
