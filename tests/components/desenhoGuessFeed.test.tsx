@@ -1,5 +1,5 @@
 import React from 'react';
-import { FlatList, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { render } from '@testing-library/react-native';
 import {
   DesenhoGuessFeed,
@@ -28,7 +28,7 @@ describe('DesenhoGuessFeed — Feed Dedicado de Palpites (UC12 / Issue #125)', (
 
   it('deve exibir estado vazio e não chamar scrollToEnd quando não houver palpites', async () => {
     const scrollToEndSpy = jest
-      .spyOn(FlatList.prototype, 'scrollToEnd')
+      .spyOn(ScrollView.prototype, 'scrollToEnd')
       .mockImplementation(() => {});
 
     const screen = await render(
@@ -147,7 +147,7 @@ describe('DesenhoGuessFeed — Feed Dedicado de Palpites (UC12 / Issue #125)', (
 
   it('deve executar auto-scroll respeitando reduceMotion (RNF09)', async () => {
     const scrollToEndSpy = jest
-      .spyOn(FlatList.prototype, 'scrollToEnd')
+      .spyOn(ScrollView.prototype, 'scrollToEnd')
       .mockImplementation(() => {});
 
     const initialGuesses = [createGuess({ id: 'g-1', text: 'barco' })];
