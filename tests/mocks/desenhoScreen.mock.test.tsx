@@ -110,6 +110,8 @@ const createMockState = (overrides: Partial<DesenhoState> = {}): DesenhoState =>
   isCurrentPlayerHost: true,
   isCurrentPlayerDrawer: true,
   isRealtimeEnabled: false,
+  savedNickname: '',
+  savedRoomCode: '',
   reduceMotion: false,
   secondsRemaining: 90,
   themeBannerSecondsLeft: 0,

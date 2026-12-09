@@ -516,6 +516,32 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
     expect(onClearError).toHaveBeenCalledTimes(1);
   });
 
+  it('MultiplayerEntrySection oferece Tentar novamente também para PIN inexistente (#191)', async () => {
+    const onJoinRoom = jest.fn().mockResolvedValue(false);
+    const screen = await render(
+      <MultiplayerEntrySection
+        gameTitle="Adedonha Bíblica · Sala Multiplayer"
+        gameDescription="Jogo bíblico"
+        playersTag="2 a 16 jogadores"
+        gameIcon="alphabetical-variant"
+        isRealtimeEnabled
+        initialNickname="Davi"
+        initialRoomCode="ZZZZ99"
+        error="Sala não encontrada. Confira o código PIN e tente novamente."
+        errorVisualKind="validation"
+        errorFieldTarget="pin"
+        onExitArena={jest.fn()}
+        onCreateRoom={jest.fn().mockResolvedValue(false)}
+        onJoinRoom={onJoinRoom}
+      />
+    );
+
+    // Em "Criar Sala" o erro de PIN não é acionável; o botão só aparece em "Entrar com PIN".
+    await fireEvent.press(screen.getByLabelText('Modo Entrar com Código PIN'));
+    await fireEvent.press(screen.getByLabelText('Tentar novamente'));
+    expect(onJoinRoom).toHaveBeenCalledWith('ZZZZ99', 'Davi');
+  });
+
   it('MultiplayerEntrySection oferece Continuar offline quando o erro for de conexão (#187)', async () => {
     const onJoinDemoRoom = jest.fn().mockResolvedValue(true);
     const screen = await render(
@@ -538,5 +564,54 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
     expect(hasMaterialIcon(screen.toJSON(), 'wifi-off')).toBe(true);
     await fireEvent.press(screen.getByLabelText('Continuar offline'));
     expect(onJoinDemoRoom).toHaveBeenCalledTimes(1);
+  });
+
+  it('MultiplayerEntrySection pré-preenche apelido/PIN sem sobrescrever digitação e oferece Tentar novamente (#191)', async () => {
+    const onJoinRoom = jest.fn().mockResolvedValue(false);
+    const screen = await render(
+      <MultiplayerEntrySection
+        gameTitle="Desenho Relâmpago · Sala Multiplayer"
+        gameDescription="Descrição"
+        playersTag="2 a 16 jogadores"
+        gameIcon="palette"
+        isRealtimeEnabled
+        initialNickname="Davi"
+        initialRoomCode="NB7J38"
+        error="Esta partida já terminou. Aguarde o Moderador abrir uma nova rodada e tente novamente."
+        errorVisualKind="conflict"
+        errorFieldTarget="general"
+        onExitArena={jest.fn()}
+        onCreateRoom={jest.fn().mockResolvedValue(false)}
+        onJoinRoom={onJoinRoom}
+      />
+    );
+
+    expect(screen.getByLabelText('Seu Apelido').props.value).toBe('Davi');
+    await fireEvent.press(screen.getByLabelText('Modo Entrar com Código PIN'));
+    expect(screen.getByLabelText('Código PIN da Sala').props.value).toBe(
+      'NB7J38'
+    );
+
+    await fireEvent.press(screen.getByLabelText('Tentar novamente'));
+    expect(onJoinRoom).toHaveBeenCalledWith('NB7J38', 'Davi');
+
+    // Se o usuário editar manualmente, uma re-renderização com initialNickname não sobrescreve
+    await fireEvent.changeText(screen.getByLabelText('Seu Apelido'), 'Lucas');
+    await screen.rerender(
+      <MultiplayerEntrySection
+        gameTitle="Desenho Relâmpago · Sala Multiplayer"
+        gameDescription="Descrição"
+        playersTag="2 a 16 jogadores"
+        gameIcon="palette"
+        isRealtimeEnabled
+        initialNickname="Outro"
+        initialRoomCode="OUTRO1"
+        error={null}
+        onExitArena={jest.fn()}
+        onCreateRoom={jest.fn().mockResolvedValue(false)}
+        onJoinRoom={onJoinRoom}
+      />
+    );
+    expect(screen.getByLabelText('Seu Apelido').props.value).toBe('Lucas');
   });
 });

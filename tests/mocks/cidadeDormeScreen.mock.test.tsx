@@ -143,6 +143,8 @@ const baseState: CidadeDormeState = {
   },
   isCurrentPlayerHost: true,
   isRealtimeEnabled: false,
+  savedNickname: '',
+  savedRoomCode: '',
   isNightPhase: false,
   isRoleVisible: false,
   isNightCardRevealed: false,

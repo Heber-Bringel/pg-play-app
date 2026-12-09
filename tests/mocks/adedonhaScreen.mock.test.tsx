@@ -119,6 +119,8 @@ const baseState: AdedonhaState = {
   currentPlayerId: 'player-host',
   isCurrentPlayerHost: true,
   isRealtimeEnabled: false,
+  savedNickname: '',
+  savedRoomCode: '',
   loading: false,
   isLoadingVisible: false,
   isSlow: false,
