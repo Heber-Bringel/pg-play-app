@@ -83,6 +83,7 @@ export type AdedonhaRoom = {
   phase: AdedonhaPhase;
   version: number;
   phaseEndsAt: string | null;
+  stopAvailableAt?: string | null;
   tallyStartedAt?: string | null;
   tallyLocked?: boolean;
   config: AdedonhaConfig;
@@ -291,3 +292,35 @@ export const ADEDONHA_LETTER_REVEAL_SECONDS = 5;
  * respostas atrasadas por instabilidade de rede antes do primeiro julgamento (#194).
  */
 export const ADEDONHA_LATE_SUBMISSION_GRACE_MS = 3_000;
+
+/**
+ * Tempo mínimo (em segundos) após a revelação da letra antes de liberar
+ * o botão ADEDONHA! para evitar encerramentos prematuros (#189).
+ */
+export const ADEDONHA_MIN_STOP_ELAPSED_SECONDS = 15;
+
+/**
+ * Resolve o timestamp (ms) em que o grito ADEDONHA! é liberado.
+ * Usa `stopAvailableAt` quando enviado pelo servidor e faz fallback por
+ * `phaseEndsAt - roundDurationSeconds` para manter compatibilidade com
+ * workers que ainda não enviam `stopAvailableAt` (#189).
+ */
+export function resolveAdedonhaStopUnlockMs(
+  room: AdedonhaRoom
+): number | null {
+  if (room.stopAvailableAt) {
+    const explicitMs = Date.parse(room.stopAvailableAt);
+    if (!Number.isNaN(explicitMs)) {
+      return explicitMs;
+    }
+  }
+  if (room.phase === 'filling' && room.phaseEndsAt) {
+    const endsAtMs = Date.parse(room.phaseEndsAt);
+    if (!Number.isNaN(endsAtMs)) {
+      const fillingStartedAtMs =
+        endsAtMs - room.config.roundDurationSeconds * 1000;
+      return fillingStartedAtMs + ADEDONHA_MIN_STOP_ELAPSED_SECONDS * 1000;
+    }
+  }
+  return null;
+}
