@@ -1447,6 +1447,8 @@ export function useAdedonhaViewModel(
         verdict
       );
 
+      const target = currentRoom.submissions.find((s) => s.id === submissionId);
+
       setPending('judge');
       setError(null);
       setRoom(optimisticRoom);
@@ -1454,7 +1456,8 @@ export function useAdedonhaViewModel(
         const updated = await useCase.judgeSubmission(
           currentRoom.id,
           submissionId,
-          verdict
+          verdict,
+          target?.answerText
         );
         lastVersionRef.current = Math.max(
           lastVersionRef.current,
