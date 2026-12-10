@@ -25,25 +25,18 @@ type VerdictOption = {
 
 const VERDICT_OPTIONS: VerdictOption[] = [
   {
-    verdict: 'unique',
-    label: 'Única (+10)',
+    verdict: 'valid',
+    label: 'Válida',
     tone: 'success',
     icon: 'check-decagram',
-    accessibilityPrefix: 'Validar Única (+10)',
-  },
-  {
-    verdict: 'repeated',
-    label: 'Repetida (+5)',
-    tone: 'secondary',
-    icon: 'account-multiple-check',
-    accessibilityPrefix: 'Marcar Repetida (+5)',
+    accessibilityPrefix: 'Validar resposta',
   },
   {
     verdict: 'invalid',
-    label: 'Inválida (0)',
+    label: 'Inválida',
     tone: 'error',
     icon: 'close-octagon-outline',
-    accessibilityPrefix: 'Invalidar (0 pts)',
+    accessibilityPrefix: 'Invalidar resposta',
   },
 ];
 
@@ -273,20 +266,30 @@ export const AdedonhaTallySection = ({
               {isCurrentPlayerHost && (
                 <View style={styles.verdictSection}>
                   <View style={styles.verdictRow}>
-                    {VERDICT_OPTIONS.map((opt) => (
-                      <ExpressiveChip
-                        key={opt.verdict}
-                        label={opt.label}
-                        icon={opt.icon}
-                        tone={opt.tone}
-                        selected={sub.status === opt.verdict}
-                        flexGrow
-                        accessibilityLabel={`${opt.accessibilityPrefix} · ${sub.playerNickname}`}
-                        onPress={() => {
-                          void onJudgeSubmission(sub.id, opt.verdict);
-                        }}
-                      />
-                    ))}
+                    {VERDICT_OPTIONS.map((opt) => {
+                      const isBlankAnswer = sub.answerText.trim().length === 0;
+                      const isSubmissionValid =
+                        sub.status === 'unique' || sub.status === 'repeated';
+                      const isSelected =
+                        opt.verdict === 'valid'
+                          ? isSubmissionValid
+                          : sub.status === 'invalid';
+                      return (
+                        <ExpressiveChip
+                          key={opt.verdict}
+                          label={opt.label}
+                          icon={opt.icon}
+                          tone={opt.tone}
+                          selected={isSelected}
+                          disabled={opt.verdict === 'valid' && isBlankAnswer}
+                          flexGrow
+                          accessibilityLabel={`${opt.accessibilityPrefix} · ${sub.playerNickname}`}
+                          onPress={() => {
+                            void onJudgeSubmission(sub.id, opt.verdict);
+                          }}
+                        />
+                      );
+                    })}
                   </View>
                 </View>
               )}

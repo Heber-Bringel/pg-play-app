@@ -593,4 +593,156 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha Bíblica (UC08)', 
     const recovered = await useCases.ensureRoundFillingOpen(room.id);
     expect(recovered.phase).toBe('filling');
   });
+
+  it('valida palavras repetidas automaticamente com normalização e recalcula em cascata ao julgar (#217)', async () => {
+    const roomService = new MemoryMultiplayerRoomService();
+    const useCases = new AdedonhaUseCases(roomService);
+    const created = await useCases.createRoom('Host217', [
+      'Personagem Bíblico',
+      'Lugar Bíblico',
+    ]);
+    await useCases.joinRoom(created.code, 'Ana217');
+    await useCases.joinRoom(created.code, 'Bruno217');
+    const started = await useCases.spinRoulette(created.id, 'A');
+
+    const p1 = started.players[0].id;
+    const p2 = started.players[1].id;
+    const p3 = started.players[2].id;
+
+    await useCases.submitAnswers(started.id, p1, {
+      'Personagem Bíblico': 'Abraão',
+      'Lugar Bíblico': 'Abraão',
+    });
+    await useCases.submitAnswers(started.id, p2, {
+      'Personagem Bíblico': '  abraao  ',
+      'Lugar Bíblico': 'Antioquia',
+    });
+    const tally = await useCases.finishRoundByTimeOut(started.id, p3, {
+      'Personagem Bíblico': 'ABRAÃO',
+      'Lugar Bíblico': '',
+    });
+
+    const getPersonagem = (r: typeof tally, pid: string) =>
+      r.submissions.find(
+        (s) => s.columnName === 'Personagem Bíblico' && s.playerId === pid
+      )!;
+    const getLugar = (r: typeof tally, pid: string) =>
+      r.submissions.find(
+        (s) => s.columnName === 'Lugar Bíblico' && s.playerId === pid
+      )!;
+
+    // 1) Normalização: 3 duplicatas na mesma coluna -> todas repeated (+5)
+    expect(getPersonagem(tally, p1).status).toBe('repeated');
+    expect(getPersonagem(tally, p1).points).toBe(5);
+    expect(getPersonagem(tally, p2).status).toBe('repeated');
+    expect(getPersonagem(tally, p3).status).toBe('repeated');
+    // Mesma palavra em outra coluna não interfere (Lugar Bíblico de p1 é única +10)
+    expect(getLugar(tally, p1).status).toBe('unique');
+    expect(getLugar(tally, p1).points).toBe(10);
+    // Resposta em branco permanece invalid (0)
+    expect(getLugar(tally, p3).status).toBe('invalid');
+    expect(getLugar(tally, p3).points).toBe(0);
+
+    // 2) Prévia otimista e julgamento: invalidar p3 mantém p1 e p2 como repeated (+5)
+    const preview1 = useCases.previewJudgeSubmission(
+      tally,
+      getPersonagem(tally, p3).id,
+      'invalid'
+    );
+    expect(getPersonagem(preview1, p1).status).toBe('repeated');
+    expect(getPersonagem(preview1, p3).status).toBe('invalid');
+
+    const afterInvalidP3 = await useCases.judgeSubmission(
+      tally.id,
+      getPersonagem(tally, p3).id,
+      'invalid'
+    );
+    expect(getPersonagem(afterInvalidP3, p1).status).toBe('repeated');
+    expect(getPersonagem(afterInvalidP3, p2).status).toBe('repeated');
+    expect(getPersonagem(afterInvalidP3, p3).status).toBe('invalid');
+
+    // 3) Promoção em cascata: invalidar p2 promove p1 automaticamente para unique (+10)
+    const afterInvalidP2 = await useCases.judgeSubmission(
+      tally.id,
+      getPersonagem(afterInvalidP3, p2).id,
+      'invalid'
+    );
+    expect(getPersonagem(afterInvalidP2, p1).status).toBe('unique');
+    expect(getPersonagem(afterInvalidP2, p1).points).toBe(10);
+    expect(
+      afterInvalidP2.players.find((p) => p.id === p1)?.score
+    ).toBe(20); // 10 (Personagem) + 10 (Lugar)
+    expect(
+      afterInvalidP2.players.find((p) => p.id === p2)?.score
+    ).toBe(10); // 0 + 10 (Lugar)
+
+    // 4) Rebaixamento em cascata: revalidar p2 rebaixa p1 e p2 para repeated (+5)
+    const afterRevalidateP2 = await useCases.judgeSubmission(
+      tally.id,
+      getPersonagem(afterInvalidP2, p2).id,
+      'valid'
+    );
+    expect(getPersonagem(afterRevalidateP2, p1).status).toBe('repeated');
+    expect(getPersonagem(afterRevalidateP2, p1).points).toBe(5);
+    expect(getPersonagem(afterRevalidateP2, p2).status).toBe('repeated');
+    expect(getPersonagem(afterRevalidateP2, p2).points).toBe(5);
+    expect(
+      afterRevalidateP2.players.find((p) => p.id === p1)?.score
+    ).toBe(15);
+    expect(
+      afterRevalidateP2.players.find((p) => p.id === p2)?.score
+    ).toBe(15);
+
+    // 5) Resposta em branco não pode ser validada
+    await expect(
+      useCases.judgeSubmission(tally.id, getLugar(tally, p3).id, 'valid')
+    ).rejects.toThrow(ValidationError);
+  });
+
+  it('judgeSubmission valida resposta em branco no próprio Use Case sem acionar o roomService (#217)', async () => {
+    const roomService = new MemoryMultiplayerRoomService();
+    const room = await roomService.createAdedonhaRoom('HostSpy');
+    const getRoomSpy = jest
+      .spyOn(roomService, 'getAdedonhaRoom')
+      .mockResolvedValue({
+        ...room,
+        phase: 'tally',
+        submissions: [
+          {
+            id: 'sub-blank',
+            roomId: room.id,
+            roundNumber: 1,
+            columnName: 'Personagem Bíblico',
+            playerId: 'player-host',
+            playerNickname: 'HostSpy',
+            answerText: '   ',
+            status: 'invalid',
+            points: 0,
+            doubtCount: 0,
+          },
+        ],
+      });
+    const judgeSpy = jest.spyOn(roomService, 'judgeSubmission').mockResolvedValue(room);
+    const useCases = new AdedonhaUseCases(roomService);
+
+    // 1) Com answerText explícito em branco: rejeita sem chamar getAdedonhaRoom nem judgeSubmission
+    await expect(
+      useCases.judgeSubmission(room.id, 'sub-blank', 'valid', '   ')
+    ).rejects.toThrow(ValidationError);
+    expect(getRoomSpy).not.toHaveBeenCalled();
+    expect(judgeSpy).not.toHaveBeenCalled();
+
+    // 2) Sem answerText (3 argumentos): consulta a sala e bloqueia antes de chamar roomService.judgeSubmission
+    await expect(
+      useCases.judgeSubmission(room.id, 'sub-blank', 'valid')
+    ).rejects.toThrow(ValidationError);
+    expect(getRoomSpy).toHaveBeenCalledWith(room.id);
+    expect(judgeSpy).not.toHaveBeenCalled();
+
+    // 3) Com veredito invalid e resposta em branco: permite delegar ao roomService
+    await expect(
+      useCases.judgeSubmission(room.id, 'sub-blank', 'invalid', '')
+    ).resolves.toEqual(room);
+    expect(judgeSpy).toHaveBeenCalledWith(room.id, 'sub-blank', 'invalid');
+  });
 });

@@ -674,12 +674,82 @@ export function raiseDoubt(
   };
 }
 
+function recalculateColumnDuplicity(
+  submissions: AdedonhaSubmission[],
+  roundNumber: number,
+  columnName: string
+): AdedonhaSubmission[] {
+  const targetColumnKey = normalizeAdedonhaAnswer(columnName);
+  const frequencyByWord = new Map<string, number>();
+
+  for (const sub of submissions) {
+    if (
+      sub.roundNumber !== roundNumber ||
+      normalizeAdedonhaAnswer(sub.columnName) !== targetColumnKey ||
+      sub.status === 'invalid' ||
+      sub.answerText.trim().length === 0
+    ) {
+      continue;
+    }
+    const normWord = normalizeAdedonhaAnswer(sub.answerText);
+    frequencyByWord.set(normWord, (frequencyByWord.get(normWord) ?? 0) + 1);
+  }
+
+  return submissions.map((sub) => {
+    if (
+      sub.roundNumber !== roundNumber ||
+      normalizeAdedonhaAnswer(sub.columnName) !== targetColumnKey
+    ) {
+      return sub;
+    }
+
+    if (sub.status === 'invalid' || sub.answerText.trim().length === 0) {
+      return {
+        ...sub,
+        status: 'invalid',
+        points: ADEDONHA_INVALID_POINTS,
+      };
+    }
+
+    const normWord = normalizeAdedonhaAnswer(sub.answerText);
+    const count = frequencyByWord.get(normWord) ?? 0;
+    if (count <= 1) {
+      return {
+        ...sub,
+        status: 'unique',
+        points: ADEDONHA_UNIQUE_POINTS,
+      };
+    }
+
+    return {
+      ...sub,
+      status: 'repeated',
+      points: ADEDONHA_REPEATED_POINTS,
+    };
+  });
+}
+
 export function judgeSubmission(
   room: AdedonhaRoom,
   submissionId: string,
-  verdict: AdedonhaTallyVerdict,
-  points: number
+  verdict: AdedonhaTallyVerdict
 ): AdedonhaRoom {
+  if (room.phase !== 'tally') {
+    throw new RoomEngineError(
+      'O julgamento de respostas só é permitido durante a fase de apuração.',
+      409,
+      'conflict'
+    );
+  }
+
+  if (verdict !== 'valid' && verdict !== 'invalid') {
+    throw new RoomEngineError(
+      'Veredito inválido para julgamento.',
+      400,
+      'validation'
+    );
+  }
+
   const target = room.submissions.find((s) => s.id === submissionId);
   if (!target) {
     throw new RoomEngineError(
@@ -689,8 +759,31 @@ export function judgeSubmission(
     );
   }
 
-  const updatedSubmissions = room.submissions.map((s) =>
-    s.id === submissionId ? { ...s, status: verdict, points } : s
+  if (verdict === 'valid' && target.answerText.trim().length === 0) {
+    throw new RoomEngineError(
+      'Não é possível validar uma resposta em branco.',
+      400,
+      'validation'
+    );
+  }
+
+  const withVerdict = room.submissions.map((s) =>
+    s.id === submissionId
+      ? {
+          ...s,
+          status: (verdict === 'valid' ? 'unique' : 'invalid') as AdedonhaSubmission['status'],
+          points:
+            verdict === 'valid'
+              ? ADEDONHA_UNIQUE_POINTS
+              : ADEDONHA_INVALID_POINTS,
+        }
+      : s
+  );
+
+  const updatedSubmissions = recalculateColumnDuplicity(
+    withVerdict,
+    target.roundNumber,
+    target.columnName
   );
 
   return {

@@ -41,6 +41,10 @@ import type {
   SubmitDesenhoGuessResult,
 } from '@/model/services/iMultiplayerRoomService';
 
+const ADEDONHA_UNIQUE_POINTS = 10;
+const ADEDONHA_REPEATED_POINTS = 5;
+const ADEDONHA_INVALID_POINTS = 0;
+
 export const DEFAULT_ADEDONHA_COLUMNS: string[] = [
   'Personagem Bíblico',
   'Livro da Bíblia',
@@ -1318,20 +1322,100 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
     return this.saveAndNotify(updated);
   }
 
+  private recalculateAdedonhaColumnDuplicity(
+    submissions: AdedonhaSubmission[],
+    roundNumber: number,
+    columnName: string
+  ): AdedonhaSubmission[] {
+    const targetColumnKey = normalizeAdedonhaText(columnName);
+    const frequencyByWord = new Map<string, number>();
+
+    for (const sub of submissions) {
+      if (
+        sub.roundNumber !== roundNumber ||
+        normalizeAdedonhaText(sub.columnName) !== targetColumnKey ||
+        sub.status === 'invalid' ||
+        sub.answerText.trim().length === 0
+      ) {
+        continue;
+      }
+      const normWord = normalizeAdedonhaText(sub.answerText);
+      frequencyByWord.set(normWord, (frequencyByWord.get(normWord) ?? 0) + 1);
+    }
+
+    return submissions.map((sub) => {
+      if (
+        sub.roundNumber !== roundNumber ||
+        normalizeAdedonhaText(sub.columnName) !== targetColumnKey
+      ) {
+        return sub;
+      }
+
+      if (sub.status === 'invalid' || sub.answerText.trim().length === 0) {
+        return {
+          ...sub,
+          status: 'invalid',
+          points: ADEDONHA_INVALID_POINTS,
+        };
+      }
+
+      const normWord = normalizeAdedonhaText(sub.answerText);
+      const count = frequencyByWord.get(normWord) ?? 0;
+      if (count <= 1) {
+        return {
+          ...sub,
+          status: 'unique',
+          points: ADEDONHA_UNIQUE_POINTS,
+        };
+      }
+
+      return {
+        ...sub,
+        status: 'repeated',
+        points: ADEDONHA_REPEATED_POINTS,
+      };
+    });
+  }
+
   async judgeSubmission(
     roomId: string,
     submissionId: string,
-    verdict: AdedonhaTallyVerdict,
-    points: number
+    verdict: AdedonhaTallyVerdict
   ): Promise<AdedonhaRoom> {
     const room = this.resolveRoom(roomId);
+    if (room.phase !== 'tally') {
+      throw new ConflictError(
+        'O julgamento de respostas só é permitido durante a fase de apuração.'
+      );
+    }
     const target = room.submissions.find((s) => s.id === submissionId);
     if (!target) {
       throw new DataSourceError('Resposta não encontrada para julgamento.');
     }
 
-    const updatedSubmissions = room.submissions.map((s) =>
-      s.id === submissionId ? { ...s, status: verdict, points } : s
+    if (verdict === 'valid' && target.answerText.trim().length === 0) {
+      throw new ValidationError(
+        'Não é possível validar uma resposta em branco.'
+      );
+    }
+
+    const withVerdict = room.submissions.map((s) =>
+      s.id === submissionId
+        ? {
+            ...s,
+            status: (verdict === 'valid' ? 'unique' : 'invalid') as AdedonhaSubmission['status'],
+            points:
+              verdict === 'valid'
+                ? ADEDONHA_UNIQUE_POINTS
+                : ADEDONHA_INVALID_POINTS,
+          }
+        : s
+    );
+
+    const updatedSubmissions = this.recalculateAdedonhaColumnDuplicity(
+      withVerdict,
+      target.roundNumber,
+      target.columnName
     );
 
     const updatedPlayers = this.recalculatePlayersScore(
