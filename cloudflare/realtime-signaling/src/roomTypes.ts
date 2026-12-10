@@ -3,6 +3,7 @@ export type GameType = 'adedonha' | 'cidade_dorme' | 'desenho';
 export type RoomEngineErrorCode =
   | 'validation'
   | 'conflict'
+  | 'room_finished'
   | 'not_found'
   | 'unauthorized'
   | 'duplicate_nickname'
@@ -85,6 +86,13 @@ export type AdedonhaSubmission = {
   points: number;
 };
 
+export type AdedonhaDepartedPlayerSnapshot = {
+  previousPlayerId: string;
+  score: number;
+  stopCount: number;
+  uniqueAnswersCount: number;
+};
+
 export type AdedonhaRoom = {
   id: string;
   code: string;
@@ -104,6 +112,7 @@ export type AdedonhaRoom = {
   stopTriggeredBy: string | null;
   players: AdedonhaPlayer[];
   submissions: AdedonhaSubmission[];
+  departedPlayersByNickname?: Record<string, AdedonhaDepartedPlayerSnapshot>;
 };
 
 export type CidadeDormeRole = 'cidadao' | 'assassino' | 'anjo' | 'detetive';
@@ -142,7 +151,7 @@ export type CidadeDormePhase =
 export type CidadeDormeVoiceProfile = 'masculina' | 'feminina';
 
 export type CidadeDormeDayDebateDuration = 60 | 120 | 180;
-export type CidadeDormeNightTurnDuration = 15 | 20;
+export type CidadeDormeNightTurnDuration = 30 | 45 | 60;
 export type CidadeDormeAssassinCount = 1 | 2 | 3;
 
 export type CidadeDormeConfig = {
@@ -161,6 +170,7 @@ export type CidadeDormePlayer = {
   role: CidadeDormeRole | null;
   hasVoted: boolean;
   isReady: boolean;
+  isSpectator?: boolean;
 };
 
 export type CidadeDormeDawnReport = {
@@ -266,6 +276,12 @@ export type DrawingElement =
 
 export type DesenhoPhase = 'lobby' | 'drawing' | 'turn_summary' | 'finished';
 
+export type DesenhoTurnEndReason =
+  | 'timeout'
+  | 'all_guessed'
+  | 'drawer_left'
+  | 'drawer_inactive';
+
 export type DesenhoConfig = {
   categories: DesenhoCategory[];
   turnDurationSeconds: 60 | 90 | 120;
@@ -301,6 +317,7 @@ export type DesenhoRoom = {
   phase: DesenhoPhase;
   version: number;
   phaseEndsAt: string | null;
+  serverNow?: string | null;
   config: DesenhoConfig;
   currentRound: number;
   drawerOrder: string[];
@@ -312,12 +329,24 @@ export type DesenhoRoom = {
   elements: DrawingElement[];
   guesses: DesenhoGuess[];
   players: DesenhoPlayer[];
+  hasDrawerStarted?: boolean;
+  nudgeCount?: number;
+  lastNudgedBy?: string | null;
+  lastTurnEndReason?: DesenhoTurnEndReason | null;
+};
+
+export type DesenhoDepartedPlayerSnapshot = {
+  score: number;
+  drawingScore: number;
+  firstGuessCount: number;
+  guessedTurnKey: string | null;
 };
 
 export type DesenhoInternalState = {
   room: DesenhoRoom;
   secretWord: string | null;
   guessCounter: number;
+  departedPlayersByNickname?: Record<string, DesenhoDepartedPlayerSnapshot>;
 };
 
 export type StartDesenhoTurnInput = {
@@ -329,7 +358,7 @@ export type StartDesenhoTurnInput = {
   secretWord: string;
   category: DesenhoCategory;
   usedCardIds: string[];
-  phaseEndsAt: string;
+  phaseEndsAt?: string;
   expectedPhase?: DesenhoPhase;
 };
 

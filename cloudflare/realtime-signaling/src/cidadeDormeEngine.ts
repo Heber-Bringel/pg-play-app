@@ -193,7 +193,7 @@ export function createCidadeDormeState(
       assassinCount: 1,
       revealRoleOnDeath: true,
       narratorVoice: 'masculina',
-      nightTurnSeconds: 20,
+      nightTurnSeconds: 30,
       dayDebateSeconds: 120,
     },
     players: [
@@ -240,6 +240,14 @@ export function joinCidadeDormeState(
     );
   }
 
+  if (state.room.phase === 'finished') {
+    throw new RoomEngineError(
+      'Esta partida já terminou. Aguarde o Moderador abrir uma nova rodada e tente novamente.',
+      409,
+      'room_finished'
+    );
+  }
+
   const existing = state.room.players.find(
     (p) => normalizeText(p.nickname) === normalizeText(cleanNickname)
   );
@@ -259,14 +267,16 @@ export function joinCidadeDormeState(
     );
   }
 
+  const isMidGame = state.room.phase !== 'lobby';
   const newPlayer: CidadeDormePlayer = {
     id: playerId,
     nickname: cleanNickname,
     isHost: false,
-    isAlive: true,
+    isAlive: !isMidGame,
     role: null,
     hasVoted: false,
-    isReady: false,
+    isReady: isMidGame,
+    isSpectator: isMidGame,
   };
 
   return {
@@ -385,6 +395,7 @@ export function startCidadeDormeMatchState(
       role,
       hasVoted: false,
       isReady: false,
+      isSpectator: false,
     };
   });
 
@@ -715,7 +726,7 @@ function resolveDawnInternal(
     caption = `A cidade acorda! Todos podem abrir os olhos. Triste notícia na cidade: ${attacked.nickname} foi eliminado durante a noite.`;
   } else {
     caption =
-      'A cidade acorda! Todos podem abrir os olhos. Ninguém foi eliminado durante a noite.';
+      'A cidade acorda! Todos podem abrir os olhos. Nenhuma vítima foi escolhida a tempo durante a noite.';
   }
 
   return {

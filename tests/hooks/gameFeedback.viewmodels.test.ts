@@ -261,6 +261,18 @@ describe('Feedback tátil do cronômetro nas ViewModels (#77)', () => {
     await act(async () => {
       await hook.actions.handleStartMatch();
     });
+    // Registra o 1º traço para evitar o pulo automático por inatividade aos 30s (Spec 071)
+    await act(async () => {
+      await hook.actions.handleCompleteElement({
+        tool: 'freehand',
+        points: [
+          { x: 10, y: 10 },
+          { x: 40, y: 40 },
+        ],
+        colorId: 'ink',
+        widthId: 'thin',
+      });
+    });
     const duration = hook.state.secondsRemaining;
     advanceSeconds(duration);
 

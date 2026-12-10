@@ -10,13 +10,24 @@ import type {
   DesenhoConfig,
   DesenhoPlayer,
   DesenhoRoom,
+  RoomConnectionEvent,
+  DesenhoTurnEndReason,
 } from '@/model/entities/multiplayerSession';
 import { ConflictError, ValidationError } from '@/model/errors';
 import type {
   IMultiplayerRoomService,
   SubmitDesenhoGuessResult,
 } from '@/model/services/iMultiplayerRoomService';
-import type { IDesenhoUseCases } from '@/usecase/iDesenhoUseCases';
+import {
+  DESENHO_INACTIVITY_SKIP_SECONDS,
+  DESENHO_INACTIVITY_WARNING_SECONDS,
+  type IDesenhoUseCases,
+} from '@/usecase/iDesenhoUseCases';
+
+export {
+  DESENHO_INACTIVITY_SKIP_SECONDS,
+  DESENHO_INACTIVITY_WARNING_SECONDS,
+};
 
 export const DESENHO_MIN_PLAYERS = 2;
 export const DESENHO_MAX_PLAYERS = 16;
@@ -220,9 +231,18 @@ export class DesenhoUseCases implements IDesenhoUseCases {
 
   subscribeToRoom(
     roomId: string,
-    onRoomUpdated: (room: DesenhoRoom) => void
+    onRoomUpdated: (room: DesenhoRoom) => void,
+    onConnectionChange?: (event: RoomConnectionEvent) => void
   ): () => void {
-    return this.roomService.subscribeToDesenhoRoom(roomId, onRoomUpdated);
+    return this.roomService.subscribeToDesenhoRoom(
+      roomId,
+      onRoomUpdated,
+      onConnectionChange
+    );
+  }
+
+  reconnectToRoom(roomId: string): void {
+    this.roomService.reconnectRoom(roomId);
   }
 
   async createRoom(
@@ -328,9 +348,6 @@ export class DesenhoUseCases implements IDesenhoUseCases {
 
     const firstCard = this.pickRandomCard(cards) ?? cards[0];
     const drawerOrder = room.players.map((p) => p.id);
-    const phaseEndsAt = new Date(
-      Date.now() + room.config.turnDurationSeconds * 1000
-    ).toISOString();
 
     return this.roomService.startDesenhoTurn(room.id, {
       drawerId: drawerOrder[0],
@@ -341,7 +358,6 @@ export class DesenhoUseCases implements IDesenhoUseCases {
       secretWord: firstCard.word,
       category: firstCard.category,
       usedCardIds: [firstCard.id],
-      phaseEndsAt,
       expectedPhase: 'lobby',
     });
   }
@@ -428,9 +444,18 @@ export class DesenhoUseCases implements IDesenhoUseCases {
     return this.roomService.submitDesenhoGuess(roomId, playerId, cleanText);
   }
 
+  async nudgeDrawer(roomId: string, playerId: string): Promise<DesenhoRoom> {
+    if (!roomId.trim() || !playerId.trim()) {
+      throw new ValidationError(
+        'Não foi possível identificar o jogador para cutucar o desenhista.'
+      );
+    }
+    return this.roomService.nudgeDesenhoDrawer(roomId, playerId);
+  }
+
   async finishTurn(
     roomId: string,
-    reason?: 'timeout' | 'all_guessed' | 'drawer_left'
+    reason?: DesenhoTurnEndReason
   ): Promise<DesenhoRoom> {
     return this.roomService.finishDesenhoTurn(roomId, reason);
   }
@@ -445,9 +470,14 @@ export class DesenhoUseCases implements IDesenhoUseCases {
     }
 
     const activePlayerIds = new Set(room.players.map((p) => p.id));
+    const keptOrder = room.drawerOrder.filter((id) => activePlayerIds.has(id));
+    const keptSet = new Set(keptOrder);
+    const newcomers = room.players
+      .map((p) => p.id)
+      .filter((id) => !keptSet.has(id));
     const drawerOrder =
-      room.drawerOrder.filter((id) => activePlayerIds.has(id)).length > 0
-        ? room.drawerOrder.filter((id) => activePlayerIds.has(id))
+      keptOrder.length > 0
+        ? [...keptOrder, ...newcomers]
         : room.players.map((p) => p.id);
 
     let nextDrawerIndex = room.currentDrawerIndex + 1;
@@ -474,10 +504,6 @@ export class DesenhoUseCases implements IDesenhoUseCases {
       return this.roomService.finishDesenhoMatch(room.id);
     }
 
-    const phaseEndsAt = new Date(
-      Date.now() + room.config.turnDurationSeconds * 1000
-    ).toISOString();
-
     return this.roomService.startDesenhoTurn(room.id, {
       drawerId: drawerOrder[nextDrawerIndex],
       drawerOrder,
@@ -487,7 +513,6 @@ export class DesenhoUseCases implements IDesenhoUseCases {
       secretWord: nextCard.word,
       category: nextCard.category,
       usedCardIds: [...room.usedCardIds, nextCard.id],
-      phaseEndsAt,
       expectedPhase: 'turn_summary',
     });
   }

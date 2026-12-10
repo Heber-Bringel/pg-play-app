@@ -39,6 +39,7 @@ export type CidadeDormeLobbyOptions = {
     knownPlayerId?: string | null
   ) => boolean;
   onMatchStarted?: () => void;
+  onEntrySuccess?: (nickname: string, roomCode: string) => void;
 };
 
 export type CidadeDormeLobbyState = {
@@ -83,6 +84,7 @@ export function useCidadeDormeLobbyViewModel(
     applyRoomState,
     acceptRoomSnapshot,
     onMatchStarted,
+    onEntrySuccess,
   } = options;
 
   const [isPlayersModalVisible, setIsPlayersModalVisible] =
@@ -141,13 +143,17 @@ export function useCidadeDormeLobbyViewModel(
           onSuccess: async (created) => {
             if (!isMountedRef.current) return;
             await applyRoomState(created);
+            onEntrySuccess?.(hostNickname, created.code);
           },
           onError: (err) => {
             if (!isMountedRef.current) return;
-            if (err instanceof DomainError) {
+            const fallback = 'Não foi possível criar a sala de Cidade Dorme.';
+            if (applyError) {
+              applyError(err, fallback);
+            } else if (err instanceof DomainError) {
               setError(err.message);
             } else {
-              setError('Não foi possível criar a sala de Cidade Dorme.');
+              setError(fallback);
             }
           },
         });
@@ -183,6 +189,7 @@ export function useCidadeDormeLobbyViewModel(
       isMountedRef,
       resetSessionRefs,
       leaveAbandonedRoom,
+      onEntrySuccess,
       runProgressiveRequest,
       runRoomEntryWithTimeout,
       setError,
@@ -202,13 +209,17 @@ export function useCidadeDormeLobbyViewModel(
           onSuccess: async (joined) => {
             if (!isMountedRef.current) return;
             await applyRoomState(joined);
+            onEntrySuccess?.(nickname, joined.code);
           },
           onError: (err) => {
             if (!isMountedRef.current) return;
-            if (err instanceof DomainError) {
+            const fallback = 'Não foi possível entrar na sala informada.';
+            if (applyError) {
+              applyError(err, fallback);
+            } else if (err instanceof DomainError) {
               setError(err.message);
             } else {
-              setError('Não foi possível entrar na sala informada.');
+              setError(fallback);
             }
           },
         });
@@ -244,6 +255,7 @@ export function useCidadeDormeLobbyViewModel(
       isMountedRef,
       resetSessionRefs,
       leaveAbandonedRoom,
+      onEntrySuccess,
       runProgressiveRequest,
       runRoomEntryWithTimeout,
       setError,

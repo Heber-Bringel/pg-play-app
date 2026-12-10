@@ -215,6 +215,14 @@ describe('Mensagens de erro amigáveis e sem jargões técnicos (Spec 060 / #153
     const valPin = new ValidationError('Informe um código PIN válido.');
     expect(toMultiplayerFieldTarget(valPin)).toBe('pin');
 
+    const finishedErr = new ConflictError(
+      'Esta partida já terminou. Aguarde o Moderador abrir uma nova rodada e tente novamente.',
+      { code: 'ROOM_FINISHED' }
+    );
+    expect(toErrorVisualKind(finishedErr)).toBe('conflict');
+    expect(toMultiplayerFieldTarget(finishedErr)).toBe('general');
+    expect(finishedErr.message).not.toContain('Sala de Espera');
+
     const memoryService = new MemoryMultiplayerRoomService();
     const adRoom = await memoryService.createAdedonhaRoom('Ana');
     await expect(

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   cidadeDormeUseCases,
   isOnlineMultiplayerEnabled,
+  multiplayerEntryPreferenceUseCases,
 } from '@/di/container';
 import type {
   ErrorFieldTarget,
@@ -12,11 +13,13 @@ import type {
   CidadeDormePlayer,
   CidadeDormeRoom,
   CidadeDormeVotingProgress,
+  RoomConnectionStatus,
 } from '@/model/entities/multiplayerSession';
 import type {
   CidadeDormeRoleMetadata,
   ICidadeDormeUseCases,
 } from '@/usecase/iCidadeDormeUseCases';
+import type { IMultiplayerEntryPreferenceUseCases } from '@/usecase/iMultiplayerEntryPreferenceUseCases';
 import { useCidadeDormeLobbyViewModel } from '@/viewmodel/useCidadeDormeLobbyViewModel';
 import {
   useCidadeDormePhaseTimerViewModel,
@@ -53,10 +56,14 @@ export type CidadeDormeState = {
   hostTransferNotice: string | null;
   exitConfirmDescription: string;
   isRealtimeEnabled: boolean;
+  savedNickname: string;
+  savedRoomCode: string;
   isNightPhase: boolean;
   isRoleVisible: boolean;
   isNightCardRevealed: boolean;
   hasSubmittedNightAction: boolean;
+  confirmedNightActionLabel: string | null;
+  missedNightActionNotice: string | null;
   selectedNightTargetId: string | null;
   selectedVoteTargetId: string | null;
   /** Andamento da votação secreta (só na `day_voting`), sem expor votos (#192). */
@@ -85,6 +92,10 @@ export type CidadeDormeState = {
   error: string | null;
   errorVisualKind: ErrorVisualKind | null;
   errorFieldTarget: ErrorFieldTarget | null;
+  connectionStatus: RoomConnectionStatus;
+  roomClosedMessage: string | null;
+  /** Sala encerrada no servidor: a tela some com as ações da partida. */
+  isRoomClosed: boolean;
   confirmingExit: boolean;
   voteOutcomeSummary: string | null;
 };
@@ -106,6 +117,7 @@ export type CidadeDormeActions = {
   handleConfirmRoleReady: (markAllReady?: boolean) => Promise<void>;
   handleToggleNightCardVisibility: () => void;
   handleHideNightCard: () => void;
+  handleDismissMissedNightActionNotice: () => void;
   handleSelectNightTarget: (targetPlayerId: string) => void;
   handleConfirmAssassinTarget: (targetPlayerId?: string) => Promise<void>;
   handleConfirmAngelProtection: (
@@ -133,6 +145,9 @@ export type CidadeDormeActions = {
   handleRequestExit: () => void;
   handleCancelExit: () => void;
   handleExitArena: () => void;
+  handleReturnToEntry: () => void;
+  /** "Tentar novamente" do aviso de sem conexão: reconecta o tempo real agora. */
+  handleReconnect: () => void;
   handleDismissError: () => void;
   handleDismissHostTransferNotice: () => void;
   handleRetry: () => Promise<void>;
@@ -140,8 +155,34 @@ export type CidadeDormeActions = {
 };
 
 export function useCidadeDormeViewModel(
-  useCase: ICidadeDormeUseCases = cidadeDormeUseCases
+  useCase: ICidadeDormeUseCases = cidadeDormeUseCases,
+  entryPreferenceUseCase: IMultiplayerEntryPreferenceUseCases = multiplayerEntryPreferenceUseCases
 ): [CidadeDormeState, CidadeDormeActions] {
+  const [savedNickname, setSavedNickname] = useState<string>('');
+  const [savedRoomCode, setSavedRoomCode] = useState<string>('');
+
+  useEffect(() => {
+    if (!entryPreferenceUseCase) return undefined;
+    let active = true;
+    void entryPreferenceUseCase
+      .getEntryPreference()
+      .then((pref) => {
+        if (!active) return;
+        if (pref.lastNickname) {
+          setSavedNickname(pref.lastNickname);
+        }
+        const savedPin = pref.lastPinByGame['cidade-dorme'];
+        if (savedPin) {
+          setSavedRoomCode(savedPin);
+        }
+      })
+      .catch(() => {
+        // Preferência local opcional; falha de leitura não bloqueia a entrada.
+      });
+    return () => {
+      active = false;
+    };
+  }, [entryPreferenceUseCase]);
   const onRoomSnapshotAcceptedRef = useRef<(nextRoom: CidadeDormeRoom) => void>(
     () => {}
   );
@@ -173,6 +214,8 @@ export function useCidadeDormeViewModel(
     error,
     errorVisualKind,
     errorFieldTarget,
+    connectionStatus,
+    roomClosedMessage,
     confirmingExit,
   } = syncState;
   const {
@@ -216,11 +259,24 @@ export function useCidadeDormeViewModel(
     applyRoomState: syncActions.applyRoomState,
     acceptRoomSnapshot,
     onMatchStarted: () => onMatchStartedRef.current(),
+    onEntrySuccess: (nickname, roomCode) => {
+      if (!entryPreferenceUseCase) return;
+      void entryPreferenceUseCase
+        .saveEntryPreference('cidade-dorme', nickname, roomCode)
+        .then((pref) => {
+          if (pref.lastNickname) setSavedNickname(pref.lastNickname);
+          if (pref.lastPinByGame['cidade-dorme']) {
+            setSavedRoomCode(pref.lastPinByGame['cidade-dorme']);
+          }
+        })
+        .catch(() => {});
+    },
   });
 
   const [phaseState, phaseActions] = useCidadeDormePhaseTimerViewModel({
     useCase,
     room,
+    activePlayerId,
     isCurrentPlayerHost,
     isMountedRef,
     activeTimeoutsRef,
@@ -245,7 +301,8 @@ export function useCidadeDormeViewModel(
     setIsRoleVisible,
     setIsNightCardRevealed,
     setHasSubmittedNightAction,
-    clearNightHideTimeout,
+    setConfirmedNightActionLabel,
+    scheduleNightActionAutoHide,
     scheduleNightVerdictAutoHide,
   } = phaseActions;
 
@@ -315,10 +372,16 @@ export function useCidadeDormeViewModel(
           activePlayerId,
           chosen
         );
-        clearNightHideTimeout();
-        setIsNightCardRevealed(false);
+        const targetNickname =
+          room.players.find((p) => p.id === chosen)?.nickname ??
+          'o alvo selecionado';
         setHasSubmittedNightAction(true);
+        setConfirmedNightActionLabel(`Alvo confirmado: ${targetNickname}`);
         acceptRoomSnapshot(updated);
+        if (updated.phase === room.phase) {
+          setIsNightCardRevealed(true);
+          scheduleNightActionAutoHide();
+        }
       } catch (err: unknown) {
         applyError(
           err,
@@ -335,11 +398,12 @@ export function useCidadeDormeViewModel(
       acceptRoomSnapshot,
       activePlayerId,
       applyError,
-      clearNightHideTimeout,
       isMountedRef,
       pendingActionRef,
       phaseState.selectedNightTargetId,
       room,
+      scheduleNightActionAutoHide,
+      setConfirmedNightActionLabel,
       setError,
       setHasSubmittedNightAction,
       setIsNightCardRevealed,
@@ -364,10 +428,21 @@ export function useCidadeDormeViewModel(
           activePlayerId,
           chosen
         );
-        clearNightHideTimeout();
-        setIsNightCardRevealed(false);
+        const protectedNickname = chosen
+          ? (room.players.find((p) => p.id === chosen)?.nickname ??
+            'o jogador escolhido')
+          : null;
         setHasSubmittedNightAction(true);
+        setConfirmedNightActionLabel(
+          protectedNickname
+            ? `Você protegeu ${protectedNickname} esta noite`
+            : 'Proteção confirmada para esta noite'
+        );
         acceptRoomSnapshot(updated);
+        if (updated.phase === room.phase) {
+          setIsNightCardRevealed(true);
+          scheduleNightActionAutoHide();
+        }
       } catch (err: unknown) {
         applyError(
           err,
@@ -384,11 +459,12 @@ export function useCidadeDormeViewModel(
       acceptRoomSnapshot,
       activePlayerId,
       applyError,
-      clearNightHideTimeout,
       isMountedRef,
       pendingActionRef,
       phaseState.selectedNightTargetId,
       room,
+      scheduleNightActionAutoHide,
+      setConfirmedNightActionLabel,
       setError,
       setHasSubmittedNightAction,
       setIsNightCardRevealed,
@@ -722,7 +798,7 @@ export function useCidadeDormeViewModel(
 
   const aliveCount = room ? room.players.filter((p) => p.isAlive).length : 0;
   const eliminatedCount = room
-    ? room.players.filter((p) => !p.isAlive).length
+    ? room.players.filter((p) => !p.isAlive && !p.isSpectator).length
     : 0;
   const voteOutcomeSummary = room ? useCase.formatVoteOutcome(room) : null;
 
@@ -738,10 +814,14 @@ export function useCidadeDormeViewModel(
     hostTransferNotice: hostModerationState.hostTransferNotice,
     exitConfirmDescription: hostModerationState.exitConfirmDescription,
     isRealtimeEnabled: isOnlineMultiplayerEnabled,
+    savedNickname,
+    savedRoomCode,
     isNightPhase: phaseState.isNightPhase,
     isRoleVisible: phaseState.isRoleVisible,
     isNightCardRevealed: phaseState.isNightCardRevealed,
     hasSubmittedNightAction: phaseState.hasSubmittedNightAction,
+    confirmedNightActionLabel: phaseState.confirmedNightActionLabel,
+    missedNightActionNotice: phaseState.missedNightActionNotice,
     selectedNightTargetId: phaseState.selectedNightTargetId,
     selectedVoteTargetId: phaseState.selectedVoteTargetId,
     votingProgress,
@@ -765,6 +845,9 @@ export function useCidadeDormeViewModel(
     error,
     errorVisualKind,
     errorFieldTarget,
+    connectionStatus: syncState.connectionStatus,
+    roomClosedMessage: syncState.roomClosedMessage,
+    isRoomClosed: syncState.connectionStatus === 'closed',
     confirmingExit,
     voteOutcomeSummary,
   };
@@ -785,6 +868,8 @@ export function useCidadeDormeViewModel(
     handleToggleNightCardVisibility:
       phaseActions.handleToggleNightCardVisibility,
     handleHideNightCard: phaseActions.handleHideNightCard,
+    handleDismissMissedNightActionNotice:
+      phaseActions.handleDismissMissedNightActionNotice,
     handleSelectNightTarget: phaseActions.handleSelectNightTarget,
     handleConfirmAssassinTarget,
     handleConfirmAngelProtection,
@@ -804,6 +889,8 @@ export function useCidadeDormeViewModel(
     handleRequestExit: syncActions.handleRequestExit,
     handleCancelExit: syncActions.handleCancelExit,
     handleExitArena: syncActions.handleExitArena,
+    handleReturnToEntry: syncActions.handleReturnToEntry,
+    handleReconnect: syncActions.handleReconnect,
     handleDismissError: clearError,
     handleDismissHostTransferNotice:
       hostModerationActions.handleDismissHostTransferNotice,

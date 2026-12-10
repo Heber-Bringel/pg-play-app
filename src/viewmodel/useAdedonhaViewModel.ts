@@ -4,6 +4,7 @@ import {
   adedonhaUseCases,
   gameFeedbackUseCases,
   isOnlineMultiplayerEnabled,
+  multiplayerEntryPreferenceUseCases,
 } from '@/di/container';
 import type {
   ErrorFieldTarget,
@@ -21,6 +22,8 @@ import {
   type AdedonhaSubmission,
   type AdedonhaSubmissionSyncStatus,
   type AdedonhaTallyVerdict,
+  type RoomConnectionEvent,
+  type RoomConnectionStatus,
 } from '@/model/entities/multiplayerSession';
 import {
   ConflictError,
@@ -31,6 +34,7 @@ import {
 } from '@/model/errors';
 import type { IAdedonhaUseCases } from '@/usecase/iAdedonhaUseCases';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
+import type { IMultiplayerEntryPreferenceUseCases } from '@/usecase/iMultiplayerEntryPreferenceUseCases';
 import {
   useHostModerationViewModel,
 } from '@/viewmodel/useHostModerationViewModel';
@@ -104,6 +108,8 @@ export type AdedonhaState = {
   hostTransferNotice: string | null;
   exitConfirmDescription: string;
   isRealtimeEnabled: boolean;
+  savedNickname: string;
+  savedRoomCode: string;
   loading: boolean;
   isLoadingVisible: boolean;
   isSlow: boolean;
@@ -116,6 +122,10 @@ export type AdedonhaState = {
   error: string | null;
   errorVisualKind: ErrorVisualKind | null;
   errorFieldTarget: ErrorFieldTarget | null;
+  connectionStatus: RoomConnectionStatus;
+  roomClosedMessage: string | null;
+  /** Sala encerrada no servidor: a tela some com as ações da partida. */
+  isRoomClosed: boolean;
   selectedPacks: AdedonhaPack[];
   suggestedColumns: string[];
   availableLetters: string[];
@@ -170,6 +180,9 @@ export type AdedonhaActions = {
   handleRequestExit: () => void;
   handleCancelExit: () => void;
   handleExitArena: () => void;
+  handleReturnToEntry: () => void;
+  /** "Tentar novamente" do aviso de sem conexão: reconecta o tempo real agora. */
+  handleReconnect: () => void;
   handleDismissError: () => void;
   handleDismissHostTransferNotice: () => void;
   handleRetry: () => Promise<void>;
@@ -222,7 +235,8 @@ function computeStopLockSecondsRemaining(room: AdedonhaRoom): number {
 
 export function useAdedonhaViewModel(
   useCase: IAdedonhaUseCases = adedonhaUseCases,
-  gameFeedback: IGameFeedbackUseCases = gameFeedbackUseCases
+  gameFeedback: IGameFeedbackUseCases = gameFeedbackUseCases,
+  entryPreferenceUseCase: IMultiplayerEntryPreferenceUseCases = multiplayerEntryPreferenceUseCases
 ): [AdedonhaState, AdedonhaActions] {
   const router = useRouter();
 
@@ -241,6 +255,14 @@ export function useAdedonhaViewModel(
     useState<ErrorVisualKind | null>(null);
   const [errorFieldTarget, setErrorFieldTarget] =
     useState<ErrorFieldTarget | null>(null);
+  const [connectionStatus, setConnectionStatus] =
+    useState<RoomConnectionStatus>('connected');
+  const [roomClosedMessage, setRoomClosedMessage] = useState<string | null>(
+    null
+  );
+  // Sala cujo estado de conexão está sendo exibido; recarregar a mesma sala
+  // não pode esconder um aviso de "sem conexão" ou "sala encerrada".
+  const connectionRoomIdRef = useRef<string | null>(null);
   const [confirmingExit, setConfirmingExit] = useState<boolean>(false);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [secondsRemaining, setSecondsRemaining] = useState<number>(90);
@@ -254,6 +276,31 @@ export function useAdedonhaViewModel(
   const [submissionSyncError, setSubmissionSyncError] = useState<string | null>(
     null
   );
+  const [savedNickname, setSavedNickname] = useState<string>('');
+  const [savedRoomCode, setSavedRoomCode] = useState<string>('');
+
+  useEffect(() => {
+    if (!entryPreferenceUseCase) return undefined;
+    let active = true;
+    void entryPreferenceUseCase
+      .getEntryPreference()
+      .then((pref) => {
+        if (!active) return;
+        if (pref.lastNickname) {
+          setSavedNickname(pref.lastNickname);
+        }
+        const savedPin = pref.lastPinByGame.adedonha;
+        if (savedPin) {
+          setSavedRoomCode(savedPin);
+        }
+      })
+      .catch(() => {
+        // Preferência local opcional; falha de leitura não bloqueia a entrada.
+      });
+    return () => {
+      active = false;
+    };
+  }, [entryPreferenceUseCase]);
 
   const pendingActionRef = useRef<AdedonhaPendingAction>(null);
   const pinCopiedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -351,6 +398,11 @@ export function useAdedonhaViewModel(
       hasLeftRoomRef.current = false;
       currentPlayerIdRef.current = resolvedId;
       setCurrentPlayerId(resolvedId);
+      if (connectionRoomIdRef.current !== loadedRoom.id) {
+        connectionRoomIdRef.current = loadedRoom.id;
+        setConnectionStatus('connected');
+        setRoomClosedMessage(null);
+      }
       setRoom(loadedRoom);
       lastVersionRef.current = loadedRoom.version;
       setSecondsRemaining(computeSecondsRemaining(loadedRoom));
@@ -361,6 +413,13 @@ export function useAdedonhaViewModel(
         submittedRoundKeyRef.current = roundKey;
         setSubmissionSyncStatus('confirmed');
         setSubmissionSyncError(null);
+      } else if (
+        loadedRoom.phase === 'stop_countdown' ||
+        loadedRoom.phase === 'tally'
+      ) {
+        // Entrada tardia já na parada/apuração: não envia respostas em branco automaticamente (#191).
+        resetSubmissionSync();
+        submittedRoundKeyRef.current = roundKey;
       } else {
         resetSubmissionSync();
       }
@@ -389,6 +448,16 @@ export function useAdedonhaViewModel(
           onLateSuccess: leaveAbandonedRoom,
           onSuccess: async (created) => {
             await applyRoomState(created);
+            if (!entryPreferenceUseCase) return;
+            void entryPreferenceUseCase
+              .saveEntryPreference('adedonha', hostNickname, created.code)
+              .then((pref) => {
+                if (pref.lastNickname) setSavedNickname(pref.lastNickname);
+                if (pref.lastPinByGame.adedonha) {
+                  setSavedRoomCode(pref.lastPinByGame.adedonha);
+                }
+              })
+              .catch(() => {});
           },
           onError: (err) => {
             applyError(
@@ -400,7 +469,7 @@ export function useAdedonhaViewModel(
       );
       return outcome.status === 'success';
     },
-    [applyError, applyRoomState, clearError, leaveAbandonedRoom, requestActions, useCase]
+    [applyError, applyRoomState, clearError, entryPreferenceUseCase, leaveAbandonedRoom, requestActions, useCase]
   );
 
   const handleJoinRoom = useCallback(
@@ -412,6 +481,16 @@ export function useAdedonhaViewModel(
           onLateSuccess: leaveAbandonedRoom,
           onSuccess: async (joined) => {
             await applyRoomState(joined);
+            if (!entryPreferenceUseCase) return;
+            void entryPreferenceUseCase
+              .saveEntryPreference('adedonha', nickname, joined.code)
+              .then((pref) => {
+                if (pref.lastNickname) setSavedNickname(pref.lastNickname);
+                if (pref.lastPinByGame.adedonha) {
+                  setSavedRoomCode(pref.lastPinByGame.adedonha);
+                }
+              })
+              .catch(() => {});
           },
           onError: (err) => {
             applyError(
@@ -423,7 +502,7 @@ export function useAdedonhaViewModel(
       );
       return outcome.status === 'success';
     },
-    [applyError, applyRoomState, clearError, leaveAbandonedRoom, requestActions, useCase]
+    [applyError, applyRoomState, clearError, entryPreferenceUseCase, leaveAbandonedRoom, requestActions, useCase]
   );
 
   const handleJoinDemoRoom = useCallback(async (): Promise<boolean> => {
@@ -444,76 +523,103 @@ export function useAdedonhaViewModel(
 
   useEffect(() => {
     if (!room?.id) return;
-    const unsubscribe = useCase.subscribeToRoom(room.id, (updatedRoom) => {
-      const trackedId = currentPlayerIdRef.current;
-      if (
-        !hasLeftRoomRef.current &&
-        trackedId &&
-        trackedId !== updatedRoom.hostId &&
-        !updatedRoom.players.some((p) => p.id === trackedId)
-      ) {
-        hasLeftRoomRef.current = true;
-        currentPlayerIdRef.current = null;
-        setRoom(null);
-        setCurrentPlayerId(null);
-        setIsLobbySettingsOpen(false);
-        setError('Você foi removido da sala pelo Moderador.');
-        setErrorVisualKind('auth');
-        setErrorFieldTarget('general');
-        return;
-      }
-      if (updatedRoom.version < lastVersionRef.current) {
-        return;
-      }
-      lastVersionRef.current = updatedRoom.version;
-      if (lastPhaseRef.current !== updatedRoom.phase) {
-        lastPhaseRef.current = updatedRoom.phase;
-        clearError();
-      }
-      const roundKey = buildRoundKey(updatedRoom);
-      if (
-        updatedRoom.phase === 'filling' &&
-        lastRoundKeyRef.current !== roundKey
-      ) {
-        lastRoundKeyRef.current = roundKey;
-        lastStopKeyRef.current = null;
-        resetSubmissionSync();
-        setLostStopRaceWinner(null);
-        setAnswers({});
-        setSecondsRemaining(computeSecondsRemaining(updatedRoom));
-        setStopLockSecondsRemaining(
-          computeStopLockSecondsRemaining(updatedRoom)
-        );
-      } else if (
-        updatedRoom.phase === 'stop_countdown' &&
-        lastStopKeyRef.current !== roundKey
-      ) {
-        lastStopKeyRef.current = roundKey;
-        setSecondsRemaining(computeSecondsRemaining(updatedRoom));
-        setStopLockSecondsRemaining(0);
-      } else if (updatedRoom.phase === 'lobby') {
-        if (updatedRoom.currentRound === 1 && updatedRoom.usedLetters.length === 0) {
-          setAnswers({});
+    const unsubscribe = useCase.subscribeToRoom(
+      room.id,
+      (updatedRoom) => {
+        const trackedId = currentPlayerIdRef.current;
+        if (
+          !hasLeftRoomRef.current &&
+          trackedId &&
+          trackedId !== updatedRoom.hostId &&
+          !updatedRoom.players.some((p) => p.id === trackedId)
+        ) {
+          hasLeftRoomRef.current = true;
+          currentPlayerIdRef.current = null;
+          setRoom(null);
+          setCurrentPlayerId(null);
+          setConnectionStatus('connected');
+          setRoomClosedMessage(null);
+          setIsLobbySettingsOpen(false);
+          setError('Você foi removido da sala pelo Moderador.');
+          setErrorVisualKind('auth');
+          setErrorFieldTarget('general');
+          return;
         }
-        resetSubmissionSync();
-        setLostStopRaceWinner(null);
-        setSecondsRemaining(computeSecondsRemaining(updatedRoom));
-        setStopLockSecondsRemaining(0);
-      } else if (updatedRoom.phase !== 'filling') {
-        setStopLockSecondsRemaining(0);
+        if (updatedRoom.version < lastVersionRef.current) {
+          return;
+        }
+        lastVersionRef.current = updatedRoom.version;
+        if (lastPhaseRef.current !== updatedRoom.phase) {
+          lastPhaseRef.current = updatedRoom.phase;
+          clearError();
+        }
+        const roundKey = buildRoundKey(updatedRoom);
+        if (
+          (updatedRoom.phase === 'roulette' || updatedRoom.phase === 'filling') &&
+          lastRoundKeyRef.current !== roundKey
+        ) {
+          lastRoundKeyRef.current = roundKey;
+          lastStopKeyRef.current = null;
+          resetSubmissionSync();
+          setLostStopRaceWinner(null);
+          setAnswers({});
+          setSecondsRemaining(computeSecondsRemaining(updatedRoom));
+          setStopLockSecondsRemaining(
+            computeStopLockSecondsRemaining(updatedRoom)
+          );
+        } else if (
+          updatedRoom.phase === 'stop_countdown' &&
+          lastStopKeyRef.current !== roundKey
+        ) {
+          lastStopKeyRef.current = roundKey;
+          setSecondsRemaining(computeSecondsRemaining(updatedRoom));
+          setStopLockSecondsRemaining(0);
+        } else if (updatedRoom.phase === 'lobby') {
+          lastRoundKeyRef.current = null;
+          setAnswers({});
+          resetSubmissionSync();
+          setLostStopRaceWinner(null);
+          setSecondsRemaining(computeSecondsRemaining(updatedRoom));
+          setStopLockSecondsRemaining(0);
+        } else if (updatedRoom.phase !== 'filling') {
+          setStopLockSecondsRemaining(0);
+        }
+        if (hasPlayerSubmittedForRound(updatedRoom, trackedId)) {
+          submittedRoundKeyRef.current = roundKey;
+          setSubmissionSyncStatus('confirmed');
+          setSubmissionSyncError(null);
+        }
+        if (updatedRoom.phase !== 'lobby') {
+          setIsLobbySettingsOpen(false);
+        }
+        setRoom(updatedRoom);
+      },
+      (event: RoomConnectionEvent) => {
+        if (event.status === 'closed') {
+          setConnectionStatus('closed');
+          setRoomClosedMessage(event.reason ?? null);
+          setPending(null);
+          return;
+        }
+        if (event.status === 'kicked') {
+          hasLeftRoomRef.current = true;
+          currentPlayerIdRef.current = null;
+          setRoom(null);
+          setCurrentPlayerId(null);
+          setConnectionStatus('connected');
+          setRoomClosedMessage(null);
+          setIsLobbySettingsOpen(false);
+          setPending(null);
+          setError(event.reason ?? 'Você foi removido da sala pelo Moderador.');
+          setErrorVisualKind('auth');
+          setErrorFieldTarget('general');
+          return;
+        }
+        setConnectionStatus(event.status);
       }
-      if (hasPlayerSubmittedForRound(updatedRoom, trackedId)) {
-        submittedRoundKeyRef.current = roundKey;
-        setSubmissionSyncStatus('confirmed');
-        setSubmissionSyncError(null);
-      }
-      if (updatedRoom.phase !== 'lobby') {
-        setIsLobbySettingsOpen(false);
-      }
-      setRoom(updatedRoom);
-    });
+    );
     return () => unsubscribe();
-  }, [clearError, resetSubmissionSync, room?.id, useCase]);
+  }, [clearError, resetSubmissionSync, room?.id, setPending, useCase]);
 
   const activePlayerId = currentPlayerId ?? room?.hostId ?? '';
   const activePlayerIdRef = useRef<string>(activePlayerId);
@@ -1456,6 +1562,29 @@ export function useAdedonhaViewModel(
     setConfirmingExit(false);
   }, []);
 
+  const handleReturnToEntry = useCallback((): void => {
+    requestActions.cancel();
+    setConfirmingExit(false);
+    hasLeftRoomRef.current = true;
+    setRoom(null);
+    setCurrentPlayerId(null);
+    currentPlayerIdRef.current = null;
+    setConnectionStatus('connected');
+    setRoomClosedMessage(null);
+    setIsLobbySettingsOpen(false);
+    setPending(null);
+    clearError();
+    resetSubmissionSync();
+    setLostStopRaceWinner(null);
+    setStopLockSecondsRemaining(0);
+    setAnswers({});
+  }, [clearError, requestActions, resetSubmissionSync, setPending]);
+
+  const handleReconnect = useCallback((): void => {
+    if (!room?.id) return;
+    useCase.reconnectToRoom(room.id);
+  }, [room?.id, useCase]);
+
   const handleExitArena = useCallback((): void => {
     requestActions.cancel();
     setConfirmingExit(false);
@@ -1468,6 +1597,8 @@ export function useAdedonhaViewModel(
     setRoom(null);
     setCurrentPlayerId(null);
     currentPlayerIdRef.current = null;
+    setConnectionStatus('connected');
+    setRoomClosedMessage(null);
     setIsLobbySettingsOpen(false);
     setPending(null);
     clearError();
@@ -1650,6 +1781,8 @@ export function useAdedonhaViewModel(
     hostTransferNotice: hostModerationState.hostTransferNotice,
     exitConfirmDescription: hostModerationState.exitConfirmDescription,
     isRealtimeEnabled: isOnlineMultiplayerEnabled,
+    savedNickname,
+    savedRoomCode,
     loading: requestState.isRunning,
     isLoadingVisible: requestState.isLoadingVisible,
     isSlow: requestState.isSlow,
@@ -1661,6 +1794,9 @@ export function useAdedonhaViewModel(
     error: visibleError,
     errorVisualKind: visibleError ? errorVisualKind : null,
     errorFieldTarget: visibleError ? errorFieldTarget : null,
+    connectionStatus,
+    roomClosedMessage,
+    isRoomClosed: connectionStatus === 'closed',
     selectedPacks,
     suggestedColumns,
     availableLetters,
@@ -1710,6 +1846,8 @@ export function useAdedonhaViewModel(
     handleRequestExit,
     handleCancelExit,
     handleExitArena,
+    handleReturnToEntry,
+    handleReconnect,
     handleDismissError: clearError,
     handleDismissHostTransferNotice:
       hostModerationActions.handleDismissHostTransferNotice,

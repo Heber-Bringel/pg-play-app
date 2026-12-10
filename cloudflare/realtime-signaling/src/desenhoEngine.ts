@@ -5,6 +5,7 @@ import {
   type DesenhoInternalState,
   type DesenhoPlayer,
   type DesenhoRoom,
+  type DesenhoTurnEndReason,
   type DrawingElement,
   isCloseGuess,
   isExactGuess,
@@ -22,6 +23,13 @@ const DEFAULT_CATEGORIES: DesenhoCategory[] = [
   'Esportes',
   'Comidas',
 ];
+
+function buildDesenhoTurnKey(room: DesenhoRoom): string | null {
+  if (room.phase !== 'drawing') {
+    return null;
+  }
+  return `${room.currentRound}:${room.currentDrawerIndex}:${room.currentDrawerId ?? ''}`;
+}
 
 function cloneDrawingElement(element: DrawingElement): DrawingElement {
   if ('points' in element) {
@@ -53,6 +61,7 @@ export function projectDesenhoForViewer(
 
   return {
     ...room,
+    serverNow: new Date().toISOString(),
     currentSecretWord: canSeeWord ? secretWord : null,
     elements: room.elements.map(cloneDrawingElement),
     guesses: room.guesses.map((g) => ({ ...g })),
@@ -102,6 +111,10 @@ export function createDesenhoState(
     usedCardIds: [],
     elements: [],
     guesses: [],
+    hasDrawerStarted: false,
+    nudgeCount: 0,
+    lastNudgedBy: null,
+    lastTurnEndReason: null,
     players: [
       {
         id: hostId,
@@ -119,6 +132,7 @@ export function createDesenhoState(
     room,
     secretWord: null,
     guessCounter: 0,
+    departedPlayersByNickname: {},
   };
 }
 
@@ -133,6 +147,14 @@ export function joinDesenhoState(
       'Informe um apelido entre 2 e 20 caracteres.',
       400,
       'validation'
+    );
+  }
+
+  if (state.room.phase === 'finished') {
+    throw new RoomEngineError(
+      'Esta partida já terminou. Aguarde o Moderador abrir uma nova rodada e tente novamente.',
+      409,
+      'room_finished'
     );
   }
 
@@ -155,23 +177,50 @@ export function joinDesenhoState(
     );
   }
 
+  const nickKey = normalizeText(cleanNickname);
+  const departedMap = state.departedPlayersByNickname ?? {};
+  const snapshot =
+    state.room.phase !== 'lobby' ? departedMap[nickKey] : undefined;
+  const currentTurnKey = buildDesenhoTurnKey(state.room);
+  const restoredHasGuessed = Boolean(
+    snapshot &&
+      currentTurnKey &&
+      snapshot.guessedTurnKey &&
+      snapshot.guessedTurnKey === currentTurnKey
+  );
+
+  const nextDeparted = { ...departedMap };
+  if (snapshot) {
+    delete nextDeparted[nickKey];
+  }
+
   const newPlayer: DesenhoPlayer = {
     id: playerId,
     nickname: cleanNickname,
     isHost: false,
-    score: 0,
-    drawingScore: 0,
-    firstGuessCount: 0,
-    hasGuessedCurrentTurn: false,
+    score: snapshot?.score ?? 0,
+    drawingScore: snapshot?.drawingScore ?? 0,
+    firstGuessCount: snapshot?.firstGuessCount ?? 0,
+    hasGuessedCurrentTurn: restoredHasGuessed,
   };
+
+  const shouldJoinDrawerOrder =
+    state.room.phase === 'drawing' || state.room.phase === 'turn_summary';
+  const nextDrawerOrder = shouldJoinDrawerOrder
+    ? state.room.drawerOrder.includes(playerId)
+      ? [...state.room.drawerOrder]
+      : [...state.room.drawerOrder, playerId]
+    : [...state.room.drawerOrder];
 
   return {
     player: newPlayer,
     state: {
       ...state,
+      departedPlayersByNickname: nextDeparted,
       room: {
         ...state.room,
         version: state.room.version + 1,
+        drawerOrder: nextDrawerOrder,
         players: [...state.room.players, newPlayer],
       },
     },
@@ -182,6 +231,7 @@ export function leaveDesenhoState(
   state: DesenhoInternalState,
   playerId: string
 ): DesenhoInternalState | null {
+  const leavingPlayer = state.room.players.find((p) => p.id === playerId);
   const remaining = state.room.players.filter((p) => p.id !== playerId);
   if (remaining.length === 0) return null;
 
@@ -194,18 +244,56 @@ export function leaveDesenhoState(
     return { ...p };
   });
 
+  const nextDeparted = { ...(state.departedPlayersByNickname ?? {}) };
+  if (
+    leavingPlayer &&
+    state.room.phase !== 'lobby' &&
+    state.room.phase !== 'finished'
+  ) {
+    nextDeparted[normalizeText(leavingPlayer.nickname)] = {
+      score: leavingPlayer.score,
+      drawingScore: leavingPlayer.drawingScore,
+      firstGuessCount: leavingPlayer.firstGuessCount,
+      guessedTurnKey: leavingPlayer.hasGuessedCurrentTurn
+        ? buildDesenhoTurnKey(state.room)
+        : null,
+    };
+  }
+
+  const leavingDrawerIdx = state.room.drawerOrder.indexOf(playerId);
+  const nextDrawerOrder = state.room.drawerOrder.filter((id) => id !== playerId);
+  let nextDrawerIndex = state.room.currentDrawerIndex;
+  if (
+    leavingDrawerIdx !== -1 &&
+    leavingDrawerIdx < state.room.currentDrawerIndex
+  ) {
+    nextDrawerIndex = Math.max(0, state.room.currentDrawerIndex - 1);
+  } else if (
+    leavingDrawerIdx !== -1 &&
+    leavingDrawerIdx === state.room.currentDrawerIndex &&
+    state.room.currentDrawerIndex > 0 &&
+    (state.room.phase === 'drawing' || state.room.phase === 'turn_summary')
+  ) {
+    nextDrawerIndex = Math.max(0, state.room.currentDrawerIndex - 1);
+  }
+
   const drawerLeftWhileDrawing =
     state.room.phase === 'drawing' && state.room.currentDrawerId === playerId;
 
   return {
     ...state,
+    departedPlayersByNickname: nextDeparted,
     room: {
       ...state.room,
       version: state.room.version + 1,
       hostId: newHostId,
       phase: drawerLeftWhileDrawing ? 'turn_summary' : state.room.phase,
       phaseEndsAt: drawerLeftWhileDrawing ? null : state.room.phaseEndsAt,
-      drawerOrder: state.room.drawerOrder.filter((id) => id !== playerId),
+      lastTurnEndReason: drawerLeftWhileDrawing
+        ? 'drawer_left'
+        : state.room.lastTurnEndReason ?? null,
+      drawerOrder: nextDrawerOrder,
+      currentDrawerIndex: nextDrawerIndex,
       players: updatedPlayers,
     },
   };
@@ -240,6 +328,10 @@ export function startDesenhoTurnState(
     );
   }
 
+  const phaseEndsAt = new Date(
+    Date.now() + state.room.config.turnDurationSeconds * 1000
+  ).toISOString();
+
   return {
     ...state,
     secretWord: input.secretWord,
@@ -247,7 +339,7 @@ export function startDesenhoTurnState(
       ...state.room,
       version: state.room.version + 1,
       phase: 'drawing',
-      phaseEndsAt: input.phaseEndsAt,
+      phaseEndsAt,
       currentRound: input.currentRound,
       drawerOrder: [...input.drawerOrder],
       currentDrawerIndex: input.currentDrawerIndex,
@@ -259,6 +351,10 @@ export function startDesenhoTurnState(
         : [...input.usedCardIds, input.cardId],
       elements: [],
       guesses: [],
+      hasDrawerStarted: false,
+      nudgeCount: 0,
+      lastNudgedBy: null,
+      lastTurnEndReason: null,
       players: state.room.players.map((p) => ({
         ...p,
         hasGuessedCurrentTurn: false,
@@ -292,6 +388,7 @@ export function addDesenhoElementState(
     room: {
       ...state.room,
       version: state.room.version + 1,
+      hasDrawerStarted: true,
       elements: [...state.room.elements, cloneDrawingElement(element)],
     },
   };
@@ -479,6 +576,9 @@ export function submitDesenhoGuessState(
       version: room.version + 1,
       phase: allGuessed ? 'turn_summary' : room.phase,
       phaseEndsAt: allGuessed ? null : room.phaseEndsAt,
+      lastTurnEndReason: allGuessed
+        ? 'all_guessed'
+        : room.lastTurnEndReason ?? null,
       guesses: [...room.guesses, guessRecord],
       players: updatedPlayers,
     },
@@ -495,10 +595,62 @@ export function submitDesenhoGuessState(
   };
 }
 
+export function nudgeDesenhoDrawerState(
+  state: DesenhoInternalState,
+  playerId: string
+): DesenhoInternalState {
+  const room = state.room;
+  if (room.phase !== 'drawing') {
+    throw new RoomEngineError(
+      'Só é possível cutucar o desenhista durante um turno em andamento.',
+      400,
+      'validation'
+    );
+  }
+  if (room.currentDrawerId === playerId) {
+    throw new RoomEngineError(
+      'O desenhista da vez não pode cutucar a si mesmo.',
+      400,
+      'validation'
+    );
+  }
+  const player = room.players.find((p) => p.id === playerId);
+  if (!player) {
+    throw new RoomEngineError(
+      'Jogador não encontrado nesta sala.',
+      404,
+      'not_found'
+    );
+  }
+  if (room.hasDrawerStarted || room.elements.length > 0) {
+    throw new RoomEngineError(
+      'O desenhista já começou o desenho!',
+      409,
+      'conflict'
+    );
+  }
+  return {
+    ...state,
+    room: {
+      ...room,
+      version: room.version + 1,
+      nudgeCount: (room.nudgeCount ?? 0) + 1,
+      lastNudgedBy: player.nickname,
+    },
+  };
+}
+
 export function finishDesenhoTurnState(
-  state: DesenhoInternalState
+  state: DesenhoInternalState,
+  reason?: DesenhoTurnEndReason
 ): DesenhoInternalState {
   if (state.room.phase !== 'drawing') {
+    return state;
+  }
+  if (
+    reason === 'drawer_inactive' &&
+    (state.room.hasDrawerStarted || state.room.elements.length > 0)
+  ) {
     return state;
   }
   return {
@@ -508,6 +660,7 @@ export function finishDesenhoTurnState(
       version: state.room.version + 1,
       phase: 'turn_summary',
       phaseEndsAt: null,
+      lastTurnEndReason: reason ?? 'timeout',
     },
   };
 }
@@ -532,6 +685,7 @@ export function restartDesenhoLobbyState(
   return {
     ...state,
     secretWord: null,
+    departedPlayersByNickname: {},
     room: {
       ...state.room,
       version: state.room.version + 1,
@@ -546,6 +700,10 @@ export function restartDesenhoLobbyState(
       usedCardIds: [],
       elements: [],
       guesses: [],
+      hasDrawerStarted: false,
+      nudgeCount: 0,
+      lastNudgedBy: null,
+      lastTurnEndReason: null,
       players: state.room.players.map((p) => ({
         ...p,
         score: 0,

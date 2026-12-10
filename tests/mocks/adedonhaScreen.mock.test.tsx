@@ -38,6 +38,8 @@ const createMockActions = (): AdedonhaActions => ({
   handleRequestExit: jest.fn(),
   handleCancelExit: jest.fn(),
   handleExitArena: jest.fn(),
+  handleReturnToEntry: jest.fn(),
+  handleReconnect: jest.fn(),
   handleRetry: jest.fn(async () => {}),
   handleCancelRequest: jest.fn(),
   handleRouletteSpin: jest.fn(),
@@ -126,6 +128,8 @@ const baseState: AdedonhaState = {
   exitConfirmDescription:
     'Ao sair, a moderação da sala será transferida automaticamente para Ana.',
   isRealtimeEnabled: false,
+  savedNickname: '',
+  savedRoomCode: '',
   loading: false,
   isLoadingVisible: false,
   isSlow: false,
@@ -137,6 +141,9 @@ const baseState: AdedonhaState = {
   error: null,
   errorVisualKind: null,
   errorFieldTarget: null,
+  connectionStatus: 'connected',
+  roomClosedMessage: null,
+  isRoomClosed: false,
   selectedPacks: ['Bíblico'],
   suggestedColumns: ['Personagem Bíblico', 'Livro da Bíblia', 'Milagre ou Parábola'],
   availableLetters: ['B', 'C', 'D'],
@@ -585,6 +592,31 @@ describe('AdedonhaScreen — Testes de Tela com Mocks de ViewModel (UC08)', () =
     ).toBe(true);
   });
 
+  it('deve exibir redação unificada no ConfirmModal de saída da sala (Issue #202 / Spec 075)', () => {
+    const actions = createMockActions();
+    jest
+      .spyOn(adedonhaVmModule, 'useAdedonhaViewModel')
+      .mockReturnValue([
+        { ...baseState, confirmingExit: true, exitConfirmDescription: '' },
+        actions,
+      ]);
+
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<AdedonhaScreen />);
+    });
+
+    const texts = tree.root
+      .findAllByType('Text' as any)
+      .map((t) => String(t.props.children ?? ''));
+    expect(texts).toContain('Deseja sair da sala?');
+    expect(texts).toContain(
+      'A partida continua para os demais jogadores da sala.'
+    );
+    expect(texts).toContain('Continuar Jogando');
+    expect(texts).toContain('Confirmar Saída');
+  });
+
   it('deve exibir banner de transferência de moderação e espera com nome do novo moderador (#203)', () => {
     const actions = createMockActions();
     jest.spyOn(adedonhaVmModule, 'useAdedonhaViewModel').mockReturnValue([
@@ -810,7 +842,6 @@ describe('AdedonhaScreen — Testes de Tela com Mocks de ViewModel (UC08)', () =
     ).toBe(true);
     expect(texts).toContain('Em branco');
   });
-
   it('exibe apenas controles Válida e Inválida na apuração, sem botão Repetida (+5), e bloqueia Válida em branco (#217)', () => {
     const actions = createMockActions();
     jest.spyOn(adedonhaVmModule, 'useAdedonhaViewModel').mockReturnValue([
@@ -897,5 +928,43 @@ describe('AdedonhaScreen — Testes de Tela com Mocks de ViewModel (UC08)', () =
       accessibilityLabel: 'Validar resposta · Ana',
     } as any);
     expect(blankValidBtn.props.disabled).toBe(true);
+  });
+
+  it('deve esconder as ações da partida na sala encerrada e reconectar pelo "Tentar novamente" (#207)', () => {
+    const actions = createMockActions();
+    const spy = jest.spyOn(adedonhaVmModule, 'useAdedonhaViewModel');
+
+    spy.mockReturnValue([
+      { ...baseState, connectionStatus: 'disconnected' },
+      actions,
+    ]);
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<AdedonhaScreen />);
+    });
+    const retryButton = tree.root.findByProps({
+      label: 'Tentar novamente',
+    } as any);
+    act(() => {
+      retryButton.props.onPress();
+    });
+    expect(actions.handleReconnect).toHaveBeenCalledTimes(1);
+    expect(actions.handleRetry).not.toHaveBeenCalled();
+
+    spy.mockReturnValue([
+      { ...baseState, connectionStatus: 'closed', isRoomClosed: true },
+      actions,
+    ]);
+    act(() => {
+      tree.update(<AdedonhaScreen />);
+    });
+    expect(
+      tree.root.findAllByProps({ testID: 'room-closed-banner' } as any).length
+    ).toBeGreaterThan(0);
+    expect(
+      tree.root.findAllByProps({
+        accessibilityLabel: 'Girar Roleta Expressiva',
+      } as any)
+    ).toHaveLength(0);
   });
 });

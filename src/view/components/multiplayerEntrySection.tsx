@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type {
@@ -33,6 +33,8 @@ export type MultiplayerEntrySectionProps = {
   nicknamePlaceholder?: string;
   nicknameHelperText?: string;
   pinPlaceholder?: string;
+  initialNickname?: string;
+  initialRoomCode?: string;
   demoButtonLabel?: string;
   onExitArena: () => void;
   onCreateRoom: (nickname: string) => Promise<boolean>;
@@ -56,6 +58,8 @@ export const MultiplayerEntrySection = ({
   nicknamePlaceholder = 'Ex.: Ana ou Lucas',
   nicknameHelperText = 'Mínimo de 2 letras para aparecer no placar',
   pinPlaceholder = 'Ex.: A1B2C3',
+  initialNickname = '',
+  initialRoomCode = '',
   demoButtonLabel = 'Jogar Partida de Exemplo',
   onExitArena,
   onCreateRoom,
@@ -66,23 +70,39 @@ export const MultiplayerEntrySection = ({
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
   const [entryMode, setEntryMode] = useState<EntryMode>('create');
-  const [nicknameInput, setNicknameInput] = useState<string>('');
-  const [roomCodeInput, setRoomCodeInput] = useState<string>('');
+  const [nicknameInput, setNicknameInput] = useState<string>(initialNickname);
+  const [roomCodeInput, setRoomCodeInput] = useState<string>(initialRoomCode);
+  const hasEditedNicknameRef = useRef<boolean>(false);
+  const hasEditedPinRef = useRef<boolean>(false);
   const showConnectingLabel = isLoadingVisible ?? loading;
   const maxScale = activeTokens.semantic.typography.maxScale;
   // O aviso de espera/erro aparece logo abaixo do botão que foi tocado.
   const [lastAction, setLastAction] = useState<EntryAction>('primary');
+
+  useEffect(() => {
+    if (initialNickname && !hasEditedNicknameRef.current) {
+      setNicknameInput(initialNickname);
+    }
+  }, [initialNickname]);
+
+  useEffect(() => {
+    if (initialRoomCode && !hasEditedPinRef.current) {
+      setRoomCodeInput(initialRoomCode);
+    }
+  }, [initialRoomCode]);
 
   const nicknameError =
     error && errorFieldTarget === 'nickname' ? error : undefined;
   const pinError = error && errorFieldTarget === 'pin' ? error : undefined;
 
   const handleChangeNickname = (text: string) => {
+    hasEditedNicknameRef.current = true;
     setNicknameInput(text);
     if (error) onClearError?.();
   };
 
   const handleChangePin = (text: string) => {
+    hasEditedPinRef.current = true;
     setRoomCodeInput(text);
     if (error) onClearError?.();
   };
@@ -90,6 +110,30 @@ export const MultiplayerEntrySection = ({
   const handleSelectMode = (mode: EntryMode) => {
     setEntryMode(mode);
     if (error) onClearError?.();
+  };
+
+  // PIN inexistente (NOT_FOUND) também permite tentar de novo: a sala pode ainda estar subindo (#191).
+  const isRetryablePinError =
+    errorFieldTarget === 'pin' && entryMode === 'join';
+  const canRetryEntry = Boolean(
+    error &&
+      errorFieldTarget !== 'nickname' &&
+      (isRetryablePinError ||
+        (errorFieldTarget !== 'pin' &&
+          (errorVisualKind === 'conflict' ||
+            errorVisualKind === 'connection')))
+  );
+
+  const handleRetryLastAction = () => {
+    if (lastAction === 'demo' && onJoinDemoRoom) {
+      void onJoinDemoRoom();
+      return;
+    }
+    if (entryMode === 'create') {
+      void onCreateRoom(nicknameInput);
+      return;
+    }
+    void onJoinRoom(roomCodeInput, nicknameInput);
   };
 
   const waitBanner = isSlow ? (
@@ -100,6 +144,13 @@ export const MultiplayerEntrySection = ({
       message={error}
       kind={errorVisualKind ?? 'generic'}
       onDismiss={onClearError}
+      primaryActionLabel={
+        canRetryEntry && !loading ? 'Tentar novamente' : undefined
+      }
+      primaryActionIcon={canRetryEntry && !loading ? 'refresh' : undefined}
+      onPrimaryAction={
+        canRetryEntry && !loading ? handleRetryLastAction : undefined
+      }
       secondaryActionLabel={
         errorVisualKind === 'connection' && onJoinDemoRoom
           ? 'Continuar offline'

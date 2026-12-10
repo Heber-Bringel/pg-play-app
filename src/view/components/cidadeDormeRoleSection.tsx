@@ -55,12 +55,17 @@ export const CidadeDormeRoleSection = ({
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
 
+  const isSpectator = Boolean(
+    currentPlayer?.isSpectator ||
+      (currentPlayer && !currentPlayer.isAlive && currentPlayer.role === null)
+  );
   const isPlayerAlreadyReady = Boolean(currentPlayer?.isReady);
   const isSubmittingReady = pendingAction === 'role_ready';
   const isAssassin = roleInfo?.role === 'assassino';
   const roleIcon = roleInfo ? ROLE_ICONS[roleInfo.role] : 'home-account';
-  const readyCount = room.players.filter((p) => p.isReady).length;
-  const remainingReady = Math.max(0, room.players.length - readyCount);
+  const activePlayers = room.players.filter((p) => !p.isSpectator);
+  const readyCount = activePlayers.filter((p) => p.isReady).length;
+  const remainingReady = Math.max(0, activePlayers.length - readyCount);
 
   const flipScaleAnim = useRef(new Animated.Value(1)).current;
   const narratorFadeAnim = useRef(new Animated.Value(1)).current;
@@ -122,7 +127,39 @@ export const CidadeDormeRoleSection = ({
         </Animated.View>
       )}
 
-      {!isRoleVisible ? (
+      {isSpectator ? (
+        <View style={styles.secretCard}>
+          <View style={styles.lockBadge}>
+            <MaterialCommunityIcons
+              name="eye-outline"
+              size={activeTokens.semantic.icon.lg}
+              color={activeTokens.semantic.color.onActionContainer}
+            />
+          </View>
+          <ExpressiveTag label="Modo Espectador" tone="neutral" />
+          <Text
+            allowFontScaling
+            maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
+            style={styles.secretTitle}
+          >
+            Partida em andamento
+          </Text>
+          <Text allowFontScaling style={styles.secretSubtitle}>
+            Você entrou após o sorteio dos papéis. Acompanhe esta rodada em
+            silêncio — você jogará normalmente na próxima partida!
+          </Text>
+          <View style={styles.readyNotice}>
+            <MaterialCommunityIcons
+              name="clock-outline"
+              size={activeTokens.semantic.icon.md}
+              color={activeTokens.component.banner.success.text}
+            />
+            <Text allowFontScaling style={styles.readyNoticeText}>
+              {`Aguardando ${remainingReady} jogador(es) confirmarem o papel (${readyCount}/${activePlayers.length}).`}
+            </Text>
+          </View>
+        </View>
+      ) : !isRoleVisible ? (
         <Animated.View
           style={[styles.secretCard, { transform: [{ scaleX: flipScaleAnim }] }]}
         >
@@ -205,7 +242,7 @@ export const CidadeDormeRoleSection = ({
         </Animated.View>
       )}
 
-      {isPlayerAlreadyReady && (
+      {!isSpectator && isPlayerAlreadyReady && (
         <View style={styles.readyNotice}>
           <MaterialCommunityIcons
             name="check-circle"
@@ -213,7 +250,7 @@ export const CidadeDormeRoleSection = ({
             color={activeTokens.component.banner.success.text}
           />
           <Text allowFontScaling style={styles.readyNoticeText}>
-            {`Papel ocultado e confirmado! Aguardando ${remainingReady} jogador(es) (${readyCount}/${room.players.length}).`}
+            {`Papel ocultado e confirmado! Aguardando ${remainingReady} jogador(es) (${readyCount}/${activePlayers.length}).`}
           </Text>
         </View>
       )}

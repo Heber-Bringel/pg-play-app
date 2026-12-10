@@ -4,6 +4,7 @@ import {
   desenhoUseCases,
   gameFeedbackUseCases,
   isOnlineMultiplayerEnabled,
+  multiplayerEntryPreferenceUseCases,
 } from '@/di/container';
 import type {
   DesenhoCategory,
@@ -23,6 +24,9 @@ import type {
   DesenhoPlayer,
   DesenhoRoom,
   DesenhoTurnDuration,
+  RoomConnectionEvent,
+  RoomConnectionStatus,
+  DesenhoTurnEndReason,
 } from '@/model/entities/multiplayerSession';
 import {
   DomainError,
@@ -30,8 +34,13 @@ import {
   toErrorVisualKind,
   toMultiplayerFieldTarget,
 } from '@/model/errors';
-import type { IDesenhoUseCases } from '@/usecase/iDesenhoUseCases';
+import {
+  DESENHO_INACTIVITY_SKIP_SECONDS,
+  DESENHO_INACTIVITY_WARNING_SECONDS,
+  type IDesenhoUseCases,
+} from '@/usecase/iDesenhoUseCases';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
+import type { IMultiplayerEntryPreferenceUseCases } from '@/usecase/iMultiplayerEntryPreferenceUseCases';
 import {
   useHostModerationViewModel,
 } from '@/viewmodel/useHostModerationViewModel';
@@ -42,6 +51,8 @@ import {
 
 export const DESENHO_THEME_INITIAL_SECONDS = 5;
 export const DESENHO_THEME_PEEK_SECONDS = 3;
+export const DESENHO_NUDGE_COOLDOWN_MS = 5000;
+const PIN_COPIED_FEEDBACK_MS = 2_000;
 
 export const ALL_DESENHO_CATEGORIES: DesenhoCategory[] = [
   'Bíblico',
@@ -78,6 +89,8 @@ export type DesenhoState = {
   exitConfirmDescription: string;
   isCurrentPlayerDrawer: boolean;
   isRealtimeEnabled: boolean;
+  savedNickname: string;
+  savedRoomCode: string;
   reduceMotion: boolean;
   secondsRemaining: number;
   isTurnTimeExpired: boolean;
@@ -86,6 +99,10 @@ export type DesenhoState = {
   isThemeBannerVisible: boolean;
   isPeekingTheme: boolean;
   isCanvasExpanded: boolean;
+  hasDrawerStarted: boolean;
+  isDrawerInactiveWarning: boolean;
+  isNudgeOnCooldown: boolean;
+  nudgeNotice: string | null;
   selectedTool: DrawingToolId;
   selectedFillMode: DrawingFillMode;
   selectedColor: DrawingPenColorId;
@@ -97,6 +114,8 @@ export type DesenhoState = {
   rankedPlayers: DesenhoPlayer[];
   awards: DesenhoAwards;
   confirmingExit: boolean;
+  isLobbySettingsOpen: boolean;
+  pinCopied: boolean;
   pendingAction: DesenhoPendingAction;
   loading: boolean;
   isLoadingVisible: boolean;
@@ -107,6 +126,10 @@ export type DesenhoState = {
   error: string | null;
   errorVisualKind: ErrorVisualKind | null;
   errorFieldTarget: ErrorFieldTarget | null;
+  connectionStatus: RoomConnectionStatus;
+  roomClosedMessage: string | null;
+  /** Sala encerrada no servidor: a tela some com as ações da partida. */
+  isRoomClosed: boolean;
   categoryWarning: string | null;
 };
 
@@ -115,6 +138,9 @@ export type DesenhoActions = {
   handleCreateRoom: (hostNickname: string) => Promise<boolean>;
   handleJoinRoom: (code: string, nickname: string) => Promise<boolean>;
   handleJoinDemoRoom: () => Promise<boolean>;
+  handleOpenLobbySettings: () => void;
+  handleCloseLobbySettings: () => void;
+  handleCopyPin: () => void;
   handleSelectDuration: (seconds: DesenhoTurnDuration) => Promise<void>;
   handleSelectRounds: (rounds: number) => Promise<void>;
   handleToggleCategory: (category: DesenhoCategory) => Promise<void>;
@@ -130,13 +156,17 @@ export type DesenhoActions = {
   handlePeekWord: () => void;
   handleChangeGuessDraft: (text: string) => void;
   handleSubmitGuess: () => Promise<void>;
+  handleNudgeDrawer: () => Promise<void>;
   handleTick: () => void;
-  handleFinishTurn: () => Promise<void>;
+  handleFinishTurn: (reason?: DesenhoTurnEndReason) => Promise<void>;
   handleAdvanceTurn: () => Promise<void>;
   handleRestartLobby: () => Promise<void>;
   handleRequestExit: () => void;
   handleCancelExit: () => void;
   handleConfirmExit: () => Promise<void>;
+  handleReturnToEntry: () => void;
+  /** "Tentar novamente" do aviso de sem conexão: reconecta o tempo real agora. */
+  handleReconnect: () => void;
   handleDismissError: () => void;
   handleDismissHostTransferNotice: () => void;
   handleRetry: () => Promise<void>;
@@ -209,13 +239,20 @@ function buildOptimisticElement(
 
 function computeSecondsFromEndsAt(
   phaseEndsAt: string | null,
-  fallbackSeconds: number
+  fallbackSeconds: number,
+  clockOffsetMs = 0,
+  maxSeconds = fallbackSeconds
 ): number {
   if (!phaseEndsAt) {
     return fallbackSeconds;
   }
-  const diffMs = new Date(phaseEndsAt).getTime() - Date.now();
-  return Math.max(0, Math.ceil(diffMs / 1000));
+  const endsAtMs = Date.parse(phaseEndsAt);
+  if (Number.isNaN(endsAtMs)) {
+    return fallbackSeconds;
+  }
+  const diffMs = endsAtMs - (Date.now() + clockOffsetMs);
+  const rawSeconds = Math.max(0, Math.ceil(diffMs / 1000));
+  return Math.min(maxSeconds, rawSeconds);
 }
 
 function isDrawingTurnExpired(
@@ -234,7 +271,8 @@ function isDrawingTurnExpired(
 
 export function useDesenhoViewModel(
   useCase: IDesenhoUseCases = desenhoUseCases,
-  gameFeedback: IGameFeedbackUseCases = gameFeedbackUseCases
+  gameFeedback: IGameFeedbackUseCases = gameFeedbackUseCases,
+  entryPreferenceUseCase: IMultiplayerEntryPreferenceUseCases = multiplayerEntryPreferenceUseCases
 ): [DesenhoState, DesenhoActions] {
   const router = useRouter();
 
@@ -242,6 +280,7 @@ export function useDesenhoViewModel(
   const [currentPlayerId, setCurrentPlayerId] = useState<string | null>(null);
   const [reduceMotion, setReduceMotionState] = useState<boolean>(false);
   const [secondsRemaining, setSecondsRemaining] = useState<number>(90);
+  const [syncedTurnKey, setSyncedTurnKey] = useState<string | null>(null);
   const [themeBannerSecondsLeft, setThemeBannerSecondsLeft] =
     useState<number>(0);
   const [isPeekingTheme, setIsPeekingTheme] = useState<boolean>(false);
@@ -259,6 +298,9 @@ export function useDesenhoViewModel(
   const [guessFeedbackTone, setGuessFeedbackTone] =
     useState<DesenhoGuessFeedbackTone | null>(null);
   const [confirmingExit, setConfirmingExit] = useState<boolean>(false);
+  const [isLobbySettingsOpen, setIsLobbySettingsOpen] =
+    useState<boolean>(false);
+  const [pinCopied, setPinCopied] = useState<boolean>(false);
   const [pendingAction, setPendingAction] =
     useState<DesenhoPendingAction>(null);
   const isActionSlow = useSlowPendingFlag(pendingAction !== null);
@@ -268,11 +310,59 @@ export function useDesenhoViewModel(
     useState<ErrorVisualKind | null>(null);
   const [errorFieldTarget, setErrorFieldTarget] =
     useState<ErrorFieldTarget | null>(null);
+  const [connectionStatus, setConnectionStatus] =
+    useState<RoomConnectionStatus>('connected');
+  const [roomClosedMessage, setRoomClosedMessage] = useState<string | null>(
+    null
+  );
+  // Sala cujo estado de conexão está sendo exibido; recarregar a mesma sala
+  // não pode esconder um aviso de "sem conexão" ou "sala encerrada".
+  const connectionRoomIdRef = useRef<string | null>(null);
   const [categoryWarning, setCategoryWarning] = useState<string | null>(null);
+  const [savedNickname, setSavedNickname] = useState<string>('');
+  const [savedRoomCode, setSavedRoomCode] = useState<string>('');
+
+  useEffect(() => {
+    if (!entryPreferenceUseCase) return undefined;
+    let active = true;
+    void entryPreferenceUseCase
+      .getEntryPreference()
+      .then((pref) => {
+        if (!active) return;
+        if (pref.lastNickname) {
+          setSavedNickname(pref.lastNickname);
+        }
+        const savedPin = pref.lastPinByGame.desenho;
+        if (savedPin) {
+          setSavedRoomCode(savedPin);
+        }
+      })
+      .catch(() => {
+        // Preferência local opcional; falha de leitura não bloqueia a entrada.
+      });
+    return () => {
+      active = false;
+    };
+  }, [entryPreferenceUseCase]);
+
+  const [nudgeNotice, setNudgeNotice] = useState<string | null>(null);
+  const [isNudgeOnCooldown, setIsNudgeOnCooldown] = useState<boolean>(false);
 
   const previousSecondsRef = useRef<number>(secondsRemaining);
   const lastTurnKeyRef = useRef<string | null>(null);
   const timedOutTurnKeyRef = useRef<string | null>(null);
+  const drawerAlertedTurnKeyRef = useRef<string | null>(null);
+  const inactivityWarnedTurnKeyRef = useRef<string | null>(null);
+  const inactivitySkippedTurnKeyRef = useRef<string | null>(null);
+  const lastSeenNudgeCountRef = useRef<number>(0);
+  const nudgeCooldownTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
+  const pinCopiedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
+  const reduceMotionRef = useRef<boolean>(reduceMotion);
+  reduceMotionRef.current = reduceMotion;
   const lastVersionRef = useRef<number>(-1);
   const roomRef = useRef<DesenhoRoom | null>(room);
   roomRef.current = room;
@@ -282,6 +372,17 @@ export function useDesenhoViewModel(
   const hasLeftRoomRef = useRef<boolean>(false);
   const pendingElementsRef = useRef<DrawingElement[]>([]);
   const optimisticCounterRef = useRef<number>(0);
+  const clockOffsetMsRef = useRef<number>(0);
+
+  const syncClockOffset = useCallback((incoming: DesenhoRoom) => {
+    if (!incoming.serverNow) {
+      return;
+    }
+    const serverMs = Date.parse(incoming.serverNow);
+    if (!Number.isNaN(serverMs)) {
+      clockOffsetMsRef.current = serverMs - Date.now();
+    }
+  }, []);
 
   const clearError = useCallback(() => {
     setError(null);
@@ -395,31 +496,97 @@ export function useDesenhoViewModel(
     }
   }, [secondsRemaining, reduceMotion, gameFeedback, room?.phase]);
 
+  const isTurnTimerSynced = Boolean(
+    currentTurnKey && syncedTurnKey === currentTurnKey
+  );
+  const effectiveSecondsRemaining =
+    roomPhase === 'drawing' && !isTurnTimerSynced
+      ? computeSecondsFromEndsAt(
+          roomPhaseEndsAt,
+          roomTurnDuration,
+          clockOffsetMsRef.current,
+          roomTurnDuration
+        )
+      : secondsRemaining;
+  const hasDrawerStarted = Boolean(
+    room?.hasDrawerStarted || (room?.elements.length ?? 0) > 0
+  );
+  const elapsedSeconds =
+    roomPhase === 'drawing' && isTurnTimerSynced
+      ? Math.max(0, roomTurnDuration - secondsRemaining)
+      : 0;
+  const isDrawerInactiveWarning = Boolean(
+    roomPhase === 'drawing' &&
+      isTurnTimerSynced &&
+      !hasDrawerStarted &&
+      elapsedSeconds >= DESENHO_INACTIVITY_WARNING_SECONDS
+  );
+
   useEffect(() => {
     if (roomPhase !== 'drawing' || !currentTurnKey) {
       lastTurnKeyRef.current = null;
       timedOutTurnKeyRef.current = null;
+      drawerAlertedTurnKeyRef.current = null;
+      inactivityWarnedTurnKeyRef.current = null;
+      inactivitySkippedTurnKeyRef.current = null;
+      lastSeenNudgeCountRef.current = 0;
       pendingElementsRef.current = [];
+      if (nudgeCooldownTimeoutRef.current) {
+        clearTimeout(nudgeCooldownTimeoutRef.current);
+        nudgeCooldownTimeoutRef.current = null;
+      }
+      if (pinCopiedTimeoutRef.current !== null) {
+        clearTimeout(pinCopiedTimeoutRef.current);
+        pinCopiedTimeoutRef.current = null;
+      }
+      setSyncedTurnKey(null);
       setRedoStack([]);
       setThemeBannerSecondsLeft(0);
       setIsPeekingTheme(false);
+      setNudgeNotice(null);
+      setIsNudgeOnCooldown(false);
       return;
     }
 
     if (lastTurnKeyRef.current !== currentTurnKey) {
       lastTurnKeyRef.current = currentTurnKey;
       timedOutTurnKeyRef.current = null;
+      inactivityWarnedTurnKeyRef.current = null;
+      inactivitySkippedTurnKeyRef.current = null;
+      lastSeenNudgeCountRef.current = roomRef.current?.nudgeCount ?? 0;
       pendingElementsRef.current = [];
+      if (nudgeCooldownTimeoutRef.current) {
+        clearTimeout(nudgeCooldownTimeoutRef.current);
+        nudgeCooldownTimeoutRef.current = null;
+      }
+      if (pinCopiedTimeoutRef.current !== null) {
+        clearTimeout(pinCopiedTimeoutRef.current);
+        pinCopiedTimeoutRef.current = null;
+      }
       setRedoStack([]);
       setGuessDraft('');
       setGuessFeedback(null);
       setGuessFeedbackTone(null);
+      setNudgeNotice(null);
+      setIsNudgeOnCooldown(false);
       setSecondsRemaining(
-        computeSecondsFromEndsAt(roomPhaseEndsAt, roomTurnDuration)
+        computeSecondsFromEndsAt(
+          roomPhaseEndsAt,
+          roomTurnDuration,
+          clockOffsetMsRef.current,
+          roomTurnDuration
+        )
       );
+      setSyncedTurnKey(currentTurnKey);
       if (isCurrentPlayerDrawer) {
         setIsPeekingTheme(false);
         setThemeBannerSecondsLeft(DESENHO_THEME_INITIAL_SECONDS);
+        if (drawerAlertedTurnKeyRef.current !== currentTurnKey) {
+          drawerAlertedTurnKeyRef.current = currentTurnKey;
+          void gameFeedback
+            .notifyDrawerTurnStart({ reduceMotion: reduceMotionRef.current })
+            .catch(() => {});
+        }
       } else {
         setIsPeekingTheme(false);
         setThemeBannerSecondsLeft(0);
@@ -431,6 +598,42 @@ export function useDesenhoViewModel(
     roomTurnDuration,
     currentTurnKey,
     isCurrentPlayerDrawer,
+    gameFeedback,
+  ]);
+
+  useEffect(() => {
+    if (hasDrawerStarted && nudgeNotice !== null) {
+      setNudgeNotice(null);
+    }
+  }, [hasDrawerStarted, nudgeNotice]);
+
+  useEffect(() => {
+    if (roomPhase !== 'drawing' || !currentTurnKey || hasDrawerStarted) {
+      return;
+    }
+    const incomingNudgeCount = room?.nudgeCount ?? 0;
+    if (incomingNudgeCount > lastSeenNudgeCountRef.current) {
+      lastSeenNudgeCountRef.current = incomingNudgeCount;
+      if (isCurrentPlayerDrawer) {
+        const senderPrefix = room?.lastNudgedBy
+          ? `${room.lastNudgedBy} cutucou você! `
+          : '';
+        setNudgeNotice(
+          `${senderPrefix}A sala está esperando seu primeiro traço!`
+        );
+        void gameFeedback
+          .notifyDrawerNudge({ reduceMotion: reduceMotionRef.current })
+          .catch(() => {});
+      }
+    }
+  }, [
+    currentTurnKey,
+    gameFeedback,
+    hasDrawerStarted,
+    isCurrentPlayerDrawer,
+    room?.lastNudgedBy,
+    room?.nudgeCount,
+    roomPhase,
   ]);
 
   const hasThemeCountdown =
@@ -456,51 +659,98 @@ export function useDesenhoViewModel(
     if (!roomId) {
       return undefined;
     }
-    const unsubscribe = useCase.subscribeToRoom(roomId, (updatedRoom) => {
-      const trackedId = currentPlayerIdRef.current;
-      if (
-        !hasLeftRoomRef.current &&
-        trackedId &&
-        trackedId !== updatedRoom.hostId &&
-        !updatedRoom.players.some((p) => p.id === trackedId)
-      ) {
-        hasLeftRoomRef.current = true;
-        currentPlayerIdRef.current = null;
-        setRoom(null);
-        setCurrentPlayerId(null);
-        setError('Você foi removido da sala pelo Moderador.');
-        setErrorVisualKind('auth');
-        setErrorFieldTarget('general');
-        return;
+    const unsubscribe = useCase.subscribeToRoom(
+      roomId,
+      (updatedRoom) => {
+        const trackedId = currentPlayerIdRef.current;
+        if (
+          !hasLeftRoomRef.current &&
+          trackedId &&
+          trackedId !== updatedRoom.hostId &&
+          !updatedRoom.players.some((p) => p.id === trackedId)
+        ) {
+          hasLeftRoomRef.current = true;
+          currentPlayerIdRef.current = null;
+          setRoom(null);
+          setCurrentPlayerId(null);
+          setConnectionStatus('connected');
+          setRoomClosedMessage(null);
+          setError('Você foi removido da sala pelo Moderador.');
+          setErrorVisualKind('auth');
+          setErrorFieldTarget('general');
+          return;
+        }
+        if (updatedRoom.version < lastVersionRef.current) {
+          return;
+        }
+        syncClockOffset(updatedRoom);
+        lastVersionRef.current = updatedRoom.version;
+        setRoom(mergePendingElements(updatedRoom));
+      },
+      (event: RoomConnectionEvent) => {
+        if (event.status === 'closed') {
+          setConnectionStatus('closed');
+          setRoomClosedMessage(event.reason ?? null);
+          setPendingAction(null);
+          pendingActionRef.current = null;
+          return;
+        }
+        if (event.status === 'kicked') {
+          hasLeftRoomRef.current = true;
+          currentPlayerIdRef.current = null;
+          pendingElementsRef.current = [];
+          setRoom(null);
+          setCurrentPlayerId(null);
+          setConnectionStatus('connected');
+          setRoomClosedMessage(null);
+          setPendingAction(null);
+          pendingActionRef.current = null;
+          setError(event.reason ?? 'Você foi removido da sala pelo Moderador.');
+          setErrorVisualKind('auth');
+          setErrorFieldTarget('general');
+          return;
+        }
+        setConnectionStatus(event.status);
       }
-      if (updatedRoom.version < lastVersionRef.current) {
-        return;
-      }
-      lastVersionRef.current = updatedRoom.version;
-      setRoom(mergePendingElements(updatedRoom));
-    });
+    );
     return unsubscribe;
-  }, [roomId, useCase, mergePendingElements]);
+  }, [roomId, useCase, mergePendingElements, syncClockOffset]);
 
   const applyRoomState = useCallback(
     async (loadedRoom: DesenhoRoom) => {
       const localId = await useCase.getLocalPlayerId(loadedRoom.id);
+      syncClockOffset(loadedRoom);
       hasLeftRoomRef.current = false;
       lastVersionRef.current = loadedRoom.version;
       setCurrentPlayerId(localId ?? loadedRoom.hostId);
+      if (connectionRoomIdRef.current !== loadedRoom.id) {
+        connectionRoomIdRef.current = loadedRoom.id;
+        setConnectionStatus('connected');
+        setRoomClosedMessage(null);
+      }
       setRoom(loadedRoom);
       setSecondsRemaining(
         computeSecondsFromEndsAt(
           loadedRoom.phaseEndsAt,
+          loadedRoom.config.turnDurationSeconds,
+          clockOffsetMsRef.current,
           loadedRoom.config.turnDurationSeconds
         )
       );
     },
-    [useCase]
+    [syncClockOffset, useCase]
   );
 
   useEffect(() => {
     return () => {
+      if (nudgeCooldownTimeoutRef.current) {
+        clearTimeout(nudgeCooldownTimeoutRef.current);
+        nudgeCooldownTimeoutRef.current = null;
+      }
+      if (pinCopiedTimeoutRef.current !== null) {
+        clearTimeout(pinCopiedTimeoutRef.current);
+        pinCopiedTimeoutRef.current = null;
+      }
       const activeRoom = roomRef.current;
       const activePlayerId = currentPlayerIdRef.current;
       if (activeRoom && activePlayerId && !hasLeftRoomRef.current) {
@@ -537,6 +787,16 @@ export function useDesenhoViewModel(
           onLateSuccess: leaveAbandonedRoom,
           onSuccess: async (created) => {
             await applyRoomState(created);
+            if (!entryPreferenceUseCase) return;
+            void entryPreferenceUseCase
+              .saveEntryPreference('desenho', hostNickname, created.code)
+              .then((pref) => {
+                if (pref.lastNickname) setSavedNickname(pref.lastNickname);
+                if (pref.lastPinByGame.desenho) {
+                  setSavedRoomCode(pref.lastPinByGame.desenho);
+                }
+              })
+              .catch(() => {});
           },
           onError: (err) => {
             applyError(
@@ -548,7 +808,7 @@ export function useDesenhoViewModel(
       );
       return outcome.status === 'success';
     },
-    [applyError, applyRoomState, clearError, leaveAbandonedRoom, requestActions, useCase]
+    [applyError, applyRoomState, clearError, entryPreferenceUseCase, leaveAbandonedRoom, requestActions, useCase]
   );
 
   const handleJoinRoom = useCallback(
@@ -560,6 +820,16 @@ export function useDesenhoViewModel(
           onLateSuccess: leaveAbandonedRoom,
           onSuccess: async (joined) => {
             await applyRoomState(joined);
+            if (!entryPreferenceUseCase) return;
+            void entryPreferenceUseCase
+              .saveEntryPreference('desenho', nickname, joined.code)
+              .then((pref) => {
+                if (pref.lastNickname) setSavedNickname(pref.lastNickname);
+                if (pref.lastPinByGame.desenho) {
+                  setSavedRoomCode(pref.lastPinByGame.desenho);
+                }
+              })
+              .catch(() => {});
           },
           onError: (err) => {
             applyError(
@@ -571,7 +841,7 @@ export function useDesenhoViewModel(
       );
       return outcome.status === 'success';
     },
-    [applyError, applyRoomState, clearError, leaveAbandonedRoom, requestActions, useCase]
+    [applyError, applyRoomState, clearError, entryPreferenceUseCase, leaveAbandonedRoom, requestActions, useCase]
   );
 
   const handleJoinDemoRoom = useCallback(async (): Promise<boolean> => {
@@ -698,6 +968,45 @@ export function useDesenhoViewModel(
     [applyError, clearError, room, useCase]
   );
 
+  useEffect(() => {
+    if (room?.phase !== 'lobby') {
+      setIsLobbySettingsOpen(false);
+    }
+  }, [room?.phase]);
+
+  const handleOpenLobbySettings = useCallback(() => {
+    setIsLobbySettingsOpen(true);
+  }, []);
+
+  const handleCloseLobbySettings = useCallback(() => {
+    setIsLobbySettingsOpen(false);
+  }, []);
+
+  const handleCopyPin = useCallback(() => {
+    const code = roomRef.current?.code;
+    if (!code) return;
+    try {
+      const nav = (globalThis as {
+        navigator?: {
+          clipboard?: { writeText?: (value: string) => Promise<void> };
+        };
+      }).navigator;
+      if (nav?.clipboard && typeof nav.clipboard.writeText === 'function') {
+        void nav.clipboard.writeText(code).catch(() => {});
+      }
+    } catch {
+      // Clipboard indisponível no ambiente atual.
+    }
+    setPinCopied(true);
+    if (pinCopiedTimeoutRef.current !== null) {
+      clearTimeout(pinCopiedTimeoutRef.current);
+    }
+    pinCopiedTimeoutRef.current = setTimeout(() => {
+      pinCopiedTimeoutRef.current = null;
+      setPinCopied(false);
+    }, PIN_COPIED_FEEDBACK_MS);
+  }, []);
+
   const handleStartMatch = useCallback(async () => {
     if (!room || room.phase !== 'lobby') return;
     if (!startPendingAction('starting_match')) return;
@@ -705,7 +1014,9 @@ export function useDesenhoViewModel(
     setCategoryWarning(null);
     try {
       const started = await useCase.startMatch(room.id);
+      syncClockOffset(started);
       lastVersionRef.current = started.version;
+      setIsLobbySettingsOpen(false);
       setRoom(started);
     } catch (err: unknown) {
       applyError(
@@ -715,7 +1026,15 @@ export function useDesenhoViewModel(
     } finally {
       clearPendingAction();
     }
-  }, [applyError, clearError, clearPendingAction, room, startPendingAction, useCase]);
+  }, [
+    applyError,
+    clearError,
+    clearPendingAction,
+    room,
+    startPendingAction,
+    syncClockOffset,
+    useCase,
+  ]);
 
   const handleSelectTool = useCallback((tool: DrawingToolId) => {
     setSelectedTool(tool);
@@ -759,7 +1078,11 @@ export function useDesenhoViewModel(
         ];
         setRoom((prev) =>
           prev && prev.id === activeRoom.id && prev.phase === 'drawing'
-            ? { ...prev, elements: [...prev.elements, optimisticElement] }
+            ? {
+                ...prev,
+                hasDrawerStarted: true,
+                elements: [...prev.elements, optimisticElement],
+              }
             : prev
         );
       }
@@ -1024,21 +1347,143 @@ export function useDesenhoViewModel(
     useCase,
   ]);
 
-  const handleFinishTurn = useCallback(async () => {
-    if (!roomId || roomPhase !== 'drawing') return;
+  const handleNudgeDrawer = useCallback(async () => {
+    const activeRoom = roomRef.current;
+    if (
+      !activeRoom ||
+      !currentPlayerId ||
+      activeRoom.phase !== 'drawing' ||
+      isCurrentPlayerDrawer ||
+      hasDrawerStarted ||
+      isNudgeOnCooldown
+    ) {
+      return;
+    }
+    clearError();
+    setIsNudgeOnCooldown(true);
+    if (nudgeCooldownTimeoutRef.current) {
+      clearTimeout(nudgeCooldownTimeoutRef.current);
+    }
+    nudgeCooldownTimeoutRef.current = setTimeout(() => {
+      setIsNudgeOnCooldown(false);
+      nudgeCooldownTimeoutRef.current = null;
+    }, DESENHO_NUDGE_COOLDOWN_MS);
+
     try {
-      const updated = await useCase.finishTurn(roomId, 'timeout');
-      lastVersionRef.current = updated.version;
-      setRoom(updated);
+      const updated = await useCase.nudgeDrawer(activeRoom.id, currentPlayerId);
+      syncClockOffset(updated);
+      lastVersionRef.current = Math.max(
+        lastVersionRef.current,
+        updated.version
+      );
+      setRoom(mergePendingElements(updated));
     } catch (err: unknown) {
+      if (nudgeCooldownTimeoutRef.current) {
+        clearTimeout(nudgeCooldownTimeoutRef.current);
+        nudgeCooldownTimeoutRef.current = null;
+      }
+      if (pinCopiedTimeoutRef.current !== null) {
+        clearTimeout(pinCopiedTimeoutRef.current);
+        pinCopiedTimeoutRef.current = null;
+      }
+      setIsNudgeOnCooldown(false);
       applyError(
         err,
-        'Não foi possível encerrar o turno automaticamente. Tente novamente.'
+        'Não foi possível cutucar o desenhista agora. Tente novamente.'
       );
     }
-  }, [applyError, roomId, roomPhase, useCase]);
+  }, [
+    applyError,
+    clearError,
+    currentPlayerId,
+    hasDrawerStarted,
+    isCurrentPlayerDrawer,
+    isNudgeOnCooldown,
+    mergePendingElements,
+    syncClockOffset,
+    useCase,
+  ]);
+
+  const handleFinishTurn = useCallback(
+    async (reason: DesenhoTurnEndReason = 'timeout') => {
+      if (!roomId || roomPhase !== 'drawing') return;
+      try {
+        const updated = await useCase.finishTurn(roomId, reason);
+        syncClockOffset(updated);
+        lastVersionRef.current = updated.version;
+        setRoom(updated);
+      } catch (err: unknown) {
+        applyError(
+          err,
+          'Não foi possível encerrar o turno automaticamente. Tente novamente.'
+        );
+      }
+    },
+    [applyError, roomId, roomPhase, syncClockOffset, useCase]
+  );
+
+  useEffect(() => {
+    if (
+      roomPhase !== 'drawing' ||
+      !currentTurnKey ||
+      !isTurnTimerSynced ||
+      hasDrawerStarted
+    ) {
+      return;
+    }
+    if (
+      elapsedSeconds >= DESENHO_INACTIVITY_WARNING_SECONDS &&
+      isCurrentPlayerDrawer &&
+      inactivityWarnedTurnKeyRef.current !== currentTurnKey
+    ) {
+      inactivityWarnedTurnKeyRef.current = currentTurnKey;
+      setNudgeNotice('A sala está esperando seu primeiro traço!');
+      void gameFeedback
+        .notifyDrawerNudge({ reduceMotion: reduceMotionRef.current })
+        .catch(() => {});
+    }
+    if (
+      effectiveSecondsRemaining > 0 &&
+      elapsedSeconds >= DESENHO_INACTIVITY_SKIP_SECONDS &&
+      inactivitySkippedTurnKeyRef.current !== currentTurnKey &&
+      timedOutTurnKeyRef.current !== currentTurnKey
+    ) {
+      inactivitySkippedTurnKeyRef.current = currentTurnKey;
+      timedOutTurnKeyRef.current = currentTurnKey;
+      void handleFinishTurn('drawer_inactive');
+    }
+  }, [
+    currentTurnKey,
+    effectiveSecondsRemaining,
+    elapsedSeconds,
+    gameFeedback,
+    handleFinishTurn,
+    hasDrawerStarted,
+    isCurrentPlayerDrawer,
+    isTurnTimerSynced,
+    roomPhase,
+  ]);
 
   const handleTick = useCallback(() => {
+    if (roomPhaseEndsAt) {
+      const nextSeconds = computeSecondsFromEndsAt(
+        roomPhaseEndsAt,
+        roomTurnDuration,
+        clockOffsetMsRef.current,
+        roomTurnDuration
+      );
+      setSecondsRemaining(nextSeconds);
+      if (
+        nextSeconds <= 0 &&
+        currentTurnKey &&
+        timedOutTurnKeyRef.current !== currentTurnKey
+      ) {
+        timedOutTurnKeyRef.current = currentTurnKey;
+        void handleFinishTurn();
+      }
+      return;
+    }
+
     setSecondsRemaining((prev) => {
       if (prev <= 1) {
         if (currentTurnKey && timedOutTurnKeyRef.current !== currentTurnKey) {
@@ -1049,17 +1494,17 @@ export function useDesenhoViewModel(
       }
       return prev - 1;
     });
-  }, [currentTurnKey, handleFinishTurn]);
+  }, [currentTurnKey, handleFinishTurn, roomPhaseEndsAt, roomTurnDuration]);
 
   useEffect(() => {
-    if (roomPhase !== 'drawing' || confirmingExit) {
+    if (roomPhase !== 'drawing') {
       return undefined;
     }
     const timerId = setInterval(() => {
       handleTick();
     }, 1000);
     return () => clearInterval(timerId);
-  }, [roomPhase, confirmingExit, handleTick]);
+  }, [roomPhase, handleTick]);
 
   const handleAdvanceTurn = useCallback(async () => {
     if (!room || room.phase !== 'turn_summary') return;
@@ -1067,6 +1512,7 @@ export function useDesenhoViewModel(
     setError(null);
     try {
       const updated = await useCase.advanceTurn(room.id);
+      syncClockOffset(updated);
       lastVersionRef.current = updated.version;
       setRoom(updated);
     } catch (err: unknown) {
@@ -1077,7 +1523,14 @@ export function useDesenhoViewModel(
     } finally {
       clearPendingAction();
     }
-  }, [applyError, clearPendingAction, room, startPendingAction, useCase]);
+  }, [
+    applyError,
+    clearPendingAction,
+    room,
+    startPendingAction,
+    syncClockOffset,
+    useCase,
+  ]);
 
   const handleRestartLobby = useCallback(async () => {
     if (!room || room.phase !== 'finished') return;
@@ -1102,9 +1555,31 @@ export function useDesenhoViewModel(
     setConfirmingExit(false);
   }, []);
 
+  const handleReturnToEntry = useCallback(() => {
+    requestActions.cancel();
+    setConfirmingExit(false);
+    hasLeftRoomRef.current = true;
+    currentPlayerIdRef.current = null;
+    lastVersionRef.current = -1;
+    pendingElementsRef.current = [];
+    setRoom(null);
+    setCurrentPlayerId(null);
+    setConnectionStatus('connected');
+    setRoomClosedMessage(null);
+    setPendingAction(null);
+    pendingActionRef.current = null;
+    clearError();
+  }, [clearError, requestActions]);
+
+  const handleReconnect = useCallback(() => {
+    if (!roomId) return;
+    useCase.reconnectToRoom(roomId);
+  }, [roomId, useCase]);
+
   const handleConfirmExit = useCallback(async () => {
     requestActions.cancel();
     setConfirmingExit(false);
+    setIsLobbySettingsOpen(false);
     if (room && currentPlayerId && !hasLeftRoomRef.current) {
       hasLeftRoomRef.current = true;
       void useCase.leaveRoom(room.id, currentPlayerId).catch(() => {
@@ -1132,6 +1607,7 @@ export function useDesenhoViewModel(
       () => useCase.getRoom(targetRoomId, currentPlayerId ?? undefined),
       {
         onSuccess: (refreshed) => {
+          syncClockOffset(refreshed);
           lastVersionRef.current = refreshed.version;
           setRoom(refreshed);
         },
@@ -1171,7 +1647,10 @@ export function useDesenhoViewModel(
     room?.phase === 'drawing' && isCurrentPlayerDrawer && redoStack.length > 0
   );
 
-  const isTurnTimeExpired = isDrawingTurnExpired(room, secondsRemaining);
+  const isTurnTimeExpired = isDrawingTurnExpired(
+    room,
+    effectiveSecondsRemaining
+  );
   const isGuessClosed =
     isTurnTimeExpired || pendingAction === 'submitting_guess';
 
@@ -1188,14 +1667,20 @@ export function useDesenhoViewModel(
     exitConfirmDescription: hostModerationState.exitConfirmDescription,
     isCurrentPlayerDrawer,
     isRealtimeEnabled: isOnlineMultiplayerEnabled,
+    savedNickname,
+    savedRoomCode,
     reduceMotion,
-    secondsRemaining,
+    secondsRemaining: effectiveSecondsRemaining,
     isTurnTimeExpired,
     isGuessClosed,
     themeBannerSecondsLeft,
     isThemeBannerVisible,
     isPeekingTheme,
     isCanvasExpanded,
+    hasDrawerStarted,
+    isDrawerInactiveWarning,
+    isNudgeOnCooldown,
+    nudgeNotice,
     selectedTool,
     selectedFillMode,
     selectedColor,
@@ -1207,6 +1692,8 @@ export function useDesenhoViewModel(
     rankedPlayers,
     awards,
     confirmingExit,
+    isLobbySettingsOpen,
+    pinCopied,
     pendingAction,
     loading: requestState.isRunning,
     isLoadingVisible: requestState.isLoadingVisible,
@@ -1216,6 +1703,9 @@ export function useDesenhoViewModel(
     error,
     errorVisualKind,
     errorFieldTarget,
+    connectionStatus,
+    roomClosedMessage,
+    isRoomClosed: connectionStatus === 'closed',
     categoryWarning,
   };
 
@@ -1224,6 +1714,9 @@ export function useDesenhoViewModel(
     handleCreateRoom,
     handleJoinRoom,
     handleJoinDemoRoom,
+    handleOpenLobbySettings,
+    handleCloseLobbySettings,
+    handleCopyPin,
     handleSelectDuration,
     handleSelectRounds,
     handleToggleCategory,
@@ -1239,6 +1732,7 @@ export function useDesenhoViewModel(
     handlePeekWord,
     handleChangeGuessDraft,
     handleSubmitGuess,
+    handleNudgeDrawer,
     handleTick,
     handleFinishTurn,
     handleAdvanceTurn,
@@ -1246,6 +1740,8 @@ export function useDesenhoViewModel(
     handleRequestExit,
     handleCancelExit,
     handleConfirmExit,
+    handleReturnToEntry,
+    handleReconnect,
     handleDismissError: clearError,
     handleDismissHostTransferNotice:
       hostModerationActions.handleDismissHostTransferNotice,

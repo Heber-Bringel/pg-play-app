@@ -6,6 +6,7 @@ import {
   createAdedonhaRoom,
   joinAdedonhaRoom,
   judgeSubmission,
+  leaveAdedonhaRoom,
   raiseDoubt,
   spinAlphabetRoulette,
   openRoundFilling,
@@ -21,12 +22,16 @@ import {
   projectCidadeDormeForViewer,
   startCidadeDormeMatchState,
   submitCidadeDormeNightActionState,
+  submitCidadeDormeVoteState,
 } from '../../cloudflare/realtime-signaling/src/cidadeDormeEngine';
 import {
   addDesenhoElementState,
   createDesenhoState,
+  finishDesenhoMatchState,
+  finishDesenhoTurnState,
   joinDesenhoState,
   leaveDesenhoState,
+  nudgeDesenhoDrawerState,
   projectDesenhoForViewer,
   startDesenhoTurnState,
   submitDesenhoGuessState,
@@ -168,9 +173,15 @@ describe('Cloudflare Durable Object Room Engines', () => {
       secretWord: 'Girafa',
       category: 'Animais',
       usedCardIds: ['card-1'],
-      phaseEndsAt: new Date(Date.now() - 1000).toISOString(),
       expectedPhase: 'lobby',
     });
+    state = {
+      ...state,
+      room: {
+        ...state.room,
+        phaseEndsAt: new Date(Date.now() - 1000).toISOString(),
+      },
+    };
 
     expect(() =>
       submitDesenhoGuessState(state, 'p2', 'Girafa')
@@ -209,6 +220,44 @@ describe('Cloudflare Durable Object Room Engines', () => {
       expect((err as RoomEngineError).code).toBe('duplicate_nickname');
       expect((err as RoomEngineError).message).toContain('Escolha outro apelido');
     }
+  });
+
+  it('DesenhoEngine: permite cutucada de adivinhadores, rejeita auto-cutucada e protege finishTurn(drawer_inactive)', () => {
+    let state = createDesenhoState('DR2026', 'p1', 'Roger');
+    state = joinDesenhoState(state, 'p2', 'Heber').state;
+    state = startDesenhoTurnState(state, {
+      drawerId: 'p1',
+      drawerOrder: ['p1', 'p2'],
+      currentDrawerIndex: 0,
+      currentRound: 1,
+      cardId: 'card-1',
+      secretWord: 'Arca',
+      category: 'Bíblico',
+      usedCardIds: ['card-1'],
+      expectedPhase: 'lobby',
+    });
+
+    expect(() => nudgeDesenhoDrawerState(state, 'p1')).toThrow(RoomEngineError);
+
+    state = nudgeDesenhoDrawerState(state, 'p2');
+    expect(state.room.nudgeCount).toBe(1);
+    expect(state.room.lastNudgedBy).toBe('Heber');
+
+    state = addDesenhoElementState(state, 'p1', {
+      id: 'el-1',
+      tool: 'line',
+      colorId: 'ink',
+      widthId: 'thin',
+      fillMode: 'stroke',
+      start: { x: 0, y: 0 },
+      end: { x: 50, y: 50 },
+    });
+    expect(state.room.hasDrawerStarted).toBe(true);
+    expect(() => nudgeDesenhoDrawerState(state, 'p2')).toThrow(RoomEngineError);
+
+    // Guarda idempotente impede pular turno quando o desenhista já começou
+    const afterInactiveAttempt = finishDesenhoTurnState(state, 'drawer_inactive');
+    expect(afterInactiveAttempt.room.phase).toBe('drawing');
   });
 
   it('AdedonhaEngine (#194): preserva 5 jogadores na corrida com startTally, aceita envio na janela de 3s e trava após prazo ou julgamento', () => {
@@ -418,5 +467,137 @@ describe('Cloudflare Durable Object Room Engines', () => {
     expect(() => judgeSubmission(blankRoom, 'blank-sub', 'valid')).toThrow(
       RoomEngineError
     );
+  });
+
+  it('DesenhoEngine (#191): preserva placar na reentrada entre turnos, inclui no drawerOrder e bloqueia finished', () => {
+    let state = createDesenhoState('DR1910', 'p1', 'Moderador');
+    state = joinDesenhoState(state, 'p2', 'Davi').state;
+    state = joinDesenhoState(state, 'p3', 'Carla').state;
+    state = startDesenhoTurnState(state, {
+      drawerId: 'p1',
+      drawerOrder: ['p1', 'p2', 'p3'],
+      currentDrawerIndex: 0,
+      currentRound: 1,
+      cardId: 'card-1',
+      secretWord: 'Arca de Noé',
+      category: 'Bíblico',
+      usedCardIds: ['card-1'],
+      phaseEndsAt: new Date(Date.now() + 60_000).toISOString(),
+    });
+
+    state = submitDesenhoGuessState(state, 'p2', 'Arca de Noé').state;
+    state = finishDesenhoTurnState(state);
+
+    // Davi sai no Fim do Turno e reentra com o mesmo apelido
+    state = leaveDesenhoState(state, 'p2')!;
+    expect(state.room.players.some((p) => p.id === 'p2')).toBe(false);
+
+    const rejoined = joinDesenhoState(state, 'p2-novo', 'davi');
+    expect(rejoined.player.score).toBe(20);
+    expect(rejoined.player.firstGuessCount).toBe(1);
+    expect(rejoined.state.room.drawerOrder).toContain('p2-novo');
+
+    // Bloqueia apenas quando a partida está em finished
+    const finished = finishDesenhoMatchState(rejoined.state);
+    try {
+      joinDesenhoState(finished, 'p4', 'Lucas');
+      throw new Error('Deveria bloquear entrada em finished');
+    } catch (err: unknown) {
+      expect(err).toBeInstanceOf(RoomEngineError);
+      expect((err as RoomEngineError).code).toBe('room_finished');
+    }
+  });
+
+  it('AdedonhaEngine (#191): preserva pontuação ao sair e reentrar e migra submissions', () => {
+    let room = createAdedonhaRoom('AD1910', 'p1', 'Moderador');
+    room = joinAdedonhaRoom(room, 'p2', 'Carla').room;
+    room = spinAlphabetRoulette(room, 'D');
+    room = openRoundFilling(room, 'roulette', 0);
+    room = submitPlayerAnswers(room, 'p2', {
+      'Personagem Bíblico': 'Davi',
+      'Livro da Bíblia': 'Daniel',
+      'Cidade, Monte ou Rio Bíblico': 'Damasco',
+    });
+    room = startTallyPhase(room, undefined, 'filling', 1_000);
+    const carlaScoreBefore =
+      room.players.find((p) => p.id === 'p2')?.score ?? 0;
+    expect(carlaScoreBefore).toBe(30);
+
+    room = leaveAdedonhaRoom(room, 'p2')!;
+    const rejoined = joinAdedonhaRoom(room, 'p2-re', 'Carla');
+    room = rejoined.room;
+    expect(rejoined.player.score).toBe(30);
+    expect(
+      room.submissions.every(
+        (s) => s.playerNickname !== 'Carla' || s.playerId === 'p2-re'
+      )
+    ).toBe(true);
+
+    // Recálculo subsequente continua mantendo os 30 pts de Carla
+    const subMod = room.submissions.find((s) => s.playerId === 'p1');
+    if (subMod) {
+      room = judgeSubmission(room, subMod.id, 'invalid');
+    }
+    expect(room.players.find((p) => p.id === 'p2-re')?.score).toBe(30);
+  });
+
+  it('CidadeDormeEngine (#191): entrada durante partida coloca jogador como Espectador sem quebrar quórum e libera na próxima partida', () => {
+    let state = createCidadeDormeState('CD1910', 'p1', 'Moderador');
+    state = joinCidadeDormeState(state, 'p2', 'Ana').state;
+    state = joinCidadeDormeState(state, 'p3', 'Lucas').state;
+    state = joinCidadeDormeState(state, 'p4', 'Marta').state;
+    state = joinCidadeDormeState(state, 'p5', 'Pedro').state;
+
+    state = startCidadeDormeMatchState(
+      state,
+      {
+        p1: 'assassino',
+        p2: 'anjo',
+        p3: 'detetive',
+        p4: 'cidadao',
+        p5: 'cidadao',
+      },
+      'Papéis distribuídos!'
+    );
+
+    const lateJoin = joinCidadeDormeState(state, 'p6', 'Davi');
+    expect(lateJoin.player.isSpectator).toBe(true);
+    expect(lateJoin.player.isAlive).toBe(false);
+    expect(lateJoin.player.isReady).toBe(true);
+    expect(lateJoin.player.role).toBeNull();
+
+    // Espectador não impede os 5 jogadores originais de avançarem para a noite
+    let next = lateJoin.state;
+    for (const pid of ['p1', 'p2', 'p3', 'p4', 'p5']) {
+      next = markCidadeDormePlayerReadyState(next, pid);
+    }
+    expect(next.room.phase).toBe('night_assassin');
+
+    // Espectador não pode votar
+    const votingState: typeof next = {
+      ...next,
+      room: { ...next.room, phase: 'day_voting' },
+    };
+    expect(() =>
+      submitCidadeDormeVoteState(votingState, 'p6', 'p2')
+    ).toThrow(RoomEngineError);
+
+    // Ao iniciar nova partida, espectador passa a jogar normalmente
+    const restarted = startCidadeDormeMatchState(
+      next,
+      {
+        p1: 'cidadao',
+        p2: 'assassino',
+        p3: 'anjo',
+        p4: 'detetive',
+        p5: 'cidadao',
+        p6: 'cidadao',
+      },
+      'Nova partida!'
+    );
+    const daviNew = restarted.room.players.find((p) => p.id === 'p6');
+    expect(daviNew?.isSpectator).toBe(false);
+    expect(daviNew?.isAlive).toBe(true);
+    expect(daviNew?.role).toBe('cidadao');
   });
 });

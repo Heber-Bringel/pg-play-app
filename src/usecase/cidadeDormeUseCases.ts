@@ -9,6 +9,7 @@ import {
   type CidadeDormeRoom,
   type CidadeDormeVoiceProfile,
   type CidadeDormeVotingProgress,
+  type RoomConnectionEvent,
 } from '@/model/entities/multiplayerSession';
 import { ValidationError } from '@/model/errors';
 import type { IMultiplayerRoomService } from '@/model/services/iMultiplayerRoomService';
@@ -199,9 +200,18 @@ export class CidadeDormeUseCases implements ICidadeDormeUseCases {
 
   subscribeToRoom(
     roomId: string,
-    onRoomUpdated: (room: CidadeDormeRoom) => void
+    onRoomUpdated: (room: CidadeDormeRoom) => void,
+    onConnectionChange?: (event: RoomConnectionEvent) => void
   ): () => void {
-    return this.roomService.subscribeToCidadeDormeRoom(roomId, onRoomUpdated);
+    return this.roomService.subscribeToCidadeDormeRoom(
+      roomId,
+      onRoomUpdated,
+      onConnectionChange
+    );
+  }
+
+  reconnectToRoom(roomId: string): void {
+    this.roomService.reconnectRoom(roomId);
   }
 
   async getRoom(roomId?: string): Promise<CidadeDormeRoom> {
@@ -383,10 +393,10 @@ export class CidadeDormeUseCases implements ICidadeDormeUseCases {
     }
     if (
       partialConfig.nightTurnSeconds !== undefined &&
-      ![15, 20].includes(partialConfig.nightTurnSeconds)
+      ![30, 45, 60].includes(partialConfig.nightTurnSeconds)
     ) {
       throw new ValidationError(
-        'O tempo por turno da noite deve ser 15s ou 20s.'
+        'O tempo por turno da noite deve ser 30s, 45s ou 60s.'
       );
     }
     return this.roomService.updateCidadeDormeConfig(roomId, partialConfig);

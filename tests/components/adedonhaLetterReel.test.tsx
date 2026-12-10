@@ -241,5 +241,63 @@ describe('Roleta da Adedonha · rolo deitado (Issue #209)', () => {
       expect(screen.queryByTestId('adedonha-roulette-animation')).toBeNull();
       expect(screen.getByLabelText('Letra sorteada: M')).toBeTruthy();
     });
+
+    it('oculta a letra nos placeholders/helperText/campos bloqueados durante o giro e transita roulette -> filling sem duplo disparo (Issue #196 / Spec 074)', async () => {
+      jest.useFakeTimers();
+      const onRouletteSpin = jest.fn();
+      const rouletteRoom = {
+        ...makeFillingRoom('D'),
+        phase: 'roulette' as const,
+        currentRound: 2,
+      };
+      const screen = await render(
+        <AdedonhaFillingSection
+          {...sectionProps}
+          room={rouletteRoom}
+          availableLetters={LETTERS}
+          onRouletteSpin={onRouletteSpin}
+        />
+      );
+
+      // Durante o giro: zero vazamento da letra D nos placeholders/helperText e inputs bloqueados
+      expect(screen.getByLabelText('Letra da rodada: aguardando a roleta')).toBeTruthy();
+      expect(screen.queryByPlaceholderText(/Começa com D/)).toBeNull();
+      expect(
+        screen.getAllByPlaceholderText('Sorteando a letra da rodada...').length
+      ).toBeGreaterThan(0);
+      for (const input of screen.getAllByPlaceholderText(
+        'Sorteando a letra da rodada...'
+      )) {
+        expect(input.props.editable).toBe(false);
+      }
+
+      // Transição roulette -> filling com mesma roundKey (2:D) não duplica onRouletteSpin
+      await screen.rerender(
+        <AdedonhaFillingSection
+          {...sectionProps}
+          room={{ ...rouletteRoom, phase: 'filling' }}
+          availableLetters={LETTERS}
+          onRouletteSpin={onRouletteSpin}
+        />
+      );
+      expect(onRouletteSpin).toHaveBeenCalledTimes(1);
+
+      // Após a celebração e tempo médio: letra D aparece no selo e campos liberam edição
+      await act(async () => {
+        jest.advanceTimersByTime(tokens.semantic.motion.duration.medium);
+      });
+      expect(screen.getByLabelText('Letra sorteada: D')).toBeTruthy();
+      for (const input of screen.getAllByPlaceholderText('Começa com D...')) {
+        expect(input.props.editable).toBe(true);
+      }
+    });
+
+    it('usa fallback determinístico na última letra disponível em buildAdedonhaReelSequence (Issue #196 / Spec 074)', () => {
+      const seqA = buildAdedonhaReelSequence(['Z'], 'Z');
+      const seqB = buildAdedonhaReelSequence(['Z'], 'Z');
+      expect(seqA).toEqual(seqB);
+      expect(seqA.letters[seqA.targetIndex]).toBe('Z');
+      expect(new Set(seqA.letters).size).toBeGreaterThan(5);
+    });
   });
 });

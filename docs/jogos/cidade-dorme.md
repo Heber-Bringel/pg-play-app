@@ -37,7 +37,7 @@ Antes de iniciar a partida no Lobby, o Moderador pode configurar:
 1. **Voz do Narrador:** Masculina ou Feminina.
 2. **Quantidade de Assassinos:** Automática pelo tamanho da sala ou manual (1 a 3).
 3. **Tempo de Debate do Dia:** `60s`, `120s` (padrão) ou `180s`.
-4. **Tempo por Turno da Noite:** `15s` (padrão) ou `20s`.
+4. **Tempo por Turno da Noite:** `30s` (padrão), `45s` ou `60s`.
 5. **Revelar Papel ao Morrer:** Ativado (padrão) ou Desativado (modo difícil).
 
 > [!IMPORTANT]

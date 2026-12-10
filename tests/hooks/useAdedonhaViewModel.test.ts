@@ -1,9 +1,11 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
+import { MemoryMultiplayerEntryPreferenceDataSource } from '@/infra/datasources/memoryMultiplayerEntryPreferenceDataSource';
 import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayerRoomService';
 import {
   ADEDONHA_LETTER_REVEAL_SECONDS,
   ADEDONHA_MIN_STOP_ELAPSED_SECONDS,
+  type RoomConnectionEvent,
 } from '@/model/entities/multiplayerSession';
 import {
   ConflictError,
@@ -14,6 +16,8 @@ import {
 import { AdedonhaUseCases } from '@/usecase/adedonhaUseCases';
 import type { IAdedonhaUseCases } from '@/usecase/iAdedonhaUseCases';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
+import type { IMultiplayerEntryPreferenceUseCases } from '@/usecase/iMultiplayerEntryPreferenceUseCases';
+import { MultiplayerEntryPreferenceUseCases } from '@/usecase/multiplayerEntryPreferenceUseCases';
 import {
   useAdedonhaViewModel,
   type AdedonhaActions,
@@ -21,12 +25,19 @@ import {
 } from '@/viewmodel/useAdedonhaViewModel';
 import { mockPush, mockReplace } from '../__mocks__/expo-router';
 
-function createHookHarness(useCases: IAdedonhaUseCases) {
+function createHookHarness(
+  useCases: IAdedonhaUseCases,
+  entryPreferenceUseCase?: IMultiplayerEntryPreferenceUseCases
+) {
   let latestState!: AdedonhaState;
   let latestActions!: AdedonhaActions;
 
   const Host = () => {
-    const [state, actions] = useAdedonhaViewModel(useCases);
+    const [state, actions] = useAdedonhaViewModel(
+      useCases,
+      undefined,
+      entryPreferenceUseCase
+    );
     latestState = state;
     latestActions = actions;
     return null;
@@ -350,6 +361,7 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
   it('deve tratar erro ao tentar criar ou entrar em sala', async () => {
     const failingUseCases: IAdedonhaUseCases = {
       getSuggestedColumns: () => [],
+      reconnectToRoom: () => {},
       getLocalPlayerId: async () => null,
       subscribeToRoom: () => () => {},
       getRoom: async () => {
@@ -693,6 +705,75 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
     });
     expect(harness.getState().room).toBeNull();
     expect(harness.getState().error).toContain('removido da sala');
+
+    harness.unmount();
+  });
+
+  it('deve limpar respostas e erros residuais de convidados ao voltar para lobby da Rodada 2 e iniciar roulette (Issue #196 / Spec 074)', async () => {
+    const roomService = new MemoryMultiplayerRoomService();
+    const useCases = new AdedonhaUseCases(roomService);
+    const created = await useCases.createRoom('Anfitrião');
+    const guestJoined = await useCases.joinRoom(created.code, 'Mateus');
+    const guestId = guestJoined.players.find((p) => p.nickname === 'Mateus')!.id;
+
+    let emitRoom!: (room: typeof guestJoined) => void;
+    jest.spyOn(useCases, 'getLocalPlayerId').mockResolvedValue(guestId);
+    jest.spyOn(useCases, 'joinRoom').mockResolvedValueOnce(guestJoined);
+    jest.spyOn(useCases, 'subscribeToRoom').mockImplementation((_id, cb) => {
+      emitRoom = cb;
+      return () => {};
+    });
+
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+
+    await act(async () => {
+      await harness.getActions().handleJoinRoom(created.code, 'Mateus');
+    });
+
+    // Rodada 1 em filling com letra A: convidada preenche uma resposta
+    act(() => {
+      emitRoom({
+        ...guestJoined,
+        version: guestJoined.version + 1,
+        phase: 'filling',
+        currentRound: 1,
+        currentLetter: 'A',
+        usedLetters: ['A'],
+      });
+    });
+    const firstColumn = harness.getState().room!.config.columns[0];
+    act(() => {
+      harness.getActions().handleChangeAnswer(firstColumn, 'Abraão');
+    });
+    expect(harness.getState().answers[firstColumn]).toBe('Abraão');
+
+    // Rodada 2 volta ao lobby: answers deve ser limpo imediatamente
+    act(() => {
+      emitRoom({
+        ...guestJoined,
+        version: guestJoined.version + 2,
+        phase: 'lobby',
+        currentRound: 2,
+        currentLetter: null,
+        usedLetters: ['A'],
+      });
+    });
+    expect(harness.getState().answers).toEqual({});
+
+    // Rodada 2 entra em roulette com letra D: answers e fieldErrors permanecem limpos
+    act(() => {
+      emitRoom({
+        ...guestJoined,
+        version: guestJoined.version + 3,
+        phase: 'roulette',
+        currentRound: 2,
+        currentLetter: 'D',
+        usedLetters: ['A', 'D'],
+      });
+    });
+    expect(harness.getState().answers).toEqual({});
+    expect(harness.getState().fieldErrors[firstColumn]).toBeNull();
 
     harness.unmount();
   });
@@ -1148,6 +1229,151 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
     expect(
       afterRevalidate.submissions.find((s) => s.id === anaSub.id)?.status
     ).toBe('repeated');
+
+    harness.unmount();
+  });
+
+  it('não dispara auto-envio vazio ao entrar diretamente em tally e persiste apelido/PIN (#191)', async () => {
+    const service = new MemoryMultiplayerRoomService();
+    const useCases = new AdedonhaUseCases(service);
+    const submitSpy = jest.spyOn(useCases, 'submitAnswers');
+    const prefUseCases = new MultiplayerEntryPreferenceUseCases(
+      new MemoryMultiplayerEntryPreferenceDataSource()
+    );
+
+    const hostRoom = await service.createAdedonhaRoom('Moderador');
+    await service.spinAlphabetRoulette(hostRoom.id, 'D');
+    await service.openRoundFilling(hostRoom.id, 'roulette');
+    await service.startTallyPhase(hostRoom.id);
+
+    const harness = createHookHarness(useCases, prefUseCases);
+    await harness.mount();
+
+    await act(async () => {
+      await harness.getActions().handleJoinRoom(hostRoom.code, 'Davi');
+    });
+
+    expect(harness.getState().room?.phase).toBe('tally');
+    expect(submitSpy).not.toHaveBeenCalled();
+    expect(harness.getState().submissionSyncStatus).toBe('idle');
+    expect(harness.getState().savedNickname).toBe('Davi');
+    expect(harness.getState().savedRoomCode).toBe(hostRoom.code);
+
+    harness.unmount();
+  });
+
+  it('deve reagir a eventos de conexão WebSocket e permitir voltar à entrada ao encerrar sala (#207)', async () => {
+    const service = new MemoryMultiplayerRoomService();
+    const useCases = new AdedonhaUseCases(service);
+    let emitConnection: (event: RoomConnectionEvent) => void = () => {};
+    const origSubscribe = useCases.subscribeToRoom.bind(useCases);
+    jest
+      .spyOn(useCases, 'subscribeToRoom')
+      .mockImplementation((roomId, onRoomUpdated, onConnectionChange) => {
+        if (onConnectionChange) emitConnection = onConnectionChange;
+        return origSubscribe(roomId, onRoomUpdated, onConnectionChange);
+      });
+
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+
+    await act(async () => {
+      await harness.getActions().handleCreateRoom('Moderador');
+    });
+    expect(harness.getState().connectionStatus).toBe('connected');
+
+    act(() => {
+      emitConnection({ status: 'reconnecting', attempt: 1 });
+    });
+    expect(harness.getState().connectionStatus).toBe('reconnecting');
+
+    act(() => {
+      emitConnection({ status: 'disconnected', attempt: 3 });
+    });
+    expect(harness.getState().connectionStatus).toBe('disconnected');
+
+    act(() => {
+      emitConnection({ status: 'connected' });
+    });
+    expect(harness.getState().connectionStatus).toBe('connected');
+
+    act(() => {
+      emitConnection({
+        status: 'closed',
+        reason: 'Sala encerrada pelo servidor.',
+      });
+    });
+    expect(harness.getState().connectionStatus).toBe('closed');
+    expect(harness.getState().roomClosedMessage).toBe(
+      'Sala encerrada pelo servidor.'
+    );
+    expect(harness.getState().room).not.toBeNull();
+
+    act(() => {
+      harness.getActions().handleReturnToEntry();
+    });
+    expect(harness.getState().room).toBeNull();
+    expect(harness.getState().connectionStatus).toBe('connected');
+    expect(harness.getState().roomClosedMessage).toBeNull();
+
+    // Evento kicked devolve para a entrada com erro de autenticação
+    await act(async () => {
+      await harness.getActions().handleCreateRoom('Moderador');
+    });
+    act(() => {
+      emitConnection({
+        status: 'kicked',
+        reason: 'Você foi removido da sala pelo Moderador.',
+      });
+    });
+    expect(harness.getState().room).toBeNull();
+    expect(harness.getState().errorVisualKind).toBe('auth');
+    expect(harness.getState().error).toBe(
+      'Você foi removido da sala pelo Moderador.'
+    );
+
+    harness.unmount();
+  });
+  it('"Tentar novamente" reconecta o tempo real e recarregar a sala não esconde o aviso (#207)', async () => {
+    const service = new MemoryMultiplayerRoomService();
+    const useCases = new AdedonhaUseCases(service);
+    let emitConnection: (event: RoomConnectionEvent) => void = () => {};
+    const origSubscribe = useCases.subscribeToRoom.bind(useCases);
+    jest
+      .spyOn(useCases, 'subscribeToRoom')
+      .mockImplementation((roomId, onRoomUpdated, onConnectionChange) => {
+        if (onConnectionChange) emitConnection = onConnectionChange;
+        return origSubscribe(roomId, onRoomUpdated, onConnectionChange);
+      });
+    const reconnectSpy = jest.spyOn(useCases, 'reconnectToRoom');
+
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+    await act(async () => {
+      await harness.getActions().handleCreateRoom('Moderador');
+    });
+    const roomId = harness.getState().room?.id;
+
+    act(() => {
+      emitConnection({ status: 'disconnected', attempt: 3 });
+    });
+    // Recarregar a sala por HTTP não prova que o tempo real voltou
+    await act(async () => {
+      await harness.getActions().handleRetry();
+    });
+    expect(harness.getState().connectionStatus).toBe('disconnected');
+
+    act(() => {
+      harness.getActions().handleReconnect();
+    });
+    expect(reconnectSpy).toHaveBeenCalledWith(roomId);
+
+    expect(harness.getState().isRoomClosed).toBe(false);
+    act(() => {
+      emitConnection({ status: 'closed' });
+    });
+    expect(harness.getState().isRoomClosed).toBe(true);
+    expect(harness.getState().roomClosedMessage).toBeNull();
 
     harness.unmount();
   });

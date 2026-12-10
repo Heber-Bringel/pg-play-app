@@ -2,7 +2,10 @@ import React, { useRef } from 'react';
 import renderer, { act } from 'react-test-renderer';
 import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayerRoomService';
 import { MemoryNarratorAudioService } from '@/infra/services/memoryNarratorAudioService';
-import type { CidadeDormeRoom } from '@/model/entities/multiplayerSession';
+import type {
+  CidadeDormeRoom,
+  RoomConnectionEvent,
+} from '@/model/entities/multiplayerSession';
 import { CidadeDormeUseCases } from '@/usecase/cidadeDormeUseCases';
 import { useCidadeDormeLobbyViewModel } from '@/viewmodel/useCidadeDormeLobbyViewModel';
 import {
@@ -27,7 +30,7 @@ function makeRoom(overrides: Partial<CidadeDormeRoom> = {}): CidadeDormeRoom {
       narratorVoice: 'masculina',
       assassinCount: 1,
       dayDebateSeconds: 120,
-      nightTurnSeconds: 15,
+      nightTurnSeconds: 30,
       revealRoleOnDeath: true,
     },
     currentRound: 1,
@@ -354,5 +357,139 @@ describe('Sub-ViewModels de Cidade Dorme (Issue #165)', () => {
       tree.unmount();
     });
     expect(stopSpy).toHaveBeenCalled();
+  });
+
+  it('useCidadeDormeRoomSyncViewModel deve reagir a eventos de conexão e retornar à entrada (#207)', async () => {
+    const useCases = new CidadeDormeUseCases(
+      new MemoryMultiplayerRoomService(),
+      new MemoryNarratorAudioService()
+    );
+    let emitConnection: (event: RoomConnectionEvent) => void = () => {};
+    const origSubscribe = useCases.subscribeToRoom.bind(useCases);
+    jest
+      .spyOn(useCases, 'subscribeToRoom')
+      .mockImplementation((roomId, onRoomUpdated, onConnectionChange) => {
+        if (onConnectionChange) emitConnection = onConnectionChange;
+        return origSubscribe(roomId, onRoomUpdated, onConnectionChange);
+      });
+
+    let latestState!: ReturnType<typeof useCidadeDormeRoomSyncViewModel>[0];
+    let latestActions!: ReturnType<typeof useCidadeDormeRoomSyncViewModel>[1];
+
+    const Host = () => {
+      const [state, actions] = useCidadeDormeRoomSyncViewModel({ useCase: useCases });
+      latestState = state;
+      latestActions = actions;
+      return null;
+    };
+
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(React.createElement(Host));
+    });
+
+    const created = await useCases.createRoom('Anfitrião');
+    await act(async () => {
+      await latestActions.applyRoomState(created);
+    });
+    expect(latestState.connectionStatus).toBe('connected');
+
+    act(() => {
+      emitConnection({ status: 'reconnecting', attempt: 1 });
+    });
+    expect(latestState.connectionStatus).toBe('reconnecting');
+
+    act(() => {
+      emitConnection({ status: 'disconnected', attempt: 3 });
+    });
+    expect(latestState.connectionStatus).toBe('disconnected');
+
+    act(() => {
+      emitConnection({ status: 'connected' });
+    });
+    expect(latestState.connectionStatus).toBe('connected');
+
+    act(() => {
+      emitConnection({
+        status: 'closed',
+        reason: 'Sala encerrada.',
+      });
+    });
+    expect(latestState.connectionStatus).toBe('closed');
+    expect(latestState.roomClosedMessage).toBe('Sala encerrada.');
+
+    act(() => {
+      latestActions.handleReturnToEntry();
+    });
+    expect(latestState.room).toBeNull();
+    expect(latestState.connectionStatus).toBe('connected');
+    expect(latestState.roomClosedMessage).toBeNull();
+
+    await act(async () => {
+      await latestActions.applyRoomState(created);
+    });
+    act(() => {
+      emitConnection({
+        status: 'kicked',
+        reason: 'Você foi removido da sala pelo Moderador.',
+      });
+    });
+    expect(latestState.room).toBeNull();
+    expect(latestState.errorVisualKind).toBe('auth');
+    expect(latestState.error).toBe('Você foi removido da sala pelo Moderador.');
+
+    act(() => {
+      tree.unmount();
+    });
+  });
+  it('useCidadeDormeRoomSyncViewModel deve reconectar na hora sem esconder o aviso ao recarregar (#207)', async () => {
+    const useCases = new CidadeDormeUseCases(
+      new MemoryMultiplayerRoomService(),
+      new MemoryNarratorAudioService()
+    );
+    let emitConnection: (event: RoomConnectionEvent) => void = () => {};
+    const origSubscribe = useCases.subscribeToRoom.bind(useCases);
+    jest
+      .spyOn(useCases, 'subscribeToRoom')
+      .mockImplementation((roomId, onRoomUpdated, onConnectionChange) => {
+        if (onConnectionChange) emitConnection = onConnectionChange;
+        return origSubscribe(roomId, onRoomUpdated, onConnectionChange);
+      });
+    const reconnectSpy = jest.spyOn(useCases, 'reconnectToRoom');
+
+    let latestState!: ReturnType<typeof useCidadeDormeRoomSyncViewModel>[0];
+    let latestActions!: ReturnType<typeof useCidadeDormeRoomSyncViewModel>[1];
+    const Host = () => {
+      const [state, actions] = useCidadeDormeRoomSyncViewModel({ useCase: useCases });
+      latestState = state;
+      latestActions = actions;
+      return null;
+    };
+    let tree!: renderer.ReactTestRenderer;
+    await act(async () => {
+      tree = renderer.create(React.createElement(Host));
+    });
+
+    const created = await useCases.createRoom('Anfitrião');
+    await act(async () => {
+      await latestActions.applyRoomState(created);
+    });
+    act(() => {
+      emitConnection({ status: 'disconnected', attempt: 3 });
+    });
+    // Reaplicar a mesma sala (recarga por HTTP) mantém o aviso
+    await act(async () => {
+      await latestActions.applyRoomState(created);
+    });
+    expect(latestState.connectionStatus).toBe('disconnected');
+
+    act(() => {
+      latestActions.handleReconnect();
+    });
+    expect(reconnectSpy).toHaveBeenCalledWith(created.id);
+
+    act(() => {
+      tree.unmount();
+    });
   });
 });

@@ -5,6 +5,7 @@ import type {
   AdedonhaStopReason,
   AdedonhaSubmission,
   AdedonhaTallyVerdict,
+  RoomConnectionEvent,
 } from '@/model/entities/multiplayerSession';
 
 export interface IAdedonhaRoomService {
@@ -62,6 +63,7 @@ export interface IAdedonhaRoomService {
   restartAdedonhaMatch(roomId: string): Promise<AdedonhaRoom>;
   subscribeToRoom(
     roomId: string,
-    onRoomUpdated: (room: AdedonhaRoom) => void
+    onRoomUpdated: (room: AdedonhaRoom) => void,
+    onConnectionChange?: (event: RoomConnectionEvent) => void
   ): () => void;
 }

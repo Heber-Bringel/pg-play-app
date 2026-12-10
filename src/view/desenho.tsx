@@ -8,7 +8,10 @@ import {
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ArenaTopBar } from '@/view/components/arenaTopBar';
-import { ConfirmModal } from '@/view/components/confirmModal';
+import {
+  ConfirmModal,
+  MULTIPLAYER_EXIT_CONFIRM_PROPS,
+} from '@/view/components/confirmModal';
 import { DesenhoGuessFeed } from '@/view/components/desenhoGuessFeed';
 import { DesenhoGuessFeedbackBanner } from '@/view/components/desenhoGuessFeedbackBanner';
 import { DesenhoLobbySection } from '@/view/components/desenhoLobbySection';
@@ -21,6 +24,7 @@ import { ExpressiveTimer } from '@/view/components/expressiveTimer';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { FeedbackBanner } from '@/view/components/feedbackBanner';
 import { MultiplayerEntrySection } from '@/view/components/multiplayerEntrySection';
+import { RoomConnectionBanner } from '@/view/components/roomConnectionBanner';
 import { ServerWaitBanner } from '@/view/components/serverWaitBanner';
 import { StatusBannerCard } from '@/view/components/statusBannerCard';
 import { SafeScreenContainer } from '@/view/components/safeScreenContainer';
@@ -38,7 +42,9 @@ export const DesenhoScreen = () => {
   useReduceMotion(actions.handleSetReduceMotion);
   useHardwareBackGuard(
     Boolean(state.room) && !state.confirmingExit,
-    actions.handleRequestExit
+    state.room?.phase === 'lobby' && state.isLobbySettingsOpen
+      ? actions.handleCloseLobbySettings
+      : actions.handleRequestExit
   );
   const activeTokens = useTheme();
   const insets = useSafeAreaInsetsSafe();
@@ -133,6 +139,8 @@ export const DesenhoScreen = () => {
               nicknamePlaceholder="Ex.: Ana ou Lucas"
               nicknameHelperText="Mínimo de 2 letras para aparecer no placar"
               pinPlaceholder="Ex.: A1B2C3"
+              initialNickname={state.savedNickname}
+              initialRoomCode={state.savedRoomCode}
               demoButtonLabel="Jogar Partida de Exemplo"
               onExitArena={() => {
                 void actions.handleConfirmExit();
@@ -149,8 +157,11 @@ export const DesenhoScreen = () => {
   }
 
   const { room } = state;
+  const isSettingsOpen = room.phase === 'lobby' && state.isLobbySettingsOpen;
   const showGuessDock =
-    room.phase === 'drawing' && !state.isCurrentPlayerDrawer;
+    room.phase === 'drawing' &&
+    !state.isCurrentPlayerDrawer &&
+    !state.isRoomClosed;
   const drawerName = state.currentDrawer?.nickname ?? 'Desenhista';
   const showInitialThemeCard =
     room.phase === 'drawing' &&
@@ -222,256 +233,384 @@ export const DesenhoScreen = () => {
           scrollEnabled={!isDrawing && !isResizingCanvas}
         >
         <ArenaTopBar
-          exitLabel="Sair"
-          onExit={actions.handleRequestExit}
-          rightSlot={
-            <ExpressiveTag
-              label={
-                room.phase === 'lobby'
-                  ? `PIN ${room.code} · Sala`
-                  : `PIN ${room.code} · Rodada ${room.currentRound}/${room.config.totalRounds}`
-              }
-              icon="access-point"
-              tone="action"
-              accessibilityLabel={
-                room.phase === 'lobby'
-                  ? `Sala ${room.code}, Sala de Espera`
-                  : `Sala ${room.code}, Rodada ${room.currentRound} de ${room.config.totalRounds}`
-              }
-            />
+          exitLabel={isSettingsOpen ? 'Voltar' : 'Sair'}
+          onExit={
+            isSettingsOpen
+              ? actions.handleCloseLobbySettings
+              : actions.handleRequestExit
           }
+          title={
+            isSettingsOpen
+              ? 'Configurações'
+              : room.phase === 'lobby'
+                ? 'Sala de Espera'
+                : undefined
+          }
+          subtitle={
+            room.phase === 'lobby' && !isSettingsOpen
+              ? `Rodada ${room.currentRound}/${room.config.totalRounds}`
+              : undefined
+          }
+          rightSlot={
+            room.phase === 'lobby' ? (
+              isSettingsOpen ? undefined : (
+                <ExpressiveButton
+                  variant="icon"
+                  icon="cog-outline"
+                  accessibilityLabel="Configurar regras da partida"
+                  onPress={actions.handleOpenLobbySettings}
+                />
+              )
+            ) : (
+              <ExpressiveTag
+                label={`PIN ${room.code} · Rodada ${room.currentRound}/${room.config.totalRounds}`}
+                icon="access-point"
+                tone="action"
+                accessibilityLabel={`Sala ${room.code}, Rodada ${room.currentRound} de ${room.config.totalRounds}`}
+              />
+            )
+          }
+        />
+
+        <RoomConnectionBanner
+          connectionStatus={state.connectionStatus}
+          roomClosedMessage={state.roomClosedMessage}
+          onReturnToEntry={actions.handleReturnToEntry}
+          onRetry={actions.handleReconnect}
+          reduceMotion={state.reduceMotion}
         />
 
         <ConfirmModal
           visible={state.confirmingExit}
-          title="Deseja sair da sala de Desenho Relâmpago?"
-          description={state.exitConfirmDescription}
+          {...MULTIPLAYER_EXIT_CONFIRM_PROPS}
+          description={
+            state.exitConfirmDescription ||
+            MULTIPLAYER_EXIT_CONFIRM_PROPS.description
+          }
           onCancel={actions.handleCancelExit}
           onConfirm={() => {
             void actions.handleConfirmExit();
           }}
         />
 
-        {state.hostTransferNotice ? (
-          <FeedbackBanner
-            testID="desenho-host-transfer-banner"
-            tone="info"
-            icon="crown"
-            title="Moderação transferida"
-            message={state.hostTransferNotice}
-            onDismiss={actions.handleDismissHostTransferNotice}
-            dismissLabel="Fechar aviso de moderação"
-            reduceMotion={state.reduceMotion}
-          />
-        ) : null}
+        {!state.isRoomClosed && (
+          <>
+            {state.hostTransferNotice ? (
+              <FeedbackBanner
+                testID="desenho-host-transfer-banner"
+                tone="info"
+                icon="crown"
+                title="Moderação transferida"
+                message={state.hostTransferNotice}
+                onDismiss={actions.handleDismissHostTransferNotice}
+                dismissLabel="Fechar aviso de moderação"
+                reduceMotion={state.reduceMotion}
+              />
+            ) : null}
 
-        {room.phase === 'lobby' && (
-          <DesenhoLobbySection
-            feedback={actionFeedback}
-            room={room}
-            currentPlayerId={state.currentPlayerId}
-            isCurrentPlayerHost={state.isCurrentPlayerHost}
-            moderatorLabel={state.moderatorLabel}
-            availableCategories={ALL_DESENHO_CATEGORIES}
-            categoryWarning={state.categoryWarning}
-            isStartingMatch={state.pendingAction === 'starting_match'}
-            onStartMatch={actions.handleStartMatch}
-            onToggleCategory={actions.handleToggleCategory}
-            onSelectDuration={actions.handleSelectDuration}
-            onSelectRounds={actions.handleSelectRounds}
-          />
-        )}
+            {room.phase === 'lobby' && (
+              <DesenhoLobbySection
+                feedback={actionFeedback}
+                room={room}
+                currentPlayerId={state.currentPlayerId}
+                isCurrentPlayerHost={state.isCurrentPlayerHost}
+                isRealtimeEnabled={state.isRealtimeEnabled}
+                moderatorLabel={state.moderatorLabel}
+                isSettingsOpen={state.isLobbySettingsOpen}
+                pinCopied={state.pinCopied}
+                availableCategories={ALL_DESENHO_CATEGORIES}
+                categoryWarning={state.categoryWarning}
+                isStartingMatch={state.pendingAction === 'starting_match'}
+                onStartMatch={actions.handleStartMatch}
+                onToggleCategory={actions.handleToggleCategory}
+                onSelectDuration={actions.handleSelectDuration}
+                onSelectRounds={actions.handleSelectRounds}
+                onCopyPin={actions.handleCopyPin}
+                onCloseSettings={actions.handleCloseLobbySettings}
+              />
+            )}
 
-        {room.phase === 'drawing' && (
-          <View style={styles.phaseContainer}>
-            <View style={styles.turnHeader}>
-              <View style={styles.turnInfo}>
-                <Text allowFontScaling style={styles.turnCaption}>
-                  {state.isCurrentPlayerDrawer
-                    ? 'Sua vez de desenhar!'
-                    : `Desenhando agora: ${drawerName}`}
-                </Text>
-                <ExpressiveTag
-                  label={room.currentCardCategory ?? 'Desenho'}
-                  tone="secondary"
-                />
-              </View>
-
-              {state.isCurrentPlayerDrawer && !state.isThemeBannerVisible && (
-                <ExpressiveButton
-                  label="Espiar palavra"
-                  variant="tonal"
-                  icon="eye-outline"
-                  onPress={actions.handlePeekWord}
-                />
-              )}
-            </View>
-
-            <ExpressiveTimer
-              secondsRemaining={state.secondsRemaining}
-              reduceMotion={state.reduceMotion}
-            />
-
-            {showInitialThemeCard && room.currentSecretWord && (
-              <View
-                testID="desenho-initial-theme-card"
-                style={styles.wordCard}
-                accessible
-                accessibilityLiveRegion="polite"
-                accessibilityLabel={`Tema do desenho: ${room.currentSecretWord}. Categoria: ${room.currentCardCategory ?? 'Desenho'}. Desaparece em ${state.themeBannerSecondsLeft} segundos. Regra de honra: Sem letras nem números.`}
-              >
-                <View style={styles.wordCardHeader}>
-                  <ExpressiveTag
-                    label={room.currentCardCategory ?? 'Desenho'}
-                    tone="secondary"
-                  />
-                  <ExpressiveTag
-                    label={`Some em ${state.themeBannerSecondsLeft}s`}
-                    tone="action"
-                  />
-                </View>
-                <Text
-                  allowFontScaling
-                  maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
-                  style={styles.secretWord}
+            {room.phase === 'drawing' && (
+              <View style={styles.phaseContainer}>
+                <View
+                  testID="desenho-turn-header"
+                  style={[
+                    styles.turnHeader,
+                    state.isCurrentPlayerDrawer
+                      ? styles.turnHeaderHighlight
+                      : null,
+                  ]}
+                  accessibilityLiveRegion={
+                    state.isCurrentPlayerDrawer ? 'assertive' : 'polite'
+                  }
                 >
-                  {room.currentSecretWord}
-                </Text>
-                <View style={styles.honorRuleBanner}>
-                  <MaterialCommunityIcons
-                    name="pencil-off-outline"
-                    size={activeTokens.semantic.icon.sm}
-                    color={activeTokens.component.banner.warning.text}
-                  />
-                  <Text allowFontScaling style={styles.honorRuleText}>
-                    Sem letras nem números
-                  </Text>
+                  <View style={styles.turnInfo}>
+                    <View style={styles.turnTitleRow}>
+                      {state.isCurrentPlayerDrawer && (
+                        <ExpressiveTag
+                          label="Sua vez!"
+                          icon="bell-ring"
+                          tone="highlight"
+                        />
+                      )}
+                      <Text
+                        allowFontScaling
+                        style={[
+                          styles.turnCaption,
+                          state.isCurrentPlayerDrawer
+                            ? styles.turnCaptionHighlight
+                            : null,
+                        ]}
+                      >
+                        {state.isCurrentPlayerDrawer
+                          ? 'Sua vez de desenhar!'
+                          : `Desenhando agora: ${drawerName}`}
+                      </Text>
+                    </View>
+                    <ExpressiveTag
+                      label={room.currentCardCategory ?? 'Desenho'}
+                      tone="secondary"
+                    />
+                  </View>
+
+                  {state.isCurrentPlayerDrawer && !state.isThemeBannerVisible && (
+                    <ExpressiveButton
+                      label="Espiar palavra"
+                      variant="tonal"
+                      icon="eye-outline"
+                      onPress={actions.handlePeekWord}
+                    />
+                  )}
                 </View>
+
+                <ExpressiveTimer
+                  secondsRemaining={state.secondsRemaining}
+                  reduceMotion={state.reduceMotion}
+                />
+
+                {state.isCurrentPlayerDrawer &&
+                  !state.hasDrawerStarted &&
+                  (!state.isThemeBannerVisible || Boolean(state.nudgeNotice)) && (
+                    <FeedbackBanner
+                      testID="desenho-drawer-reminder-banner"
+                      tone="warning"
+                      icon="gesture-swipe"
+                      message={
+                        state.nudgeNotice ??
+                        'Sua vez de desenhar! Faça o primeiro traço no quadro ou toque em Espiar palavra.'
+                      }
+                      reduceMotion={state.reduceMotion}
+                    />
+                  )}
+
+                {!state.isCurrentPlayerDrawer &&
+                  state.isDrawerInactiveWarning &&
+                  !state.hasDrawerStarted && (
+                    <FeedbackBanner
+                      testID="desenho-inactivity-banner"
+                      tone="warning"
+                      icon="clock-alert-outline"
+                      title="O desenhista ainda não começou"
+                      message="Avise quem está desenhando que a sala está aguardando o primeiro traço."
+                      primaryActionLabel={
+                        state.isNudgeOnCooldown
+                          ? 'Aviso enviado!'
+                          : 'Cutucar desenhista'
+                      }
+                      primaryActionIcon="bell-ring-outline"
+                      onPrimaryAction={
+                        state.isNudgeOnCooldown
+                          ? undefined
+                          : () => {
+                              void actions.handleNudgeDrawer();
+                            }
+                      }
+                      reduceMotion={state.reduceMotion}
+                    />
+                  )}
+
+                {showInitialThemeCard && room.currentSecretWord && (
+                  <View
+                    testID="desenho-initial-theme-card"
+                    style={styles.wordCard}
+                    accessible
+                    accessibilityLiveRegion="polite"
+                    accessibilityLabel={`Tema do desenho: ${room.currentSecretWord}. Categoria: ${room.currentCardCategory ?? 'Desenho'}. Desaparece em ${state.themeBannerSecondsLeft} segundos. Regra de honra: Sem letras nem números.`}
+                  >
+                    <View style={styles.wordCardHeader}>
+                      <ExpressiveTag
+                        label={room.currentCardCategory ?? 'Desenho'}
+                        tone="secondary"
+                      />
+                      <ExpressiveTag
+                        label={`Some em ${state.themeBannerSecondsLeft}s`}
+                        tone="action"
+                      />
+                    </View>
+                    <Text
+                      allowFontScaling
+                      maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
+                      style={styles.secretWord}
+                    >
+                      {room.currentSecretWord}
+                    </Text>
+                    <View style={styles.honorRuleBanner}>
+                      <MaterialCommunityIcons
+                        name="pencil-off-outline"
+                        size={activeTokens.semantic.icon.sm}
+                        color={activeTokens.component.banner.warning.text}
+                      />
+                      <Text allowFontScaling style={styles.honorRuleText}>
+                        Sem letras nem números
+                      </Text>
+                    </View>
+                  </View>
+                )}
+
+                <DrawingCanvas
+                  elements={room.elements}
+                  selectedTool={state.selectedTool}
+                  selectedFillMode={state.selectedFillMode}
+                  selectedColor={state.selectedColor}
+                  selectedWidth={state.selectedWidth}
+                  expanded={state.isCanvasExpanded}
+                  readOnly={!state.isCurrentPlayerDrawer}
+                  disabled={canvasDisabled}
+                  canRedo={state.canRedo}
+                  reduceMotion={state.reduceMotion}
+                  themeOverlay={themeOverlay}
+                  onElementComplete={(draft) => {
+                    void actions.handleCompleteElement(draft);
+                  }}
+                  onSelectTool={actions.handleSelectTool}
+                  onSelectFillMode={actions.handleSelectFillMode}
+                  onSelectColor={actions.handleSelectColor}
+                  onSelectWidth={actions.handleSelectWidth}
+                  onUndo={() => {
+                    void actions.handleUndoElement();
+                  }}
+                  onRedo={() => {
+                    void actions.handleRedoElement();
+                  }}
+                  onClear={() => {
+                    void actions.handleClearCanvas();
+                  }}
+                  onDrawingStart={() => setIsDrawing(true)}
+                  onDrawingEnd={() => setIsDrawing(false)}
+                  onResizeStart={() => setIsResizingCanvas(true)}
+                  onResizeEnd={() => setIsResizingCanvas(false)}
+                />
+
+                <DesenhoGuessFeed
+                  guesses={room.guesses}
+                  currentPlayerId={state.currentPlayerId}
+                  reduceMotion={state.reduceMotion}
+                />
+                {/* Quem adivinha vê o aviso no painel de palpite, junto ao botão Enviar. */}
+                {!showGuessDock ? actionFeedback : null}
               </View>
             )}
 
-            <DrawingCanvas
-              elements={room.elements}
-              selectedTool={state.selectedTool}
-              selectedFillMode={state.selectedFillMode}
-              selectedColor={state.selectedColor}
-              selectedWidth={state.selectedWidth}
-              expanded={state.isCanvasExpanded}
-              readOnly={!state.isCurrentPlayerDrawer}
-              disabled={canvasDisabled}
-              canRedo={state.canRedo}
-              reduceMotion={state.reduceMotion}
-              themeOverlay={themeOverlay}
-              onElementComplete={(draft) => {
-                void actions.handleCompleteElement(draft);
-              }}
-              onSelectTool={actions.handleSelectTool}
-              onSelectFillMode={actions.handleSelectFillMode}
-              onSelectColor={actions.handleSelectColor}
-              onSelectWidth={actions.handleSelectWidth}
-              onUndo={() => {
-                void actions.handleUndoElement();
-              }}
-              onRedo={() => {
-                void actions.handleRedoElement();
-              }}
-              onClear={() => {
-                void actions.handleClearCanvas();
-              }}
-              onDrawingStart={() => setIsDrawing(true)}
-              onDrawingEnd={() => setIsDrawing(false)}
-              onResizeStart={() => setIsResizingCanvas(true)}
-              onResizeEnd={() => setIsResizingCanvas(false)}
-            />
+            {room.phase === 'turn_summary' && (
+              <View style={styles.phaseContainer} accessibilityLiveRegion="assertive">
+                <StatusBannerCard
+                  title={
+                    room.lastTurnEndReason === 'drawer_inactive'
+                      ? `Turno pulado — ${drawerName}`
+                      : `Fim do Turno — ${drawerName}`
+                  }
+                  description={
+                    room.lastTurnEndReason === 'drawer_inactive'
+                      ? `O turno de ${drawerName} foi pulado por inatividade. A palavra sorteada era: ${room.currentSecretWord ?? '—'}.`
+                      : `A palavra era: ${room.currentSecretWord ?? '—'}. Acertos neste turno: ${
+                          room.guesses.filter((g) => g.isCorrect).length
+                        }.`
+                  }
+                  badgeLabel={
+                    room.lastTurnEndReason === 'drawer_inactive'
+                      ? 'Inatividade'
+                      : (room.currentCardCategory ?? 'Desenho')
+                  }
+                  tone={
+                    room.lastTurnEndReason === 'drawer_inactive'
+                      ? 'warning'
+                      : 'success'
+                  }
+                  icon={
+                    room.lastTurnEndReason === 'drawer_inactive'
+                      ? 'timer-off-outline'
+                      : 'check-decagram'
+                  }
+                />
 
-            <DesenhoGuessFeed
-              guesses={room.guesses}
-              currentPlayerId={state.currentPlayerId}
-              reduceMotion={state.reduceMotion}
-            />
-            {/* Quem adivinha vê o aviso no painel de palpite, junto ao botão Enviar. */}
-            {!showGuessDock ? actionFeedback : null}
-          </View>
-        )}
+                <DrawingCanvas
+                  elements={room.elements}
+                  readOnly
+                  disabled
+                  expanded={false}
+                />
 
-        {room.phase === 'turn_summary' && (
-          <View style={styles.phaseContainer} accessibilityLiveRegion="assertive">
-            <StatusBannerCard
-              title={`Fim do Turno — ${drawerName}`}
-              description={`A palavra era: ${room.currentSecretWord ?? '—'}. Acertos neste turno: ${
-                room.guesses.filter((g) => g.isCorrect).length
-              }.`}
-              badgeLabel={room.currentCardCategory ?? 'Desenho'}
-              tone="success"
-              icon="check-decagram"
-            />
-
-            <DrawingCanvas
-              elements={room.elements}
-              readOnly
-              disabled
-              expanded={false}
-            />
-
-            <View style={styles.sectionCard}>
-              <Text allowFontScaling style={styles.sectionTitle}>
-                Placar da Sala
-              </Text>
-              {state.rankedPlayers.map((player, index) => (
-                <View key={player.id} style={styles.rankRow}>
-                  <Text allowFontScaling style={styles.rankName}>
-                    {`${index + 1}º · ${player.nickname}`}
+                <View style={styles.sectionCard}>
+                  <Text allowFontScaling style={styles.sectionTitle}>
+                    Placar da Sala
                   </Text>
-                  <ExpressiveTag
-                    label={`${player.score} pts`}
-                    tone={index === 0 ? 'highlight' : 'neutral'}
-                  />
+                  {state.rankedPlayers.map((player, index) => (
+                    <View key={player.id} style={styles.rankRow}>
+                      <Text allowFontScaling style={styles.rankName}>
+                        {`${index + 1}º · ${player.nickname}`}
+                      </Text>
+                      <ExpressiveTag
+                        label={`${player.score} pts`}
+                        tone={index === 0 ? 'highlight' : 'neutral'}
+                      />
+                    </View>
+                  ))}
                 </View>
-              ))}
-            </View>
 
-            {state.isCurrentPlayerHost ? (
-              <ExpressiveButton
-                label={
-                  state.pendingAction === 'advancing_turn'
-                    ? 'Carregando...'
-                    : 'Próximo Desenhista'
-                }
-                variant="primaryJumbo"
-                icon="play"
-                loading={state.pendingAction === 'advancing_turn'}
-                disabled={state.pendingAction === 'advancing_turn'}
-                onPress={() => {
-                  void actions.handleAdvanceTurn();
+                {state.isCurrentPlayerHost ? (
+                  <ExpressiveButton
+                    label={
+                      state.pendingAction === 'advancing_turn'
+                        ? 'Carregando...'
+                        : 'Próximo Desenhista'
+                    }
+                    variant="primaryJumbo"
+                    icon="play"
+                    loading={state.pendingAction === 'advancing_turn'}
+                    disabled={state.pendingAction === 'advancing_turn'}
+                    onPress={() => {
+                      void actions.handleAdvanceTurn();
+                    }}
+                  />
+                ) : (
+                  <View style={styles.infoBanner}>
+                    <Text allowFontScaling style={styles.infoText}>
+                      {`Aguardando ${state.moderatorLabel} iniciar o próximo turno...`}
+                    </Text>
+                  </View>
+                )}
+                {actionFeedback}
+              </View>
+            )}
+
+            {room.phase === 'finished' && (
+              <DesenhoPodiumSection
+                feedback={actionFeedback}
+                rankedPlayers={state.rankedPlayers}
+                awards={state.awards}
+                currentPlayerId={state.currentPlayerId}
+                isCurrentPlayerHost={state.isCurrentPlayerHost}
+                moderatorLabel={state.moderatorLabel}
+                isRestartingLobby={state.pendingAction === 'restarting_lobby'}
+                onRestartLobby={() => {
+                  void actions.handleRestartLobby();
+                }}
+                onExitRoom={() => {
+                  void actions.handleConfirmExit();
                 }}
               />
-            ) : (
-              <View style={styles.infoBanner}>
-                <Text allowFontScaling style={styles.infoText}>
-                  {`Aguardando ${state.moderatorLabel} iniciar o próximo turno...`}
-                </Text>
-              </View>
             )}
-            {actionFeedback}
-          </View>
-        )}
-
-        {room.phase === 'finished' && (
-          <DesenhoPodiumSection
-            feedback={actionFeedback}
-            rankedPlayers={state.rankedPlayers}
-            awards={state.awards}
-            currentPlayerId={state.currentPlayerId}
-            isCurrentPlayerHost={state.isCurrentPlayerHost}
-            moderatorLabel={state.moderatorLabel}
-            isRestartingLobby={state.pendingAction === 'restarting_lobby'}
-            onRestartLobby={() => {
-              void actions.handleRestartLobby();
-            }}
-            onExitRoom={() => {
-              void actions.handleConfirmExit();
-            }}
-          />
+          </>
         )}
       </ScrollView>
 
@@ -666,8 +805,19 @@ const createStyles = (activeTokens: AppTokens) => {
       borderRadius: radius.lg,
       flexWrap: 'wrap',
     },
+    turnHeaderHighlight: {
+      backgroundColor: card.bgHighlight,
+      borderColor: card.borderHighlight,
+      borderWidth: border.thin,
+    },
     turnInfo: {
       flex: 1,
+      gap: space.xs,
+    },
+    turnTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexWrap: 'wrap',
       gap: space.xs,
     },
     turnCaption: {
@@ -677,9 +827,12 @@ const createStyles = (activeTokens: AppTokens) => {
       lineHeight: font.subtitle.lineHeight,
       color: color.onActionContainer,
     },
+    turnCaptionHighlight: {
+      color: color.onSurface,
+    },
     wordCard: {
-      backgroundColor: card.bg,
-      borderColor: card.border,
+      backgroundColor: card.bgHighlight,
+      borderColor: card.borderHighlight,
       borderWidth: border.thin,
       borderRadius: card.radius,
       padding: space.md,
