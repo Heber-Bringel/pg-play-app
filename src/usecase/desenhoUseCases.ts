@@ -10,13 +10,23 @@ import type {
   DesenhoConfig,
   DesenhoPlayer,
   DesenhoRoom,
+  DesenhoTurnEndReason,
 } from '@/model/entities/multiplayerSession';
 import { ConflictError, ValidationError } from '@/model/errors';
 import type {
   IMultiplayerRoomService,
   SubmitDesenhoGuessResult,
 } from '@/model/services/iMultiplayerRoomService';
-import type { IDesenhoUseCases } from '@/usecase/iDesenhoUseCases';
+import {
+  DESENHO_INACTIVITY_SKIP_SECONDS,
+  DESENHO_INACTIVITY_WARNING_SECONDS,
+  type IDesenhoUseCases,
+} from '@/usecase/iDesenhoUseCases';
+
+export {
+  DESENHO_INACTIVITY_SKIP_SECONDS,
+  DESENHO_INACTIVITY_WARNING_SECONDS,
+};
 
 export const DESENHO_MIN_PLAYERS = 2;
 export const DESENHO_MAX_PLAYERS = 16;
@@ -328,9 +338,6 @@ export class DesenhoUseCases implements IDesenhoUseCases {
 
     const firstCard = this.pickRandomCard(cards) ?? cards[0];
     const drawerOrder = room.players.map((p) => p.id);
-    const phaseEndsAt = new Date(
-      Date.now() + room.config.turnDurationSeconds * 1000
-    ).toISOString();
 
     return this.roomService.startDesenhoTurn(room.id, {
       drawerId: drawerOrder[0],
@@ -341,7 +348,6 @@ export class DesenhoUseCases implements IDesenhoUseCases {
       secretWord: firstCard.word,
       category: firstCard.category,
       usedCardIds: [firstCard.id],
-      phaseEndsAt,
       expectedPhase: 'lobby',
     });
   }
@@ -428,9 +434,18 @@ export class DesenhoUseCases implements IDesenhoUseCases {
     return this.roomService.submitDesenhoGuess(roomId, playerId, cleanText);
   }
 
+  async nudgeDrawer(roomId: string, playerId: string): Promise<DesenhoRoom> {
+    if (!roomId.trim() || !playerId.trim()) {
+      throw new ValidationError(
+        'Não foi possível identificar o jogador para cutucar o desenhista.'
+      );
+    }
+    return this.roomService.nudgeDesenhoDrawer(roomId, playerId);
+  }
+
   async finishTurn(
     roomId: string,
-    reason?: 'timeout' | 'all_guessed' | 'drawer_left'
+    reason?: DesenhoTurnEndReason
   ): Promise<DesenhoRoom> {
     return this.roomService.finishDesenhoTurn(roomId, reason);
   }
@@ -474,10 +489,6 @@ export class DesenhoUseCases implements IDesenhoUseCases {
       return this.roomService.finishDesenhoMatch(room.id);
     }
 
-    const phaseEndsAt = new Date(
-      Date.now() + room.config.turnDurationSeconds * 1000
-    ).toISOString();
-
     return this.roomService.startDesenhoTurn(room.id, {
       drawerId: drawerOrder[nextDrawerIndex],
       drawerOrder,
@@ -487,7 +498,6 @@ export class DesenhoUseCases implements IDesenhoUseCases {
       secretWord: nextCard.word,
       category: nextCard.category,
       usedCardIds: [...room.usedCardIds, nextCard.id],
-      phaseEndsAt,
       expectedPhase: 'turn_summary',
     });
   }

@@ -383,10 +383,10 @@ export class CidadeDormeUseCases implements ICidadeDormeUseCases {
     }
     if (
       partialConfig.nightTurnSeconds !== undefined &&
-      ![15, 20].includes(partialConfig.nightTurnSeconds)
+      ![30, 45, 60].includes(partialConfig.nightTurnSeconds)
     ) {
       throw new ValidationError(
-        'O tempo por turno da noite deve ser 15s ou 20s.'
+        'O tempo por turno da noite deve ser 30s, 45s ou 60s.'
       );
     }
     return this.roomService.updateCidadeDormeConfig(roomId, partialConfig);

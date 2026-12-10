@@ -40,11 +40,12 @@ Configurados pelo **Anfitrião** no Lobby antes de iniciar a partida:
 3. Com pelo menos `2` jogadores na sala, o Anfitrião toca no botão `Primário Jumbo` **"Começar Partida!"** (`64 dp`), iniciando o 1º turno.
 
 ### 🎨 Fase 2 — Turno de Desenho e Adivinhação (`drawing`)
-1. **Cronômetro e Feedback Tátil (`RF10`):** o `ExpressiveTimer` sincronizado (`phaseEndsAt`) conta regressivamente em todos os celulares, entra em **Modo Crítico** nos últimos `10s` (cor `error`, raio `16 dp`, ícone `alert`) e dispara pulsos táteis via `IGameFeedbackUseCases` respeitando `useReduceMotion`.
-2. **Visão do Desenhista — Tema Temporário de 5s e Canvas Expandido (`RF42`):**
-   - No instante em que o turno começa, um card/faixa de destaque exibe a **palavra secreta** (em `font.display`, `30 dp`), a categoria e a regra *"Sem letras nem números"* com contagem regressiva de **`5 segundos`**.
-   - Ao concluir os **`5 segundos`**, o bloco do tema **desaparece automaticamente**, e o **`DrawingCanvas` se expande ocupando toda a área que era do tema** (`canvas.expandedMinHeight` / `flex: 1`), maximizando o espaço útil de desenho na tela.
+1. **Cronômetro Sincronizado e Feedback Tátil (`RF10`):** o `ExpressiveTimer` sincronizado (`phaseEndsAt` + compensação de *clock skew* via `serverNow`, respeitando `roundDurationSeconds` padrão de `90s`) conta regressivamente de forma consistente em todos os celulares, entra em **Modo Crítico** nos últimos `10s` (cor `error`, raio `16 dp`, ícone `alert`) e dispara pulsos táteis via `IGameFeedbackUseCases` respeitando `useReduceMotion`.
+2. **Visão do Desenhista — Alerta Multissensorial, Tema Temporário de 5s e Canvas Expandido (`RF42`):**
+   - No instante em que o turno começa, apenas o Desenhista da vez recebe um alerta multissensorial único (`notifyDrawerTurnStart`: som + vibração háptica respeitando *Reduzir movimento*) e um card/faixa de destaque *"Sua vez de desenhar!"* exibindo a **palavra secreta** (em `font.display`, `30 dp`), a categoria e a regra *"Sem letras nem números"* com contagem regressiva de **`5 segundos`**.
+   - Ao concluir os **`5 segundos`**, o bloco do tema **desaparece automaticamente**, e o **`DrawingCanvas` se expande ocupando toda a área que era do tema** (`canvas.expandedMinHeight` / `flex: 1`), maximizando o espaço útil de desenho na tela. Caso o desenhista ainda não tenha iniciado o primeiro traço, permanece um lembrete compacto acima do quadro que some assim que o primeiro elemento é desenhado.
    - Um botão discreto **"Espiar palavra"** no cabeçalho permite ao desenhista rever a palavra secreta em um banner sobreposto por **`3 segundos`** caso esqueça, sem interromper o cronômetro nem apagar os traços.
+   - **Detecção de Inatividade (`15s`) e "Cutucar desenhista":** se o desenhista passar `15 segundos` sem desenhar nenhum traço, os adivinhadores veem um aviso com o botão **"Cutucar desenhista"** (com cooldown), disparando um novo alerta multissensorial (`notifyDrawerNudge`) exclusivamente no aparelho do desenhista.
 3. **Tela de Desenho com Formas Geométricas (`DrawingCanvas` — `RF41`):**
    - Folha de papel clara fixa (`canvas.paperBg` = `#FDF8FF`) ocupando a área principal da tela (`canvas.expandedMinHeight`), com `react-native-svg` + `PanResponder` e trava de rolagem vertical durante o gesto.
    - **Ferramentas de Desenho:**
