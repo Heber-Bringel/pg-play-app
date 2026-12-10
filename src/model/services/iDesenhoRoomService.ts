@@ -6,6 +6,7 @@ import type {
   DesenhoConfig,
   DesenhoPhase,
   DesenhoRoom,
+  RoomConnectionEvent,
   DesenhoTurnEndReason,
 } from '@/model/entities/multiplayerSession';
 
@@ -69,6 +70,7 @@ export interface IDesenhoRoomService {
   restartDesenhoLobby(roomId: string): Promise<DesenhoRoom>;
   subscribeToDesenhoRoom(
     roomId: string,
-    onRoomUpdated: (room: DesenhoRoom) => void
+    onRoomUpdated: (room: DesenhoRoom) => void,
+    onConnectionChange?: (event: RoomConnectionEvent) => void
   ): () => void;
 }

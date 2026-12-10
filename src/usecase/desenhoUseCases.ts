@@ -10,6 +10,7 @@ import type {
   DesenhoConfig,
   DesenhoPlayer,
   DesenhoRoom,
+  RoomConnectionEvent,
   DesenhoTurnEndReason,
 } from '@/model/entities/multiplayerSession';
 import { ConflictError, ValidationError } from '@/model/errors';
@@ -230,9 +231,18 @@ export class DesenhoUseCases implements IDesenhoUseCases {
 
   subscribeToRoom(
     roomId: string,
-    onRoomUpdated: (room: DesenhoRoom) => void
+    onRoomUpdated: (room: DesenhoRoom) => void,
+    onConnectionChange?: (event: RoomConnectionEvent) => void
   ): () => void {
-    return this.roomService.subscribeToDesenhoRoom(roomId, onRoomUpdated);
+    return this.roomService.subscribeToDesenhoRoom(
+      roomId,
+      onRoomUpdated,
+      onConnectionChange
+    );
+  }
+
+  reconnectToRoom(roomId: string): void {
+    this.roomService.reconnectRoom(roomId);
   }
 
   async createRoom(

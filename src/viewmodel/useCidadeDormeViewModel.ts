@@ -12,6 +12,7 @@ import type {
   CidadeDormePlayer,
   CidadeDormeRoom,
   CidadeDormeVotingProgress,
+  RoomConnectionStatus,
 } from '@/model/entities/multiplayerSession';
 import type {
   CidadeDormeRoleMetadata,
@@ -87,6 +88,10 @@ export type CidadeDormeState = {
   error: string | null;
   errorVisualKind: ErrorVisualKind | null;
   errorFieldTarget: ErrorFieldTarget | null;
+  connectionStatus: RoomConnectionStatus;
+  roomClosedMessage: string | null;
+  /** Sala encerrada no servidor: a tela some com as ações da partida. */
+  isRoomClosed: boolean;
   confirmingExit: boolean;
   voteOutcomeSummary: string | null;
 };
@@ -136,6 +141,9 @@ export type CidadeDormeActions = {
   handleRequestExit: () => void;
   handleCancelExit: () => void;
   handleExitArena: () => void;
+  handleReturnToEntry: () => void;
+  /** "Tentar novamente" do aviso de sem conexão: reconecta o tempo real agora. */
+  handleReconnect: () => void;
   handleDismissError: () => void;
   handleDismissHostTransferNotice: () => void;
   handleRetry: () => Promise<void>;
@@ -176,6 +184,8 @@ export function useCidadeDormeViewModel(
     error,
     errorVisualKind,
     errorFieldTarget,
+    connectionStatus,
+    roomClosedMessage,
     confirmingExit,
   } = syncState;
   const {
@@ -791,6 +801,9 @@ export function useCidadeDormeViewModel(
     error,
     errorVisualKind,
     errorFieldTarget,
+    connectionStatus: syncState.connectionStatus,
+    roomClosedMessage: syncState.roomClosedMessage,
+    isRoomClosed: syncState.connectionStatus === 'closed',
     confirmingExit,
     voteOutcomeSummary,
   };
@@ -832,6 +845,8 @@ export function useCidadeDormeViewModel(
     handleRequestExit: syncActions.handleRequestExit,
     handleCancelExit: syncActions.handleCancelExit,
     handleExitArena: syncActions.handleExitArena,
+    handleReturnToEntry: syncActions.handleReturnToEntry,
+    handleReconnect: syncActions.handleReconnect,
     handleDismissError: clearError,
     handleDismissHostTransferNotice:
       hostModerationActions.handleDismissHostTransferNotice,

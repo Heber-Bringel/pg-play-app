@@ -7,6 +7,7 @@ import {
   type AdedonhaRoom,
   type AdedonhaSubmission,
   type AdedonhaTallyVerdict,
+  type RoomConnectionEvent,
 } from '@/model/entities/multiplayerSession';
 import { ConflictError, ValidationError } from '@/model/errors';
 import type { IMultiplayerRoomService } from '@/model/services/iMultiplayerRoomService';
@@ -102,9 +103,18 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
 
   subscribeToRoom(
     roomId: string,
-    onRoomUpdated: (room: AdedonhaRoom) => void
+    onRoomUpdated: (room: AdedonhaRoom) => void,
+    onConnectionChange?: (event: RoomConnectionEvent) => void
   ): () => void {
-    return this.roomService.subscribeToRoom(roomId, onRoomUpdated);
+    return this.roomService.subscribeToRoom(
+      roomId,
+      onRoomUpdated,
+      onConnectionChange
+    );
+  }
+
+  reconnectToRoom(roomId: string): void {
+    this.roomService.reconnectRoom(roomId);
   }
 
   async getRoom(roomId?: string): Promise<AdedonhaRoom> {

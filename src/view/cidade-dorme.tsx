@@ -24,6 +24,7 @@ import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { FeedbackBanner } from '@/view/components/feedbackBanner';
 import { MultiplayerEntrySection } from '@/view/components/multiplayerEntrySection';
+import { RoomConnectionBanner } from '@/view/components/roomConnectionBanner';
 import { PlayfulBackground } from '@/view/components/playfulBackground';
 import { ServerWaitBanner } from '@/view/components/serverWaitBanner';
 import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
@@ -285,7 +286,16 @@ const CidadeDormeRoomContent = ({
             }
           />
 
-          {room.phase === 'day_voting' && (
+          <RoomConnectionBanner
+            connectionStatus={state.connectionStatus}
+            roomClosedMessage={state.roomClosedMessage}
+            onReturnToEntry={actions.handleReturnToEntry}
+            onRetry={actions.handleReconnect}
+            themeMode={state.isNightPhase ? 'dark' : 'light'}
+            reduceMotion={state.reduceMotion}
+          />
+
+          {!state.isRoomClosed && room.phase === 'day_voting' && (
             <View
               style={styles.votingProgressTrack}
               accessibilityRole="progressbar"
@@ -312,7 +322,7 @@ const CidadeDormeRoomContent = ({
             onConfirm={actions.handleExitArena}
           />
 
-          {state.hostTransferNotice ? (
+          {state.hostTransferNotice && !state.isRoomClosed ? (
             <FeedbackBanner
               testID="cidade-dorme-host-transfer-banner"
               tone="info"
@@ -335,95 +345,99 @@ const CidadeDormeRoomContent = ({
             onClose={actions.handleClosePlayersModal}
           />
 
-          {room.phase === 'lobby' && (
-            <CidadeDormeLobbySection
-              feedback={actionFeedback}
-              room={room}
-              currentPlayerId={state.currentPlayerId}
-              isCurrentPlayerHost={state.isCurrentPlayerHost}
-              isRealtimeEnabled={state.isRealtimeEnabled}
-              moderatorLabel={state.moderatorLabel}
-              isSettingsOpen={state.isLobbySettingsOpen}
-              pinCopied={state.pinCopied}
-              pendingAction={state.pendingAction}
-              onStartMatch={actions.handleStartMatch}
-              onRemovePlayer={actions.handleRemovePlayer}
-              onUpdateConfig={actions.handleUpdateConfig}
-              onCopyPin={actions.handleCopyPin}
-              onCloseSettings={actions.handleCloseLobbySettings}
-            />
-          )}
+          {!state.isRoomClosed && (
+            <>
+              {room.phase === 'lobby' && (
+                <CidadeDormeLobbySection
+                  feedback={actionFeedback}
+                  room={room}
+                  currentPlayerId={state.currentPlayerId}
+                  isCurrentPlayerHost={state.isCurrentPlayerHost}
+                  isRealtimeEnabled={state.isRealtimeEnabled}
+                  moderatorLabel={state.moderatorLabel}
+                  isSettingsOpen={state.isLobbySettingsOpen}
+                  pinCopied={state.pinCopied}
+                  pendingAction={state.pendingAction}
+                  onStartMatch={actions.handleStartMatch}
+                  onRemovePlayer={actions.handleRemovePlayer}
+                  onUpdateConfig={actions.handleUpdateConfig}
+                  onCopyPin={actions.handleCopyPin}
+                  onCloseSettings={actions.handleCloseLobbySettings}
+                />
+              )}
 
-          {room.phase === 'role_reveal' && (
-            <CidadeDormeRoleSection
-              feedback={actionFeedback}
-              room={room}
-              currentPlayer={state.currentPlayer}
-              roleInfo={state.currentRoleMeta}
-              isRoleVisible={state.isRoleVisible}
-              reduceMotion={state.reduceMotion}
-              pendingAction={state.pendingAction}
-              onToggleRoleVisibility={actions.handleToggleRoleVisibility}
-              onConfirmRoleReady={actions.handleConfirmRoleReady}
-            />
-          )}
+              {room.phase === 'role_reveal' && (
+                <CidadeDormeRoleSection
+                  feedback={actionFeedback}
+                  room={room}
+                  currentPlayer={state.currentPlayer}
+                  roleInfo={state.currentRoleMeta}
+                  isRoleVisible={state.isRoleVisible}
+                  reduceMotion={state.reduceMotion}
+                  pendingAction={state.pendingAction}
+                  onToggleRoleVisibility={actions.handleToggleRoleVisibility}
+                  onConfirmRoleReady={actions.handleConfirmRoleReady}
+                />
+              )}
 
-          {state.isNightPhase && (
-            <CidadeDormeNightSection
-              feedback={actionFeedback}
-              room={room}
-              currentPlayer={state.currentPlayer}
-              selectedNightTargetId={state.selectedNightTargetId}
-              hasSubmittedNightAction={state.hasSubmittedNightAction}
-              confirmedNightActionLabel={state.confirmedNightActionLabel}
-              isNightCardRevealed={state.isNightCardRevealed}
-              secondsRemaining={state.secondsRemaining}
-              reduceMotion={state.reduceMotion}
-              pendingAction={state.pendingAction}
-              onToggleNightCardVisibility={actions.handleToggleNightCardVisibility}
-              onHideNightCard={actions.handleHideNightCard}
-              onSelectNightTarget={actions.handleSelectNightTarget}
-              onConfirmAssassinTarget={actions.handleConfirmAssassinTarget}
-              onConfirmAngelProtection={actions.handleConfirmAngelProtection}
-              onConfirmDetectiveInvestigation={
-                actions.handleConfirmDetectiveInvestigation
-              }
-            />
-          )}
+              {state.isNightPhase && (
+                <CidadeDormeNightSection
+                  feedback={actionFeedback}
+                  room={room}
+                  currentPlayer={state.currentPlayer}
+                  selectedNightTargetId={state.selectedNightTargetId}
+                  hasSubmittedNightAction={state.hasSubmittedNightAction}
+                  confirmedNightActionLabel={state.confirmedNightActionLabel}
+                  isNightCardRevealed={state.isNightCardRevealed}
+                  secondsRemaining={state.secondsRemaining}
+                  reduceMotion={state.reduceMotion}
+                  pendingAction={state.pendingAction}
+                  onToggleNightCardVisibility={actions.handleToggleNightCardVisibility}
+                  onHideNightCard={actions.handleHideNightCard}
+                  onSelectNightTarget={actions.handleSelectNightTarget}
+                  onConfirmAssassinTarget={actions.handleConfirmAssassinTarget}
+                  onConfirmAngelProtection={actions.handleConfirmAngelProtection}
+                  onConfirmDetectiveInvestigation={
+                    actions.handleConfirmDetectiveInvestigation
+                  }
+                />
+              )}
 
-          {(room.phase === 'day_debate' ||
-            room.phase === 'day_voting' ||
-            room.phase === 'vote_result' ||
-            room.phase === 'finished') && (
-            <CidadeDormeDaySection
-              feedback={actionFeedback}
-              room={room}
-              voteOutcomeSummary={state.voteOutcomeSummary}
-              currentPlayer={state.currentPlayer}
-              isCurrentPlayerHost={state.isCurrentPlayerHost}
-              moderatorLabel={state.moderatorLabel}
-              selectedVoteTargetId={state.selectedVoteTargetId}
-              missedNightActionNotice={state.missedNightActionNotice}
-              secondsRemaining={state.secondsRemaining}
-              votingProgress={state.votingProgress}
-              isDebateEndedEarly={state.isDebateEndedEarly}
-              isVotingTimeUp={state.isVotingTimeUp}
-              confirmingPartialTally={state.confirmingPartialTally}
-              reduceMotion={state.reduceMotion}
-              pendingAction={state.pendingAction}
-              onDismissMissedNightActionNotice={
-                actions.handleDismissMissedNightActionNotice
-              }
-              onStartVotingPhase={actions.handleStartVotingPhase}
-              onSelectVoteTarget={actions.handleSelectVoteTarget}
-              onCastVote={actions.handleCastVote}
-              onRequestTallyVotes={actions.handleRequestTallyVotes}
-              onCancelPartialTally={actions.handleCancelPartialTally}
-              onConfirmPartialTally={actions.handleConfirmPartialTally}
-              onStartNextNight={actions.handleStartNextNight}
-              onRestartMatch={actions.handleRestartMatch}
-              onExitArena={actions.handleExitArena}
-            />
+              {(room.phase === 'day_debate' ||
+                room.phase === 'day_voting' ||
+                room.phase === 'vote_result' ||
+                room.phase === 'finished') && (
+                <CidadeDormeDaySection
+                  feedback={actionFeedback}
+                  room={room}
+                  voteOutcomeSummary={state.voteOutcomeSummary}
+                  currentPlayer={state.currentPlayer}
+                  isCurrentPlayerHost={state.isCurrentPlayerHost}
+                  moderatorLabel={state.moderatorLabel}
+                  selectedVoteTargetId={state.selectedVoteTargetId}
+                  missedNightActionNotice={state.missedNightActionNotice}
+                  secondsRemaining={state.secondsRemaining}
+                  votingProgress={state.votingProgress}
+                  isDebateEndedEarly={state.isDebateEndedEarly}
+                  isVotingTimeUp={state.isVotingTimeUp}
+                  confirmingPartialTally={state.confirmingPartialTally}
+                  reduceMotion={state.reduceMotion}
+                  pendingAction={state.pendingAction}
+                  onDismissMissedNightActionNotice={
+                    actions.handleDismissMissedNightActionNotice
+                  }
+                  onStartVotingPhase={actions.handleStartVotingPhase}
+                  onSelectVoteTarget={actions.handleSelectVoteTarget}
+                  onCastVote={actions.handleCastVote}
+                  onRequestTallyVotes={actions.handleRequestTallyVotes}
+                  onCancelPartialTally={actions.handleCancelPartialTally}
+                  onConfirmPartialTally={actions.handleConfirmPartialTally}
+                  onStartNextNight={actions.handleStartNextNight}
+                  onRestartMatch={actions.handleRestartMatch}
+                  onExitArena={actions.handleExitArena}
+                />
+              )}
+            </>
           )}
         </ScrollView>
       </KeyboardAvoidingView>

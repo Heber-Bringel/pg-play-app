@@ -13,4 +13,9 @@ export interface IMultiplayerRoomService
     ICidadeDormeRoomService,
     IDesenhoRoomService {
   getLocalPlayerId(roomId?: string): Promise<string | null>;
+  /**
+   * Pede para a assinatura em tempo real da sala reconectar agora, sem esperar
+   * a próxima tentativa automática. Não faz nada se a conexão já estiver aberta.
+   */
+  reconnectRoom(roomId: string): void;
 }

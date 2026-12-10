@@ -38,6 +38,8 @@ const createMockActions = (): AdedonhaActions => ({
   handleRequestExit: jest.fn(),
   handleCancelExit: jest.fn(),
   handleExitArena: jest.fn(),
+  handleReturnToEntry: jest.fn(),
+  handleReconnect: jest.fn(),
   handleRetry: jest.fn(async () => {}),
   handleCancelRequest: jest.fn(),
   handleRouletteSpin: jest.fn(),
@@ -137,6 +139,9 @@ const baseState: AdedonhaState = {
   error: null,
   errorVisualKind: null,
   errorFieldTarget: null,
+  connectionStatus: 'connected',
+  roomClosedMessage: null,
+  isRoomClosed: false,
   selectedPacks: ['Bíblico'],
   suggestedColumns: ['Personagem Bíblico', 'Livro da Bíblia', 'Milagre ou Parábola'],
   availableLetters: ['B', 'C', 'D'],
@@ -834,5 +839,42 @@ describe('AdedonhaScreen — Testes de Tela com Mocks de ViewModel (UC08)', () =
       )
     ).toBe(true);
     expect(texts).toContain('Em branco');
+  });
+  it('deve esconder as ações da partida na sala encerrada e reconectar pelo "Tentar novamente" (#207)', () => {
+    const actions = createMockActions();
+    const spy = jest.spyOn(adedonhaVmModule, 'useAdedonhaViewModel');
+
+    spy.mockReturnValue([
+      { ...baseState, connectionStatus: 'disconnected' },
+      actions,
+    ]);
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(<AdedonhaScreen />);
+    });
+    const retryButton = tree.root.findByProps({
+      label: 'Tentar novamente',
+    } as any);
+    act(() => {
+      retryButton.props.onPress();
+    });
+    expect(actions.handleReconnect).toHaveBeenCalledTimes(1);
+    expect(actions.handleRetry).not.toHaveBeenCalled();
+
+    spy.mockReturnValue([
+      { ...baseState, connectionStatus: 'closed', isRoomClosed: true },
+      actions,
+    ]);
+    act(() => {
+      tree.update(<AdedonhaScreen />);
+    });
+    expect(
+      tree.root.findAllByProps({ testID: 'room-closed-banner' } as any).length
+    ).toBeGreaterThan(0);
+    expect(
+      tree.root.findAllByProps({
+        accessibilityLabel: 'Girar Roleta Expressiva',
+      } as any)
+    ).toHaveLength(0);
   });
 });

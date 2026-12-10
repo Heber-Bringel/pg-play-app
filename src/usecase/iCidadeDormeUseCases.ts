@@ -5,6 +5,7 @@ import type {
   CidadeDormeRoom,
   CidadeDormeVoiceProfile,
   CidadeDormeVotingProgress,
+  RoomConnectionEvent,
 } from '@/model/entities/multiplayerSession';
 
 export type CidadeDormeRoleMetadata = {
@@ -19,8 +20,11 @@ export interface ICidadeDormeUseCases {
   getLocalPlayerId(roomId?: string): Promise<string | null>;
   subscribeToRoom(
     roomId: string,
-    onRoomUpdated: (room: CidadeDormeRoom) => void
+    onRoomUpdated: (room: CidadeDormeRoom) => void,
+    onConnectionChange?: (event: RoomConnectionEvent) => void
   ): () => void;
+  /** Reconecta agora a assinatura em tempo real da sala ("Tentar novamente"). */
+  reconnectToRoom(roomId: string): void;
   getRoom(roomId?: string): Promise<CidadeDormeRoom>;
   createRoom(hostNickname: string): Promise<CidadeDormeRoom>;
   joinRoom(code: string, nickname: string): Promise<CidadeDormeRoom>;
