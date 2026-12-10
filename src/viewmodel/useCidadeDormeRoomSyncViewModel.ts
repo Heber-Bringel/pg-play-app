@@ -13,7 +13,11 @@ import type {
   ErrorFieldTarget,
   ErrorVisualKind,
 } from '@/model/entities/errorFeedback';
-import type { CidadeDormeRoom } from '@/model/entities/multiplayerSession';
+import type {
+  CidadeDormeRoom,
+  RoomConnectionEvent,
+  RoomConnectionStatus,
+} from '@/model/entities/multiplayerSession';
 import {
   DomainError,
   TimeoutError,
@@ -61,6 +65,8 @@ export type CidadeDormeRoomSyncState = {
   error: string | null;
   errorVisualKind: ErrorVisualKind | null;
   errorFieldTarget: ErrorFieldTarget | null;
+  connectionStatus: RoomConnectionStatus;
+  roomClosedMessage: string | null;
   confirmingExit: boolean;
 };
 
@@ -84,6 +90,9 @@ export type CidadeDormeRoomSyncActions = {
   handleRequestExit: () => void;
   handleCancelExit: () => void;
   handleExitArena: () => void;
+  handleReturnToEntry: () => void;
+  /** "Tentar novamente" do aviso de sem conexão: reconecta o tempo real agora. */
+  handleReconnect: () => void;
   handleRetry: () => Promise<void>;
   runProgressiveRequest: ProgressiveRequestActions['run'];
   handleCancelRequest: () => void;
@@ -111,6 +120,14 @@ export function useCidadeDormeRoomSyncViewModel(
     useState<ErrorVisualKind | null>(null);
   const [errorFieldTarget, setErrorFieldTarget] =
     useState<ErrorFieldTarget | null>(null);
+  const [connectionStatus, setConnectionStatus] =
+    useState<RoomConnectionStatus>('connected');
+  const [roomClosedMessage, setRoomClosedMessage] = useState<string | null>(
+    null
+  );
+  // Sala cujo estado de conexão está sendo exibido; recarregar a mesma sala
+  // não pode esconder um aviso de "sem conexão" ou "sala encerrada".
+  const connectionRoomIdRef = useRef<string | null>(null);
   const [confirmingExit, setConfirmingExit] = useState<boolean>(false);
 
   const pendingActionRef = useRef<CidadeDormePendingAction>(null);
@@ -272,6 +289,11 @@ export function useCidadeDormeRoomSyncViewModel(
       const resolvedId = localId ?? loadedRoom.hostId;
       currentPlayerIdRef.current = resolvedId;
       setCurrentPlayerId(resolvedId);
+      if (connectionRoomIdRef.current !== loadedRoom.id) {
+        connectionRoomIdRef.current = loadedRoom.id;
+        setConnectionStatus('connected');
+        setRoomClosedMessage(null);
+      }
       acceptRoomSnapshot(loadedRoom, resolvedId);
     },
     [acceptRoomSnapshot, useCase]
@@ -279,11 +301,40 @@ export function useCidadeDormeRoomSyncViewModel(
 
   useEffect(() => {
     if (!room?.id) return;
-    const unsubscribe = useCase.subscribeToRoom(room.id, (updatedRoom) => {
-      acceptRoomSnapshot(updatedRoom);
-    });
+    const unsubscribe = useCase.subscribeToRoom(
+      room.id,
+      (updatedRoom) => {
+        acceptRoomSnapshot(updatedRoom);
+      },
+      (event: RoomConnectionEvent) => {
+        if (event.status === 'closed') {
+          setConnectionStatus('closed');
+          setRoomClosedMessage(event.reason ?? null);
+          setPendingAction(null);
+          pendingActionRef.current = null;
+          return;
+        }
+        if (event.status === 'kicked') {
+          resetSessionRefs();
+          onSessionClearedRef.current?.();
+          setRoom(null);
+          setCurrentPlayerId(null);
+          setConnectionStatus('connected');
+          setRoomClosedMessage(null);
+          setPendingAction(null);
+          pendingActionRef.current = null;
+          setErrorState(
+            event.reason ?? 'Você foi removido da sala pelo Moderador.'
+          );
+          setErrorVisualKind('auth');
+          setErrorFieldTarget('general');
+          return;
+        }
+        setConnectionStatus(event.status);
+      }
+    );
     return () => unsubscribe();
-  }, [acceptRoomSnapshot, room?.id, useCase]);
+  }, [acceptRoomSnapshot, resetSessionRefs, room?.id, useCase]);
 
   const activePlayerId = currentPlayerId ?? room?.hostId ?? '';
 
@@ -294,6 +345,28 @@ export function useCidadeDormeRoomSyncViewModel(
   const handleCancelExit = useCallback((): void => {
     setConfirmingExit(false);
   }, []);
+
+  const handleReturnToEntry = useCallback((): void => {
+    requestActions.cancel();
+    setConfirmingExit(false);
+    resetSessionRefs();
+    onSessionClearedRef.current?.();
+    void useCase.stopNarratorAudio().catch(() => {
+      // Falha transitória ao parar o áudio não impede retorno à entrada.
+    });
+    setRoom(null);
+    setCurrentPlayerId(null);
+    setConnectionStatus('connected');
+    setRoomClosedMessage(null);
+    clearError();
+    setPendingAction(null);
+    pendingActionRef.current = null;
+  }, [clearError, requestActions, resetSessionRefs, useCase]);
+
+  const handleReconnect = useCallback((): void => {
+    if (!room?.id) return;
+    useCase.reconnectToRoom(room.id);
+  }, [room?.id, useCase]);
 
   const handleExitArena = useCallback((): void => {
     requestActions.cancel();
@@ -310,6 +383,8 @@ export function useCidadeDormeRoomSyncViewModel(
     }
     setRoom(null);
     setCurrentPlayerId(null);
+    setConnectionStatus('connected');
+    setRoomClosedMessage(null);
     clearError();
     setPendingAction(null);
     pendingActionRef.current = null;
@@ -358,6 +433,8 @@ export function useCidadeDormeRoomSyncViewModel(
     error,
     errorVisualKind,
     errorFieldTarget,
+    connectionStatus,
+    roomClosedMessage,
     confirmingExit,
   };
 
@@ -378,6 +455,8 @@ export function useCidadeDormeRoomSyncViewModel(
     handleRequestExit,
     handleCancelExit,
     handleExitArena,
+    handleReturnToEntry,
+    handleReconnect,
     handleRetry,
     runProgressiveRequest: requestActions.run,
     handleCancelRequest,

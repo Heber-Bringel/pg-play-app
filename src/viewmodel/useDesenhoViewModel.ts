@@ -23,6 +23,8 @@ import type {
   DesenhoPlayer,
   DesenhoRoom,
   DesenhoTurnDuration,
+  RoomConnectionEvent,
+  RoomConnectionStatus,
 } from '@/model/entities/multiplayerSession';
 import {
   DomainError,
@@ -107,6 +109,10 @@ export type DesenhoState = {
   error: string | null;
   errorVisualKind: ErrorVisualKind | null;
   errorFieldTarget: ErrorFieldTarget | null;
+  connectionStatus: RoomConnectionStatus;
+  roomClosedMessage: string | null;
+  /** Sala encerrada no servidor: a tela some com as ações da partida. */
+  isRoomClosed: boolean;
   categoryWarning: string | null;
 };
 
@@ -137,6 +143,9 @@ export type DesenhoActions = {
   handleRequestExit: () => void;
   handleCancelExit: () => void;
   handleConfirmExit: () => Promise<void>;
+  handleReturnToEntry: () => void;
+  /** "Tentar novamente" do aviso de sem conexão: reconecta o tempo real agora. */
+  handleReconnect: () => void;
   handleDismissError: () => void;
   handleDismissHostTransferNotice: () => void;
   handleRetry: () => Promise<void>;
@@ -268,6 +277,14 @@ export function useDesenhoViewModel(
     useState<ErrorVisualKind | null>(null);
   const [errorFieldTarget, setErrorFieldTarget] =
     useState<ErrorFieldTarget | null>(null);
+  const [connectionStatus, setConnectionStatus] =
+    useState<RoomConnectionStatus>('connected');
+  const [roomClosedMessage, setRoomClosedMessage] = useState<string | null>(
+    null
+  );
+  // Sala cujo estado de conexão está sendo exibido; recarregar a mesma sala
+  // não pode esconder um aviso de "sem conexão" ou "sala encerrada".
+  const connectionRoomIdRef = useRef<string | null>(null);
   const [categoryWarning, setCategoryWarning] = useState<string | null>(null);
 
   const previousSecondsRef = useRef<number>(secondsRemaining);
@@ -456,29 +473,59 @@ export function useDesenhoViewModel(
     if (!roomId) {
       return undefined;
     }
-    const unsubscribe = useCase.subscribeToRoom(roomId, (updatedRoom) => {
-      const trackedId = currentPlayerIdRef.current;
-      if (
-        !hasLeftRoomRef.current &&
-        trackedId &&
-        trackedId !== updatedRoom.hostId &&
-        !updatedRoom.players.some((p) => p.id === trackedId)
-      ) {
-        hasLeftRoomRef.current = true;
-        currentPlayerIdRef.current = null;
-        setRoom(null);
-        setCurrentPlayerId(null);
-        setError('Você foi removido da sala pelo Moderador.');
-        setErrorVisualKind('auth');
-        setErrorFieldTarget('general');
-        return;
+    const unsubscribe = useCase.subscribeToRoom(
+      roomId,
+      (updatedRoom) => {
+        const trackedId = currentPlayerIdRef.current;
+        if (
+          !hasLeftRoomRef.current &&
+          trackedId &&
+          trackedId !== updatedRoom.hostId &&
+          !updatedRoom.players.some((p) => p.id === trackedId)
+        ) {
+          hasLeftRoomRef.current = true;
+          currentPlayerIdRef.current = null;
+          setRoom(null);
+          setCurrentPlayerId(null);
+          setConnectionStatus('connected');
+          setRoomClosedMessage(null);
+          setError('Você foi removido da sala pelo Moderador.');
+          setErrorVisualKind('auth');
+          setErrorFieldTarget('general');
+          return;
+        }
+        if (updatedRoom.version < lastVersionRef.current) {
+          return;
+        }
+        lastVersionRef.current = updatedRoom.version;
+        setRoom(mergePendingElements(updatedRoom));
+      },
+      (event: RoomConnectionEvent) => {
+        if (event.status === 'closed') {
+          setConnectionStatus('closed');
+          setRoomClosedMessage(event.reason ?? null);
+          setPendingAction(null);
+          pendingActionRef.current = null;
+          return;
+        }
+        if (event.status === 'kicked') {
+          hasLeftRoomRef.current = true;
+          currentPlayerIdRef.current = null;
+          pendingElementsRef.current = [];
+          setRoom(null);
+          setCurrentPlayerId(null);
+          setConnectionStatus('connected');
+          setRoomClosedMessage(null);
+          setPendingAction(null);
+          pendingActionRef.current = null;
+          setError(event.reason ?? 'Você foi removido da sala pelo Moderador.');
+          setErrorVisualKind('auth');
+          setErrorFieldTarget('general');
+          return;
+        }
+        setConnectionStatus(event.status);
       }
-      if (updatedRoom.version < lastVersionRef.current) {
-        return;
-      }
-      lastVersionRef.current = updatedRoom.version;
-      setRoom(mergePendingElements(updatedRoom));
-    });
+    );
     return unsubscribe;
   }, [roomId, useCase, mergePendingElements]);
 
@@ -488,6 +535,11 @@ export function useDesenhoViewModel(
       hasLeftRoomRef.current = false;
       lastVersionRef.current = loadedRoom.version;
       setCurrentPlayerId(localId ?? loadedRoom.hostId);
+      if (connectionRoomIdRef.current !== loadedRoom.id) {
+        connectionRoomIdRef.current = loadedRoom.id;
+        setConnectionStatus('connected');
+        setRoomClosedMessage(null);
+      }
       setRoom(loadedRoom);
       setSecondsRemaining(
         computeSecondsFromEndsAt(
@@ -1102,6 +1154,27 @@ export function useDesenhoViewModel(
     setConfirmingExit(false);
   }, []);
 
+  const handleReturnToEntry = useCallback(() => {
+    requestActions.cancel();
+    setConfirmingExit(false);
+    hasLeftRoomRef.current = true;
+    currentPlayerIdRef.current = null;
+    lastVersionRef.current = -1;
+    pendingElementsRef.current = [];
+    setRoom(null);
+    setCurrentPlayerId(null);
+    setConnectionStatus('connected');
+    setRoomClosedMessage(null);
+    setPendingAction(null);
+    pendingActionRef.current = null;
+    clearError();
+  }, [clearError, requestActions]);
+
+  const handleReconnect = useCallback(() => {
+    if (!roomId) return;
+    useCase.reconnectToRoom(roomId);
+  }, [roomId, useCase]);
+
   const handleConfirmExit = useCallback(async () => {
     requestActions.cancel();
     setConfirmingExit(false);
@@ -1216,6 +1289,9 @@ export function useDesenhoViewModel(
     error,
     errorVisualKind,
     errorFieldTarget,
+    connectionStatus,
+    roomClosedMessage,
+    isRoomClosed: connectionStatus === 'closed',
     categoryWarning,
   };
 
@@ -1246,6 +1322,8 @@ export function useDesenhoViewModel(
     handleRequestExit,
     handleCancelExit,
     handleConfirmExit,
+    handleReturnToEntry,
+    handleReconnect,
     handleDismissError: clearError,
     handleDismissHostTransferNotice:
       hostModerationActions.handleDismissHostTransferNotice,
