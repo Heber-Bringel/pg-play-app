@@ -467,6 +467,17 @@ describe('Cloudflare Durable Object Room Engines', () => {
     expect(() => judgeSubmission(blankRoom, 'blank-sub', 'valid')).toThrow(
       RoomEngineError
     );
+
+    // Fora da fase tally deve lançar 409 conflict
+    const notTallyRoom = { ...afterRevalidate, phase: 'filling' as const };
+    try {
+      judgeSubmission(notTallyRoom, subP1.id, 'invalid');
+      throw new Error('Deveria bloquear julgamento fora da fase tally');
+    } catch (err: unknown) {
+      expect(err).toBeInstanceOf(RoomEngineError);
+      expect((err as RoomEngineError).status).toBe(409);
+      expect((err as RoomEngineError).code).toBe('conflict');
+    }
   });
 
   it('DesenhoEngine (#191): preserva placar na reentrada entre turnos, inclui no drawerOrder e bloqueia finished', () => {

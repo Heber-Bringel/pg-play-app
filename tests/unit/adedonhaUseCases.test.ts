@@ -698,4 +698,51 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha Bíblica (UC08)', 
       useCases.judgeSubmission(tally.id, getLugar(tally, p3).id, 'valid')
     ).rejects.toThrow(ValidationError);
   });
+
+  it('judgeSubmission valida resposta em branco no próprio Use Case sem acionar o roomService (#217)', async () => {
+    const roomService = new MemoryMultiplayerRoomService();
+    const room = await roomService.createAdedonhaRoom('HostSpy');
+    const getRoomSpy = jest
+      .spyOn(roomService, 'getAdedonhaRoom')
+      .mockResolvedValue({
+        ...room,
+        phase: 'tally',
+        submissions: [
+          {
+            id: 'sub-blank',
+            roomId: room.id,
+            roundNumber: 1,
+            columnName: 'Personagem Bíblico',
+            playerId: 'player-host',
+            playerNickname: 'HostSpy',
+            answerText: '   ',
+            status: 'invalid',
+            points: 0,
+            doubtCount: 0,
+          },
+        ],
+      });
+    const judgeSpy = jest.spyOn(roomService, 'judgeSubmission').mockResolvedValue(room);
+    const useCases = new AdedonhaUseCases(roomService);
+
+    // 1) Com answerText explícito em branco: rejeita sem chamar getAdedonhaRoom nem judgeSubmission
+    await expect(
+      useCases.judgeSubmission(room.id, 'sub-blank', 'valid', '   ')
+    ).rejects.toThrow(ValidationError);
+    expect(getRoomSpy).not.toHaveBeenCalled();
+    expect(judgeSpy).not.toHaveBeenCalled();
+
+    // 2) Sem answerText (3 argumentos): consulta a sala e bloqueia antes de chamar roomService.judgeSubmission
+    await expect(
+      useCases.judgeSubmission(room.id, 'sub-blank', 'valid')
+    ).rejects.toThrow(ValidationError);
+    expect(getRoomSpy).toHaveBeenCalledWith(room.id);
+    expect(judgeSpy).not.toHaveBeenCalled();
+
+    // 3) Com veredito invalid e resposta em branco: permite delegar ao roomService
+    await expect(
+      useCases.judgeSubmission(room.id, 'sub-blank', 'invalid', '')
+    ).resolves.toEqual(room);
+    expect(judgeSpy).toHaveBeenCalledWith(room.id, 'sub-blank', 'invalid');
+  });
 });
