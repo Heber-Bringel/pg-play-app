@@ -4,6 +4,7 @@ import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayer
 import {
   ADEDONHA_LETTER_REVEAL_SECONDS,
   ADEDONHA_MIN_STOP_ELAPSED_SECONDS,
+  type RoomConnectionEvent,
 } from '@/model/entities/multiplayerSession';
 import {
   ConflictError,
@@ -350,6 +351,7 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
   it('deve tratar erro ao tentar criar ou entrar em sala', async () => {
     const failingUseCases: IAdedonhaUseCases = {
       getSuggestedColumns: () => [],
+      reconnectToRoom: () => {},
       getLocalPlayerId: async () => null,
       subscribeToRoom: () => () => {},
       getRoom: async () => {
@@ -1087,6 +1089,122 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
     });
     expect(ensureSpy).toHaveBeenCalledWith(created.id);
     expect(harness.getState().room?.phase).toBe('filling');
+
+    harness.unmount();
+  });
+
+  it('deve reagir a eventos de conexão WebSocket e permitir voltar à entrada ao encerrar sala (#207)', async () => {
+    const service = new MemoryMultiplayerRoomService();
+    const useCases = new AdedonhaUseCases(service);
+    let emitConnection: (event: RoomConnectionEvent) => void = () => {};
+    const origSubscribe = useCases.subscribeToRoom.bind(useCases);
+    jest
+      .spyOn(useCases, 'subscribeToRoom')
+      .mockImplementation((roomId, onRoomUpdated, onConnectionChange) => {
+        if (onConnectionChange) emitConnection = onConnectionChange;
+        return origSubscribe(roomId, onRoomUpdated, onConnectionChange);
+      });
+
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+
+    await act(async () => {
+      await harness.getActions().handleCreateRoom('Moderador');
+    });
+    expect(harness.getState().connectionStatus).toBe('connected');
+
+    act(() => {
+      emitConnection({ status: 'reconnecting', attempt: 1 });
+    });
+    expect(harness.getState().connectionStatus).toBe('reconnecting');
+
+    act(() => {
+      emitConnection({ status: 'disconnected', attempt: 3 });
+    });
+    expect(harness.getState().connectionStatus).toBe('disconnected');
+
+    act(() => {
+      emitConnection({ status: 'connected' });
+    });
+    expect(harness.getState().connectionStatus).toBe('connected');
+
+    act(() => {
+      emitConnection({
+        status: 'closed',
+        reason: 'Sala encerrada pelo servidor.',
+      });
+    });
+    expect(harness.getState().connectionStatus).toBe('closed');
+    expect(harness.getState().roomClosedMessage).toBe(
+      'Sala encerrada pelo servidor.'
+    );
+    expect(harness.getState().room).not.toBeNull();
+
+    act(() => {
+      harness.getActions().handleReturnToEntry();
+    });
+    expect(harness.getState().room).toBeNull();
+    expect(harness.getState().connectionStatus).toBe('connected');
+    expect(harness.getState().roomClosedMessage).toBeNull();
+
+    // Evento kicked devolve para a entrada com erro de autenticação
+    await act(async () => {
+      await harness.getActions().handleCreateRoom('Moderador');
+    });
+    act(() => {
+      emitConnection({
+        status: 'kicked',
+        reason: 'Você foi removido da sala pelo Moderador.',
+      });
+    });
+    expect(harness.getState().room).toBeNull();
+    expect(harness.getState().errorVisualKind).toBe('auth');
+    expect(harness.getState().error).toBe(
+      'Você foi removido da sala pelo Moderador.'
+    );
+
+    harness.unmount();
+  });
+  it('"Tentar novamente" reconecta o tempo real e recarregar a sala não esconde o aviso (#207)', async () => {
+    const service = new MemoryMultiplayerRoomService();
+    const useCases = new AdedonhaUseCases(service);
+    let emitConnection: (event: RoomConnectionEvent) => void = () => {};
+    const origSubscribe = useCases.subscribeToRoom.bind(useCases);
+    jest
+      .spyOn(useCases, 'subscribeToRoom')
+      .mockImplementation((roomId, onRoomUpdated, onConnectionChange) => {
+        if (onConnectionChange) emitConnection = onConnectionChange;
+        return origSubscribe(roomId, onRoomUpdated, onConnectionChange);
+      });
+    const reconnectSpy = jest.spyOn(useCases, 'reconnectToRoom');
+
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+    await act(async () => {
+      await harness.getActions().handleCreateRoom('Moderador');
+    });
+    const roomId = harness.getState().room?.id;
+
+    act(() => {
+      emitConnection({ status: 'disconnected', attempt: 3 });
+    });
+    // Recarregar a sala por HTTP não prova que o tempo real voltou
+    await act(async () => {
+      await harness.getActions().handleRetry();
+    });
+    expect(harness.getState().connectionStatus).toBe('disconnected');
+
+    act(() => {
+      harness.getActions().handleReconnect();
+    });
+    expect(reconnectSpy).toHaveBeenCalledWith(roomId);
+
+    expect(harness.getState().isRoomClosed).toBe(false);
+    act(() => {
+      emitConnection({ status: 'closed' });
+    });
+    expect(harness.getState().isRoomClosed).toBe(true);
+    expect(harness.getState().roomClosedMessage).toBeNull();
 
     harness.unmount();
   });
