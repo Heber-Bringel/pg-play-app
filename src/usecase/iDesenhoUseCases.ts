@@ -7,6 +7,7 @@ import type {
   DesenhoConfig,
   DesenhoPlayer,
   DesenhoRoom,
+  RoomConnectionEvent,
 } from '@/model/entities/multiplayerSession';
 import type { SubmitDesenhoGuessResult } from '@/model/services/iMultiplayerRoomService';
 
@@ -21,8 +22,11 @@ export interface IDesenhoUseCases {
   leaveRoom(roomId: string, playerId: string): Promise<void>;
   subscribeToRoom(
     roomId: string,
-    onRoomUpdated: (room: DesenhoRoom) => void
+    onRoomUpdated: (room: DesenhoRoom) => void,
+    onConnectionChange?: (event: RoomConnectionEvent) => void
   ): () => void;
+  /** Reconecta agora a assinatura em tempo real da sala ("Tentar novamente"). */
+  reconnectToRoom(roomId: string): void;
   updateConfig(
     roomId: string,
     partialConfig: Partial<DesenhoConfig>
