@@ -734,6 +734,14 @@ export function judgeSubmission(
   submissionId: string,
   verdict: AdedonhaTallyVerdict
 ): AdedonhaRoom {
+  if (room.phase !== 'tally') {
+    throw new RoomEngineError(
+      'O julgamento de respostas só é permitido durante a fase de apuração.',
+      409,
+      'conflict'
+    );
+  }
+
   if (verdict !== 'valid' && verdict !== 'invalid') {
     throw new RoomEngineError(
       'Veredito inválido para julgamento.',

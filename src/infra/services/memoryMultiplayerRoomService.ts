@@ -41,6 +41,10 @@ import type {
   SubmitDesenhoGuessResult,
 } from '@/model/services/iMultiplayerRoomService';
 
+const ADEDONHA_UNIQUE_POINTS = 10;
+const ADEDONHA_REPEATED_POINTS = 5;
+const ADEDONHA_INVALID_POINTS = 0;
+
 export const DEFAULT_ADEDONHA_COLUMNS: string[] = [
   'Personagem Bíblico',
   'Livro da Bíblia',
@@ -1351,7 +1355,7 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
         return {
           ...sub,
           status: 'invalid',
-          points: 0,
+          points: ADEDONHA_INVALID_POINTS,
         };
       }
 
@@ -1361,14 +1365,14 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
         return {
           ...sub,
           status: 'unique',
-          points: 10,
+          points: ADEDONHA_UNIQUE_POINTS,
         };
       }
 
       return {
         ...sub,
         status: 'repeated',
-        points: 5,
+        points: ADEDONHA_REPEATED_POINTS,
       };
     });
   }
@@ -1379,6 +1383,11 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
     verdict: AdedonhaTallyVerdict
   ): Promise<AdedonhaRoom> {
     const room = this.resolveRoom(roomId);
+    if (room.phase !== 'tally') {
+      throw new ConflictError(
+        'O julgamento de respostas só é permitido durante a fase de apuração.'
+      );
+    }
     const target = room.submissions.find((s) => s.id === submissionId);
     if (!target) {
       throw new DataSourceError('Resposta não encontrada para julgamento.');
@@ -1395,7 +1404,10 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
         ? {
             ...s,
             status: (verdict === 'valid' ? 'unique' : 'invalid') as AdedonhaSubmission['status'],
-            points: verdict === 'valid' ? 10 : 0,
+            points:
+              verdict === 'valid'
+                ? ADEDONHA_UNIQUE_POINTS
+                : ADEDONHA_INVALID_POINTS,
           }
         : s
     );
