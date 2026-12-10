@@ -193,7 +193,7 @@ export function createCidadeDormeState(
       assassinCount: 1,
       revealRoleOnDeath: true,
       narratorVoice: 'masculina',
-      nightTurnSeconds: 20,
+      nightTurnSeconds: 30,
       dayDebateSeconds: 120,
     },
     players: [
@@ -726,7 +726,7 @@ function resolveDawnInternal(
     caption = `A cidade acorda! Todos podem abrir os olhos. Triste notícia na cidade: ${attacked.nickname} foi eliminado durante a noite.`;
   } else {
     caption =
-      'A cidade acorda! Todos podem abrir os olhos. Ninguém foi eliminado durante a noite.';
+      'A cidade acorda! Todos podem abrir os olhos. Nenhuma vítima foi escolhida a tempo durante a noite.';
   }
 
   return {

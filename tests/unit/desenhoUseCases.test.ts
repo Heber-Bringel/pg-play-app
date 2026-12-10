@@ -393,6 +393,65 @@ describe('DesenhoUseCases — Sala Multiplayer, Formas Geométricas e Palpites (
     });
   });
 
+  it('deve rastrear hasDrawerStarted mesmo após undo/clear, permitir nudgeDrawer aos adivinhadores e proteger finishTurn(drawer_inactive) (Issue #190 / Spec 071)', async () => {
+    const { useCases } = buildSut();
+    const created = await useCases.createRoom('Roger');
+    const joined = await useCases.joinRoom(created.code, 'Ana');
+    const [drawer, ana] = joined.players;
+
+    const started = await useCases.startMatch(created.id);
+    expect(started.hasDrawerStarted).toBe(false);
+    expect(started.nudgeCount).toBe(0);
+
+    // Desenhista não pode se cutucar
+    await expect(useCases.nudgeDrawer(created.id, drawer.id)).rejects.toThrow(
+      ValidationError
+    );
+
+    // Adivinhador pode cutucar antes do 1º traço
+    const nudged = await useCases.nudgeDrawer(created.id, ana.id);
+    expect(nudged.nudgeCount).toBe(1);
+    expect(nudged.lastNudgedBy).toBe('Ana');
+
+    // Após 1º traço + undo + clear, hasDrawerStarted permanece true
+    await useCases.addElement(created.id, drawer.id, {
+      tool: 'freehand',
+      points: [
+        { x: 10, y: 10 },
+        { x: 30, y: 30 },
+      ],
+      colorId: 'ink',
+      widthId: 'thin',
+    });
+    const afterUndo = await useCases.undoElement(created.id, drawer.id);
+    expect(afterUndo.elements).toHaveLength(0);
+    expect(afterUndo.hasDrawerStarted).toBe(true);
+
+    const afterClear = await useCases.clearCanvas(created.id, drawer.id);
+    expect(afterClear.hasDrawerStarted).toBe(true);
+
+    // Cutucar após desenhista ter iniciado é rejeitado
+    await expect(useCases.nudgeDrawer(created.id, ana.id)).rejects.toThrow(
+      ValidationError
+    );
+
+    // Guarda idempotente: finishTurn('drawer_inactive') é ignorado se hasDrawerStarted === true
+    const ignoredSkip = await useCases.finishTurn(
+      created.id,
+      'drawer_inactive'
+    );
+    expect(ignoredSkip.phase).toBe('drawing');
+
+    // Novo turno sem traço permite encerrar com 'drawer_inactive'
+    await useCases.finishTurn(created.id, 'timeout');
+    const turn2 = await useCases.advanceTurn(created.id);
+    expect(turn2.hasDrawerStarted).toBe(false);
+
+    const skipped = await useCases.finishTurn(created.id, 'drawer_inactive');
+    expect(skipped.phase).toBe('turn_summary');
+    expect(skipped.lastTurnEndReason).toBe('drawer_inactive');
+  });
+
   it('deve rejeitar palpite após tempo esgotado sem registrar ou pontuar (Issue #197)', async () => {
     const { useCases } = buildSut();
     const room = await useCases.createRoom('Roger');

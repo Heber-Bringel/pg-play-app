@@ -30,6 +30,9 @@ const createMockActions = (): DesenhoActions => ({
   handleCreateRoom: jest.fn().mockResolvedValue(true),
   handleJoinRoom: jest.fn().mockResolvedValue(true),
   handleJoinDemoRoom: jest.fn().mockResolvedValue(true),
+  handleOpenLobbySettings: jest.fn(),
+  handleCloseLobbySettings: jest.fn(),
+  handleCopyPin: jest.fn(),
   handleSelectDuration: jest.fn().mockResolvedValue(undefined),
   handleSelectRounds: jest.fn().mockResolvedValue(undefined),
   handleToggleCategory: jest.fn().mockResolvedValue(undefined),
@@ -45,6 +48,7 @@ const createMockActions = (): DesenhoActions => ({
   handlePeekWord: jest.fn(),
   handleChangeGuessDraft: jest.fn(),
   handleSubmitGuess: jest.fn().mockResolvedValue(undefined),
+  handleNudgeDrawer: jest.fn().mockResolvedValue(undefined),
   handleTick: jest.fn(),
   handleFinishTurn: jest.fn().mockResolvedValue(undefined),
   handleAdvanceTurn: jest.fn().mockResolvedValue(undefined),
@@ -127,6 +131,10 @@ const createMockState = (overrides: Partial<DesenhoState> = {}): DesenhoState =>
   isThemeBannerVisible: false,
   isPeekingTheme: false,
   isCanvasExpanded: false,
+  hasDrawerStarted: false,
+  isDrawerInactiveWarning: false,
+  isNudgeOnCooldown: false,
+  nudgeNotice: null,
   selectedTool: 'freehand',
   selectedFillMode: 'stroke',
   selectedColor: 'ink',
@@ -138,6 +146,8 @@ const createMockState = (overrides: Partial<DesenhoState> = {}): DesenhoState =>
   rankedPlayers: [],
   awards: { generalChampion: null, bestArtist: null, eagleEye: null },
   confirmingExit: false,
+  isLobbySettingsOpen: false,
+  pinCopied: false,
   pendingAction: null,
   loading: false,
   isLoadingVisible: false,
@@ -187,7 +197,7 @@ describe('DesenhoScreen — Testes de Tela com Mock (UC12 Multiplayer)', () => {
     expect(actions.handleJoinDemoRoom).toHaveBeenCalledTimes(1);
   });
 
-  it('deve renderizar a Sala de Espera do Moderador em 2 abas e iniciar a partida', async () => {
+  it('deve renderizar a Sala de Espera do Moderador no padrão da Adedonha, abrir Configurações e iniciar a partida', async () => {
     const actions = createMockActions();
     const room = createMockRoom({ phase: 'lobby' });
     mockUseDesenhoViewModel.mockReturnValue([
@@ -200,16 +210,32 @@ describe('DesenhoScreen — Testes de Tela com Mock (UC12 Multiplayer)', () => {
     ]);
 
     const screen = await render(<DesenhoScreen />);
-    expect(screen.getByText('Sala DR2026 · Sala de Espera')).toBeTruthy();
+    expect(screen.getByText('Sala de Espera')).toBeTruthy();
+    expect(screen.getByText('DR2026')).toBeTruthy();
     expect(screen.getByText('Roger (Você)')).toBeTruthy();
     await fireEvent.press(screen.getByText('Começar Partida!'));
     expect(actions.handleStartMatch).toHaveBeenCalledTimes(1);
 
     await fireEvent.press(
-      screen.getByLabelText('Aba Configurar Pacotes e Regras')
+      screen.getByLabelText('Configurar regras da partida')
     );
-    expect(screen.getByText('Transportes')).toBeTruthy();
-    expect(screen.getByText('Instrumentos Musicais')).toBeTruthy();
+    expect(actions.handleOpenLobbySettings).toHaveBeenCalledTimes(1);
+
+    mockUseDesenhoViewModel.mockReturnValue([
+      createMockState({
+        room,
+        currentPlayer: room.players[0],
+        isCurrentPlayerHost: true,
+        isLobbySettingsOpen: true,
+      }),
+      actions,
+    ]);
+    const settingsScreen = await render(<DesenhoScreen />);
+    expect(settingsScreen.getByText('Configurações')).toBeTruthy();
+    expect(settingsScreen.getByText('Transportes')).toBeTruthy();
+    expect(settingsScreen.getByText('Instrumentos Musicais')).toBeTruthy();
+    await fireEvent.press(settingsScreen.getByText('Voltar à Sala'));
+    expect(actions.handleCloseLobbySettings).toHaveBeenCalledTimes(1);
   });
 
   it('deve renderizar visão do Desenhista com tema 5s, depois canvas expandido e botão Espiar palavra', async () => {
@@ -612,6 +638,89 @@ describe('DesenhoScreen — Testes de Tela com Mock (UC12 Multiplayer)', () => {
     const scroll = screen.getByTestId('desenho-scroll-view');
     expect(scroll.props.keyboardShouldPersistTaps).toBe('handled');
     expect(scroll.props.automaticallyAdjustKeyboardInsets).toBe(true);
+  });
+
+  it('deve exibir destaque do desenhista, banner de cutucada aos 15s para adivinhadores e StatusBannerCard de inatividade no turn_summary (Issue #190 / Spec 071)', async () => {
+    const actions = createMockActions();
+    const drawingRoom = createMockRoom({
+      phase: 'drawing',
+      currentSecretWord: null,
+      hasDrawerStarted: false,
+    });
+
+    // 1. Adivinhador aos 15s vê banner de inatividade com botão "Cutucar desenhista"
+    mockUseDesenhoViewModel.mockReturnValue([
+      createMockState({
+        room: drawingRoom,
+        currentPlayerId: 'p2',
+        currentPlayer: drawingRoom.players[1],
+        currentDrawer: drawingRoom.players[0],
+        isCurrentPlayerHost: false,
+        isCurrentPlayerDrawer: false,
+        hasDrawerStarted: false,
+        isDrawerInactiveWarning: true,
+      }),
+      actions,
+    ]);
+    const guesserScreen = await render(<DesenhoScreen />);
+    expect(guesserScreen.getByTestId('desenho-inactivity-banner')).toBeTruthy();
+    await fireEvent.press(guesserScreen.getByText('Cutucar desenhista'));
+    expect(actions.handleNudgeDrawer).toHaveBeenCalledTimes(1);
+
+    // 2. Desenhista após 5s sem traço vê tag "Sua vez!" e lembrete persistente
+    mockUseDesenhoViewModel.mockReturnValue([
+      createMockState({
+        room: createMockRoom({ phase: 'drawing', hasDrawerStarted: false }),
+        currentPlayer: drawingRoom.players[0],
+        currentDrawer: drawingRoom.players[0],
+        isCurrentPlayerDrawer: true,
+        isThemeBannerVisible: false,
+        hasDrawerStarted: false,
+      }),
+      actions,
+    ]);
+    const drawerScreen = await render(<DesenhoScreen />);
+    expect(drawerScreen.getByText('Sua vez!')).toBeTruthy();
+    expect(
+      drawerScreen.getByTestId('desenho-drawer-reminder-banner')
+    ).toBeTruthy();
+
+    // 3. Resumo de turno pulado por inatividade exibe aviso claro
+    mockUseDesenhoViewModel.mockReturnValue([
+      createMockState({
+        room: createMockRoom({
+          phase: 'turn_summary',
+          lastTurnEndReason: 'drawer_inactive',
+        }),
+        currentDrawer: drawingRoom.players[0],
+        rankedPlayers: [drawingRoom.players[1], drawingRoom.players[0]],
+      }),
+      actions,
+    ]);
+    const summaryScreen = await render(<DesenhoScreen />);
+    expect(summaryScreen.getByText(/Turno pulado — Roger/)).toBeTruthy();
+    expect(summaryScreen.getByText(/pulado por inatividade/)).toBeTruthy();
+    expect(summaryScreen.getByText('Inatividade')).toBeTruthy();
+  });
+
+  it('deve exibir redação unificada no ConfirmModal de saída da sala (Issue #202 / Spec 075)', async () => {
+    const actions = createMockActions();
+    mockUseDesenhoViewModel.mockReturnValue([
+      createMockState({
+        room: createMockRoom({ phase: 'lobby' }),
+        confirmingExit: true,
+        exitConfirmDescription: '',
+      }),
+      actions,
+    ]);
+
+    const screen = await render(<DesenhoScreen />);
+    expect(screen.getByText('Deseja sair da sala?')).toBeTruthy();
+    expect(
+      screen.getByText('A partida continua para os demais jogadores da sala.')
+    ).toBeTruthy();
+    expect(screen.getByText('Continuar Jogando')).toBeTruthy();
+    expect(screen.getByText('Confirmar Saída')).toBeTruthy();
   });
 
   it('deve exibir banner de transferência de moderação e modal de saída nomeando o próximo moderador (#203)', async () => {

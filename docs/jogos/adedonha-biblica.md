@@ -46,8 +46,10 @@ No início de cada rodada, todos os celulares exibem a **Roleta Expressiva do Al
    - A roleta gira utilizando a curva de mola espacial (`motion.spring.spatial`: `damping: 14`, `stiffness: 180`), desacelerando gradualmente.
    - Cada letra do anel segue a semântica visual do [`LetterKey`](../../src/components/LetterKey.tsx): letras disponíveis aparecem em pílula (`9999 dp`), enquanto letras já sorteadas em rodadas anteriores ficam no estado `used` (raio `8 dp`, opacidade reduzida e excluídas do sorteio).
    - A cada casa percorrida na desaceleração, o aparelho emite um pulso háptico curto.
-3. **Revelação da Letra da Rodada (*Shape Morphing*):**
+3. **Revelação Sincronizada da Letra da Rodada (*Shape Morphing*):**
+   - Todos os aparelhos constroem a fita da roleta de forma determinística a partir da letra sorteada (`currentLetter`) e da rodada atual (`currentRound`), inclusive quando resta apenas a última letra disponível, garantindo que Moderador e convidados revelem exatamente a mesma letra.
    - Quando a roleta trava na letra sorteada (ex.: **Letra `D`**), o elemento central se expande de círculo (`9999 dp`) para um [`GameCard`](../../src/components/GameCard.tsx) heroico (`28 dp`) em `color.action-primary` (`#FF5B37`) com tipografia `font.size.hero` (`40 sp` / `font.weight.black`).
+   - Ao retornar à Sala de Espera ou iniciar novo sorteio em rodadas seguintes, respostas e erros de validação da rodada anterior são limpos automaticamente em todos os clientes.
    - Após `2 segundos` de destaque, a tela abre automaticamente o formulário de preenchimento.
 
 ---

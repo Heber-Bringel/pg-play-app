@@ -40,6 +40,7 @@ import {
   finishDesenhoTurnState,
   joinDesenhoState,
   leaveDesenhoState,
+  nudgeDesenhoDrawerState,
   projectDesenhoForViewer,
   restartDesenhoLobbyState,
   startDesenhoTurnState,
@@ -62,6 +63,7 @@ import {
   type DesenhoCategory,
   type DesenhoConfig,
   type DesenhoInternalState,
+  type DesenhoTurnEndReason,
   type DrawingElement,
   type GameType,
   RoomEngineError,
@@ -824,8 +826,14 @@ export class MultiplayerRoomDO extends DurableObject {
         };
         break;
       }
+      case 'nudgeDrawer':
+        next = nudgeDesenhoDrawerState(state, actorId);
+        break;
       case 'finishTurn':
-        next = finishDesenhoTurnState(state);
+        next = finishDesenhoTurnState(
+          state,
+          body.reason as DesenhoTurnEndReason | undefined
+        );
         break;
       case 'finishMatch':
         next = finishDesenhoMatchState(state);

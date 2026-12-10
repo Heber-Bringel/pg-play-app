@@ -11,7 +11,10 @@ import { AdedonhaLobbySection } from '@/view/components/adedonhaLobbySection';
 import { AdedonhaSummarySection } from '@/view/components/adedonhaSummarySection';
 import { AdedonhaTallySection } from '@/view/components/adedonhaTallySection';
 import { ArenaTopBar } from '@/view/components/arenaTopBar';
-import { ConfirmModal } from '@/view/components/confirmModal';
+import {
+  ConfirmModal,
+  MULTIPLAYER_EXIT_CONFIRM_PROPS,
+} from '@/view/components/confirmModal';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
@@ -281,8 +284,11 @@ export const AdedonhaScreen = () => {
 
           <ConfirmModal
             visible={state.confirmingExit}
-            title="Deseja sair da sala da Adedonha?"
-            description={state.exitConfirmDescription}
+            {...MULTIPLAYER_EXIT_CONFIRM_PROPS}
+            description={
+              state.exitConfirmDescription ||
+              MULTIPLAYER_EXIT_CONFIRM_PROPS.description
+            }
             onCancel={actions.handleCancelExit}
             onConfirm={actions.handleExitArena}
           />
@@ -306,6 +312,7 @@ export const AdedonhaScreen = () => {
               room={room}
               currentPlayerId={state.currentPlayerId}
               isCurrentPlayerHost={state.isCurrentPlayerHost}
+              isRealtimeEnabled={state.isRealtimeEnabled}
               moderatorLabel={state.moderatorLabel}
               isSettingsOpen={state.isLobbySettingsOpen}
               pinCopied={state.pinCopied}

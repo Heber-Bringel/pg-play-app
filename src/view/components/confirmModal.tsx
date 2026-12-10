@@ -23,6 +23,14 @@ export type ConfirmModalProps = {
   onCancel?: () => void;
 };
 
+export const MULTIPLAYER_EXIT_CONFIRM_PROPS = {
+  title: 'Deseja sair da sala?',
+  description: 'A partida continua para os demais jogadores da sala.',
+  cancelLabel: 'Continuar Jogando',
+  confirmLabel: 'Confirmar Saída',
+  icon: 'exit-to-app',
+} as const;
+
 export const ConfirmModal = ({
   visible,
   title,

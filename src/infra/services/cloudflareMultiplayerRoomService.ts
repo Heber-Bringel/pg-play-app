@@ -16,6 +16,7 @@ import type {
   CidadeDormeRoom,
   DesenhoConfig,
   DesenhoRoom,
+  DesenhoTurnEndReason,
 } from '@/model/entities/multiplayerSession';
 import { MULTIPLAYER_ROOM_FINISHED_MESSAGE } from '@/model/entities/multiplayerSession';
 import {
@@ -1025,9 +1026,20 @@ export class CloudflareMultiplayerRoomService
     );
   }
 
+  async nudgeDesenhoDrawer(
+    roomId: string,
+    playerId: string
+  ): Promise<DesenhoRoom> {
+    const res = await this.requestJson<{ room: DesenhoRoom }>(
+      `/api/rooms/desenho/${encodeURIComponent(roomId)}/actions/nudgeDrawer`,
+      { method: 'POST', roomId, body: { playerId } }
+    );
+    return res.room;
+  }
+
   async finishDesenhoTurn(
     roomId: string,
-    reason?: 'timeout' | 'all_guessed' | 'drawer_left'
+    reason?: DesenhoTurnEndReason
   ): Promise<DesenhoRoom> {
     const res = await this.requestJson<{ room: DesenhoRoom }>(
       `/api/rooms/desenho/${encodeURIComponent(roomId)}/actions/finishTurn`,

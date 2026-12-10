@@ -5,6 +5,7 @@ import {
   type DesenhoInternalState,
   type DesenhoPlayer,
   type DesenhoRoom,
+  type DesenhoTurnEndReason,
   type DrawingElement,
   isCloseGuess,
   isExactGuess,
@@ -60,6 +61,7 @@ export function projectDesenhoForViewer(
 
   return {
     ...room,
+    serverNow: new Date().toISOString(),
     currentSecretWord: canSeeWord ? secretWord : null,
     elements: room.elements.map(cloneDrawingElement),
     guesses: room.guesses.map((g) => ({ ...g })),
@@ -109,6 +111,10 @@ export function createDesenhoState(
     usedCardIds: [],
     elements: [],
     guesses: [],
+    hasDrawerStarted: false,
+    nudgeCount: 0,
+    lastNudgedBy: null,
+    lastTurnEndReason: null,
     players: [
       {
         id: hostId,
@@ -283,6 +289,9 @@ export function leaveDesenhoState(
       hostId: newHostId,
       phase: drawerLeftWhileDrawing ? 'turn_summary' : state.room.phase,
       phaseEndsAt: drawerLeftWhileDrawing ? null : state.room.phaseEndsAt,
+      lastTurnEndReason: drawerLeftWhileDrawing
+        ? 'drawer_left'
+        : state.room.lastTurnEndReason ?? null,
       drawerOrder: nextDrawerOrder,
       currentDrawerIndex: nextDrawerIndex,
       players: updatedPlayers,
@@ -319,6 +328,10 @@ export function startDesenhoTurnState(
     );
   }
 
+  const phaseEndsAt = new Date(
+    Date.now() + state.room.config.turnDurationSeconds * 1000
+  ).toISOString();
+
   return {
     ...state,
     secretWord: input.secretWord,
@@ -326,7 +339,7 @@ export function startDesenhoTurnState(
       ...state.room,
       version: state.room.version + 1,
       phase: 'drawing',
-      phaseEndsAt: input.phaseEndsAt,
+      phaseEndsAt,
       currentRound: input.currentRound,
       drawerOrder: [...input.drawerOrder],
       currentDrawerIndex: input.currentDrawerIndex,
@@ -338,6 +351,10 @@ export function startDesenhoTurnState(
         : [...input.usedCardIds, input.cardId],
       elements: [],
       guesses: [],
+      hasDrawerStarted: false,
+      nudgeCount: 0,
+      lastNudgedBy: null,
+      lastTurnEndReason: null,
       players: state.room.players.map((p) => ({
         ...p,
         hasGuessedCurrentTurn: false,
@@ -371,6 +388,7 @@ export function addDesenhoElementState(
     room: {
       ...state.room,
       version: state.room.version + 1,
+      hasDrawerStarted: true,
       elements: [...state.room.elements, cloneDrawingElement(element)],
     },
   };
@@ -558,6 +576,9 @@ export function submitDesenhoGuessState(
       version: room.version + 1,
       phase: allGuessed ? 'turn_summary' : room.phase,
       phaseEndsAt: allGuessed ? null : room.phaseEndsAt,
+      lastTurnEndReason: allGuessed
+        ? 'all_guessed'
+        : room.lastTurnEndReason ?? null,
       guesses: [...room.guesses, guessRecord],
       players: updatedPlayers,
     },
@@ -574,10 +595,62 @@ export function submitDesenhoGuessState(
   };
 }
 
+export function nudgeDesenhoDrawerState(
+  state: DesenhoInternalState,
+  playerId: string
+): DesenhoInternalState {
+  const room = state.room;
+  if (room.phase !== 'drawing') {
+    throw new RoomEngineError(
+      'Só é possível cutucar o desenhista durante um turno em andamento.',
+      400,
+      'validation'
+    );
+  }
+  if (room.currentDrawerId === playerId) {
+    throw new RoomEngineError(
+      'O desenhista da vez não pode cutucar a si mesmo.',
+      400,
+      'validation'
+    );
+  }
+  const player = room.players.find((p) => p.id === playerId);
+  if (!player) {
+    throw new RoomEngineError(
+      'Jogador não encontrado nesta sala.',
+      404,
+      'not_found'
+    );
+  }
+  if (room.hasDrawerStarted || room.elements.length > 0) {
+    throw new RoomEngineError(
+      'O desenhista já começou o desenho!',
+      409,
+      'conflict'
+    );
+  }
+  return {
+    ...state,
+    room: {
+      ...room,
+      version: room.version + 1,
+      nudgeCount: (room.nudgeCount ?? 0) + 1,
+      lastNudgedBy: player.nickname,
+    },
+  };
+}
+
 export function finishDesenhoTurnState(
-  state: DesenhoInternalState
+  state: DesenhoInternalState,
+  reason?: DesenhoTurnEndReason
 ): DesenhoInternalState {
   if (state.room.phase !== 'drawing') {
+    return state;
+  }
+  if (
+    reason === 'drawer_inactive' &&
+    (state.room.hasDrawerStarted || state.room.elements.length > 0)
+  ) {
     return state;
   }
   return {
@@ -587,6 +660,7 @@ export function finishDesenhoTurnState(
       version: state.room.version + 1,
       phase: 'turn_summary',
       phaseEndsAt: null,
+      lastTurnEndReason: reason ?? 'timeout',
     },
   };
 }
@@ -626,6 +700,10 @@ export function restartDesenhoLobbyState(
       usedCardIds: [],
       elements: [],
       guesses: [],
+      hasDrawerStarted: false,
+      nudgeCount: 0,
+      lastNudgedBy: null,
+      lastTurnEndReason: null,
       players: state.room.players.map((p) => ({
         ...p,
         score: 0,

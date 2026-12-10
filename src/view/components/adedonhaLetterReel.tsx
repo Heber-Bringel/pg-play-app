@@ -26,6 +26,30 @@ export type AdedonhaReelSequence = {
   targetIndex: number;
 };
 
+/** Alfabeto determinístico de passagem caso reste <= 1 letra disponível. */
+const FALLBACK_REEL_ALPHABET = [
+  'A',
+  'B',
+  'C',
+  'D',
+  'E',
+  'F',
+  'G',
+  'H',
+  'I',
+  'J',
+  'L',
+  'M',
+  'N',
+  'O',
+  'P',
+  'R',
+  'S',
+  'T',
+  'U',
+  'V',
+];
+
 /**
  * Monta a faixa do rolo: `REEL_LAPS` voltas pelas letras da rodada, depois as
  * letras até a sorteada (que fica no centro) e mais peças à direita para a
@@ -37,9 +61,13 @@ export const buildAdedonhaReelSequence = (
   finalLetter: string
 ): AdedonhaReelSequence => {
   const target = finalLetter.toUpperCase();
-  const pool = Array.from(
+  const basePool = Array.from(
     new Set(availableLetters.map((letter) => letter.toUpperCase()).filter(Boolean))
   );
+  const pool =
+    basePool.length <= 1
+      ? Array.from(new Set([...FALLBACK_REEL_ALPHABET, ...basePool, target]))
+      : basePool;
   if (!pool.includes(target)) {
     pool.push(target);
   }

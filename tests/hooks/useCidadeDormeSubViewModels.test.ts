@@ -27,7 +27,7 @@ function makeRoom(overrides: Partial<CidadeDormeRoom> = {}): CidadeDormeRoom {
       narratorVoice: 'masculina',
       assassinCount: 1,
       dayDebateSeconds: 120,
-      nightTurnSeconds: 15,
+      nightTurnSeconds: 30,
       revealRoleOnDeath: true,
     },
     currentRound: 1,

@@ -11,6 +11,7 @@ import { ConfirmModal } from '@/view/components/confirmModal';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { ExpressiveTimer } from '@/view/components/expressiveTimer';
+import { FeedbackBanner } from '@/view/components/feedbackBanner';
 import { SelectableOptionItem } from '@/view/components/selectableOptionItem';
 import { useTheme, type AppTokens } from '@/view/theme';
 
@@ -40,6 +41,7 @@ export type CidadeDormeDaySectionProps = {
   isCurrentPlayerHost: boolean;
   moderatorLabel?: string;
   selectedVoteTargetId: string | null;
+  missedNightActionNotice?: string | null;
   secondsRemaining: number;
   /** Andamento da votação (#192): contador e quem ainda falta votar. */
   votingProgress: CidadeDormeVotingProgress | null;
@@ -51,6 +53,7 @@ export type CidadeDormeDaySectionProps = {
   confirmingPartialTally: boolean;
   reduceMotion?: boolean;
   pendingAction?: string | null;
+  onDismissMissedNightActionNotice?: () => void;
   onStartVotingPhase: () => Promise<void>;
   onSelectVoteTarget: (targetIdOrSkip: string) => void;
   onCastVote: () => Promise<void>;
@@ -69,6 +72,7 @@ export const CidadeDormeDaySection = ({
   isCurrentPlayerHost,
   moderatorLabel = 'o Moderador',
   selectedVoteTargetId,
+  missedNightActionNotice = null,
   secondsRemaining,
   votingProgress,
   isDebateEndedEarly,
@@ -76,6 +80,7 @@ export const CidadeDormeDaySection = ({
   confirmingPartialTally,
   reduceMotion = false,
   pendingAction = null,
+  onDismissMissedNightActionNotice,
   onStartVotingPhase,
   onSelectVoteTarget,
   onCastVote,
@@ -194,18 +199,30 @@ export const CidadeDormeDaySection = ({
             ? `Confirmar Voto em ${selectedVoteCandidate.nickname}`
             : 'Confirmar Meu Voto';
 
+  const isNoVictimTimeout = Boolean(
+    room.dawnReport &&
+      room.dawnReport.attackedPlayerId === null &&
+      !room.dawnReport.savedByAngel
+  );
+
   const dawnTitle = room.dawnReport?.savedByAngel
     ? 'O Anjo Salvou a Vítima!'
     : room.dawnReport?.eliminatedNickname
       ? `${room.dawnReport.eliminatedNickname} foi eliminado`
-      : 'A Cidade Acorda';
+      : isNoVictimTimeout
+        ? 'Nenhuma vítima foi escolhida a tempo'
+        : 'A Cidade Acorda';
 
   const dawnBody = room.dawnReport?.savedByAngel
     ? 'A madrugada foi tensa, mas o Anjo protegeu a vítima a tempo! Ninguém foi eliminado.'
     : room.dawnReport?.eliminatedNickname
       ? room.narratorCaption ||
         `Triste notícia na cidade: ${room.dawnReport.eliminatedNickname} foi eliminado durante a noite.`
-      : room.narratorCaption || 'Todos podem abrir os olhos para iniciar o debate do dia.';
+      : isNoVictimTimeout
+        ? room.narratorCaption ||
+          'Nenhuma vítima foi escolhida a tempo durante a noite.'
+        : room.narratorCaption ||
+          'Todos podem abrir os olhos para iniciar o debate do dia.';
 
   return (
     <View style={styles.container}>
@@ -241,6 +258,18 @@ export const CidadeDormeDaySection = ({
             />
           </View>
 
+          {missedNightActionNotice && (
+            <FeedbackBanner
+              testID="cidade-dorme-missed-night-banner"
+              tone="warning"
+              kind="validation"
+              icon="clock-alert-outline"
+              message={missedNightActionNotice}
+              onDismiss={onDismissMissedNightActionNotice}
+              reduceMotion={reduceMotion}
+            />
+          )}
+
           <Animated.View
             style={[
               styles.dawnCard,
@@ -262,19 +291,25 @@ export const CidadeDormeDaySection = ({
                     ? 'Salvo pelo Anjo'
                     : room.dawnReport?.eliminatedNickname
                       ? 'Eliminado na Noite'
-                      : 'Boletim do Amanhecer'
+                      : isNoVictimTimeout
+                        ? 'Sem ataque na noite'
+                        : 'Boletim do Amanhecer'
                 }
                 icon={
                   room.dawnReport?.savedByAngel
                     ? 'shield-check'
-                    : 'weather-sunny'
+                    : isNoVictimTimeout
+                      ? 'clock-alert-outline'
+                      : 'weather-sunny'
                 }
                 tone={
                   room.dawnReport?.savedByAngel
                     ? 'success'
                     : room.dawnReport?.eliminatedNickname
                       ? 'error'
-                      : 'action'
+                      : isNoVictimTimeout
+                        ? 'neutral'
+                        : 'action'
                 }
               />
               {room.dawnReport?.eliminatedRole && (

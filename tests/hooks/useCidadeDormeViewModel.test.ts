@@ -474,15 +474,15 @@ describe('useCidadeDormeViewModel — Hook do Cidade Dorme em Sala Multiplayer (
     });
 
     expect(harness.getState().room?.phase).toBe('night_assassin');
-    expect(harness.getState().secondsRemaining).toBe(15);
+    expect(harness.getState().secondsRemaining).toBe(30);
 
     await act(async () => {
       jest.advanceTimersByTime(5_000);
     });
-    expect(harness.getState().secondsRemaining).toBe(10);
+    expect(harness.getState().secondsRemaining).toBe(25);
 
     await act(async () => {
-      jest.advanceTimersByTime(10_000);
+      jest.advanceTimersByTime(25_000);
       await Promise.resolve();
       await Promise.resolve();
     });
@@ -493,7 +493,7 @@ describe('useCidadeDormeViewModel — Hook do Cidade Dorme em Sala Multiplayer (
       1
     );
     expect(harness.getState().room?.phase).toBe('night_angel');
-    expect(harness.getState().secondsRemaining).toBe(15);
+    expect(harness.getState().secondsRemaining).toBe(30);
 
     harness.unmount();
   });
@@ -954,6 +954,16 @@ describe('useCidadeDormeViewModel — Hook do Cidade Dorme em Sala Multiplayer (
 
     await act(async () => {
       await assassinHarness.getActions().handleConfirmAssassinTarget();
+    });
+    // Spec 072: mantém confirmação explícita visível por 3s antes da auto-ocultação
+    expect(assassinHarness.getState().isNightCardRevealed).toBe(true);
+    expect(assassinHarness.getState().hasSubmittedNightAction).toBe(true);
+    expect(assassinHarness.getState().confirmedNightActionLabel).toContain(
+      'Alvo confirmado:'
+    );
+
+    act(() => {
+      jest.advanceTimersByTime(3000);
     });
     expect(assassinHarness.getState().isNightCardRevealed).toBe(false);
 

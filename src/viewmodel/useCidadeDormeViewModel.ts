@@ -61,6 +61,8 @@ export type CidadeDormeState = {
   isRoleVisible: boolean;
   isNightCardRevealed: boolean;
   hasSubmittedNightAction: boolean;
+  confirmedNightActionLabel: string | null;
+  missedNightActionNotice: string | null;
   selectedNightTargetId: string | null;
   selectedVoteTargetId: string | null;
   /** Andamento da votação secreta (só na `day_voting`), sem expor votos (#192). */
@@ -110,6 +112,7 @@ export type CidadeDormeActions = {
   handleConfirmRoleReady: (markAllReady?: boolean) => Promise<void>;
   handleToggleNightCardVisibility: () => void;
   handleHideNightCard: () => void;
+  handleDismissMissedNightActionNotice: () => void;
   handleSelectNightTarget: (targetPlayerId: string) => void;
   handleConfirmAssassinTarget: (targetPlayerId?: string) => Promise<void>;
   handleConfirmAngelProtection: (
@@ -263,6 +266,7 @@ export function useCidadeDormeViewModel(
   const [phaseState, phaseActions] = useCidadeDormePhaseTimerViewModel({
     useCase,
     room,
+    activePlayerId,
     isCurrentPlayerHost,
     isMountedRef,
     activeTimeoutsRef,
@@ -287,7 +291,8 @@ export function useCidadeDormeViewModel(
     setIsRoleVisible,
     setIsNightCardRevealed,
     setHasSubmittedNightAction,
-    clearNightHideTimeout,
+    setConfirmedNightActionLabel,
+    scheduleNightActionAutoHide,
     scheduleNightVerdictAutoHide,
   } = phaseActions;
 
@@ -357,10 +362,16 @@ export function useCidadeDormeViewModel(
           activePlayerId,
           chosen
         );
-        clearNightHideTimeout();
-        setIsNightCardRevealed(false);
+        const targetNickname =
+          room.players.find((p) => p.id === chosen)?.nickname ??
+          'o alvo selecionado';
         setHasSubmittedNightAction(true);
+        setConfirmedNightActionLabel(`Alvo confirmado: ${targetNickname}`);
         acceptRoomSnapshot(updated);
+        if (updated.phase === room.phase) {
+          setIsNightCardRevealed(true);
+          scheduleNightActionAutoHide();
+        }
       } catch (err: unknown) {
         applyError(
           err,
@@ -377,11 +388,12 @@ export function useCidadeDormeViewModel(
       acceptRoomSnapshot,
       activePlayerId,
       applyError,
-      clearNightHideTimeout,
       isMountedRef,
       pendingActionRef,
       phaseState.selectedNightTargetId,
       room,
+      scheduleNightActionAutoHide,
+      setConfirmedNightActionLabel,
       setError,
       setHasSubmittedNightAction,
       setIsNightCardRevealed,
@@ -406,10 +418,21 @@ export function useCidadeDormeViewModel(
           activePlayerId,
           chosen
         );
-        clearNightHideTimeout();
-        setIsNightCardRevealed(false);
+        const protectedNickname = chosen
+          ? (room.players.find((p) => p.id === chosen)?.nickname ??
+            'o jogador escolhido')
+          : null;
         setHasSubmittedNightAction(true);
+        setConfirmedNightActionLabel(
+          protectedNickname
+            ? `Você protegeu ${protectedNickname} esta noite`
+            : 'Proteção confirmada para esta noite'
+        );
         acceptRoomSnapshot(updated);
+        if (updated.phase === room.phase) {
+          setIsNightCardRevealed(true);
+          scheduleNightActionAutoHide();
+        }
       } catch (err: unknown) {
         applyError(
           err,
@@ -426,11 +449,12 @@ export function useCidadeDormeViewModel(
       acceptRoomSnapshot,
       activePlayerId,
       applyError,
-      clearNightHideTimeout,
       isMountedRef,
       pendingActionRef,
       phaseState.selectedNightTargetId,
       room,
+      scheduleNightActionAutoHide,
+      setConfirmedNightActionLabel,
       setError,
       setHasSubmittedNightAction,
       setIsNightCardRevealed,
@@ -786,6 +810,8 @@ export function useCidadeDormeViewModel(
     isRoleVisible: phaseState.isRoleVisible,
     isNightCardRevealed: phaseState.isNightCardRevealed,
     hasSubmittedNightAction: phaseState.hasSubmittedNightAction,
+    confirmedNightActionLabel: phaseState.confirmedNightActionLabel,
+    missedNightActionNotice: phaseState.missedNightActionNotice,
     selectedNightTargetId: phaseState.selectedNightTargetId,
     selectedVoteTargetId: phaseState.selectedVoteTargetId,
     votingProgress,
@@ -829,6 +855,8 @@ export function useCidadeDormeViewModel(
     handleToggleNightCardVisibility:
       phaseActions.handleToggleNightCardVisibility,
     handleHideNightCard: phaseActions.handleHideNightCard,
+    handleDismissMissedNightActionNotice:
+      phaseActions.handleDismissMissedNightActionNotice,
     handleSelectNightTarget: phaseActions.handleSelectNightTarget,
     handleConfirmAssassinTarget,
     handleConfirmAngelProtection,
