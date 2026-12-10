@@ -16,6 +16,8 @@ import type {
   CidadeDormeRoom,
   DesenhoConfig,
   DesenhoRoom,
+  RoomConnectionEvent,
+  RoomConnectionStatus,
   DesenhoTurnEndReason,
 } from '@/model/entities/multiplayerSession';
 import { MULTIPLAYER_ROOM_FINISHED_MESSAGE } from '@/model/entities/multiplayerSession';
@@ -72,6 +74,14 @@ const DEFAULT_TIMEOUT_MS = 12000;
 const RECONNECT_DELAYS_MS = [1000, 2000, 4000, 8000];
 /** Código de fechamento enviado pelo servidor quando a sala foi encerrada. */
 const ROOM_CLOSED_WS_CODE = 4404;
+/** Código de fechamento enviado pelo servidor quando o participante foi removido. */
+const PLAYER_KICKED_WS_CODE = 4403;
+const DISCONNECTED_ATTEMPT_THRESHOLD = 3;
+const ROOM_CLOSED_GUIDANCE =
+  'Volte para a tela de entrada para criar ou entrar em outra sala.';
+const DEFAULT_ROOM_CLOSED_MESSAGE = `Esta sala foi encerrada. ${ROOM_CLOSED_GUIDANCE}`;
+const WS_OPEN_STATE = 1;
+const DEFAULT_PLAYER_KICKED_MESSAGE = 'Você foi removido da sala pelo Moderador.';
 const SESSION_STORAGE_KEY_PREFIX = '@pgplay:multiplayer-session:v1:';
 
 function isSessionEntry(value: unknown): value is SessionEntry {
@@ -141,6 +151,25 @@ function toFriendlyErrorMessage(
   return 'Não foi possível conectar com a sala online agora. Verifique sua internet e tente novamente.';
 }
 
+/**
+ * O servidor manda motivos curtos ("Sala encerrada.", "Sala encerrada por
+ * inatividade."). O título do aviso já diz "Sala encerrada", então só um motivo
+ * com informação extra é aproveitado, sempre seguido da orientação de voltar.
+ */
+function toFriendlyRoomClosedReason(rawMessage?: string): string {
+  const cleaned = (rawMessage ?? '').trim();
+  // Uma palavra solta ("inactivity") é código interno, não frase para o jogador.
+  if (!cleaned || !/\s/.test(cleaned) || isTechnicalMessage(cleaned)) {
+    return DEFAULT_ROOM_CLOSED_MESSAGE;
+  }
+  const withoutTitle = cleaned.replace(/^sala\s+encerrada\s*[.!]?\s*$/i, '');
+  if (!withoutTitle) {
+    return DEFAULT_ROOM_CLOSED_MESSAGE;
+  }
+  const sentence = /[.!?]$/.test(cleaned) ? cleaned : `${cleaned}.`;
+  return `${sentence} ${ROOM_CLOSED_GUIDANCE}`;
+}
+
 function buildDomainErrorFromResponse(
   status: number,
   payload: ApiErrorPayload | null
@@ -193,6 +222,8 @@ export class CloudflareMultiplayerRoomService
   private readonly requestTimeoutMs: number;
   private readonly sessionStore: MultiplayerSessionStore | null;
   private readonly sessionsByRoom = new Map<string, SessionEntry>();
+  /** Reconexões imediatas das assinaturas ativas, por sala ("Tentar novamente"). */
+  private readonly reconnectHandlersByRoom = new Map<string, Set<() => void>>();
   private lastRoomId: string | null = null;
 
   constructor(
@@ -359,7 +390,8 @@ export class CloudflareMultiplayerRoomService
   private subscribeRoomGeneric<TRoom>(
     gameType: GameType,
     roomId: string,
-    onRoomUpdated: (room: TRoom) => void
+    onRoomUpdated: (room: TRoom) => void,
+    onConnectionChange?: (event: RoomConnectionEvent) => void
   ): () => void {
     const targetRoomId = this.resolveRoomId(roomId);
 
@@ -369,11 +401,31 @@ export class CloudflareMultiplayerRoomService
 
     let closed = false;
     let attempt = 0;
+    let lastEmittedStatus: RoomConnectionStatus | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let reconnectInFlight = false;
     let activeSocket: WebSocketLike | null = null;
+    const reconnectHandlers =
+      this.reconnectHandlersByRoom.get(targetRoomId) ?? new Set<() => void>();
+    this.reconnectHandlersByRoom.set(targetRoomId, reconnectHandlers);
+    // Preenchida mais abaixo; registrada aqui para o stop() poder removê-la.
+    let reconnectNow: () => void = () => {};
+    const unregisterReconnectHandler = () => {
+      reconnectHandlers.delete(reconnectNow);
+      if (reconnectHandlers.size === 0) {
+        this.reconnectHandlersByRoom.delete(targetRoomId);
+      }
+    };
+
+    const emitConnection = (event: RoomConnectionEvent) => {
+      if (closed) return;
+      lastEmittedStatus = event.status;
+      onConnectionChange?.(event);
+    };
 
     const stop = () => {
       closed = true;
+      unregisterReconnectHandler();
       if (reconnectTimer) {
         clearTimeout(reconnectTimer);
         reconnectTimer = null;
@@ -388,24 +440,24 @@ export class CloudflareMultiplayerRoomService
       }
     };
 
-    const buildWsUrl = () => {
+    const buildWsUrl = (token?: string) => {
       const wsBase = this.baseUrl
         .replace(/^https:\/\//i, 'wss://')
         .replace(/^http:\/\//i, 'ws://');
       // A identidade no servidor vem só do token da sessão (RNF11).
-      const token = this.sessionsByRoom.get(targetRoomId)?.token;
       const qs = token ? `?token=${encodeURIComponent(token)}` : '';
       return `${wsBase}/api/rooms/${gameType}/${encodeURIComponent(targetRoomId)}/ws${qs}`;
     };
 
-    const openSocket = () => {
+    const openSocketWithToken = (token?: string) => {
       if (closed) return;
-      const ws = this.webSocketFactory(buildWsUrl());
+      const ws = this.webSocketFactory(buildWsUrl(token));
       if (!ws) return;
       activeSocket = ws;
 
       ws.onopen = () => {
         attempt = 0;
+        emitConnection({ status: 'connected' });
       };
 
       ws.onmessage = (event) => {
@@ -414,14 +466,28 @@ export class CloudflareMultiplayerRoomService
           const parsed = JSON.parse(event.data) as {
             type?: string;
             room?: TRoom;
+            reason?: string;
           };
           if (parsed.type === 'room_update' && parsed.room) {
             onRoomUpdated(parsed.room);
           } else if (parsed.type === 'player_kicked') {
             this.clearSession(targetRoomId);
+            emitConnection({
+              status: 'kicked',
+              reason: toFriendlyErrorMessage(
+                parsed.reason,
+                403,
+                'player_kicked'
+              ),
+            });
             stop();
           } else if (parsed.type === 'room_closed') {
             // Sala encerrada no servidor: não há para onde reconectar
+            this.clearSession(targetRoomId);
+            emitConnection({
+              status: 'closed',
+              reason: toFriendlyRoomClosedReason(parsed.reason),
+            });
             stop();
           }
         } catch {
@@ -430,12 +496,35 @@ export class CloudflareMultiplayerRoomService
       };
 
       ws.onerror = () => {
-        // O fechamento subsequente dispara a reconexão
+        if (
+          !closed &&
+          lastEmittedStatus !== 'reconnecting' &&
+          lastEmittedStatus !== 'disconnected'
+        ) {
+          emitConnection({
+            status: 'reconnecting',
+            attempt: Math.max(1, attempt),
+          });
+        }
       };
 
       ws.onclose = (event) => {
         if (closed) return;
+        if (event?.code === PLAYER_KICKED_WS_CODE) {
+          this.clearSession(targetRoomId);
+          emitConnection({
+            status: 'kicked',
+            reason: DEFAULT_PLAYER_KICKED_MESSAGE,
+          });
+          stop();
+          return;
+        }
         if (event?.code === ROOM_CLOSED_WS_CODE) {
+          this.clearSession(targetRoomId);
+          emitConnection({
+            status: 'closed',
+            reason: DEFAULT_ROOM_CLOSED_MESSAGE,
+          });
           stop();
           return;
         }
@@ -444,10 +533,28 @@ export class CloudflareMultiplayerRoomService
             Math.min(attempt, RECONNECT_DELAYS_MS.length - 1)
           ];
         attempt += 1;
+        const nextStatus: RoomConnectionStatus =
+          attempt >= DISCONNECTED_ATTEMPT_THRESHOLD
+            ? 'disconnected'
+            : 'reconnecting';
+        emitConnection({ status: nextStatus, attempt });
         reconnectTimer = setTimeout(() => {
           void reconnect();
         }, delay);
       };
+    };
+
+    const openSocket = () => {
+      if (closed) return;
+      if (this.sessionsByRoom.has(targetRoomId) || !this.sessionStore) {
+        openSocketWithToken(this.sessionsByRoom.get(targetRoomId)?.token);
+        return;
+      }
+      void this.getSession(targetRoomId).then((session) => {
+        if (!closed) {
+          openSocketWithToken(session?.token);
+        }
+      });
     };
 
     // Antes de reabrir o socket, reconcilia o estado por HTTP e confirma que
@@ -455,6 +562,15 @@ export class CloudflareMultiplayerRoomService
     const reconnect = async () => {
       reconnectTimer = null;
       if (closed) return;
+      reconnectInFlight = true;
+      try {
+        await reconcileAndReopen();
+      } finally {
+        reconnectInFlight = false;
+      }
+    };
+
+    const reconcileAndReopen = async () => {
       try {
         const res = await this.requestJson<{ room: TRoom }>(
           `/api/rooms/${gameType}/${encodeURIComponent(targetRoomId)}`,
@@ -464,17 +580,76 @@ export class CloudflareMultiplayerRoomService
         onRoomUpdated(res.room);
       } catch (err: unknown) {
         if (err instanceof DomainError && err.code === 'NOT_FOUND') {
+          this.clearSession(targetRoomId);
+          emitConnection({
+            status: 'closed',
+            reason: DEFAULT_ROOM_CLOSED_MESSAGE,
+          });
+          stop();
+          return;
+        }
+        if (err instanceof DomainError && err.code === 'PLAYER_KICKED') {
+          this.clearSession(targetRoomId);
+          emitConnection({
+            status: 'kicked',
+            reason: err.message,
+          });
           stop();
           return;
         }
         // Falha de rede: tenta abrir o socket mesmo assim; o onclose agenda nova tentativa
       }
-      openSocket();
+      const session = await this.getSession(targetRoomId);
+      if (!closed) {
+        openSocketWithToken(session?.token);
+      }
     };
+
+    // "Tentar novamente": descarta o socket morto e a espera do backoff e
+    // reconecta já. Se o socket estiver aberto ou uma tentativa estiver em
+    // andamento, não abre uma segunda conexão.
+    reconnectNow = () => {
+      if (closed || reconnectInFlight) return;
+      if (activeSocket?.readyState === WS_OPEN_STATE) {
+        emitConnection({ status: 'connected' });
+        return;
+      }
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+      if (activeSocket) {
+        const deadSocket = activeSocket;
+        deadSocket.onopen = null;
+        deadSocket.onmessage = null;
+        deadSocket.onerror = null;
+        deadSocket.onclose = null;
+        activeSocket = null;
+        try {
+          deadSocket.close();
+        } catch {
+          // Socket já fechado
+        }
+      }
+      attempt = 0;
+      emitConnection({ status: 'reconnecting', attempt: 1 });
+      void reconnect();
+    };
+
+    reconnectHandlers.add(reconnectNow);
 
     openSocket();
 
     return stop;
+  }
+
+  reconnectRoom(roomId: string): void {
+    const targetRoomId = this.resolveRoomId(roomId);
+    const handlers = this.reconnectHandlersByRoom.get(targetRoomId);
+    if (!handlers) return;
+    for (const reconnectNow of [...handlers]) {
+      reconnectNow();
+    }
   }
 
   async getLocalPlayerId(roomId?: string): Promise<string | null> {
@@ -704,9 +879,15 @@ export class CloudflareMultiplayerRoomService
 
   subscribeToRoom(
     roomId: string,
-    onRoomUpdated: (room: AdedonhaRoom) => void
+    onRoomUpdated: (room: AdedonhaRoom) => void,
+    onConnectionChange?: (event: RoomConnectionEvent) => void
   ): () => void {
-    return this.subscribeRoomGeneric('adedonha', roomId, onRoomUpdated);
+    return this.subscribeRoomGeneric(
+      'adedonha',
+      roomId,
+      onRoomUpdated,
+      onConnectionChange
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -892,9 +1073,15 @@ export class CloudflareMultiplayerRoomService
 
   subscribeToCidadeDormeRoom(
     roomId: string,
-    onRoomUpdated: (room: CidadeDormeRoom) => void
+    onRoomUpdated: (room: CidadeDormeRoom) => void,
+    onConnectionChange?: (event: RoomConnectionEvent) => void
   ): () => void {
-    return this.subscribeRoomGeneric('cidade_dorme', roomId, onRoomUpdated);
+    return this.subscribeRoomGeneric(
+      'cidade_dorme',
+      roomId,
+      onRoomUpdated,
+      onConnectionChange
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -1066,8 +1253,14 @@ export class CloudflareMultiplayerRoomService
 
   subscribeToDesenhoRoom(
     roomId: string,
-    onRoomUpdated: (room: DesenhoRoom) => void
+    onRoomUpdated: (room: DesenhoRoom) => void,
+    onConnectionChange?: (event: RoomConnectionEvent) => void
   ): () => void {
-    return this.subscribeRoomGeneric('desenho', roomId, onRoomUpdated);
+    return this.subscribeRoomGeneric(
+      'desenho',
+      roomId,
+      onRoomUpdated,
+      onConnectionChange
+    );
   }
 }

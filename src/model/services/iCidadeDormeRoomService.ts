@@ -3,6 +3,7 @@ import type {
   CidadeDormePhase,
   CidadeDormeRole,
   CidadeDormeRoom,
+  RoomConnectionEvent,
 } from '@/model/entities/multiplayerSession';
 
 export interface ICidadeDormeRoomService {
@@ -60,6 +61,7 @@ export interface ICidadeDormeRoomService {
   tallyCidadeDormeVotes(roomId: string): Promise<CidadeDormeRoom>;
   subscribeToCidadeDormeRoom(
     roomId: string,
-    onRoomUpdated: (room: CidadeDormeRoom) => void
+    onRoomUpdated: (room: CidadeDormeRoom) => void,
+    onConnectionChange?: (event: RoomConnectionEvent) => void
   ): () => void;
 }

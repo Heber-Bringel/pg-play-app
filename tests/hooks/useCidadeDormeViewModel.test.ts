@@ -301,6 +301,7 @@ describe('useCidadeDormeViewModel — Hook do Cidade Dorme em Sala Multiplayer (
 
     // Testar falha de conexão simulada
     const failingUseCases: ICidadeDormeUseCases = {
+      reconnectToRoom: () => {},
       getLocalPlayerId: async () => null,
       subscribeToRoom: () => () => {},
       getRoom: async () => {
@@ -504,6 +505,7 @@ describe('useCidadeDormeViewModel — Hook do Cidade Dorme em Sala Multiplayer (
       new MemoryNarratorAudioService()
     );
     const hangingUseCases: ICidadeDormeUseCases = {
+      reconnectToRoom: () => {},
       getLocalPlayerId: () => baseUseCases.getLocalPlayerId(),
       subscribeToRoom: (rid, cb) => baseUseCases.subscribeToRoom(rid, cb),
       getRoom: (rid) => baseUseCases.getRoom(rid),
@@ -724,6 +726,7 @@ describe('useCidadeDormeViewModel — Hook do Cidade Dorme em Sala Multiplayer (
 
     const mockUseCases: ICidadeDormeUseCases = {
       ...baseUseCases,
+      reconnectToRoom: () => {},
       getLocalPlayerId: async () => guestId,
       subscribeToRoom: (_rid, cb) => {
         emitRoomUpdate = cb;
@@ -1185,6 +1188,7 @@ describe('useCidadeDormeViewModel — Hook do Cidade Dorme em Sala Multiplayer (
     const getRoomMock = jest.fn(async () => currentServerRoom);
     const guestUseCases: ICidadeDormeUseCases = {
       ...useCases,
+      reconnectToRoom: () => {},
       getLocalPlayerId: async () => 'cd-player-2',
       getRoom: getRoomMock,
       subscribeToRoom: () => () => {},

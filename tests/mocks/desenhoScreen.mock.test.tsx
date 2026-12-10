@@ -56,6 +56,8 @@ const createMockActions = (): DesenhoActions => ({
   handleRequestExit: jest.fn(),
   handleCancelExit: jest.fn(),
   handleConfirmExit: jest.fn().mockResolvedValue(undefined),
+  handleReturnToEntry: jest.fn(),
+  handleReconnect: jest.fn(),
   handleRetry: jest.fn().mockResolvedValue(undefined),
   handleCancelRequest: jest.fn(),
   handleDismissError: jest.fn(),
@@ -157,6 +159,9 @@ const createMockState = (overrides: Partial<DesenhoState> = {}): DesenhoState =>
   error: null,
   errorVisualKind: null,
   errorFieldTarget: null,
+  connectionStatus: 'connected',
+  roomClosedMessage: null,
+  isRoomClosed: false,
   categoryWarning: null,
   ...overrides,
 });

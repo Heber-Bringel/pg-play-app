@@ -3,6 +3,7 @@ import renderer, { act } from 'react-test-renderer';
 import { MemoryGameCatalogDataSource } from '@/infra/datasources/memoryGameCatalogDataSource';
 import { MemoryHapticService } from '@/infra/services/memoryHapticService';
 import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayerRoomService';
+import type { RoomConnectionEvent } from '@/model/entities/multiplayerSession';
 import { ConflictError, DataSourceError, ValidationError } from '@/model/errors';
 import {
   DesenhoUseCases,
@@ -256,6 +257,7 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
     let callCount = 0;
 
     const controlledUseCases: IDesenhoUseCases = {
+      reconnectToRoom: () => {},
       getLocalPlayerId: (id) => realUseCases.getLocalPlayerId(id),
       getRoom: (id, viewer) => realUseCases.getRoom(id, viewer),
       createRoom: (nick, cats) => realUseCases.createRoom(nick, cats),
@@ -577,6 +579,7 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
     );
 
     const controlledUseCases: IDesenhoUseCases = {
+      reconnectToRoom: () => {},
       getLocalPlayerId: (id) => realUseCases.getLocalPlayerId(id),
       getRoom: (id, viewer) => realUseCases.getRoom(id, viewer),
       createRoom: (nick, cats) => realUseCases.createRoom(nick, cats),
@@ -663,6 +666,7 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
     };
 
     const spiedUseCases: IDesenhoUseCases = {
+      reconnectToRoom: () => {},
       getLocalPlayerId: async () => anaId,
       getRoom: async () => expiredRoom,
       createRoom: (nick, cats) => realUseCases.createRoom(nick, cats),
@@ -1049,6 +1053,7 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
     await realUseCases.startMatch(created.id);
 
     const controlledUseCases: IDesenhoUseCases = {
+      reconnectToRoom: () => {},
       getLocalPlayerId: async () => heber.id,
       getRoom: (id, viewerId) => realUseCases.getRoom(id, viewerId),
       subscribeToRoom: (id, cb) => realUseCases.subscribeToRoom(id, cb),
@@ -1183,4 +1188,120 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
     harness.unmount();
   });
 
+  it('deve reagir a eventos de conexão WebSocket e permitir voltar à entrada (#207)', async () => {
+    const roomService = new MemoryMultiplayerRoomService();
+    const useCases = new DesenhoUseCases(
+      roomService,
+      new MemoryGameCatalogDataSource()
+    );
+    let emitConnection: (event: RoomConnectionEvent) => void = () => {};
+    const origSubscribe = useCases.subscribeToRoom.bind(useCases);
+    jest
+      .spyOn(useCases, 'subscribeToRoom')
+      .mockImplementation((roomId, onRoomUpdated, onConnectionChange) => {
+        if (onConnectionChange) emitConnection = onConnectionChange;
+        return origSubscribe(roomId, onRoomUpdated, onConnectionChange);
+      });
+
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+
+    await act(async () => {
+      await harness.getActions().handleCreateRoom('Roger');
+    });
+    expect(harness.getState().connectionStatus).toBe('connected');
+
+    act(() => {
+      emitConnection({ status: 'reconnecting', attempt: 1 });
+    });
+    expect(harness.getState().connectionStatus).toBe('reconnecting');
+
+    act(() => {
+      emitConnection({ status: 'disconnected', attempt: 3 });
+    });
+    expect(harness.getState().connectionStatus).toBe('disconnected');
+
+    act(() => {
+      emitConnection({ status: 'connected' });
+    });
+    expect(harness.getState().connectionStatus).toBe('connected');
+
+    act(() => {
+      emitConnection({
+        status: 'closed',
+        reason: 'Sala encerrada por inatividade.',
+      });
+    });
+    expect(harness.getState().connectionStatus).toBe('closed');
+    expect(harness.getState().roomClosedMessage).toBe(
+      'Sala encerrada por inatividade.'
+    );
+
+    act(() => {
+      harness.getActions().handleReturnToEntry();
+    });
+    expect(harness.getState().room).toBeNull();
+    expect(harness.getState().connectionStatus).toBe('connected');
+    expect(harness.getState().roomClosedMessage).toBeNull();
+
+    await act(async () => {
+      await harness.getActions().handleCreateRoom('Roger');
+    });
+    act(() => {
+      emitConnection({
+        status: 'kicked',
+        reason: 'Você foi removido da sala pelo Moderador.',
+      });
+    });
+    expect(harness.getState().room).toBeNull();
+    expect(harness.getState().errorVisualKind).toBe('auth');
+    expect(harness.getState().error).toBe(
+      'Você foi removido da sala pelo Moderador.'
+    );
+
+    harness.unmount();
+  });
+  it('"Tentar novamente" reconecta o tempo real e recarregar a sala não esconde o aviso (#207)', async () => {
+    const roomService = new MemoryMultiplayerRoomService();
+    const useCases = new DesenhoUseCases(
+      roomService,
+      new MemoryGameCatalogDataSource()
+    );
+    let emitConnection: (event: RoomConnectionEvent) => void = () => {};
+    const origSubscribe = useCases.subscribeToRoom.bind(useCases);
+    jest
+      .spyOn(useCases, 'subscribeToRoom')
+      .mockImplementation((roomId, onRoomUpdated, onConnectionChange) => {
+        if (onConnectionChange) emitConnection = onConnectionChange;
+        return origSubscribe(roomId, onRoomUpdated, onConnectionChange);
+      });
+    const reconnectSpy = jest.spyOn(useCases, 'reconnectToRoom');
+
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+    await act(async () => {
+      await harness.getActions().handleCreateRoom('Roger');
+    });
+    const roomId = harness.getState().room?.id;
+
+    act(() => {
+      emitConnection({ status: 'disconnected', attempt: 3 });
+    });
+    await act(async () => {
+      await harness.getActions().handleRetry();
+    });
+    expect(harness.getState().connectionStatus).toBe('disconnected');
+
+    act(() => {
+      harness.getActions().handleReconnect();
+    });
+    expect(reconnectSpy).toHaveBeenCalledWith(roomId);
+
+    act(() => {
+      emitConnection({ status: 'closed' });
+    });
+    expect(harness.getState().isRoomClosed).toBe(true);
+
+    harness.unmount();
+  });
 });

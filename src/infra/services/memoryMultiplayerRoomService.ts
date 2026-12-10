@@ -25,6 +25,7 @@ import type {
   DesenhoGuess,
   DesenhoPlayer,
   DesenhoRoom,
+  RoomConnectionEvent,
   DesenhoTurnEndReason,
 } from '@/model/entities/multiplayerSession';
 import {
@@ -709,9 +710,14 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
     return this.localPlayerIdByRoom.get(targetId) ?? null;
   }
 
+  reconnectRoom(_roomId: string): void {
+    // Modo offline: as assinaturas em memória nunca caem, não há o que reconectar.
+  }
+
   subscribeToRoom(
     roomId: string,
-    onRoomUpdated: (room: AdedonhaRoom) => void
+    onRoomUpdated: (room: AdedonhaRoom) => void,
+    _onConnectionChange?: (event: RoomConnectionEvent) => void
   ): () => void {
     const listeners = this.listeners.get(roomId) ?? new Set();
     listeners.add(onRoomUpdated);
@@ -2373,7 +2379,8 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
 
   subscribeToCidadeDormeRoom(
     roomId: string,
-    onRoomUpdated: (room: CidadeDormeRoom) => void
+    onRoomUpdated: (room: CidadeDormeRoom) => void,
+    _onConnectionChange?: (event: RoomConnectionEvent) => void
   ): () => void {
     const listeners = this.cidadeDormeListeners.get(roomId) ?? new Set();
     listeners.add(onRoomUpdated);
@@ -3005,7 +3012,8 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
 
   subscribeToDesenhoRoom(
     roomId: string,
-    onRoomUpdated: (room: DesenhoRoom) => void
+    onRoomUpdated: (room: DesenhoRoom) => void,
+    _onConnectionChange?: (event: RoomConnectionEvent) => void
   ): () => void {
     const listeners = this.desenhoListeners.get(roomId) ?? new Set();
     listeners.add(onRoomUpdated);

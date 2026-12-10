@@ -4,6 +4,7 @@ import type {
   AdedonhaPack,
   AdedonhaRoom,
   AdedonhaTallyVerdict,
+  RoomConnectionEvent,
 } from '@/model/entities/multiplayerSession';
 
 export interface IAdedonhaUseCases {
@@ -19,8 +20,11 @@ export interface IAdedonhaUseCases {
   removePlayer(roomId: string, playerId: string): Promise<AdedonhaRoom>;
   subscribeToRoom(
     roomId: string,
-    onRoomUpdated: (room: AdedonhaRoom) => void
+    onRoomUpdated: (room: AdedonhaRoom) => void,
+    onConnectionChange?: (event: RoomConnectionEvent) => void
   ): () => void;
+  /** Reconecta agora a assinatura em tempo real da sala ("Tentar novamente"). */
+  reconnectToRoom(roomId: string): void;
   addColumn(roomId: string, columnName: string): Promise<AdedonhaRoom>;
   removeColumn(roomId: string, columnName: string): Promise<AdedonhaRoom>;
   togglePack(roomId: string, pack: AdedonhaPack): Promise<AdedonhaRoom>;

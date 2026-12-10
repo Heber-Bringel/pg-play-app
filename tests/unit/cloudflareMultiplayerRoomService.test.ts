@@ -12,6 +12,7 @@ import {
 import type {
   AdedonhaRoom,
   CidadeDormeRoom,
+  RoomConnectionEvent,
 } from '@/model/entities/multiplayerSession';
 
 function createSampleAdedonhaRoom(code = 'AB1234'): AdedonhaRoom {
@@ -711,5 +712,310 @@ describe('CloudflareMultiplayerRoomService — sessão persistida, RNF11 e encer
         'Não foi possível conectar com a sala online agora. Verifique sua internet e tente novamente.'
       );
     }
+  });
+
+  it('deve emitir eventos connected, reconnecting, disconnected, closed e kicked (#207)', async () => {
+    jest.useFakeTimers();
+    const { sockets, factory } = createSocketFactory();
+    const { store, data } = createMemoryStore();
+    let httpMode: 'ok' | 'network' | 'gone' = 'network';
+    const fetchMock = (async (url: string) => {
+      if (url.endsWith('/create')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            room: createSampleAdedonhaRoom('EV2070'),
+            playerId: 'p1',
+            playerToken: 'tok-ev-207',
+          }),
+        };
+      }
+      if (httpMode === 'network') {
+        throw new Error('Network request failed');
+      }
+      if (httpMode === 'gone') {
+        return {
+          ok: false,
+          status: 404,
+          json: async () => ({
+            error: 'Sala não encontrada.',
+            code: 'not_found',
+          }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ room: createSampleAdedonhaRoom('EV2070') }),
+      };
+    }) as unknown as typeof fetch;
+
+    const service = new CloudflareMultiplayerRoomService(
+      { baseUrl: BASE_URL },
+      fetchMock,
+      factory,
+      undefined,
+      store
+    );
+
+    await service.createAdedonhaRoom('Douglas');
+    expect(data.size).toBe(1);
+
+    const events: RoomConnectionEvent[] = [];
+    const unsubscribe = service.subscribeToRoom(
+      'EV2070',
+      () => {},
+      (ev) => events.push(ev)
+    );
+
+    // 1. Conexão inicial aberta
+    sockets[0].onopen?.();
+    expect(events[0]).toEqual({ status: 'connected' });
+
+    // 2. Quedas 1 e 2 -> reconnecting; queda 3 -> disconnected
+    sockets[0].onclose?.({ code: 1006 });
+    expect(events[1]).toEqual({ status: 'reconnecting', attempt: 1 });
+    await jest.advanceTimersByTimeAsync(1000);
+
+    sockets[1].onclose?.({ code: 1006 });
+    expect(events[2]).toEqual({ status: 'reconnecting', attempt: 2 });
+    await jest.advanceTimersByTimeAsync(2000);
+
+    sockets[2].onclose?.({ code: 1006 });
+    expect(events[3]).toEqual({ status: 'disconnected', attempt: 3 });
+
+    // 3. Reconciliação OK e socket reaberto -> connected
+    httpMode = 'ok';
+    await jest.advanceTimersByTimeAsync(4000);
+    sockets[3].onopen?.();
+    expect(events[4]).toEqual({ status: 'connected' });
+
+    // 4. room_closed com reason técnica é sanitizada, limpa sessão e emite closed 1x
+    sockets[3].onmessage?.({
+      data: JSON.stringify({ type: 'room_closed', reason: 'inactivity' }),
+    });
+    sockets[3].onclose?.({ code: 4404 });
+    expect(events[5]).toEqual({
+      status: 'closed',
+      reason:
+        'Esta sala foi encerrada. Volte para a tela de entrada para criar ou entrar em outra sala.',
+    });
+    expect(events).toHaveLength(6);
+    expect(data.size).toBe(0);
+    unsubscribe();
+
+    // 5. Reconciliação HTTP 404 emite closed
+    const events404: RoomConnectionEvent[] = [];
+    httpMode = 'gone';
+    service.subscribeToCidadeDormeRoom(
+      'CD4040',
+      () => {},
+      (ev) => events404.push(ev)
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+    const sock404 = sockets[sockets.length - 1];
+    sock404.onclose?.({ code: 1006 });
+    await jest.advanceTimersByTimeAsync(1000);
+    expect(events404.map((e) => e.status)).toEqual(['reconnecting', 'closed']);
+
+    // 6. Fechamento 4403 ou mensagem player_kicked emite kicked e limpa sessão
+    const eventsKick: RoomConnectionEvent[] = [];
+    service.subscribeToDesenhoRoom(
+      'DR4403',
+      () => {},
+      (ev) => eventsKick.push(ev)
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+    const sockKick = sockets[sockets.length - 1];
+    sockKick.onclose?.({ code: 4403 });
+    expect(eventsKick).toEqual([
+      {
+        status: 'kicked',
+        reason: 'Você foi removido da sala pelo Moderador.',
+      },
+    ]);
+  });
+
+  it('deve recuperar o token do AsyncStorage ao abrir o WebSocket após reinício e cancelar com segurança no unmount (#207)', async () => {
+    const { store, data } = createMemoryStore();
+    data.set(
+      '@pgplay:multiplayer-session:v1:REST99',
+      JSON.stringify({ playerId: 'p9', token: 'tok-from-storage' })
+    );
+
+    const { urls, factory } = createSocketFactory();
+    const service = new CloudflareMultiplayerRoomService(
+      { baseUrl: BASE_URL },
+      (async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ room: createSampleAdedonhaRoom('REST99') }),
+      })) as unknown as typeof fetch,
+      factory,
+      undefined,
+      store
+    );
+
+    const unsub = service.subscribeToRoom('REST99', () => {});
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(urls).toHaveLength(1);
+    expect(urls[0]).toBe(
+      'wss://pg-play.example.workers.dev/api/rooms/adedonha/REST99/ws?token=tok-from-storage'
+    );
+    unsub();
+
+    // Unmount antes da resolução assíncrona do storage não deve abrir socket órfão
+    let resolvePendingGet!: (value: string | null) => void;
+    const slowStore = {
+      getItem: () =>
+        new Promise<string | null>((resolve) => {
+          resolvePendingGet = resolve;
+        }),
+      setItem: async () => {},
+      removeItem: async () => {},
+    };
+    const { urls: slowUrls, factory: slowFactory } = createSocketFactory();
+    const slowService = new CloudflareMultiplayerRoomService(
+      { baseUrl: BASE_URL },
+      (async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ room: createSampleAdedonhaRoom('SLOW01') }),
+      })) as unknown as typeof fetch,
+      slowFactory,
+      undefined,
+      slowStore
+    );
+
+    const unsubBeforeResolve = slowService.subscribeToRoom('SLOW01', () => {});
+    unsubBeforeResolve();
+    resolvePendingGet(
+      JSON.stringify({ playerId: 'p1', token: 'tok-too-late' })
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(slowUrls).toHaveLength(0);
+  });
+  it('deve reconectar na hora com reconnectRoom, sem esperar o backoff nem abrir socket duplicado (#207)', async () => {
+    jest.useFakeTimers();
+    const { sockets, factory } = createSocketFactory();
+    let roomGets = 0;
+    const fetchMock = (async (url: string) => {
+      if (url.endsWith('/create')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            room: createSampleAdedonhaRoom('RN2070'),
+            playerId: 'p1',
+            playerToken: 'tok-rn-207',
+          }),
+        };
+      }
+      roomGets += 1;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ room: createSampleAdedonhaRoom('RN2070') }),
+      };
+    }) as unknown as typeof fetch;
+    const service = new CloudflareMultiplayerRoomService(
+      { baseUrl: BASE_URL },
+      fetchMock,
+      factory,
+      undefined,
+      null
+    );
+    await service.createAdedonhaRoom('Douglas');
+
+    const events: RoomConnectionEvent[] = [];
+    const lastEvent = () => events[events.length - 1];
+    const unsubscribe = service.subscribeToRoom(
+      'RN2070',
+      () => {},
+      (ev) => events.push(ev)
+    );
+    sockets[0].onopen?.();
+
+    // Socket aberto: "Tentar novamente" não abre uma segunda conexão
+    service.reconnectRoom('RN2070');
+    expect(sockets).toHaveLength(1);
+    expect(lastEvent()).toEqual({ status: 'connected' });
+
+    // Três quedas seguidas: sem conexão, próxima tentativa só em 4 s
+    sockets[0].readyState = 3;
+    sockets[0].onclose?.({ code: 1006 });
+    await jest.advanceTimersByTimeAsync(1000);
+    sockets[1].readyState = 3;
+    sockets[1].onclose?.({ code: 1006 });
+    await jest.advanceTimersByTimeAsync(2000);
+    sockets[2].readyState = 3;
+    sockets[2].onclose?.({ code: 1006 });
+    expect(lastEvent()).toEqual({ status: 'disconnected', attempt: 3 });
+    const getsBeforeRetry = roomGets;
+
+    // "Tentar novamente": descarta o socket morto, reconcilia e reabre já
+    service.reconnectRoom('RN2070');
+    expect(lastEvent()).toEqual({ status: 'reconnecting', attempt: 1 });
+    expect(sockets[2].close).toHaveBeenCalled();
+    expect(sockets[2].onclose).toBeNull();
+    await jest.advanceTimersByTimeAsync(0);
+    expect(roomGets).toBe(getsBeforeRetry + 1);
+    expect(sockets).toHaveLength(4);
+    sockets[3].onopen?.();
+    expect(lastEvent()).toEqual({ status: 'connected' });
+
+    // A espera antiga de 4 s foi cancelada: nada de socket extra depois
+    await jest.advanceTimersByTimeAsync(8000);
+    expect(sockets).toHaveLength(4);
+
+    // Depois de sair da sala, reconnectRoom não faz nada
+    unsubscribe();
+    service.reconnectRoom('RN2070');
+    expect(sockets).toHaveLength(4);
+  });
+
+  it('deve trocar motivo curto ou técnico de sala encerrada pela orientação de voltar à entrada (#207)', async () => {
+    const { sockets, factory } = createSocketFactory();
+    const service = new CloudflareMultiplayerRoomService(
+      { baseUrl: BASE_URL },
+      (async () => {
+        throw new Error('sem HTTP neste teste');
+      }) as unknown as typeof fetch,
+      factory,
+      undefined,
+      null
+    );
+    const defaultMessage =
+      'Esta sala foi encerrada. Volte para a tela de entrada para criar ou entrar em outra sala.';
+    const cases: Array<[string, string]> = [
+      ['Sala encerrada.', defaultMessage],
+      ['', defaultMessage],
+      ['ROOM_NOT_FOUND', defaultMessage],
+      ['Durable Object reset', defaultMessage],
+      [
+        'Sala encerrada por inatividade.',
+        'Sala encerrada por inatividade. Volte para a tela de entrada para criar ou entrar em outra sala.',
+      ],
+    ];
+
+    cases.forEach(([reason], index) => {
+      const events: RoomConnectionEvent[] = [];
+      service.subscribeToRoom(
+        `RC${index}000`,
+        () => {},
+        (ev) => events.push(ev)
+      );
+      sockets[index].onmessage?.({
+        data: JSON.stringify({ type: 'room_closed', reason }),
+      });
+      expect(events).toEqual([{ status: 'closed', reason: cases[index][1] }]);
+    });
   });
 });

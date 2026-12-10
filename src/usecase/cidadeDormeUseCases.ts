@@ -9,6 +9,7 @@ import {
   type CidadeDormeRoom,
   type CidadeDormeVoiceProfile,
   type CidadeDormeVotingProgress,
+  type RoomConnectionEvent,
 } from '@/model/entities/multiplayerSession';
 import { ValidationError } from '@/model/errors';
 import type { IMultiplayerRoomService } from '@/model/services/iMultiplayerRoomService';
@@ -199,9 +200,18 @@ export class CidadeDormeUseCases implements ICidadeDormeUseCases {
 
   subscribeToRoom(
     roomId: string,
-    onRoomUpdated: (room: CidadeDormeRoom) => void
+    onRoomUpdated: (room: CidadeDormeRoom) => void,
+    onConnectionChange?: (event: RoomConnectionEvent) => void
   ): () => void {
-    return this.roomService.subscribeToCidadeDormeRoom(roomId, onRoomUpdated);
+    return this.roomService.subscribeToCidadeDormeRoom(
+      roomId,
+      onRoomUpdated,
+      onConnectionChange
+    );
+  }
+
+  reconnectToRoom(roomId: string): void {
+    this.roomService.reconnectRoom(roomId);
   }
 
   async getRoom(roomId?: string): Promise<CidadeDormeRoom> {
