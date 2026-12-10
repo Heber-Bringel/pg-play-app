@@ -17,6 +17,7 @@ import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { FeedbackBanner } from '@/view/components/feedbackBanner';
 import { MultiplayerEntrySection } from '@/view/components/multiplayerEntrySection';
+import { RoomConnectionBanner } from '@/view/components/roomConnectionBanner';
 import { ServerWaitBanner } from '@/view/components/serverWaitBanner';
 import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
@@ -277,6 +278,14 @@ export const AdedonhaScreen = () => {
             }
           />
 
+          <RoomConnectionBanner
+            connectionStatus={state.connectionStatus}
+            roomClosedMessage={state.roomClosedMessage}
+            onReturnToEntry={actions.handleReturnToEntry}
+            onRetry={actions.handleReconnect}
+            reduceMotion={state.reduceMotion}
+          />
+
           <ConfirmModal
             visible={state.confirmingExit}
             title="Deseja sair da sala da Adedonha?"
@@ -285,114 +294,118 @@ export const AdedonhaScreen = () => {
             onConfirm={actions.handleExitArena}
           />
 
-          {state.hostTransferNotice ? (
-            <FeedbackBanner
-              testID="adedonha-host-transfer-banner"
-              tone="info"
-              icon="crown"
-              title="Moderação transferida"
-              message={state.hostTransferNotice}
-              onDismiss={actions.handleDismissHostTransferNotice}
-              dismissLabel="Fechar aviso de moderação"
-              reduceMotion={state.reduceMotion}
-            />
-          ) : null}
+          {!state.isRoomClosed && (
+            <>
+              {state.hostTransferNotice ? (
+                <FeedbackBanner
+                  testID="adedonha-host-transfer-banner"
+                  tone="info"
+                  icon="crown"
+                  title="Moderação transferida"
+                  message={state.hostTransferNotice}
+                  onDismiss={actions.handleDismissHostTransferNotice}
+                  dismissLabel="Fechar aviso de moderação"
+                  reduceMotion={state.reduceMotion}
+                />
+              ) : null}
 
-          {room.phase === 'lobby' && (
-            <AdedonhaLobbySection
-              feedback={actionFeedback}
-              room={room}
-              currentPlayerId={state.currentPlayerId}
-              isCurrentPlayerHost={state.isCurrentPlayerHost}
-              moderatorLabel={state.moderatorLabel}
-              isSettingsOpen={state.isLobbySettingsOpen}
-              pinCopied={state.pinCopied}
-              pendingAction={state.pendingAction}
-              columnError={
-                state.errorFieldTarget === 'columnName' ? state.error : null
-              }
-              onClearError={actions.handleDismissError}
-              suggestedColumns={state.suggestedColumns}
-              selectedPacks={state.selectedPacks}
-              availableLetters={state.availableLetters}
-              onSpinRoulette={actions.handleSpinRoulette}
-              onAddColumn={actions.handleAddColumn}
-              onRemoveColumn={actions.handleRemoveColumn}
-              onTogglePack={actions.handleTogglePack}
-              onRemovePlayer={actions.handleRemovePlayer}
-              onUpdateConfig={actions.handleUpdateConfig}
-              onCopyPin={actions.handleCopyPin}
-              onCloseSettings={actions.handleCloseLobbySettings}
-            />
-          )}
+              {room.phase === 'lobby' && (
+                <AdedonhaLobbySection
+                  feedback={actionFeedback}
+                  room={room}
+                  currentPlayerId={state.currentPlayerId}
+                  isCurrentPlayerHost={state.isCurrentPlayerHost}
+                  moderatorLabel={state.moderatorLabel}
+                  isSettingsOpen={state.isLobbySettingsOpen}
+                  pinCopied={state.pinCopied}
+                  pendingAction={state.pendingAction}
+                  columnError={
+                    state.errorFieldTarget === 'columnName' ? state.error : null
+                  }
+                  onClearError={actions.handleDismissError}
+                  suggestedColumns={state.suggestedColumns}
+                  selectedPacks={state.selectedPacks}
+                  availableLetters={state.availableLetters}
+                  onSpinRoulette={actions.handleSpinRoulette}
+                  onAddColumn={actions.handleAddColumn}
+                  onRemoveColumn={actions.handleRemoveColumn}
+                  onTogglePack={actions.handleTogglePack}
+                  onRemovePlayer={actions.handleRemovePlayer}
+                  onUpdateConfig={actions.handleUpdateConfig}
+                  onCopyPin={actions.handleCopyPin}
+                  onCloseSettings={actions.handleCloseLobbySettings}
+                />
+              )}
 
-          {(room.phase === 'filling' ||
-            room.phase === 'roulette' ||
-            room.phase === 'stop_countdown') && (
-            <AdedonhaFillingSection
-              feedback={actionFeedback}
-              room={room}
-              availableLetters={state.availableLetters}
-              onRouletteSpin={actions.handleRouletteSpin}
-              onRouletteLock={actions.handleRouletteLock}
-              onLetterReveal={actions.handleLetterReveal}
-              currentPlayerId={state.currentPlayerId}
-              answers={state.answers}
-              fieldErrors={state.fieldErrors}
-              canTriggerAdedonha={state.canTriggerAdedonha}
-              secondsRemaining={state.secondsRemaining}
-              stopLockSecondsRemaining={state.stopLockSecondsRemaining}
-              lostStopRaceWinner={state.lostStopRaceWinner}
-              incompleteColumnsOnStop={state.incompleteColumnsOnStop}
-              isCurrentPlayerHost={state.isCurrentPlayerHost}
-              reduceMotion={state.reduceMotion}
-              pendingAction={state.pendingAction}
-              submissionSyncStatus={state.submissionSyncStatus}
-              submissionSyncError={state.submissionSyncError}
-              submittedPlayersCount={state.submittedPlayersCount}
-              onChangeAnswer={actions.handleChangeAnswer}
-              onTriggerAdedonha={actions.handleTriggerAdedonha}
-              onRetrySubmitAnswers={actions.handleRetrySubmitAnswers}
-              onFinalizeStopNow={actions.handleFinalizeStopNow}
-              onTimeOut={actions.handleTimeOut}
-            />
-          )}
+              {(room.phase === 'filling' ||
+                room.phase === 'roulette' ||
+                room.phase === 'stop_countdown') && (
+                <AdedonhaFillingSection
+                  feedback={actionFeedback}
+                  room={room}
+                  availableLetters={state.availableLetters}
+                  onRouletteSpin={actions.handleRouletteSpin}
+                  onRouletteLock={actions.handleRouletteLock}
+                  onLetterReveal={actions.handleLetterReveal}
+                  currentPlayerId={state.currentPlayerId}
+                  answers={state.answers}
+                  fieldErrors={state.fieldErrors}
+                  canTriggerAdedonha={state.canTriggerAdedonha}
+                  secondsRemaining={state.secondsRemaining}
+                  stopLockSecondsRemaining={state.stopLockSecondsRemaining}
+                  lostStopRaceWinner={state.lostStopRaceWinner}
+                  incompleteColumnsOnStop={state.incompleteColumnsOnStop}
+                  isCurrentPlayerHost={state.isCurrentPlayerHost}
+                  reduceMotion={state.reduceMotion}
+                  pendingAction={state.pendingAction}
+                  submissionSyncStatus={state.submissionSyncStatus}
+                  submissionSyncError={state.submissionSyncError}
+                  submittedPlayersCount={state.submittedPlayersCount}
+                  onChangeAnswer={actions.handleChangeAnswer}
+                  onTriggerAdedonha={actions.handleTriggerAdedonha}
+                  onRetrySubmitAnswers={actions.handleRetrySubmitAnswers}
+                  onFinalizeStopNow={actions.handleFinalizeStopNow}
+                  onTimeOut={actions.handleTimeOut}
+                />
+              )}
 
-          {room.phase === 'tally' && (
-            <AdedonhaTallySection
-              feedback={actionFeedback}
-              room={room}
-              currentPlayerId={state.currentPlayerId}
-              currentTallyColumnName={state.currentTallyColumnName}
-              submissions={state.currentColumnSubmissions}
-              missingPlayers={state.missingTallyPlayers}
-              submissionSyncStatus={state.submissionSyncStatus}
-              submissionSyncError={state.submissionSyncError}
-              isCurrentPlayerHost={state.isCurrentPlayerHost}
-              moderatorLabel={state.moderatorLabel}
-              pendingAction={state.pendingAction}
-              onRetrySubmitAnswers={actions.handleRetrySubmitAnswers}
-              onRaiseDoubt={actions.handleRaiseDoubt}
-              onJudgeSubmission={actions.handleJudgeSubmission}
-              onAdvanceTallyColumn={actions.handleAdvanceTallyColumn}
-            />
-          )}
+              {room.phase === 'tally' && (
+                <AdedonhaTallySection
+                  feedback={actionFeedback}
+                  room={room}
+                  currentPlayerId={state.currentPlayerId}
+                  currentTallyColumnName={state.currentTallyColumnName}
+                  submissions={state.currentColumnSubmissions}
+                  missingPlayers={state.missingTallyPlayers}
+                  submissionSyncStatus={state.submissionSyncStatus}
+                  submissionSyncError={state.submissionSyncError}
+                  isCurrentPlayerHost={state.isCurrentPlayerHost}
+                  moderatorLabel={state.moderatorLabel}
+                  pendingAction={state.pendingAction}
+                  onRetrySubmitAnswers={actions.handleRetrySubmitAnswers}
+                  onRaiseDoubt={actions.handleRaiseDoubt}
+                  onJudgeSubmission={actions.handleJudgeSubmission}
+                  onAdvanceTallyColumn={actions.handleAdvanceTallyColumn}
+                />
+              )}
 
-          {(room.phase === 'round_summary' || room.phase === 'finished') && (
-            <AdedonhaSummarySection
-              feedback={actionFeedback}
-              room={room}
-              currentPlayerId={state.currentPlayerId}
-              awards={state.awards}
-              rankedPlayers={state.rankedPlayers}
-              isCurrentPlayerHost={state.isCurrentPlayerHost}
-              moderatorLabel={state.moderatorLabel}
-              pendingAction={state.pendingAction}
-              onAdvanceToNextRound={actions.handleAdvanceToNextRound}
-              onRestartMatch={actions.handleRestartMatch}
-              onGoToScoreboard={actions.handleGoToScoreboard}
-              onExitArena={actions.handleExitArena}
-            />
+              {(room.phase === 'round_summary' || room.phase === 'finished') && (
+                <AdedonhaSummarySection
+                  feedback={actionFeedback}
+                  room={room}
+                  currentPlayerId={state.currentPlayerId}
+                  awards={state.awards}
+                  rankedPlayers={state.rankedPlayers}
+                  isCurrentPlayerHost={state.isCurrentPlayerHost}
+                  moderatorLabel={state.moderatorLabel}
+                  pendingAction={state.pendingAction}
+                  onAdvanceToNextRound={actions.handleAdvanceToNextRound}
+                  onRestartMatch={actions.handleRestartMatch}
+                  onGoToScoreboard={actions.handleGoToScoreboard}
+                  onExitArena={actions.handleExitArena}
+                />
+              )}
+            </>
           )}
         </ScrollView>
       </KeyboardAvoidingView>
