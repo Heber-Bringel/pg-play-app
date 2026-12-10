@@ -19,17 +19,21 @@ import {
   type DesenhoActions,
   type DesenhoState,
 } from '@/viewmodel/useDesenhoViewModel';
+import { MemoryMultiplayerEntryPreferenceDataSource } from '@/infra/datasources/memoryMultiplayerEntryPreferenceDataSource';
+import type { IMultiplayerEntryPreferenceUseCases } from '@/usecase/iMultiplayerEntryPreferenceUseCases';
+import { MultiplayerEntryPreferenceUseCases } from '@/usecase/multiplayerEntryPreferenceUseCases';
 import { mockReplace } from '../__mocks__/expo-router';
 
 function createHookHarness(
   useCases: IDesenhoUseCases,
-  gameFeedback?: IGameFeedbackUseCases
+  gameFeedback?: IGameFeedbackUseCases,
+  entryPreferenceUseCase?: IMultiplayerEntryPreferenceUseCases
 ) {
   let latestState!: DesenhoState;
   let latestActions!: DesenhoActions;
 
   const Host = () => {
-    const [state, actions] = useDesenhoViewModel(useCases, gameFeedback);
+    const [state, actions] = useDesenhoViewModel(useCases, gameFeedback, entryPreferenceUseCase);
     latestState = state;
     latestActions = actions;
     return null;
@@ -1148,6 +1152,38 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
     expect(harness.getState().exitConfirmDescription).toBe(
       'Ao sair, a moderação da sala será transferida automaticamente para Davi.'
     );
+
+    harness.unmount();
+  });
+
+  it('deve carregar e persistir último apelido e PIN da sala no Desenho (#191)', async () => {
+    const roomService = new MemoryMultiplayerRoomService();
+    const useCases = new DesenhoUseCases(
+      roomService,
+      new MemoryGameCatalogDataSource(),
+      () => 0
+    );
+    const prefUseCases = new MultiplayerEntryPreferenceUseCases(
+      new MemoryMultiplayerEntryPreferenceDataSource({
+        lastNickname: 'Davi',
+        lastPinByGame: { desenho: 'NB7J38' },
+      })
+    );
+
+    const harness = createHookHarness(useCases, undefined, prefUseCases);
+    await harness.mount();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(harness.getState().savedNickname).toBe('Davi');
+    expect(harness.getState().savedRoomCode).toBe('NB7J38');
+
+    const createdRoom = await roomService.createDesenhoRoom('Moderador');
+    await act(async () => {
+      await harness.getActions().handleJoinRoom(createdRoom.code, 'Davi2');
+    });
+    expect(harness.getState().savedNickname).toBe('Davi2');
+    expect(harness.getState().savedRoomCode).toBe(createdRoom.code);
 
     harness.unmount();
   });

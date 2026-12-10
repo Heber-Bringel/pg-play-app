@@ -4,6 +4,7 @@ import {
   desenhoUseCases,
   gameFeedbackUseCases,
   isOnlineMultiplayerEnabled,
+  multiplayerEntryPreferenceUseCases,
 } from '@/di/container';
 import type {
   DesenhoCategory,
@@ -39,6 +40,7 @@ import {
   type IDesenhoUseCases,
 } from '@/usecase/iDesenhoUseCases';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
+import type { IMultiplayerEntryPreferenceUseCases } from '@/usecase/iMultiplayerEntryPreferenceUseCases';
 import {
   useHostModerationViewModel,
 } from '@/viewmodel/useHostModerationViewModel';
@@ -87,6 +89,8 @@ export type DesenhoState = {
   exitConfirmDescription: string;
   isCurrentPlayerDrawer: boolean;
   isRealtimeEnabled: boolean;
+  savedNickname: string;
+  savedRoomCode: string;
   reduceMotion: boolean;
   secondsRemaining: number;
   isTurnTimeExpired: boolean;
@@ -267,7 +271,8 @@ function isDrawingTurnExpired(
 
 export function useDesenhoViewModel(
   useCase: IDesenhoUseCases = desenhoUseCases,
-  gameFeedback: IGameFeedbackUseCases = gameFeedbackUseCases
+  gameFeedback: IGameFeedbackUseCases = gameFeedbackUseCases,
+  entryPreferenceUseCase: IMultiplayerEntryPreferenceUseCases = multiplayerEntryPreferenceUseCases
 ): [DesenhoState, DesenhoActions] {
   const router = useRouter();
 
@@ -314,6 +319,32 @@ export function useDesenhoViewModel(
   // não pode esconder um aviso de "sem conexão" ou "sala encerrada".
   const connectionRoomIdRef = useRef<string | null>(null);
   const [categoryWarning, setCategoryWarning] = useState<string | null>(null);
+  const [savedNickname, setSavedNickname] = useState<string>('');
+  const [savedRoomCode, setSavedRoomCode] = useState<string>('');
+
+  useEffect(() => {
+    if (!entryPreferenceUseCase) return undefined;
+    let active = true;
+    void entryPreferenceUseCase
+      .getEntryPreference()
+      .then((pref) => {
+        if (!active) return;
+        if (pref.lastNickname) {
+          setSavedNickname(pref.lastNickname);
+        }
+        const savedPin = pref.lastPinByGame.desenho;
+        if (savedPin) {
+          setSavedRoomCode(savedPin);
+        }
+      })
+      .catch(() => {
+        // Preferência local opcional; falha de leitura não bloqueia a entrada.
+      });
+    return () => {
+      active = false;
+    };
+  }, [entryPreferenceUseCase]);
+
   const [nudgeNotice, setNudgeNotice] = useState<string | null>(null);
   const [isNudgeOnCooldown, setIsNudgeOnCooldown] = useState<boolean>(false);
 
@@ -756,6 +787,16 @@ export function useDesenhoViewModel(
           onLateSuccess: leaveAbandonedRoom,
           onSuccess: async (created) => {
             await applyRoomState(created);
+            if (!entryPreferenceUseCase) return;
+            void entryPreferenceUseCase
+              .saveEntryPreference('desenho', hostNickname, created.code)
+              .then((pref) => {
+                if (pref.lastNickname) setSavedNickname(pref.lastNickname);
+                if (pref.lastPinByGame.desenho) {
+                  setSavedRoomCode(pref.lastPinByGame.desenho);
+                }
+              })
+              .catch(() => {});
           },
           onError: (err) => {
             applyError(
@@ -767,7 +808,7 @@ export function useDesenhoViewModel(
       );
       return outcome.status === 'success';
     },
-    [applyError, applyRoomState, clearError, leaveAbandonedRoom, requestActions, useCase]
+    [applyError, applyRoomState, clearError, entryPreferenceUseCase, leaveAbandonedRoom, requestActions, useCase]
   );
 
   const handleJoinRoom = useCallback(
@@ -779,6 +820,16 @@ export function useDesenhoViewModel(
           onLateSuccess: leaveAbandonedRoom,
           onSuccess: async (joined) => {
             await applyRoomState(joined);
+            if (!entryPreferenceUseCase) return;
+            void entryPreferenceUseCase
+              .saveEntryPreference('desenho', nickname, joined.code)
+              .then((pref) => {
+                if (pref.lastNickname) setSavedNickname(pref.lastNickname);
+                if (pref.lastPinByGame.desenho) {
+                  setSavedRoomCode(pref.lastPinByGame.desenho);
+                }
+              })
+              .catch(() => {});
           },
           onError: (err) => {
             applyError(
@@ -790,7 +841,7 @@ export function useDesenhoViewModel(
       );
       return outcome.status === 'success';
     },
-    [applyError, applyRoomState, clearError, leaveAbandonedRoom, requestActions, useCase]
+    [applyError, applyRoomState, clearError, entryPreferenceUseCase, leaveAbandonedRoom, requestActions, useCase]
   );
 
   const handleJoinDemoRoom = useCallback(async (): Promise<boolean> => {
@@ -1616,6 +1667,8 @@ export function useDesenhoViewModel(
     exitConfirmDescription: hostModerationState.exitConfirmDescription,
     isCurrentPlayerDrawer,
     isRealtimeEnabled: isOnlineMultiplayerEnabled,
+    savedNickname,
+    savedRoomCode,
     reduceMotion,
     secondsRemaining: effectiveSecondsRemaining,
     isTurnTimeExpired,

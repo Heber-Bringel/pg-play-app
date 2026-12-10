@@ -581,6 +581,31 @@ describe('CloudflareMultiplayerRoomService — sessão persistida, RNF11 e encer
       expect((err as ConflictError).message).toContain('Adedonha Bíblica');
     }
 
+    const finishedFetch = (async () => ({
+      ok: false,
+      status: 409,
+      json: async () => ({
+        error:
+          'Esta partida já terminou. Aguarde o Moderador abrir uma nova rodada e tente novamente.',
+        code: 'room_finished',
+      }),
+    })) as unknown as typeof fetch;
+
+    const finishedService = new CloudflareMultiplayerRoomService(
+      { baseUrl: BASE_URL },
+      finishedFetch,
+      createSocketFactory().factory,
+      undefined,
+      null
+    );
+
+    await expect(
+      finishedService.joinDesenhoRoom('DR9999', 'Davi')
+    ).rejects.toMatchObject({
+      name: 'ConflictError',
+      code: 'ROOM_FINISHED',
+    });
+
     const { sockets, factory } = createSocketFactory();
     const kickedFetch = (async (url: string) => {
       if (url.endsWith('/join')) {

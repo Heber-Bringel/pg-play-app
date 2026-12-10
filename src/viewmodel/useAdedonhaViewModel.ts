@@ -4,6 +4,7 @@ import {
   adedonhaUseCases,
   gameFeedbackUseCases,
   isOnlineMultiplayerEnabled,
+  multiplayerEntryPreferenceUseCases,
 } from '@/di/container';
 import type {
   ErrorFieldTarget,
@@ -33,6 +34,7 @@ import {
 } from '@/model/errors';
 import type { IAdedonhaUseCases } from '@/usecase/iAdedonhaUseCases';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
+import type { IMultiplayerEntryPreferenceUseCases } from '@/usecase/iMultiplayerEntryPreferenceUseCases';
 import {
   useHostModerationViewModel,
 } from '@/viewmodel/useHostModerationViewModel';
@@ -106,6 +108,8 @@ export type AdedonhaState = {
   hostTransferNotice: string | null;
   exitConfirmDescription: string;
   isRealtimeEnabled: boolean;
+  savedNickname: string;
+  savedRoomCode: string;
   loading: boolean;
   isLoadingVisible: boolean;
   isSlow: boolean;
@@ -231,7 +235,8 @@ function computeStopLockSecondsRemaining(room: AdedonhaRoom): number {
 
 export function useAdedonhaViewModel(
   useCase: IAdedonhaUseCases = adedonhaUseCases,
-  gameFeedback: IGameFeedbackUseCases = gameFeedbackUseCases
+  gameFeedback: IGameFeedbackUseCases = gameFeedbackUseCases,
+  entryPreferenceUseCase: IMultiplayerEntryPreferenceUseCases = multiplayerEntryPreferenceUseCases
 ): [AdedonhaState, AdedonhaActions] {
   const router = useRouter();
 
@@ -271,6 +276,31 @@ export function useAdedonhaViewModel(
   const [submissionSyncError, setSubmissionSyncError] = useState<string | null>(
     null
   );
+  const [savedNickname, setSavedNickname] = useState<string>('');
+  const [savedRoomCode, setSavedRoomCode] = useState<string>('');
+
+  useEffect(() => {
+    if (!entryPreferenceUseCase) return undefined;
+    let active = true;
+    void entryPreferenceUseCase
+      .getEntryPreference()
+      .then((pref) => {
+        if (!active) return;
+        if (pref.lastNickname) {
+          setSavedNickname(pref.lastNickname);
+        }
+        const savedPin = pref.lastPinByGame.adedonha;
+        if (savedPin) {
+          setSavedRoomCode(savedPin);
+        }
+      })
+      .catch(() => {
+        // Preferência local opcional; falha de leitura não bloqueia a entrada.
+      });
+    return () => {
+      active = false;
+    };
+  }, [entryPreferenceUseCase]);
 
   const pendingActionRef = useRef<AdedonhaPendingAction>(null);
   const pinCopiedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -383,6 +413,13 @@ export function useAdedonhaViewModel(
         submittedRoundKeyRef.current = roundKey;
         setSubmissionSyncStatus('confirmed');
         setSubmissionSyncError(null);
+      } else if (
+        loadedRoom.phase === 'stop_countdown' ||
+        loadedRoom.phase === 'tally'
+      ) {
+        // Entrada tardia já na parada/apuração: não envia respostas em branco automaticamente (#191).
+        resetSubmissionSync();
+        submittedRoundKeyRef.current = roundKey;
       } else {
         resetSubmissionSync();
       }
@@ -411,6 +448,16 @@ export function useAdedonhaViewModel(
           onLateSuccess: leaveAbandonedRoom,
           onSuccess: async (created) => {
             await applyRoomState(created);
+            if (!entryPreferenceUseCase) return;
+            void entryPreferenceUseCase
+              .saveEntryPreference('adedonha', hostNickname, created.code)
+              .then((pref) => {
+                if (pref.lastNickname) setSavedNickname(pref.lastNickname);
+                if (pref.lastPinByGame.adedonha) {
+                  setSavedRoomCode(pref.lastPinByGame.adedonha);
+                }
+              })
+              .catch(() => {});
           },
           onError: (err) => {
             applyError(
@@ -422,7 +469,7 @@ export function useAdedonhaViewModel(
       );
       return outcome.status === 'success';
     },
-    [applyError, applyRoomState, clearError, leaveAbandonedRoom, requestActions, useCase]
+    [applyError, applyRoomState, clearError, entryPreferenceUseCase, leaveAbandonedRoom, requestActions, useCase]
   );
 
   const handleJoinRoom = useCallback(
@@ -434,6 +481,16 @@ export function useAdedonhaViewModel(
           onLateSuccess: leaveAbandonedRoom,
           onSuccess: async (joined) => {
             await applyRoomState(joined);
+            if (!entryPreferenceUseCase) return;
+            void entryPreferenceUseCase
+              .saveEntryPreference('adedonha', nickname, joined.code)
+              .then((pref) => {
+                if (pref.lastNickname) setSavedNickname(pref.lastNickname);
+                if (pref.lastPinByGame.adedonha) {
+                  setSavedRoomCode(pref.lastPinByGame.adedonha);
+                }
+              })
+              .catch(() => {});
           },
           onError: (err) => {
             applyError(
@@ -445,7 +502,7 @@ export function useAdedonhaViewModel(
       );
       return outcome.status === 'success';
     },
-    [applyError, applyRoomState, clearError, leaveAbandonedRoom, requestActions, useCase]
+    [applyError, applyRoomState, clearError, entryPreferenceUseCase, leaveAbandonedRoom, requestActions, useCase]
   );
 
   const handleJoinDemoRoom = useCallback(async (): Promise<boolean> => {
@@ -1739,6 +1796,8 @@ export function useAdedonhaViewModel(
     hostTransferNotice: hostModerationState.hostTransferNotice,
     exitConfirmDescription: hostModerationState.exitConfirmDescription,
     isRealtimeEnabled: isOnlineMultiplayerEnabled,
+    savedNickname,
+    savedRoomCode,
     loading: requestState.isRunning,
     isLoadingVisible: requestState.isLoadingVisible,
     isSlow: requestState.isSlow,

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   cidadeDormeUseCases,
   isOnlineMultiplayerEnabled,
+  multiplayerEntryPreferenceUseCases,
 } from '@/di/container';
 import type {
   ErrorFieldTarget,
@@ -18,6 +19,7 @@ import type {
   CidadeDormeRoleMetadata,
   ICidadeDormeUseCases,
 } from '@/usecase/iCidadeDormeUseCases';
+import type { IMultiplayerEntryPreferenceUseCases } from '@/usecase/iMultiplayerEntryPreferenceUseCases';
 import { useCidadeDormeLobbyViewModel } from '@/viewmodel/useCidadeDormeLobbyViewModel';
 import {
   useCidadeDormePhaseTimerViewModel,
@@ -54,6 +56,8 @@ export type CidadeDormeState = {
   hostTransferNotice: string | null;
   exitConfirmDescription: string;
   isRealtimeEnabled: boolean;
+  savedNickname: string;
+  savedRoomCode: string;
   isNightPhase: boolean;
   isRoleVisible: boolean;
   isNightCardRevealed: boolean;
@@ -151,8 +155,34 @@ export type CidadeDormeActions = {
 };
 
 export function useCidadeDormeViewModel(
-  useCase: ICidadeDormeUseCases = cidadeDormeUseCases
+  useCase: ICidadeDormeUseCases = cidadeDormeUseCases,
+  entryPreferenceUseCase: IMultiplayerEntryPreferenceUseCases = multiplayerEntryPreferenceUseCases
 ): [CidadeDormeState, CidadeDormeActions] {
+  const [savedNickname, setSavedNickname] = useState<string>('');
+  const [savedRoomCode, setSavedRoomCode] = useState<string>('');
+
+  useEffect(() => {
+    if (!entryPreferenceUseCase) return undefined;
+    let active = true;
+    void entryPreferenceUseCase
+      .getEntryPreference()
+      .then((pref) => {
+        if (!active) return;
+        if (pref.lastNickname) {
+          setSavedNickname(pref.lastNickname);
+        }
+        const savedPin = pref.lastPinByGame['cidade-dorme'];
+        if (savedPin) {
+          setSavedRoomCode(savedPin);
+        }
+      })
+      .catch(() => {
+        // Preferência local opcional; falha de leitura não bloqueia a entrada.
+      });
+    return () => {
+      active = false;
+    };
+  }, [entryPreferenceUseCase]);
   const onRoomSnapshotAcceptedRef = useRef<(nextRoom: CidadeDormeRoom) => void>(
     () => {}
   );
@@ -229,6 +259,18 @@ export function useCidadeDormeViewModel(
     applyRoomState: syncActions.applyRoomState,
     acceptRoomSnapshot,
     onMatchStarted: () => onMatchStartedRef.current(),
+    onEntrySuccess: (nickname, roomCode) => {
+      if (!entryPreferenceUseCase) return;
+      void entryPreferenceUseCase
+        .saveEntryPreference('cidade-dorme', nickname, roomCode)
+        .then((pref) => {
+          if (pref.lastNickname) setSavedNickname(pref.lastNickname);
+          if (pref.lastPinByGame['cidade-dorme']) {
+            setSavedRoomCode(pref.lastPinByGame['cidade-dorme']);
+          }
+        })
+        .catch(() => {});
+    },
   });
 
   const [phaseState, phaseActions] = useCidadeDormePhaseTimerViewModel({
@@ -756,7 +798,7 @@ export function useCidadeDormeViewModel(
 
   const aliveCount = room ? room.players.filter((p) => p.isAlive).length : 0;
   const eliminatedCount = room
-    ? room.players.filter((p) => !p.isAlive).length
+    ? room.players.filter((p) => !p.isAlive && !p.isSpectator).length
     : 0;
   const voteOutcomeSummary = room ? useCase.formatVoteOutcome(room) : null;
 
@@ -772,6 +814,8 @@ export function useCidadeDormeViewModel(
     hostTransferNotice: hostModerationState.hostTransferNotice,
     exitConfirmDescription: hostModerationState.exitConfirmDescription,
     isRealtimeEnabled: isOnlineMultiplayerEnabled,
+    savedNickname,
+    savedRoomCode,
     isNightPhase: phaseState.isNightPhase,
     isRoleVisible: phaseState.isRoleVisible,
     isNightCardRevealed: phaseState.isNightCardRevealed,

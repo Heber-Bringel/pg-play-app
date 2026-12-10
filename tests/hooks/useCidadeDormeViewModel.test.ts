@@ -1,10 +1,13 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
+import { MemoryMultiplayerEntryPreferenceDataSource } from '@/infra/datasources/memoryMultiplayerEntryPreferenceDataSource';
 import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayerRoomService';
 import { MemoryNarratorAudioService } from '@/infra/services/memoryNarratorAudioService';
 import { ValidationError } from '@/model/errors';
 import { CidadeDormeUseCases } from '@/usecase/cidadeDormeUseCases';
 import type { ICidadeDormeUseCases } from '@/usecase/iCidadeDormeUseCases';
+import type { IMultiplayerEntryPreferenceUseCases } from '@/usecase/iMultiplayerEntryPreferenceUseCases';
+import { MultiplayerEntryPreferenceUseCases } from '@/usecase/multiplayerEntryPreferenceUseCases';
 import {
   useCidadeDormeViewModel,
   type CidadeDormeActions,
@@ -12,12 +15,18 @@ import {
 } from '@/viewmodel/useCidadeDormeViewModel';
 import { mockReplace } from '../__mocks__/expo-router';
 
-function createHookHarness(useCases: ICidadeDormeUseCases) {
+function createHookHarness(
+  useCases: ICidadeDormeUseCases,
+  entryPreferenceUseCase?: IMultiplayerEntryPreferenceUseCases
+) {
   let latestState!: CidadeDormeState;
   let latestActions!: CidadeDormeActions;
 
   const Host = () => {
-    const [state, actions] = useCidadeDormeViewModel(useCases);
+    const [state, actions] = useCidadeDormeViewModel(
+      useCases,
+      entryPreferenceUseCase
+    );
     latestState = state;
     latestActions = actions;
     return null;
@@ -1406,6 +1415,48 @@ describe('useCidadeDormeViewModel — Hook do Cidade Dorme em Sala Multiplayer (
     expect(harness.getState().confirmingPartialTally).toBe(false);
     expect(harness.getState().room?.phase).not.toBe('day_voting');
     expect(harness.getState().votingProgress).toBeNull();
+
+    harness.unmount();
+  });
+
+  it('espectador não entra em eliminatedCount, propaga erro de entrada e lembra apelido/PIN (#191)', async () => {
+    const service = new MemoryMultiplayerRoomService();
+    const useCases = new CidadeDormeUseCases(
+      service,
+      new MemoryNarratorAudioService()
+    );
+    const prefUseCases = new MultiplayerEntryPreferenceUseCases(
+      new MemoryMultiplayerEntryPreferenceDataSource({
+        lastNickname: 'Davi',
+        lastPinByGame: { 'cidade-dorme': 'CD1910' },
+      })
+    );
+
+    const hostRoom = await useCases.createRoom('Moderador');
+    await useCases.startMatch(hostRoom.id);
+
+    const harness = createHookHarness(useCases, prefUseCases);
+    await harness.mount();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(harness.getState().savedNickname).toBe('Davi');
+    expect(harness.getState().savedRoomCode).toBe('CD1910');
+
+    // Erro de PIN inválido propaga errorVisualKind/errorFieldTarget via applyError
+    await act(async () => {
+      const ok = await harness.getActions().handleJoinRoom('INVALID', 'Davi');
+      expect(ok).toBe(false);
+    });
+    expect(harness.getState().errorFieldTarget).toBe('pin');
+
+    await act(async () => {
+      const ok = await harness.getActions().handleJoinRoom(hostRoom.code, 'Davi');
+      expect(ok).toBe(true);
+    });
+    expect(harness.getState().currentPlayer?.isSpectator).toBe(true);
+    expect(harness.getState().eliminatedCount).toBe(0);
+    expect(harness.getState().savedRoomCode).toBe(hostRoom.code);
 
     harness.unmount();
   });

@@ -123,6 +123,8 @@ const createMockState = (overrides: Partial<DesenhoState> = {}): DesenhoState =>
     'Ao sair, a moderação da sala será transferida automaticamente para Ana.',
   isCurrentPlayerDrawer: true,
   isRealtimeEnabled: false,
+  savedNickname: '',
+  savedRoomCode: '',
   reduceMotion: false,
   secondsRemaining: 90,
   isTurnTimeExpired: false,

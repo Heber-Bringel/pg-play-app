@@ -1,4 +1,5 @@
 import { AsyncStorageMatchSettingsDataSource } from '@/infra/datasources/asyncStorageMatchSettingsDataSource';
+import { AsyncStorageMultiplayerEntryPreferenceDataSource } from '@/infra/datasources/asyncStorageMultiplayerEntryPreferenceDataSource';
 import { AsyncStorageSoundPreferenceDataSource } from '@/infra/datasources/asyncStorageSoundPreferenceDataSource';
 import { AsyncStorageTeamDataSource } from '@/infra/datasources/asyncStorageTeamDataSource';
 import { AsyncStorageThemePreferenceDataSource } from '@/infra/datasources/asyncStorageThemePreferenceDataSource';
@@ -26,11 +27,13 @@ import { CidadeDormeUseCases } from '@/usecase/cidadeDormeUseCases';
 import { DesenhoUseCases } from '@/usecase/desenhoUseCases';
 import { GameFeedbackUseCases } from '@/usecase/gameFeedbackUseCases';
 import { HostModerationUseCases } from '@/usecase/hostModerationUseCases';
+import { MultiplayerEntryPreferenceUseCases } from '@/usecase/multiplayerEntryPreferenceUseCases';
 import type { IAdedonhaUseCases } from '@/usecase/iAdedonhaUseCases';
 import type { ICidadeDormeUseCases } from '@/usecase/iCidadeDormeUseCases';
 import type { IDesenhoUseCases } from '@/usecase/iDesenhoUseCases';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
 import type { IHostModerationUseCases } from '@/usecase/iHostModerationUseCases';
+import type { IMultiplayerEntryPreferenceUseCases } from '@/usecase/iMultiplayerEntryPreferenceUseCases';
 import type { IPgPlayUseCases } from '@/usecase/iPgPlayUseCases';
 import type { IQuemSouEuUseCases } from '@/usecase/iQuemSouEuUseCases';
 import type { ISoundPreferenceUseCases } from '@/usecase/iSoundPreferenceUseCases';
@@ -48,6 +51,8 @@ import { VersiculoUseCases } from '@/usecase/versiculoUseCases';
 const teamDataSource = new AsyncStorageTeamDataSource();
 const themePreferenceDataSource = new AsyncStorageThemePreferenceDataSource();
 const soundPreferenceDataSource = new AsyncStorageSoundPreferenceDataSource();
+const multiplayerEntryPreferenceDataSource =
+  new AsyncStorageMultiplayerEntryPreferenceDataSource();
 // Pacotes não-bíblicos: manual → IBGE → Wikidata (CC0), gerados offline (Spec 041 — RF28).
 const openContentDataSource = new MemoryOpenContentDataSource();
 const gameCatalogDataSource = MemoryGameCatalogDataSource.withExternalContent({
@@ -131,6 +136,9 @@ export const desenhoUseCases: IDesenhoUseCases = new DesenhoUseCases(
   multiplayerRoomService,
   gameCatalogDataSource
 );
+
+export const multiplayerEntryPreferenceUseCases: IMultiplayerEntryPreferenceUseCases =
+  new MultiplayerEntryPreferenceUseCases(multiplayerEntryPreferenceDataSource);
 
 export const hostModerationUseCases: IHostModerationUseCases =
   new HostModerationUseCases();

@@ -153,6 +153,8 @@ const baseState: CidadeDormeState = {
   exitConfirmDescription:
     'Ao sair, a moderação da sala será transferida automaticamente para Ana.',
   isRealtimeEnabled: false,
+  savedNickname: '',
+  savedRoomCode: '',
   isNightPhase: false,
   isRoleVisible: false,
   isNightCardRevealed: false,

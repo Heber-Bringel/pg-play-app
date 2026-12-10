@@ -9,6 +9,7 @@ export type DomainErrorCode =
   | 'CONNECTION'
   | 'NOT_FOUND'
   | 'CONFLICT'
+  | 'ROOM_FINISHED'
   | 'DUPLICATE_NICKNAME'
   | 'WRONG_GAME'
   | 'PLAYER_KICKED'
@@ -98,6 +99,7 @@ export function toErrorVisualKind(err: unknown): ErrorVisualKind {
     case 'NOT_FOUND':
       return 'validation';
     case 'CONFLICT':
+    case 'ROOM_FINISHED':
     case 'DUPLICATE_NICKNAME':
     case 'WRONG_GAME':
       return 'conflict';

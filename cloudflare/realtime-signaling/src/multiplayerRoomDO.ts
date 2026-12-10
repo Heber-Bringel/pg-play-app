@@ -234,11 +234,12 @@ export class MultiplayerRoomDO extends DurableObject {
     connectedIds?: Set<string>
   ): unknown {
     if (record.gameType === 'adedonha') {
-      const room = record.state as AdedonhaRoom;
+      const { departedPlayersByNickname: _departed, ...publicRoom } =
+        record.state as AdedonhaRoom;
       const activeIds = connectedIds ?? this.getConnectedPlayerIds();
       return {
-        ...room,
-        players: room.players.map((p) => ({
+        ...publicRoom,
+        players: publicRoom.players.map((p) => ({
           ...p,
           isConnected: activeIds.has(p.id),
         })),

@@ -128,6 +128,8 @@ const baseState: AdedonhaState = {
   exitConfirmDescription:
     'Ao sair, a moderação da sala será transferida automaticamente para Ana.',
   isRealtimeEnabled: false,
+  savedNickname: '',
+  savedRoomCode: '',
   loading: false,
   isLoadingVisible: false,
   isSlow: false,

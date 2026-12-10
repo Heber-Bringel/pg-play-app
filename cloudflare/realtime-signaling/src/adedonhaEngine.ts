@@ -198,6 +198,14 @@ export function joinAdedonhaRoom(
     );
   }
 
+  if (room.phase === 'finished') {
+    throw new RoomEngineError(
+      'Esta partida já terminou. Aguarde o Moderador abrir uma nova rodada e tente novamente.',
+      409,
+      'room_finished'
+    );
+  }
+
   const existing = room.players.find(
     (p) => normalizeText(p.nickname) === normalizeText(cleanNickname)
   );
@@ -217,13 +225,40 @@ export function joinAdedonhaRoom(
     );
   }
 
+  const nickKey = normalizeText(cleanNickname);
+  const departedMap = room.departedPlayersByNickname ?? {};
+  const snapshot = departedMap[nickKey];
+  const nextDeparted = { ...departedMap };
+  let nextSubmissions = room.submissions;
+
+  if (snapshot) {
+    delete nextDeparted[nickKey];
+    nextSubmissions = room.submissions.map((sub) => {
+      const migratedDoubtIds = sub.doubtPlayerIds?.map((id) =>
+        id === snapshot.previousPlayerId ? playerId : id
+      );
+      if (sub.playerId === snapshot.previousPlayerId) {
+        return {
+          ...sub,
+          playerId,
+          playerNickname: cleanNickname,
+          ...(migratedDoubtIds ? { doubtPlayerIds: migratedDoubtIds } : {}),
+        };
+      }
+      if (migratedDoubtIds) {
+        return { ...sub, doubtPlayerIds: migratedDoubtIds };
+      }
+      return sub;
+    });
+  }
+
   const newPlayer: AdedonhaPlayer = {
     id: playerId,
     nickname: cleanNickname,
     isHost: false,
-    score: 0,
-    stopCount: 0,
-    uniqueAnswersCount: 0,
+    score: snapshot?.score ?? 0,
+    stopCount: snapshot?.stopCount ?? 0,
+    uniqueAnswersCount: snapshot?.uniqueAnswersCount ?? 0,
   };
 
   return {
@@ -232,6 +267,8 @@ export function joinAdedonhaRoom(
       ...room,
       version: room.version + 1,
       players: [...room.players, newPlayer],
+      submissions: nextSubmissions,
+      departedPlayersByNickname: nextDeparted,
     },
   };
 }
@@ -240,6 +277,7 @@ export function leaveAdedonhaRoom(
   room: AdedonhaRoom,
   playerId: string
 ): AdedonhaRoom | null {
+  const leavingPlayer = room.players.find((p) => p.id === playerId);
   const remaining = room.players.filter((p) => p.id !== playerId);
   if (remaining.length === 0) {
     return null;
@@ -254,11 +292,29 @@ export function leaveAdedonhaRoom(
     return { ...p };
   });
 
+  const nextDeparted = { ...(room.departedPlayersByNickname ?? {}) };
+  if (
+    leavingPlayer &&
+    room.phase !== 'finished' &&
+    (room.phase !== 'lobby' ||
+      room.currentRound > 1 ||
+      leavingPlayer.score > 0 ||
+      leavingPlayer.stopCount > 0)
+  ) {
+    nextDeparted[normalizeText(leavingPlayer.nickname)] = {
+      previousPlayerId: leavingPlayer.id,
+      score: leavingPlayer.score,
+      stopCount: leavingPlayer.stopCount,
+      uniqueAnswersCount: leavingPlayer.uniqueAnswersCount,
+    };
+  }
+
   return {
     ...room,
     version: room.version + 1,
     hostId: newHostId,
     players: updatedPlayers,
+    departedPlayersByNickname: nextDeparted,
   };
 }
 
@@ -716,6 +772,7 @@ export function restartAdedonhaMatch(room: AdedonhaRoom): AdedonhaRoom {
     currentTallyColumnIndex: 0,
     stopTriggeredBy: null,
     submissions: [],
+    departedPlayersByNickname: {},
     players: room.players.map((p) => ({
       ...p,
       score: 0,

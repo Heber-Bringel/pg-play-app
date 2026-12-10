@@ -470,9 +470,14 @@ export class DesenhoUseCases implements IDesenhoUseCases {
     }
 
     const activePlayerIds = new Set(room.players.map((p) => p.id));
+    const keptOrder = room.drawerOrder.filter((id) => activePlayerIds.has(id));
+    const keptSet = new Set(keptOrder);
+    const newcomers = room.players
+      .map((p) => p.id)
+      .filter((id) => !keptSet.has(id));
     const drawerOrder =
-      room.drawerOrder.filter((id) => activePlayerIds.has(id)).length > 0
-        ? room.drawerOrder.filter((id) => activePlayerIds.has(id))
+      keptOrder.length > 0
+        ? [...keptOrder, ...newcomers]
         : room.players.map((p) => p.id);
 
     let nextDrawerIndex = room.currentDrawerIndex + 1;

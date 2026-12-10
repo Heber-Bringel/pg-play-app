@@ -1,11 +1,11 @@
 import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayerRoomService';
 import { MemoryNarratorAudioService } from '@/infra/services/memoryNarratorAudioService';
-import { ConflictError, ValidationError } from '@/model/errors';
+import { ConflictError } from '@/model/errors';
 import { AdedonhaUseCases } from '@/usecase/adedonhaUseCases';
 import { CidadeDormeUseCases } from '@/usecase/cidadeDormeUseCases';
 
-describe('Sincronização de salas multiplayer (Spec 019)', () => {
-  it('bloqueia novo jogador e apelido duplicado no Adedonha (sem hijack silencioso)', async () => {
+describe('Sincronização de salas multiplayer (Spec 019 / #191)', () => {
+  it('bloqueia apelido duplicado e permite reentrada durante partida no Adedonha preservando placar', async () => {
     const service = new MemoryMultiplayerRoomService();
     const useCases = new AdedonhaUseCases(service);
 
@@ -16,14 +16,17 @@ describe('Sincronização de salas multiplayer (Spec 019)', () => {
       ConflictError
     );
 
-    await useCases.spinRoulette(room.id);
+    const spun = await useCases.spinRoulette(room.id);
+    const joinedMid = await useCases.joinRoom(spun.code, 'Davi');
+    const davi = joinedMid.players.find((p) => p.nickname === 'Davi')!;
+    expect(davi).toBeTruthy();
 
-    await expect(useCases.joinRoom(room.code, 'Intruso')).rejects.toThrow(
-      ValidationError
-    );
+    await useCases.leaveRoom(spun.id, davi.id);
+    const rejoined = await useCases.joinRoom(spun.code, 'Davi');
+    expect(rejoined.players.some((p) => p.nickname === 'Davi')).toBe(true);
   });
 
-  it('bloqueia novo jogador no Cidade Dorme após saída do lobby', async () => {
+  it('insere jogador que entra durante partida no Cidade Dorme como Espectador e libera saída fora do lobby', async () => {
     const service = new MemoryMultiplayerRoomService();
     const useCases = new CidadeDormeUseCases(
       service,
@@ -33,9 +36,15 @@ describe('Sincronização de salas multiplayer (Spec 019)', () => {
     const room = await useCases.createRoom('Anfitrião');
     await useCases.startMatch(room.id);
 
-    await expect(useCases.joinRoom(room.code, 'Intruso')).rejects.toThrow(
-      ValidationError
-    );
+    const afterSpectator = await useCases.joinRoom(room.code, 'Davi');
+    const davi = afterSpectator.players.find((p) => p.nickname === 'Davi')!;
+    expect(davi.isSpectator).toBe(true);
+    expect(davi.isAlive).toBe(false);
+    expect(davi.isReady).toBe(true);
+
+    await useCases.leaveRoom(room.id, davi.id);
+    const afterLeave = await useCases.getRoom(room.id);
+    expect(afterLeave.players.some((p) => p.nickname === 'Davi')).toBe(false);
   });
 
   it('lança ConflictError ao tentar abrir preenchimento fora da fase esperada', async () => {

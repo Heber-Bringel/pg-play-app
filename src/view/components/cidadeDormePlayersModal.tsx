@@ -81,6 +81,7 @@ export const CidadeDormePlayersModal = ({
           >
             {players.map((player) => {
               const isAlive = player.isAlive;
+              const isSpectator = Boolean(player.isSpectator);
               const initials = getAvatarInitials(player.nickname);
               return (
                 <View
@@ -93,7 +94,9 @@ export const CidadeDormePlayersModal = ({
                   accessibilityLabel={
                     isAlive
                       ? `${player.nickname}: Vivo`
-                      : `${player.nickname}: Eliminado`
+                      : isSpectator
+                        ? `${player.nickname}: Espectador`
+                        : `${player.nickname}: Eliminado`
                   }
                 >
                   <View style={styles.playerLeft}>
@@ -126,8 +129,20 @@ export const CidadeDormePlayersModal = ({
                   </View>
 
                   <ExpressiveTag
-                    label={isAlive ? 'Vivo' : 'Eliminado'}
-                    icon={isAlive ? 'check-circle' : 'ghost-outline'}
+                    label={
+                      isAlive
+                        ? 'Vivo'
+                        : isSpectator
+                          ? 'Espectador'
+                          : 'Eliminado'
+                    }
+                    icon={
+                      isAlive
+                        ? 'check-circle'
+                        : isSpectator
+                          ? 'eye-outline'
+                          : 'ghost-outline'
+                    }
                     tone={isAlive ? 'success' : 'neutral'}
                     themeMode={themeMode}
                   />

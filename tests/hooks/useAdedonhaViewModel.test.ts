@@ -1,5 +1,6 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
+import { MemoryMultiplayerEntryPreferenceDataSource } from '@/infra/datasources/memoryMultiplayerEntryPreferenceDataSource';
 import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayerRoomService';
 import {
   ADEDONHA_LETTER_REVEAL_SECONDS,
@@ -15,6 +16,8 @@ import {
 import { AdedonhaUseCases } from '@/usecase/adedonhaUseCases';
 import type { IAdedonhaUseCases } from '@/usecase/iAdedonhaUseCases';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
+import type { IMultiplayerEntryPreferenceUseCases } from '@/usecase/iMultiplayerEntryPreferenceUseCases';
+import { MultiplayerEntryPreferenceUseCases } from '@/usecase/multiplayerEntryPreferenceUseCases';
 import {
   useAdedonhaViewModel,
   type AdedonhaActions,
@@ -22,12 +25,19 @@ import {
 } from '@/viewmodel/useAdedonhaViewModel';
 import { mockPush, mockReplace } from '../__mocks__/expo-router';
 
-function createHookHarness(useCases: IAdedonhaUseCases) {
+function createHookHarness(
+  useCases: IAdedonhaUseCases,
+  entryPreferenceUseCase?: IMultiplayerEntryPreferenceUseCases
+) {
   let latestState!: AdedonhaState;
   let latestActions!: AdedonhaActions;
 
   const Host = () => {
-    const [state, actions] = useAdedonhaViewModel(useCases);
+    const [state, actions] = useAdedonhaViewModel(
+      useCases,
+      undefined,
+      entryPreferenceUseCase
+    );
     latestState = state;
     latestActions = actions;
     return null;
@@ -1158,6 +1168,35 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
     });
     expect(ensureSpy).toHaveBeenCalledWith(created.id);
     expect(harness.getState().room?.phase).toBe('filling');
+
+    harness.unmount();
+  });
+
+  it('não dispara auto-envio vazio ao entrar diretamente em tally e persiste apelido/PIN (#191)', async () => {
+    const service = new MemoryMultiplayerRoomService();
+    const useCases = new AdedonhaUseCases(service);
+    const submitSpy = jest.spyOn(useCases, 'submitAnswers');
+    const prefUseCases = new MultiplayerEntryPreferenceUseCases(
+      new MemoryMultiplayerEntryPreferenceDataSource()
+    );
+
+    const hostRoom = await service.createAdedonhaRoom('Moderador');
+    await service.spinAlphabetRoulette(hostRoom.id, 'D');
+    await service.openRoundFilling(hostRoom.id, 'roulette');
+    await service.startTallyPhase(hostRoom.id);
+
+    const harness = createHookHarness(useCases, prefUseCases);
+    await harness.mount();
+
+    await act(async () => {
+      await harness.getActions().handleJoinRoom(hostRoom.code, 'Davi');
+    });
+
+    expect(harness.getState().room?.phase).toBe('tally');
+    expect(submitSpy).not.toHaveBeenCalled();
+    expect(harness.getState().submissionSyncStatus).toBe('idle');
+    expect(harness.getState().savedNickname).toBe('Davi');
+    expect(harness.getState().savedRoomCode).toBe(hostRoom.code);
 
     harness.unmount();
   });
