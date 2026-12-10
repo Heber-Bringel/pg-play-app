@@ -3,6 +3,19 @@ import type {
   DrawingElement,
 } from '@/model/entities/drawingChallenge';
 
+export type RoomConnectionStatus =
+  | 'connected'
+  | 'reconnecting'
+  | 'disconnected'
+  | 'closed'
+  | 'kicked';
+
+export type RoomConnectionEvent = {
+  status: RoomConnectionStatus;
+  reason?: string;
+  attempt?: number;
+};
+
 export type AdedonhaPhase =
   | 'lobby'
   | 'roulette'

@@ -6,6 +6,7 @@ import type {
   DesenhoConfig,
   DesenhoPhase,
   DesenhoRoom,
+  RoomConnectionEvent,
 } from '@/model/entities/multiplayerSession';
 
 export type StartDesenhoTurnInput = {
@@ -67,6 +68,7 @@ export interface IDesenhoRoomService {
   restartDesenhoLobby(roomId: string): Promise<DesenhoRoom>;
   subscribeToDesenhoRoom(
     roomId: string,
-    onRoomUpdated: (room: DesenhoRoom) => void
+    onRoomUpdated: (room: DesenhoRoom) => void,
+    onConnectionChange?: (event: RoomConnectionEvent) => void
   ): () => void;
 }
