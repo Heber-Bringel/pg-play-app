@@ -498,7 +498,7 @@ export function useAdedonhaViewModel(
         }
         const roundKey = buildRoundKey(updatedRoom);
         if (
-          updatedRoom.phase === 'filling' &&
+          (updatedRoom.phase === 'roulette' || updatedRoom.phase === 'filling') &&
           lastRoundKeyRef.current !== roundKey
         ) {
           lastRoundKeyRef.current = roundKey;
@@ -518,9 +518,8 @@ export function useAdedonhaViewModel(
           setSecondsRemaining(computeSecondsRemaining(updatedRoom));
           setStopLockSecondsRemaining(0);
         } else if (updatedRoom.phase === 'lobby') {
-          if (updatedRoom.currentRound === 1 && updatedRoom.usedLetters.length === 0) {
-            setAnswers({});
-          }
+          lastRoundKeyRef.current = null;
+          setAnswers({});
           resetSubmissionSync();
           setLostStopRaceWinner(null);
           setSecondsRemaining(computeSecondsRemaining(updatedRoom));

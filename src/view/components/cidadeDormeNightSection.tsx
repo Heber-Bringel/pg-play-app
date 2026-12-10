@@ -18,6 +18,7 @@ export type CidadeDormeNightSectionProps = {
   currentPlayer: CidadeDormePlayer | null;
   selectedNightTargetId: string | null;
   hasSubmittedNightAction?: boolean;
+  confirmedNightActionLabel?: string | null;
   isNightCardRevealed?: boolean;
   secondsRemaining: number;
   reduceMotion?: boolean;
@@ -35,6 +36,7 @@ export const CidadeDormeNightSection = ({
   currentPlayer,
   selectedNightTargetId,
   hasSubmittedNightAction = false,
+  confirmedNightActionLabel = null,
   isNightCardRevealed = false,
   secondsRemaining,
   reduceMotion = false,
@@ -202,7 +204,7 @@ export const CidadeDormeNightSection = ({
               A cidade dorme...
             </Text>
             <Text allowFontScaling style={styles.sleepingSubtitle}>
-              Mantenha os olhos fechados e aguarde o Narrador conduzir os turnos noturnos.
+              Mantenha os olhos fechados. Toque em Consultar Meu Turno apenas quando o Narrador chamar o seu papel.
             </Text>
           </View>
 
@@ -300,6 +302,66 @@ export const CidadeDormeNightSection = ({
                 ]}
               >
                 Ocultando automaticamente — aguarde o amanhecer.
+              </Text>
+            </View>
+          </View>
+
+          <ExpressiveButton
+            label="Ocultar Agora"
+            variant="outlined"
+            icon="eye-off-outline"
+            themeMode="dark"
+            onPress={() => {
+              (onHideNightCard ?? onToggleNightCardVisibility)?.();
+            }}
+          />
+        </View>
+      ) : isMyActiveTurn && hasSubmittedNightAction ? (
+        <View style={styles.stageContainer}>
+          <ExpressiveTimer
+            secondsRemaining={secondsRemaining}
+            reduceMotion={reduceMotion}
+            themeMode="dark"
+          />
+
+          <View
+            testID="cidade-dorme-night-confirmation-card"
+            style={[styles.verdictCard, styles.verdictCardInnocent]}
+            accessibilityRole="alert"
+            accessibilityLiveRegion="assertive"
+            accessibilityLabel={
+              confirmedNightActionLabel ??
+              'Escolha registrada — aguarde o fim do turno.'
+            }
+          >
+            <ExpressiveTag
+              label={
+                room.phase === 'night_angel'
+                  ? 'Proteção Registrada'
+                  : 'Ação Registrada'
+              }
+              icon="check-circle"
+              tone="success"
+              themeMode="dark"
+            />
+            <Text
+              allowFontScaling
+              style={[styles.verdictTitle, styles.verdictTitleInnocent]}
+            >
+              {confirmedNightActionLabel ??
+                'Escolha registrada — aguarde o fim do turno.'}
+            </Text>
+            <View style={styles.verdictWaitRow}>
+              <MaterialCommunityIcons
+                name="clock-outline"
+                size={activeTokens.semantic.icon.sm}
+                color={activeTokens.component.banner.success.text}
+              />
+              <Text
+                allowFontScaling
+                style={[styles.verdictWaitText, styles.verdictTitleInnocent]}
+              >
+                Ocultando automaticamente — feche os olhos e aguarde o fim do turno.
               </Text>
             </View>
           </View>

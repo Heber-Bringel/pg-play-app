@@ -7,6 +7,7 @@ import type {
   DesenhoPhase,
   DesenhoRoom,
   RoomConnectionEvent,
+  DesenhoTurnEndReason,
 } from '@/model/entities/multiplayerSession';
 
 export type StartDesenhoTurnInput = {
@@ -18,7 +19,7 @@ export type StartDesenhoTurnInput = {
   secretWord: string;
   category: DesenhoCategory;
   usedCardIds: string[];
-  phaseEndsAt: string;
+  phaseEndsAt?: string;
   expectedPhase?: DesenhoPhase;
 };
 
@@ -60,9 +61,10 @@ export interface IDesenhoRoomService {
     playerId: string,
     text: string
   ): Promise<SubmitDesenhoGuessResult>;
+  nudgeDesenhoDrawer(roomId: string, playerId: string): Promise<DesenhoRoom>;
   finishDesenhoTurn(
     roomId: string,
-    reason?: 'timeout' | 'all_guessed' | 'drawer_left'
+    reason?: DesenhoTurnEndReason
   ): Promise<DesenhoRoom>;
   finishDesenhoMatch(roomId: string): Promise<DesenhoRoom>;
   restartDesenhoLobby(roomId: string): Promise<DesenhoRoom>;

@@ -698,6 +698,75 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
     harness.unmount();
   });
 
+  it('deve limpar respostas e erros residuais de convidados ao voltar para lobby da Rodada 2 e iniciar roulette (Issue #196 / Spec 074)', async () => {
+    const roomService = new MemoryMultiplayerRoomService();
+    const useCases = new AdedonhaUseCases(roomService);
+    const created = await useCases.createRoom('Anfitrião');
+    const guestJoined = await useCases.joinRoom(created.code, 'Mateus');
+    const guestId = guestJoined.players.find((p) => p.nickname === 'Mateus')!.id;
+
+    let emitRoom!: (room: typeof guestJoined) => void;
+    jest.spyOn(useCases, 'getLocalPlayerId').mockResolvedValue(guestId);
+    jest.spyOn(useCases, 'joinRoom').mockResolvedValueOnce(guestJoined);
+    jest.spyOn(useCases, 'subscribeToRoom').mockImplementation((_id, cb) => {
+      emitRoom = cb;
+      return () => {};
+    });
+
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+
+    await act(async () => {
+      await harness.getActions().handleJoinRoom(created.code, 'Mateus');
+    });
+
+    // Rodada 1 em filling com letra A: convidada preenche uma resposta
+    act(() => {
+      emitRoom({
+        ...guestJoined,
+        version: guestJoined.version + 1,
+        phase: 'filling',
+        currentRound: 1,
+        currentLetter: 'A',
+        usedLetters: ['A'],
+      });
+    });
+    const firstColumn = harness.getState().room!.config.columns[0];
+    act(() => {
+      harness.getActions().handleChangeAnswer(firstColumn, 'Abraão');
+    });
+    expect(harness.getState().answers[firstColumn]).toBe('Abraão');
+
+    // Rodada 2 volta ao lobby: answers deve ser limpo imediatamente
+    act(() => {
+      emitRoom({
+        ...guestJoined,
+        version: guestJoined.version + 2,
+        phase: 'lobby',
+        currentRound: 2,
+        currentLetter: null,
+        usedLetters: ['A'],
+      });
+    });
+    expect(harness.getState().answers).toEqual({});
+
+    // Rodada 2 entra em roulette com letra D: answers e fieldErrors permanecem limpos
+    act(() => {
+      emitRoom({
+        ...guestJoined,
+        version: guestJoined.version + 3,
+        phase: 'roulette',
+        currentRound: 2,
+        currentLetter: 'D',
+        usedLetters: ['A', 'D'],
+      });
+    });
+    expect(harness.getState().answers).toEqual({});
+    expect(harness.getState().fieldErrors[firstColumn]).toBeNull();
+
+    harness.unmount();
+  });
+
   it('notifica transferência de moderação e atualiza descrição do modal ao sair o anfitrião (#203)', async () => {
     const service = new MemoryMultiplayerRoomService();
     const useCases = new AdedonhaUseCases(service);

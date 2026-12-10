@@ -14,15 +14,18 @@ import { CidadeDormeLobbySection } from '@/view/components/cidadeDormeLobbySecti
 import { CidadeDormeNightSection } from '@/view/components/cidadeDormeNightSection';
 import { CidadeDormePlayersModal } from '@/view/components/cidadeDormePlayersModal';
 import { CidadeDormeRoleSection } from '@/view/components/cidadeDormeRoleSection';
-import { ConfirmModal } from '@/view/components/confirmModal';
+import {
+  ConfirmModal,
+  MULTIPLAYER_EXIT_CONFIRM_PROPS,
+} from '@/view/components/confirmModal';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { FeedbackBanner } from '@/view/components/feedbackBanner';
 import { MultiplayerEntrySection } from '@/view/components/multiplayerEntrySection';
-import { PlayfulBackground } from '@/view/components/playfulBackground';
 import { RoomConnectionBanner } from '@/view/components/roomConnectionBanner';
+import { PlayfulBackground } from '@/view/components/playfulBackground';
 import { ServerWaitBanner } from '@/view/components/serverWaitBanner';
 import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
@@ -309,8 +312,11 @@ const CidadeDormeRoomContent = ({
 
           <ConfirmModal
             visible={state.confirmingExit}
-            title="Deseja sair da partida de Cidade Dorme?"
-            description={state.exitConfirmDescription}
+            {...MULTIPLAYER_EXIT_CONFIRM_PROPS}
+            description={
+              state.exitConfirmDescription ||
+              MULTIPLAYER_EXIT_CONFIRM_PROPS.description
+            }
             themeMode={state.isNightPhase ? 'dark' : 'light'}
             onCancel={actions.handleCancelExit}
             onConfirm={actions.handleExitArena}
@@ -347,6 +353,7 @@ const CidadeDormeRoomContent = ({
                   room={room}
                   currentPlayerId={state.currentPlayerId}
                   isCurrentPlayerHost={state.isCurrentPlayerHost}
+                  isRealtimeEnabled={state.isRealtimeEnabled}
                   moderatorLabel={state.moderatorLabel}
                   isSettingsOpen={state.isLobbySettingsOpen}
                   pinCopied={state.pinCopied}
@@ -380,6 +387,7 @@ const CidadeDormeRoomContent = ({
                   currentPlayer={state.currentPlayer}
                   selectedNightTargetId={state.selectedNightTargetId}
                   hasSubmittedNightAction={state.hasSubmittedNightAction}
+                  confirmedNightActionLabel={state.confirmedNightActionLabel}
                   isNightCardRevealed={state.isNightCardRevealed}
                   secondsRemaining={state.secondsRemaining}
                   reduceMotion={state.reduceMotion}
@@ -407,6 +415,7 @@ const CidadeDormeRoomContent = ({
                   isCurrentPlayerHost={state.isCurrentPlayerHost}
                   moderatorLabel={state.moderatorLabel}
                   selectedVoteTargetId={state.selectedVoteTargetId}
+                  missedNightActionNotice={state.missedNightActionNotice}
                   secondsRemaining={state.secondsRemaining}
                   votingProgress={state.votingProgress}
                   isDebateEndedEarly={state.isDebateEndedEarly}
@@ -414,6 +423,9 @@ const CidadeDormeRoomContent = ({
                   confirmingPartialTally={state.confirmingPartialTally}
                   reduceMotion={state.reduceMotion}
                   pendingAction={state.pendingAction}
+                  onDismissMissedNightActionNotice={
+                    actions.handleDismissMissedNightActionNotice
+                  }
                   onStartVotingPhase={actions.handleStartVotingPhase}
                   onSelectVoteTarget={actions.handleSelectVoteTarget}
                   onCastVote={actions.handleCastVote}

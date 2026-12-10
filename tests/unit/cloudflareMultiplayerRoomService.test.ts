@@ -65,7 +65,7 @@ function createSampleCidadeDormeRoom(code = 'CD1234'): CidadeDormeRoom {
       assassinCount: 1,
       revealRoleOnDeath: true,
       narratorVoice: 'masculina',
-      nightTurnSeconds: 20,
+      nightTurnSeconds: 30,
       dayDebateSeconds: 120,
     },
     players: [

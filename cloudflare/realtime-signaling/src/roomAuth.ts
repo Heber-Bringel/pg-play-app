@@ -47,6 +47,7 @@ const SELF_ACTION_FIELDS: Record<GameType, Readonly<Record<string, string>>> = {
     undoElement: 'drawerId',
     clearCanvas: 'drawerId',
     submitGuess: 'playerId',
+    nudgeDrawer: 'playerId',
   },
 };
 

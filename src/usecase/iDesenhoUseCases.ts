@@ -8,8 +8,12 @@ import type {
   DesenhoPlayer,
   DesenhoRoom,
   RoomConnectionEvent,
+  DesenhoTurnEndReason,
 } from '@/model/entities/multiplayerSession';
 import type { SubmitDesenhoGuessResult } from '@/model/services/iMultiplayerRoomService';
+
+export const DESENHO_INACTIVITY_WARNING_SECONDS = 15;
+export const DESENHO_INACTIVITY_SKIP_SECONDS = 30;
 
 export interface IDesenhoUseCases {
   getLocalPlayerId(roomId?: string): Promise<string | null>;
@@ -44,9 +48,10 @@ export interface IDesenhoUseCases {
     playerId: string,
     text: string
   ): Promise<SubmitDesenhoGuessResult>;
+  nudgeDrawer(roomId: string, playerId: string): Promise<DesenhoRoom>;
   finishTurn(
     roomId: string,
-    reason?: 'timeout' | 'all_guessed' | 'drawer_left'
+    reason?: DesenhoTurnEndReason
   ): Promise<DesenhoRoom>;
   advanceTurn(roomId: string): Promise<DesenhoRoom>;
   restartLobby(roomId: string): Promise<DesenhoRoom>;

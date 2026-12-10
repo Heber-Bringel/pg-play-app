@@ -145,7 +145,7 @@ export type CidadeDormePhase =
 
 export type CidadeDormeDayDebateDuration = 60 | 120 | 180;
 
-export type CidadeDormeNightTurnDuration = 15 | 20;
+export type CidadeDormeNightTurnDuration = 30 | 45 | 60;
 
 export type CidadeDormeAssassinCount = 1 | 2 | 3;
 
@@ -236,6 +236,12 @@ export type CidadeDormeRoom = {
 
 export type DesenhoPhase = 'lobby' | 'drawing' | 'turn_summary' | 'finished';
 
+export type DesenhoTurnEndReason =
+  | 'timeout'
+  | 'all_guessed'
+  | 'drawer_left'
+  | 'drawer_inactive';
+
 export type DesenhoTurnDuration = 60 | 90 | 120;
 
 export type DesenhoConfig = {
@@ -279,6 +285,7 @@ export type DesenhoRoom = {
   phase: DesenhoPhase;
   version: number;
   phaseEndsAt: string | null;
+  serverNow?: string | null;
   config: DesenhoConfig;
   currentRound: number;
   drawerOrder: string[];
@@ -290,6 +297,10 @@ export type DesenhoRoom = {
   elements: DrawingElement[];
   guesses: DesenhoGuess[];
   players: DesenhoPlayer[];
+  hasDrawerStarted?: boolean;
+  nudgeCount?: number;
+  lastNudgedBy?: string | null;
+  lastTurnEndReason?: DesenhoTurnEndReason | null;
 };
 
 /**

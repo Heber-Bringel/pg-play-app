@@ -26,6 +26,10 @@ export interface IGameFeedbackUseCases {
   notifyRouletteLock(options: TimerFeedbackOptions): Promise<void>;
   // Roleta da Adedonha (issue #209): a letra salta e explode em partículas (som + vibração de acerto).
   notifyLetterReveal(): Promise<void>;
+  // Desenho Relâmpago (issue #190): alerta inicial ao desenhista da vez (respeitando reduceMotion e soundEnabled).
+  notifyDrawerTurnStart(options: TimerFeedbackOptions): Promise<void>;
+  // Desenho Relâmpago (issue #190): lembrete / cutucada quando o desenhista está inativo.
+  notifyDrawerNudge(options: TimerFeedbackOptions): Promise<void>;
   // Conduz 3 -> 2 -> 1 -> VAI! (1 s por número, VAI! por 600 ms), avisando
   // som e vibração a cada passo. Devolve uma função que cancela a contagem.
   startPreGameCountdown(callbacks: PreGameCountdownCallbacks): () => void;
