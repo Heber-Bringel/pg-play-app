@@ -86,7 +86,8 @@ export interface IAdedonhaUseCases {
   judgeSubmission(
     roomId: string,
     submissionId: string,
-    verdict: AdedonhaTallyVerdict
+    verdict: AdedonhaTallyVerdict,
+    answerText?: string
   ): Promise<AdedonhaRoom>;
   advanceTallyColumn(roomId: string): Promise<AdedonhaRoom>;
   advanceToNextRound(roomId: string): Promise<AdedonhaRoom>;

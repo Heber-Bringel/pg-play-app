@@ -735,17 +735,35 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
   async judgeSubmission(
     roomId: string,
     submissionId: string,
-    verdict: AdedonhaTallyVerdict
+    verdict: AdedonhaTallyVerdict,
+    answerText?: string
   ): Promise<AdedonhaRoom> {
-    if (!submissionId.trim()) {
+    const cleanSubmissionId = submissionId.trim();
+    if (!cleanSubmissionId) {
       throw new ValidationError(
         'Não foi possível localizar essa resposta para o veredito. Tente novamente.'
       );
     }
 
+    if (verdict === 'valid') {
+      let resolvedAnswer = answerText;
+      if (resolvedAnswer === undefined) {
+        const currentRoom = await this.roomService.getAdedonhaRoom(roomId);
+        resolvedAnswer = currentRoom.submissions.find(
+          (s) => s.id === cleanSubmissionId
+        )?.answerText;
+      }
+
+      if (resolvedAnswer !== undefined && resolvedAnswer.trim().length === 0) {
+        throw new ValidationError(
+          'Não é possível validar uma resposta em branco.'
+        );
+      }
+    }
+
     return this.roomService.judgeSubmission(
       roomId,
-      submissionId.trim(),
+      cleanSubmissionId,
       verdict
     );
   }
