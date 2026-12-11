@@ -1463,35 +1463,23 @@ export function useAdedonhaViewModel(
       const currentRoom = roomRef.current;
       if (!currentRoom || pendingActionRef.current) return;
       const prevRoom = currentRoom;
-      const points =
-        verdict === 'unique' ? 10 : verdict === 'repeated' ? 5 : 0;
-      const optimisticSubmissions = currentRoom.submissions.map((s) =>
-        s.id === submissionId ? { ...s, status: verdict, points } : s
+      const optimisticRoom = useCase.previewJudgeSubmission(
+        currentRoom,
+        submissionId,
+        verdict
       );
-      const optimisticPlayers = currentRoom.players.map((p) => {
-        const playerSubs = optimisticSubmissions.filter(
-          (s) => s.playerId === p.id
-        );
-        return {
-          ...p,
-          score: playerSubs.reduce((acc, s) => acc + s.points, 0),
-          uniqueAnswersCount: playerSubs.filter((s) => s.status === 'unique')
-            .length,
-        };
-      });
+
+      const target = currentRoom.submissions.find((s) => s.id === submissionId);
 
       setPending('judge');
       setError(null);
-      setRoom({
-        ...currentRoom,
-        submissions: optimisticSubmissions,
-        players: optimisticPlayers,
-      });
+      setRoom(optimisticRoom);
       try {
         const updated = await useCase.judgeSubmission(
           currentRoom.id,
           submissionId,
-          verdict
+          verdict,
+          target?.answerText
         );
         lastVersionRef.current = Math.max(
           lastVersionRef.current,

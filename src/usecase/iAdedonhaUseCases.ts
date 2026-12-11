@@ -79,10 +79,16 @@ export interface IAdedonhaUseCases {
     submissionId: string,
     playerId: string
   ): Promise<AdedonhaRoom>;
+  previewJudgeSubmission(
+    room: AdedonhaRoom,
+    submissionId: string,
+    verdict: AdedonhaTallyVerdict
+  ): AdedonhaRoom;
   judgeSubmission(
     roomId: string,
     submissionId: string,
-    verdict: AdedonhaTallyVerdict
+    verdict: AdedonhaTallyVerdict,
+    answerText?: string
   ): Promise<AdedonhaRoom>;
   advanceTallyColumn(roomId: string): Promise<AdedonhaRoom>;
   advanceToNextRound(roomId: string): Promise<AdedonhaRoom>;

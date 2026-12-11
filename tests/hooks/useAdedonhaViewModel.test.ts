@@ -269,13 +269,13 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
     ).toBe(1);
 
     await act(async () => {
-      await harness.getActions().handleJudgeSubmission(otherSub.id, 'unique');
+      await harness.getActions().handleJudgeSubmission(otherSub.id, 'valid');
     });
     expect(
       harness
         .getState()
         .currentColumnSubmissions.find((s) => s.id === otherSub.id)?.points
-    ).toBe(10);
+    ).toBe(5);
 
     await act(async () => {
       await harness.getActions().handleAdvanceTallyColumn();
@@ -421,6 +421,7 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
       raiseDoubt: async () => {
         throw new ValidationError('Erro');
       },
+      previewJudgeSubmission: (r) => r,
       judgeSubmission: async () => {
         throw new ValidationError('Erro');
       },
@@ -1176,6 +1177,66 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
     });
     expect(ensureSpy).toHaveBeenCalledWith(created.id);
     expect(harness.getState().room?.phase).toBe('filling');
+
+    harness.unmount();
+  });
+
+  it('recalcula duplicidade em cascata ao julgar resposta como inválida e revalidar (#217)', async () => {
+    const service = new MemoryMultiplayerRoomService();
+    const useCases = new AdedonhaUseCases(service);
+    const created = await useCases.createRoom('Host217', ['Personagem', 'Lugar']);
+    const joined = await useCases.joinRoom(created.code, 'Ana217');
+
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+    await act(async () => {
+      await harness.getActions().handleJoinRoom(joined.code, 'Carla217');
+    });
+
+    const started = await useCases.spinRoulette(joined.id, 'D');
+    const hostId = started.players[0].id;
+    const anaId = started.players[1].id;
+    await useCases.submitAnswers(started.id, hostId, {
+      Personagem: 'Davi',
+      Lugar: 'Damasco',
+    });
+    const tally = await useCases.finishRoundByTimeOut(started.id, anaId, {
+      Personagem: 'dávi',
+      Lugar: 'Dã',
+    });
+
+    const hostSub = tally.submissions.find(
+      (s) => s.playerId === hostId && s.columnName === 'Personagem'
+    )!;
+    const anaSub = tally.submissions.find(
+      (s) => s.playerId === anaId && s.columnName === 'Personagem'
+    )!;
+    expect(hostSub.status).toBe('repeated');
+    expect(anaSub.status).toBe('repeated');
+
+    await act(async () => {
+      await harness.getActions().handleJudgeSubmission(anaSub.id, 'invalid');
+    });
+
+    const afterInvalid = harness.getState().room!;
+    expect(
+      afterInvalid.submissions.find((s) => s.id === hostSub.id)?.status
+    ).toBe('unique');
+    expect(
+      afterInvalid.submissions.find((s) => s.id === hostSub.id)?.points
+    ).toBe(10);
+
+    await act(async () => {
+      await harness.getActions().handleJudgeSubmission(anaSub.id, 'valid');
+    });
+
+    const afterRevalidate = harness.getState().room!;
+    expect(
+      afterRevalidate.submissions.find((s) => s.id === hostSub.id)?.status
+    ).toBe('repeated');
+    expect(
+      afterRevalidate.submissions.find((s) => s.id === anaSub.id)?.status
+    ).toBe('repeated');
 
     harness.unmount();
   });

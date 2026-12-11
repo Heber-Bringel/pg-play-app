@@ -649,8 +649,7 @@ export class MultiplayerRoomDO extends DurableObject {
           next = judgeSubmission(
             room,
             String(body.submissionId ?? ''),
-            body.verdict as AdedonhaTallyVerdict,
-            Number(body.points ?? 0)
+            body.verdict as AdedonhaTallyVerdict
           );
           break;
         case 'advanceTallyColumn':

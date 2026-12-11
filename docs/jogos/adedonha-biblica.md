@@ -87,10 +87,9 @@ Para manter o ritmo ágil e preservar a conversa divertida na roda presencial, a
 
 3. **Visão e Decisão do Moderador (Juiz da Rodada):**
    - Quando algum jogador toca em **"Levantar Dúvida ✋"**, o card daquela resposta pisca em destaque com alerta na tela do **Moderador** (*"2 jogadores levantaram dúvida sobre esta resposta"*).
-   - O grupo debate rapidamente ao vivo e o **Moderador** tem três ações rápidas de 1 toque sobre qualquer resposta:
-     - ✅ **Validar (`+10` ou `+5` pts):** Mantém a resposta como aceita.
-     - 🤝 **Marcar como Repetida (`+5 pts`):** Útil quando dois jogadores escrevem a mesma coisa com grafias diferentes (ex.: *"Davi"* e *"Rei Davi"*).
-     - ❌ **Invalidar (`0 pts`):** Anula a resposta que não for aceita.
+   - O grupo debate rapidamente ao vivo e o **Moderador** tem duas ações rápidas de 1 toque sobre qualquer resposta (a detecção de repetição `+10` vs `+5` é 100% automática pelo sistema):
+     - ✅ **Válida:** Mantém ou revalida a resposta como aceita, recalculando automaticamente se ela é **Única (`+10 pts`)** ou **Repetida (`+5 pts`)** na coluna.
+     - ❌ **Inválida:** Anula a resposta (`0 pts`) e promove automaticamente uma eventual duplicata restante para **Única (`+10 pts`)**.
    - Ao finalizar a conferência da coluna, o Moderador toca no botão `Primário Jumbo` **"Confirmar e Próxima Coluna"**.
 
 ---
