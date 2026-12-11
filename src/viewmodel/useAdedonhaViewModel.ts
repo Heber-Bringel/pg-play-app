@@ -18,7 +18,9 @@ import {
   type AdedonhaPack,
   type AdedonhaPhase,
   type AdedonhaPlayer,
+  type AdedonhaPlayerRoundSummary,
   type AdedonhaRoom,
+  type AdedonhaRoundStandings,
   type AdedonhaSubmission,
   type AdedonhaSubmissionSyncStatus,
   type AdedonhaTallyVerdict,
@@ -45,9 +47,12 @@ import {
 
 const ADEDONHA_STOP_COUNTDOWN_SECONDS = 5;
 const PIN_COPIED_FEEDBACK_MS = 2_000;
+const LOBBY_JOIN_FEEDBACK_MS = 3_000;
 const TECHNICAL_CODE_REGEX = /\b[A-Z]{2,}(?:_[A-Z0-9]+)+\b/;
 const ROUND_SUBMISSION_CLOSED_MESSAGE = 'O tempo de envio desta rodada acabou.';
 const AUTO_SUBMIT_RETRY_DELAY_MS = 600;
+const DEFAULT_TIE_BREAK_CRITERION =
+  'Desempate: maior pontuação → mais respostas únicas → mais gritos ADEDONHA!';
 
 function formatAdedonhaError(err: unknown, fallback: string): string {
   if (!(err instanceof DomainError)) {
@@ -143,6 +148,11 @@ export type AdedonhaState = {
   currentTallyColumnName: string | null;
   currentColumnSubmissions: AdedonhaSubmission[];
   rankedPlayers: AdedonhaPlayer[];
+  roundSummaryByPlayerId: Record<string, AdedonhaPlayerRoundSummary>;
+  hasTie: boolean;
+  tieBreakCriterion: string;
+  lastJoinedPlayerName: string | null;
+  recentlyJoinedPlayerIds: string[];
   awards: AdedonhaAwards;
   confirmingExit: boolean;
 };
@@ -276,6 +286,12 @@ export function useAdedonhaViewModel(
   const [submissionSyncError, setSubmissionSyncError] = useState<string | null>(
     null
   );
+  const [lastJoinedPlayerName, setLastJoinedPlayerName] = useState<
+    string | null
+  >(null);
+  const [recentlyJoinedPlayerIds, setRecentlyJoinedPlayerIds] = useState<
+    string[]
+  >([]);
   const [savedNickname, setSavedNickname] = useState<string>('');
   const [savedRoomCode, setSavedRoomCode] = useState<string>('');
 
@@ -304,9 +320,15 @@ export function useAdedonhaViewModel(
 
   const pendingActionRef = useRef<AdedonhaPendingAction>(null);
   const pinCopiedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lobbyJoinTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const retrySubmitTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
     null
   );
+  const knownRoomIdForJoinRef = useRef<string | null>(null);
+  const knownPlayerIdsRef = useRef<Set<string>>(new Set());
+  const notifiedStopRoundKeyRef = useRef<string | null>(null);
+  const notifiedStopTickKeyRef = useRef<string | null>(null);
+  const notifiedVictoryMatchRef = useRef<boolean>(false);
   const isMountedRef = useRef<boolean>(true);
   const lastRoundKeyRef = useRef<string | null>(null);
   const lastStopKeyRef = useRef<string | null>(null);
@@ -1761,9 +1783,108 @@ export function useAdedonhaViewModel(
     };
   }, [currentTallyColumnName, room]);
 
-  const rankedPlayers: AdedonhaPlayer[] = useMemo(
-    () => (room ? [...room.players].sort((a, b) => b.score - a.score) : []),
-    [room]
+  const roundStandings: AdedonhaRoundStandings = useMemo(
+    () =>
+      room
+        ? useCase.getRoundStandings(room)
+        : {
+            rankedPlayers: [],
+            summaryByPlayerId: {},
+            hasTie: false,
+            tieBreakCriterion: DEFAULT_TIE_BREAK_CRITERION,
+          },
+    [room, useCase]
+  );
+  const rankedPlayers: AdedonhaPlayer[] = roundStandings.rankedPlayers;
+
+  // Rastreia entradas de novos participantes no lobby (#223) com toast e destaque breves.
+  useEffect(() => {
+    if (!room) {
+      knownRoomIdForJoinRef.current = null;
+      knownPlayerIdsRef.current = new Set();
+      setLastJoinedPlayerName(null);
+      setRecentlyJoinedPlayerIds([]);
+      return;
+    }
+
+    const currentIds = new Set(room.players.map((p) => p.id));
+    if (knownRoomIdForJoinRef.current !== room.id) {
+      knownRoomIdForJoinRef.current = room.id;
+      knownPlayerIdsRef.current = currentIds;
+      setLastJoinedPlayerName(null);
+      setRecentlyJoinedPlayerIds([]);
+      return;
+    }
+
+    const newlyJoined = room.players.filter(
+      (p) => !knownPlayerIdsRef.current.has(p.id)
+    );
+    knownPlayerIdsRef.current = currentIds;
+
+    if (newlyJoined.length > 0 && room.phase === 'lobby') {
+      const latest = newlyJoined[newlyJoined.length - 1];
+      setLastJoinedPlayerName(latest.nickname);
+      setRecentlyJoinedPlayerIds(newlyJoined.map((p) => p.id));
+      if (lobbyJoinTimeoutRef.current !== null) {
+        clearTimeout(lobbyJoinTimeoutRef.current);
+      }
+      lobbyJoinTimeoutRef.current = setTimeout(() => {
+        lobbyJoinTimeoutRef.current = null;
+        if (!isMountedRef.current) return;
+        setLastJoinedPlayerName(null);
+        setRecentlyJoinedPlayerIds([]);
+      }, LOBBY_JOIN_FEEDBACK_MS);
+    }
+  }, [room]);
+
+  // Sons e vibrações nos momentos decisivos da Adedonha (#223): grito, tique final e pódio.
+  useEffect(() => {
+    if (!room) {
+      notifiedStopRoundKeyRef.current = null;
+      notifiedStopTickKeyRef.current = null;
+      notifiedVictoryMatchRef.current = false;
+      return;
+    }
+
+    const roundKey = buildRoundKey(room);
+    if (room.phase === 'stop_countdown') {
+      if (notifiedStopRoundKeyRef.current !== roundKey) {
+        notifiedStopRoundKeyRef.current = roundKey;
+        void gameFeedback
+          .notifyAdedonhaStop({ reduceMotion })
+          .catch(() => undefined);
+      }
+      if (secondsRemaining >= 1 && secondsRemaining <= 3) {
+        const tickKey = `${roundKey}:${secondsRemaining}`;
+        if (notifiedStopTickKeyRef.current !== tickKey) {
+          notifiedStopTickKeyRef.current = tickKey;
+          void gameFeedback
+            .notifyAdedonhaStopTick(secondsRemaining, { reduceMotion })
+            .catch(() => undefined);
+        }
+      }
+    }
+
+    if (room.phase === 'finished') {
+      if (!notifiedVictoryMatchRef.current) {
+        notifiedVictoryMatchRef.current = true;
+        void gameFeedback
+          .notifyAdedonhaVictory({ reduceMotion })
+          .catch(() => undefined);
+      }
+    } else {
+      notifiedVictoryMatchRef.current = false;
+    }
+  }, [gameFeedback, reduceMotion, room, secondsRemaining]);
+
+  useEffect(
+    () => () => {
+      if (lobbyJoinTimeoutRef.current !== null) {
+        clearTimeout(lobbyJoinTimeoutRef.current);
+        lobbyJoinTimeoutRef.current = null;
+      }
+    },
+    []
   );
 
   const awards: AdedonhaAwards = useMemo(
@@ -1829,6 +1950,11 @@ export function useAdedonhaViewModel(
     currentTallyColumnName,
     currentColumnSubmissions,
     rankedPlayers,
+    roundSummaryByPlayerId: roundStandings.summaryByPlayerId,
+    hasTie: roundStandings.hasTie,
+    tieBreakCriterion: roundStandings.tieBreakCriterion,
+    lastJoinedPlayerName,
+    recentlyJoinedPlayerIds,
     awards,
     confirmingExit,
   };
