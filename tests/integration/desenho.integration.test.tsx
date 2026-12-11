@@ -22,6 +22,9 @@ jest.mock('@/di/container', () => ({
     notifyAnswerWrong: jest.fn().mockResolvedValue(undefined),
     notifyDrawerTurnStart: jest.fn().mockResolvedValue(undefined),
     notifyDrawerNudge: jest.fn().mockResolvedValue(undefined),
+    notifyAdedonhaStop: jest.fn().mockResolvedValue(undefined),
+    notifyAdedonhaStopTick: jest.fn().mockResolvedValue(undefined),
+    notifyAdedonhaVictory: jest.fn().mockResolvedValue(undefined),
   },
 }));
 
