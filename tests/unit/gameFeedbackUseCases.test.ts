@@ -380,4 +380,46 @@ describe('GameFeedbackUseCases — contagem pré-jogo "3, 2, 1, VAI!" (#99)', ()
     expect(haptic.getFeedbackCounts()).toMatchObject({ hits: 2, pulses: 2 });
     expect(sound.getSoundCounts()).toMatchObject({ gameStart: 2, timerTick: 2 });
   });
+
+  it('deve disparar notifyAdedonhaStop, notifyAdedonhaStopTick (3..1) e notifyAdedonhaVictory (#223)', async () => {
+    const haptic = new MemoryHapticService();
+    const sound = new MemorySoundService();
+    const pref = new MemorySoundPreferenceDataSource({ enabled: true });
+    const useCases = new GameFeedbackUseCases(haptic, sound, pref);
+
+    await useCases.notifyAdedonhaStop({ reduceMotion: false });
+    await useCases.notifyAdedonhaStopTick(5, { reduceMotion: false });
+    await useCases.notifyAdedonhaStopTick(4, { reduceMotion: false });
+    await useCases.notifyAdedonhaStopTick(3, { reduceMotion: false });
+    await useCases.notifyAdedonhaStopTick(1, { reduceMotion: false });
+    await useCases.notifyAdedonhaStopTick(0, { reduceMotion: false });
+    await useCases.notifyAdedonhaVictory({ reduceMotion: false });
+
+    expect(haptic.getFeedbackCounts()).toMatchObject({
+      expired: 1,
+      pulses: 2,
+      hits: 1,
+    });
+    expect(sound.getSoundCounts()).toMatchObject({
+      timerExpired: 1,
+      timerTick: 2,
+      gameStart: 1,
+    });
+
+    // Com Reduzir movimento ativo: suprime vibração mas mantém áudio
+    await useCases.notifyAdedonhaStop({ reduceMotion: true });
+    await useCases.notifyAdedonhaStopTick(2, { reduceMotion: true });
+    await useCases.notifyAdedonhaVictory({ reduceMotion: true });
+
+    expect(haptic.getFeedbackCounts()).toMatchObject({
+      expired: 1,
+      pulses: 2,
+      hits: 1,
+    });
+    expect(sound.getSoundCounts()).toMatchObject({
+      timerExpired: 2,
+      timerTick: 3,
+      gameStart: 2,
+    });
+  });
 });

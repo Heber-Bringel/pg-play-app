@@ -593,4 +593,118 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha Bíblica (UC08)', 
     const recovered = await useCases.ensureRoundFillingOpen(room.id);
     expect(recovered.phase).toBe('filling');
   });
+
+  it('calcula ranking determinístico, delta da rodada, variação de posição e empate em getRoundStandings (#223)', () => {
+    const useCases = new AdedonhaUseCases(new MemoryMultiplayerRoomService());
+    const standings = useCases.getRoundStandings({
+      id: 'room-tie',
+      code: 'TIE123',
+      gameType: 'adedonha',
+      hostId: 'p1',
+      phase: 'round_summary',
+      version: 4,
+      phaseEndsAt: null,
+      config: {
+        columns: ['Personagem Bíblico', 'Livro da Bíblia'],
+        roundDurationSeconds: 90,
+        totalRounds: 3,
+        excludeHardLetters: true,
+      },
+      currentRound: 2,
+      currentLetter: 'M',
+      usedLetters: ['A', 'M'],
+      currentTallyColumnIndex: 0,
+      stopTriggeredBy: 'Ana',
+      players: [
+        {
+          id: 'p1',
+          nickname: 'Mod',
+          isHost: true,
+          score: 30,
+          stopCount: 1,
+          uniqueAnswersCount: 2,
+        },
+        {
+          id: 'p2',
+          nickname: 'Ana',
+          isHost: false,
+          score: 40,
+          stopCount: 1,
+          uniqueAnswersCount: 3,
+        },
+        {
+          id: 'p3',
+          nickname: 'Bruno',
+          isHost: false,
+          score: 30,
+          stopCount: 0,
+          uniqueAnswersCount: 3,
+        },
+      ],
+      submissions: [
+        // Rodada 1 (ignorada no delta da rodada 2)
+        {
+          id: 's1',
+          roomId: 'room-tie',
+          roundNumber: 1,
+          playerId: 'p1',
+          playerNickname: 'Mod',
+          columnName: 'Personagem Bíblico',
+          answerText: 'Abraão',
+          status: 'unique',
+          doubtCount: 0,
+          points: 20,
+        },
+        // Rodada 2
+        {
+          id: 's2',
+          roomId: 'room-tie',
+          roundNumber: 2,
+          playerId: 'p2',
+          playerNickname: 'Ana',
+          columnName: 'Personagem Bíblico',
+          answerText: 'Moisés',
+          status: 'unique',
+          doubtCount: 0,
+          points: 20,
+        },
+        {
+          id: 's3',
+          roomId: 'room-tie',
+          roundNumber: 2,
+          playerId: 'p1',
+          playerNickname: 'Mod',
+          columnName: 'Personagem Bíblico',
+          answerText: 'Mateus',
+          status: 'unique',
+          doubtCount: 0,
+          points: 10,
+        },
+        {
+          id: 's4',
+          roomId: 'room-tie',
+          roundNumber: 2,
+          playerId: 'p3',
+          playerNickname: 'Bruno',
+          columnName: 'Personagem Bíblico',
+          answerText: 'Marcos',
+          status: 'repeated',
+          doubtCount: 0,
+          points: 5,
+        },
+      ],
+    });
+
+    // Ana (40) em 1º; empate em 30 pts -> Bruno (3 únicas) antes de Mod (2 únicas)
+    expect(standings.rankedPlayers.map((p) => p.id)).toEqual(['p2', 'p3', 'p1']);
+    expect(standings.hasTie).toBe(true);
+    expect(standings.tieBreakCriterion).toContain('respostas únicas');
+    expect(standings.summaryByPlayerId.p2).toMatchObject({
+      roundPointsDelta: 20,
+      rankDelta: 1,
+      isTied: false,
+    });
+    expect(standings.summaryByPlayerId.p3.isTied).toBe(true);
+    expect(standings.summaryByPlayerId.p1.isTied).toBe(true);
+  });
 });
