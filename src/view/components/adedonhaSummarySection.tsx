@@ -1,14 +1,161 @@
-import React, { useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type {
   AdedonhaAwards,
   AdedonhaPlayer,
+  AdedonhaPlayerRoundSummary,
   AdedonhaRoom,
 } from '@/model/entities/multiplayerSession';
+import { AdedonhaPodiumCelebration } from '@/view/components/adedonhaPodiumCelebration';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { useTheme, type AppTokens } from '@/view/theme';
+
+const COUNT_UP_STEPS = 12;
+const COUNT_UP_DURATION_MS = 600;
+const PODIUM_REVEAL_STEP_MS = 240;
+
+const DEFAULT_TIE_BREAK_CRITERION =
+  'Desempate: maior pontuação → mais respostas únicas → mais gritos ADEDONHA!';
+
+function useAnimatedCountUp(
+  targetValue: number,
+  startValue: number,
+  reduceMotion: boolean
+): number {
+  const [displayed, setDisplayed] = useState<number>(
+    reduceMotion ? targetValue : startValue
+  );
+
+  useEffect(() => {
+    if (reduceMotion || targetValue === startValue) {
+      setDisplayed(targetValue);
+      return undefined;
+    }
+
+    setDisplayed(startValue);
+    let currentStep = 0;
+    const stepMs = Math.max(16, Math.round(COUNT_UP_DURATION_MS / COUNT_UP_STEPS));
+    const timerId = setInterval(() => {
+      currentStep += 1;
+      if (currentStep >= COUNT_UP_STEPS) {
+        setDisplayed(targetValue);
+        clearInterval(timerId);
+        return;
+      }
+      const ratio = currentStep / COUNT_UP_STEPS;
+      setDisplayed(Math.round(startValue + (targetValue - startValue) * ratio));
+    }, stepMs);
+
+    return () => clearInterval(timerId);
+  }, [reduceMotion, startValue, targetValue]);
+
+  return displayed;
+}
+
+type AnimatedRankRowProps = {
+  index: number;
+  totalTopReveal: number;
+  isFinished: boolean;
+  reduceMotion: boolean;
+  children: React.ReactNode;
+};
+
+const AnimatedRankRow = ({
+  index,
+  totalTopReveal,
+  isFinished,
+  reduceMotion,
+  children,
+}: AnimatedRankRowProps) => {
+  const activeTokens = useTheme();
+  const { motion, space } = activeTokens.semantic;
+  const opacity = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
+  const translateY = useRef(
+    new Animated.Value(reduceMotion ? 0 : space.sm)
+  ).current;
+
+  useEffect(() => {
+    if (reduceMotion) {
+      opacity.setValue(1);
+      translateY.setValue(0);
+      return undefined;
+    }
+
+    // No pódio final, revela 3º -> 2º -> 1º; no resumo parcial, revela de cima para baixo.
+    const delayMs = isFinished
+      ? index < totalTopReveal
+        ? (totalTopReveal - 1 - index) * PODIUM_REVEAL_STEP_MS
+        : 0
+      : index * (PODIUM_REVEAL_STEP_MS / 2);
+
+    opacity.setValue(0);
+    translateY.setValue(space.sm);
+
+    let anim: Animated.CompositeAnimation | null = null;
+    const timerId = setTimeout(() => {
+      anim = Animated.parallel([
+        Animated.spring(opacity, {
+          toValue: 1,
+          damping: motion.spring.effects.damping,
+          stiffness: motion.spring.effects.stiffness,
+          useNativeDriver: true,
+        }),
+        Animated.spring(translateY, {
+          toValue: 0,
+          damping: motion.spring.spatial.damping,
+          stiffness: motion.spring.spatial.stiffness,
+          useNativeDriver: true,
+        }),
+      ]);
+      anim.start();
+    }, delayMs);
+
+    return () => {
+      clearTimeout(timerId);
+      anim?.stop();
+    };
+  }, [
+    index,
+    isFinished,
+    motion.spring.effects.damping,
+    motion.spring.effects.stiffness,
+    motion.spring.spatial.damping,
+    motion.spring.spatial.stiffness,
+    opacity,
+    reduceMotion,
+    space.sm,
+    totalTopReveal,
+    translateY,
+  ]);
+
+  return (
+    <Animated.View
+      testID={`adedonha-rank-row-${index + 1}`}
+      style={{ opacity, transform: [{ translateY }] }}
+    >
+      {children}
+    </Animated.View>
+  );
+};
+
+type AnimatedScoreTagProps = {
+  score: number;
+  startScore: number;
+  reduceMotion: boolean;
+  tone: 'highlight' | 'action';
+};
+
+const AnimatedScoreTag = ({
+  score,
+  startScore,
+  reduceMotion,
+  tone,
+}: AnimatedScoreTagProps) => {
+  const displayed = useAnimatedCountUp(score, startScore, reduceMotion);
+  return <ExpressiveTag label={`${displayed} pts`} tone={tone} />;
+};
 
 export type AdedonhaSummarySectionProps = {
   /** Aviso de espera/erro do servidor (#185), exibido junto às ações da fase. */
@@ -17,6 +164,10 @@ export type AdedonhaSummarySectionProps = {
   currentPlayerId?: string | null;
   awards: AdedonhaAwards;
   rankedPlayers: AdedonhaPlayer[];
+  roundSummaryByPlayerId?: Record<string, AdedonhaPlayerRoundSummary>;
+  hasTie?: boolean;
+  tieBreakCriterion?: string;
+  reduceMotion?: boolean;
   isCurrentPlayerHost: boolean;
   moderatorLabel?: string;
   pendingAction?: string | null;
@@ -31,6 +182,10 @@ export const AdedonhaSummarySection = ({
   currentPlayerId = null,
   awards,
   rankedPlayers,
+  roundSummaryByPlayerId = {},
+  hasTie = false,
+  tieBreakCriterion = DEFAULT_TIE_BREAK_CRITERION,
+  reduceMotion = false,
   isCurrentPlayerHost,
   moderatorLabel = 'o Moderador',
   pendingAction = null,
@@ -45,8 +200,17 @@ export const AdedonhaSummarySection = ({
 
   const isFinished = room.phase === 'finished';
   const champion = awards.generalChampion ?? rankedPlayers[0] ?? null;
+  const lastPlayer =
+    rankedPlayers.length >= 2 ? rankedPlayers[rankedPlayers.length - 1] : null;
   const isAdvancingRound = pendingAction === 'next_round';
   const isRestarting = pendingAction === 'restart';
+  const totalTopReveal = Math.min(3, rankedPlayers.length);
+
+  const championDisplayedScore = useAnimatedCountUp(
+    champion?.score ?? 0,
+    0,
+    reduceMotion || !isFinished
+  );
 
   const buildPlayerHighlight = (player: AdedonhaPlayer): string => {
     const parts: string[] = [];
@@ -63,16 +227,68 @@ export const AdedonhaSummarySection = ({
     return parts.join(' · ');
   };
 
+  const renderPlayerDeltaRow = (player: AdedonhaPlayer) => {
+    const summary = roundSummaryByPlayerId[player.id];
+    if (!summary) return null;
+    const hasRoundDelta = summary.roundPointsDelta > 0;
+    const hasRankChange = summary.rankDelta !== 0;
+    if (!hasRoundDelta && !hasRankChange) return null;
+
+    return (
+      <View style={styles.deltaRow}>
+        {hasRoundDelta && (
+          <ExpressiveTag
+            label={`+${summary.roundPointsDelta} nesta rodada`}
+            tone="success"
+          />
+        )}
+        {summary.rankDelta > 0 && (
+          <ExpressiveTag
+            label={`↑ +${summary.rankDelta}`}
+            icon="arrow-up-bold"
+            tone="success"
+            accessibilityLabel={`Subiu ${summary.rankDelta} posição(ões)`}
+          />
+        )}
+        {summary.rankDelta < 0 && (
+          <ExpressiveTag
+            label={`↓ ${summary.rankDelta}`}
+            icon="arrow-down-bold"
+            tone="error"
+            accessibilityLabel={`Caiu ${Math.abs(summary.rankDelta)} posição(ões)`}
+          />
+        )}
+      </View>
+    );
+  };
+
   if (isFinished) {
     return (
       <View style={styles.container}>
-        <View style={styles.winnerBanner}>
+        <AdedonhaPodiumCelebration reduceMotion={reduceMotion} />
+
+        <View testID="adedonha-victory-banner" style={styles.winnerBanner}>
           <MaterialCommunityIcons
             name="trophy"
             size={activeTokens.semantic.icon.lg}
             color={activeTokens.semantic.color.onHighlight}
           />
           <View style={styles.winnerTextWrap}>
+            <View style={styles.winnerBadgeRow}>
+              <ExpressiveTag
+                label="Campeão Geral"
+                icon="crown"
+                tone="action"
+              />
+              <View testID="adedonha-victory-sound-indicator">
+                <ExpressiveTag
+                  label="Vitória"
+                  icon="volume-high"
+                  tone="neutral"
+                  accessibilityLabel="Som de celebração da vitória"
+                />
+              </View>
+            </View>
             <Text allowFontScaling style={styles.winnerTitle}>
               {champion
                 ? `Vitória de ${champion.nickname}!`
@@ -80,7 +296,7 @@ export const AdedonhaSummarySection = ({
             </Text>
             <Text allowFontScaling style={styles.winnerSub}>
               {champion
-                ? `${champion.score} pontos · ${champion.uniqueAnswersCount} resposta(s) única(s)`
+                ? `${championDisplayedScore} pontos · ${champion.uniqueAnswersCount} resposta(s) única(s)`
                 : `Letras sorteadas: ${room.usedLetters.join(', ')}`}
             </Text>
           </View>
@@ -97,52 +313,93 @@ export const AdedonhaSummarySection = ({
               const isMe = player.id === currentPlayerId;
               const isFastest = awards.fastestHand?.id === player.id;
               return (
-                <View
+                <AnimatedRankRow
                   key={player.id}
-                  style={[styles.rankRow, isLeader && styles.rankRowLeader]}
+                  index={index}
+                  totalTopReveal={totalTopReveal}
+                  isFinished
+                  reduceMotion={reduceMotion}
                 >
-                  <View style={styles.rankLeft}>
-                    <MaterialCommunityIcons
-                      name={
-                        isLeader
-                          ? 'crown'
-                          : isFastest
-                            ? 'hand-back-right'
-                            : 'account'
-                      }
-                      size={activeTokens.semantic.icon.md}
-                      color={
-                        isLeader
-                          ? activeTokens.component.card.borderLeader
-                          : activeTokens.semantic.color.action
-                      }
-                    />
-                    <View style={styles.rankInfo}>
-                      <Text
-                        allowFontScaling
-                        numberOfLines={1}
-                        style={styles.rankName}
-                      >
-                        {`${index + 1}º · ${player.nickname}${isMe ? ' (Você)' : ''}`}
-                      </Text>
-                      <Text
-                        allowFontScaling
-                        numberOfLines={1}
-                        style={styles.rankSub}
-                      >
-                        {buildPlayerHighlight(player)}
-                      </Text>
+                  <View
+                    style={[styles.rankRow, isLeader && styles.rankRowLeader]}
+                  >
+                    <View style={styles.rankLeft}>
+                      <MaterialCommunityIcons
+                        name={
+                          isLeader
+                            ? 'crown'
+                            : isFastest
+                              ? 'hand-back-right'
+                              : 'account'
+                        }
+                        size={activeTokens.semantic.icon.md}
+                        color={
+                          isLeader
+                            ? activeTokens.component.card.borderLeader
+                            : activeTokens.semantic.color.action
+                        }
+                      />
+                      <View style={styles.rankInfo}>
+                        <Text
+                          allowFontScaling
+                          numberOfLines={1}
+                          style={styles.rankName}
+                        >
+                          {`${index + 1}º · ${player.nickname}${isMe ? ' (Você)' : ''}`}
+                        </Text>
+                        <Text
+                          allowFontScaling
+                          numberOfLines={1}
+                          style={styles.rankSub}
+                        >
+                          {buildPlayerHighlight(player)}
+                        </Text>
+                        {renderPlayerDeltaRow(player)}
+                      </View>
                     </View>
-                  </View>
 
-                  <ExpressiveTag
-                    label={`${player.score} pts`}
-                    tone={isLeader ? 'highlight' : 'action'}
-                  />
-                </View>
+                    <AnimatedScoreTag
+                      score={player.score}
+                      startScore={0}
+                      reduceMotion={reduceMotion}
+                      tone={isLeader ? 'highlight' : 'action'}
+                    />
+                  </View>
+                </AnimatedRankRow>
               );
             })}
           </View>
+
+          {hasTie && (
+            <View testID="adedonha-tiebreak-note" style={styles.noteBox}>
+              <MaterialCommunityIcons
+                name="scale-balance"
+                size={activeTokens.semantic.icon.sm}
+                color={activeTokens.semantic.color.onSurfaceMuted}
+              />
+              <Text allowFontScaling style={styles.noteText}>
+                {tieBreakCriterion}
+              </Text>
+            </View>
+          )}
+
+          {lastPlayer && (
+            <View
+              testID="adedonha-last-place-message"
+              style={styles.lastPlaceBox}
+            >
+              <MaterialCommunityIcons
+                name="hand-clap"
+                size={activeTokens.semantic.icon.sm}
+                color={activeTokens.semantic.color.action}
+              />
+              <Text allowFontScaling style={styles.lastPlaceText}>
+                {lastPlayer.id === currentPlayerId
+                  ? 'Valeu a disputa! Na próxima partida você vira o placar.'
+                  : `Boa disputa, ${lastPlayer.nickname}! Na próxima partida é a virada.`}
+              </Text>
+            </View>
+          )}
         </View>
 
         <View style={styles.actionsStack}>
@@ -221,54 +478,82 @@ export const AdedonhaSummarySection = ({
           {rankedPlayers.map((player, index) => {
             const isLeader = index === 0;
             const isMe = player.id === currentPlayerId;
+            const summary = roundSummaryByPlayerId[player.id];
+            const startScore = summary
+              ? Math.max(0, player.score - summary.roundPointsDelta)
+              : player.score;
+
             return (
-              <View
+              <AnimatedRankRow
                 key={player.id}
-                style={[styles.rankRow, isLeader && styles.rankRowLeader]}
+                index={index}
+                totalTopReveal={totalTopReveal}
+                isFinished={false}
+                reduceMotion={reduceMotion}
               >
-                <View style={styles.rankLeft}>
-                  <View
-                    style={[
-                      styles.rankPosBadge,
-                      isLeader && styles.rankPosBadgeLeader,
-                    ]}
-                  >
-                    <Text
-                      allowFontScaling
+                <View
+                  style={[styles.rankRow, isLeader && styles.rankRowLeader]}
+                >
+                  <View style={styles.rankLeft}>
+                    <View
                       style={[
-                        styles.rankPosText,
-                        isLeader && styles.rankPosTextLeader,
+                        styles.rankPosBadge,
+                        isLeader && styles.rankPosBadgeLeader,
                       ]}
                     >
-                      {`${index + 1}º`}
-                    </Text>
+                      <Text
+                        allowFontScaling
+                        style={[
+                          styles.rankPosText,
+                          isLeader && styles.rankPosTextLeader,
+                        ]}
+                      >
+                        {`${index + 1}º`}
+                      </Text>
+                    </View>
+                    <View style={styles.rankInfo}>
+                      <Text
+                        allowFontScaling
+                        numberOfLines={1}
+                        style={styles.rankName}
+                      >
+                        {`${player.nickname}${isMe ? ' (Você)' : ''}`}
+                      </Text>
+                      <Text
+                        allowFontScaling
+                        numberOfLines={1}
+                        style={styles.rankSub}
+                      >
+                        {`Respostas únicas: ${player.uniqueAnswersCount} · Gritos: ${player.stopCount}`}
+                      </Text>
+                      {renderPlayerDeltaRow(player)}
+                    </View>
                   </View>
-                  <View style={styles.rankInfo}>
-                    <Text
-                      allowFontScaling
-                      numberOfLines={1}
-                      style={styles.rankName}
-                    >
-                      {`${player.nickname}${isMe ? ' (Você)' : ''}`}
-                    </Text>
-                    <Text
-                      allowFontScaling
-                      numberOfLines={1}
-                      style={styles.rankSub}
-                    >
-                      {`Respostas únicas: ${player.uniqueAnswersCount} · Gritos: ${player.stopCount}`}
-                    </Text>
-                  </View>
-                </View>
 
-                <ExpressiveTag
-                  label={`${player.score} pts`}
-                  tone={isLeader ? 'highlight' : 'action'}
-                />
-              </View>
+                  <AnimatedScoreTag
+                    score={player.score}
+                    startScore={startScore}
+                    reduceMotion={reduceMotion}
+                    tone={isLeader ? 'highlight' : 'action'}
+                  />
+                </View>
+              </AnimatedRankRow>
             );
           })}
         </View>
+
+        {hasTie && (
+          <View testID="adedonha-tiebreak-note" style={styles.noteBox}>
+            <MaterialCommunityIcons
+              name="scale-balance"
+              size={activeTokens.semantic.icon.sm}
+              color={activeTokens.semantic.color.onSurfaceMuted}
+            />
+            <Text allowFontScaling style={styles.noteText}>
+              {tieBreakCriterion}
+            </Text>
+          </View>
+        )}
       </View>
 
       <View style={styles.actionsStack}>
@@ -309,7 +594,9 @@ const createStyles = (activeTokens: AppTokens) => {
   const { card, banner } = activeTokens.component;
   return StyleSheet.create({
     container: {
+      position: 'relative',
       gap: space.md,
+      overflow: 'visible',
     },
     winnerBanner: {
       flexDirection: 'row',
@@ -325,6 +612,12 @@ const createStyles = (activeTokens: AppTokens) => {
     winnerTextWrap: {
       flex: 1,
       gap: space.xs,
+    },
+    winnerBadgeRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: space.xs,
+      alignItems: 'center',
     },
     winnerTitle: {
       fontFamily: font.title.family,
@@ -448,6 +741,39 @@ const createStyles = (activeTokens: AppTokens) => {
       lineHeight: font.caption.lineHeight,
       fontWeight: font.caption.weight,
       color: color.onSurfaceMuted,
+    },
+    deltaRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: space.xs,
+    },
+    noteBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.xs,
+      paddingTop: space.xs,
+    },
+    noteText: {
+      flex: 1,
+      fontFamily: font.caption.family,
+      fontSize: font.caption.size,
+      lineHeight: font.caption.lineHeight,
+      color: color.onSurfaceMuted,
+    },
+    lastPlaceBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.xs,
+      backgroundColor: color.surfaceVariant,
+      borderRadius: radius.md,
+      padding: space.sm,
+    },
+    lastPlaceText: {
+      flex: 1,
+      fontFamily: font.tag.family,
+      fontSize: font.tag.size,
+      lineHeight: font.tag.lineHeight,
+      color: color.onSurface,
     },
     actionsStack: {
       gap: space.sm,

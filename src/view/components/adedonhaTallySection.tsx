@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useRef } from 'react';
+import { Animated, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type {
   AdedonhaPlayer,
@@ -73,6 +73,147 @@ function getStatusTagMeta(status: AdedonhaSubmissionStatus, points: number): {
   };
 }
 
+const TALLY_STAGGER_MS = 120;
+const TALLY_VERDICT_DELAY_MS = 100;
+
+type StaggeredTallyCardProps = {
+  index: number;
+  columnStep: number;
+  reduceMotion: boolean;
+  style: object;
+  headerStyle: object;
+  badgesStyle: object;
+  verdictBadge: React.ReactNode;
+  headerLeft: React.ReactNode;
+  badgesBeforeVerdict: React.ReactNode;
+  children: React.ReactNode;
+};
+
+const StaggeredTallyCard = ({
+  index,
+  columnStep,
+  reduceMotion,
+  style,
+  headerStyle,
+  badgesStyle,
+  verdictBadge,
+  headerLeft,
+  badgesBeforeVerdict,
+  children,
+}: StaggeredTallyCardProps) => {
+  const activeTokens = useTheme();
+  const { motion, space } = activeTokens.semantic;
+  const cardOpacity = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
+  const cardTranslateY = useRef(
+    new Animated.Value(reduceMotion ? 0 : space.sm)
+  ).current;
+  const verdictOpacity = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
+  const verdictScale = useRef(
+    new Animated.Value(reduceMotion ? 1 : motion.scale.pressed)
+  ).current;
+
+  useEffect(() => {
+    if (reduceMotion) {
+      cardOpacity.setValue(1);
+      cardTranslateY.setValue(0);
+      verdictOpacity.setValue(1);
+      verdictScale.setValue(1);
+      return undefined;
+    }
+
+    cardOpacity.setValue(0);
+    cardTranslateY.setValue(space.sm);
+    verdictOpacity.setValue(0);
+    verdictScale.setValue(motion.scale.pressed);
+
+    let anim: Animated.CompositeAnimation | null = null;
+    let verdictAnim: Animated.CompositeAnimation | null = null;
+    let verdictTimerId: ReturnType<typeof setTimeout> | null = null;
+    const timerId = setTimeout(() => {
+      anim = Animated.parallel([
+        Animated.spring(cardOpacity, {
+          toValue: 1,
+          damping: motion.spring.effects.damping,
+          stiffness: motion.spring.effects.stiffness,
+          useNativeDriver: true,
+        }),
+        Animated.spring(cardTranslateY, {
+          toValue: 0,
+          damping: motion.spring.spatial.damping,
+          stiffness: motion.spring.spatial.stiffness,
+          useNativeDriver: true,
+        }),
+      ]);
+      anim.start();
+
+      verdictTimerId = setTimeout(() => {
+        verdictAnim = Animated.parallel([
+          Animated.spring(verdictOpacity, {
+            toValue: 1,
+            damping: motion.spring.effects.damping,
+            stiffness: motion.spring.effects.stiffness,
+            useNativeDriver: true,
+          }),
+          Animated.spring(verdictScale, {
+            toValue: 1,
+            damping: motion.spring.spatial.damping,
+            stiffness: motion.spring.spatial.stiffness,
+            useNativeDriver: true,
+          }),
+        ]);
+        verdictAnim.start();
+      }, TALLY_VERDICT_DELAY_MS);
+    }, index * TALLY_STAGGER_MS);
+
+    return () => {
+      clearTimeout(timerId);
+      if (verdictTimerId !== null) clearTimeout(verdictTimerId);
+      anim?.stop();
+      verdictAnim?.stop();
+    };
+  }, [
+    cardOpacity,
+    cardTranslateY,
+    columnStep,
+    index,
+    motion.scale.pressed,
+    motion.spring.effects.damping,
+    motion.spring.effects.stiffness,
+    motion.spring.spatial.damping,
+    motion.spring.spatial.stiffness,
+    reduceMotion,
+    space.sm,
+    verdictOpacity,
+    verdictScale,
+  ]);
+
+  return (
+    <Animated.View
+      testID={`adedonha-tally-card-${index}`}
+      style={[
+        style,
+        { opacity: cardOpacity, transform: [{ translateY: cardTranslateY }] },
+      ]}
+    >
+      <View style={headerStyle}>
+        {headerLeft}
+        <View style={badgesStyle}>
+          {badgesBeforeVerdict}
+          <Animated.View
+            style={{
+              opacity: verdictOpacity,
+              transform: [{ scale: verdictScale }],
+            }}
+          >
+            {verdictBadge}
+          </Animated.View>
+        </View>
+      </View>
+      {children}
+    </Animated.View>
+  );
+};
+
 export type AdedonhaTallySectionProps = {
   /** Aviso de espera/erro do servidor (#185), exibido junto às ações da fase. */
   feedback?: React.ReactNode;
@@ -86,6 +227,8 @@ export type AdedonhaTallySectionProps = {
   isCurrentPlayerHost: boolean;
   moderatorLabel?: string;
   pendingAction?: string | null;
+  reduceMotion?: boolean;
+  hideFooter?: boolean;
   onRetrySubmitAnswers?: () => Promise<void>;
   onRaiseDoubt: (submissionId: string) => Promise<void>;
   onJudgeSubmission: (
@@ -106,6 +249,8 @@ export const AdedonhaTallySection = ({
   isCurrentPlayerHost,
   moderatorLabel = 'o Moderador',
   pendingAction = null,
+  reduceMotion = false,
+  hideFooter = false,
   onRetrySubmitAnswers,
   onRaiseDoubt,
   onJudgeSubmission,
@@ -183,7 +328,7 @@ export const AdedonhaTallySection = ({
       )}
 
       <View style={styles.submissionList}>
-        {submissions.map((sub) => {
+        {submissions.map((sub, subIndex) => {
           const badge = getStatusTagMeta(sub.status, sub.points);
           const owner = playerById.get(sub.playerId);
           const isOffline = owner?.isConnected === false;
@@ -195,8 +340,15 @@ export const AdedonhaTallySection = ({
           );
 
           return (
-            <View key={sub.id} style={styles.submissionCard}>
-              <View style={styles.submissionHeader}>
+            <StaggeredTallyCard
+              key={sub.id}
+              index={subIndex}
+              columnStep={currentStep}
+              reduceMotion={reduceMotion}
+              style={styles.submissionCard}
+              headerStyle={styles.submissionHeader}
+              badgesStyle={styles.submissionBadges}
+              headerLeft={
                 <View style={styles.submissionPlayerInfo}>
                   <Text
                     allowFontScaling
@@ -211,8 +363,9 @@ export const AdedonhaTallySection = ({
                     {sub.answerText.trim() ? sub.answerText : '(Em branco)'}
                   </Text>
                 </View>
-
-                <View style={styles.submissionBadges}>
+              }
+              badgesBeforeVerdict={
+                <>
                   <ExpressiveTag
                     label={isOffline ? 'Offline' : 'Online'}
                     icon={isOffline ? 'wifi-off' : 'wifi'}
@@ -231,15 +384,17 @@ export const AdedonhaTallySection = ({
                       accessibilityLabel={`${sub.doubtCount} dúvida(s) levantada(s)`}
                     />
                   )}
-                  <ExpressiveTag
-                    label={badge.label}
-                    icon={badge.icon}
-                    tone={badge.tone}
-                    accessibilityLabel={`Status: ${badge.label}`}
-                  />
-                </View>
-              </View>
-
+                </>
+              }
+              verdictBadge={
+                <ExpressiveTag
+                  label={badge.label}
+                  icon={badge.icon}
+                  tone={badge.tone}
+                  accessibilityLabel={`Status: ${badge.label}`}
+                />
+              }
+            >
               {!isOwnSubmission && (
                 <ExpressiveChip
                   label={
@@ -290,7 +445,7 @@ export const AdedonhaTallySection = ({
                   </View>
                 </View>
               )}
-            </View>
+            </StaggeredTallyCard>
           );
         })}
 
@@ -342,32 +497,33 @@ export const AdedonhaTallySection = ({
         })}
       </View>
 
-      {isCurrentPlayerHost ? (
-        <View style={styles.tallyFooter}>
-          <ExpressiveButton
-            label={advanceButtonLabel}
-            variant="primaryJumbo"
-            icon={isLastColumn ? 'trophy-outline' : 'check-all'}
-            loading={isAdvancing}
-            disabled={isAdvancing}
-            onPress={() => {
-              void onAdvanceTallyColumn();
-            }}
-          />
-        </View>
-      ) : (
-        <View style={styles.waitingBanner}>
-          <MaterialCommunityIcons
-            name="clock-outline"
-            size={activeTokens.semantic.icon.md}
-            color={activeTokens.component.banner.info.text}
-          />
-          <Text allowFontScaling style={styles.waitingBannerText}>
-            {`Aguardando ${moderatorLabel} confirmar os vereditos e avançar a coluna.`}
-          </Text>
-        </View>
-      )}
-      {feedback}
+      {!hideFooter &&
+        (isCurrentPlayerHost ? (
+          <View style={styles.tallyFooter}>
+            <ExpressiveButton
+              label={advanceButtonLabel}
+              variant="primaryJumbo"
+              icon={isLastColumn ? 'trophy-outline' : 'check-all'}
+              loading={isAdvancing}
+              disabled={isAdvancing}
+              onPress={() => {
+                void onAdvanceTallyColumn();
+              }}
+            />
+          </View>
+        ) : (
+          <View style={styles.waitingBanner}>
+            <MaterialCommunityIcons
+              name="clock-outline"
+              size={activeTokens.semantic.icon.md}
+              color={activeTokens.component.banner.info.text}
+            />
+            <Text allowFontScaling style={styles.waitingBannerText}>
+              {`Aguardando ${moderatorLabel} confirmar os vereditos e avançar a coluna.`}
+            </Text>
+          </View>
+        ))}
+      {!hideFooter && feedback}
     </View>
   );
 };

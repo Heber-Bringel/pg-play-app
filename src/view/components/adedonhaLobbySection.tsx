@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type {
   AdedonhaConfig,
@@ -26,6 +26,77 @@ const ADEDONHA_PACK_OPTIONS: AdedonhaPack[] = [
   'Entretenimento & Cultura',
 ];
 
+type LobbyPlayerRowProps = {
+  isHighlighted: boolean;
+  reduceMotion: boolean;
+  style: object;
+  highlightStyle: object;
+  children: React.ReactNode;
+};
+
+const LobbyPlayerRow = ({
+  isHighlighted,
+  reduceMotion,
+  style,
+  highlightStyle,
+  children,
+}: LobbyPlayerRowProps) => {
+  const activeTokens = useTheme();
+  const { motion, space } = activeTokens.semantic;
+  const opacity = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
+  const translateX = useRef(
+    new Animated.Value(reduceMotion ? 0 : -space.sm)
+  ).current;
+
+  useEffect(() => {
+    if (reduceMotion) {
+      opacity.setValue(1);
+      translateX.setValue(0);
+      return undefined;
+    }
+
+    opacity.setValue(0);
+    translateX.setValue(-space.sm);
+    const anim = Animated.parallel([
+      Animated.spring(opacity, {
+        toValue: 1,
+        damping: motion.spring.effects.damping,
+        stiffness: motion.spring.effects.stiffness,
+        useNativeDriver: true,
+      }),
+      Animated.spring(translateX, {
+        toValue: 0,
+        damping: motion.spring.spatial.damping,
+        stiffness: motion.spring.spatial.stiffness,
+        useNativeDriver: true,
+      }),
+    ]);
+    anim.start();
+    return () => anim.stop();
+  }, [
+    motion.spring.effects.damping,
+    motion.spring.effects.stiffness,
+    motion.spring.spatial.damping,
+    motion.spring.spatial.stiffness,
+    opacity,
+    reduceMotion,
+    space.sm,
+    translateX,
+  ]);
+
+  return (
+    <Animated.View
+      style={[
+        style,
+        isHighlighted && highlightStyle,
+        { opacity, transform: [{ translateX }] },
+      ]}
+    >
+      {children}
+    </Animated.View>
+  );
+};
+
 export type AdedonhaLobbySectionProps = {
   /** Aviso de espera/erro do servidor (#185), exibido junto às ações da fase. */
   feedback?: React.ReactNode;
@@ -37,6 +108,9 @@ export type AdedonhaLobbySectionProps = {
   isSettingsOpen?: boolean;
   pinCopied?: boolean;
   pendingAction?: string | null;
+  reduceMotion?: boolean;
+  lastJoinedPlayerName?: string | null;
+  recentlyJoinedPlayerIds?: string[];
   columnError?: string | null;
   suggestedColumns: string[];
   selectedPacks?: AdedonhaPack[];
@@ -63,6 +137,9 @@ export const AdedonhaLobbySection = ({
   isSettingsOpen = false,
   pinCopied = false,
   pendingAction = null,
+  reduceMotion = false,
+  lastJoinedPlayerName = null,
+  recentlyJoinedPlayerIds = [],
   columnError = null,
   suggestedColumns,
   selectedPacks,
@@ -325,6 +402,24 @@ export const AdedonhaLobbySection = ({
 
   return (
     <View style={styles.container}>
+      {lastJoinedPlayerName && (
+        <View
+          testID="adedonha-lobby-join-toast"
+          style={styles.joinToastBanner}
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+        >
+          <MaterialCommunityIcons
+            name="account-plus-outline"
+            size={activeTokens.semantic.icon.md}
+            color={activeTokens.component.banner.success.text}
+          />
+          <Text allowFontScaling style={styles.joinToastText}>
+            {`${lastJoinedPlayerName} entrou na sala`}
+          </Text>
+        </View>
+      )}
+
       <View style={styles.pinHeroCard}>
         <View style={styles.pinLeft}>
           <Text allowFontScaling style={styles.pinCaption}>
@@ -375,62 +470,94 @@ export const AdedonhaLobbySection = ({
         <View style={styles.playerList}>
           {room.players.map((player, index) => {
             const isMe = player.id === currentPlayerId;
+            const isRecentlyJoined = recentlyJoinedPlayerIds.includes(player.id);
+            const isJoining = isRecentlyJoined && player.isConnected !== true;
+            const presenceLabel = isJoining
+              ? 'Entrando...'
+              : player.isConnected === false
+                ? 'Offline'
+                : 'Online';
+            const presenceIcon = isJoining
+              ? 'account-clock-outline'
+              : player.isConnected === false
+                ? 'wifi-off'
+                : 'wifi';
+            const presenceTone = isJoining
+              ? 'highlight'
+              : player.isConnected === false
+                ? 'error'
+                : 'success';
+
             return (
-              <View key={player.id} style={styles.playerRow}>
-                <View style={styles.playerInfo}>
-                  <View
-                    style={[
-                      styles.playerAvatar,
-                      player.isHost && styles.playerAvatarHost,
-                    ]}
-                  >
-                    <Text allowFontScaling style={styles.playerAvatarText}>
-                      {index + 1}
+              <LobbyPlayerRow
+                key={player.id}
+                isHighlighted={isRecentlyJoined}
+                reduceMotion={reduceMotion}
+                style={styles.playerRow}
+                highlightStyle={styles.playerRowHighlighted}
+              >
+                <View style={styles.playerMain}>
+                  <View style={styles.playerInfo}>
+                    <View
+                      style={[
+                        styles.playerAvatar,
+                        player.isHost && styles.playerAvatarHost,
+                      ]}
+                    >
+                      <Text allowFontScaling style={styles.playerAvatarText}>
+                        {index + 1}
+                      </Text>
+                    </View>
+                    <Text
+                      allowFontScaling
+                      maxFontSizeMultiplier={
+                        activeTokens.semantic.typography.maxScale
+                      }
+                      numberOfLines={1}
+                      style={styles.playerName}
+                    >
+                      {`${player.nickname}${isMe ? ' (Você)' : ''}`}
                     </Text>
                   </View>
-                  <Text
-                    allowFontScaling
-                    maxFontSizeMultiplier={
-                      activeTokens.semantic.typography.maxScale
-                    }
-                    numberOfLines={1}
-                    style={styles.playerName}
-                  >
-                    {`${player.nickname}${isMe ? ' (Você)' : ''}`}
-                  </Text>
+
+                  <View style={styles.playerBadges}>
+                    <ExpressiveTag
+                      align="center"
+                      label={presenceLabel}
+                      icon={presenceIcon}
+                      tone={presenceTone}
+                      accessibilityLabel={
+                        isJoining
+                          ? `${player.nickname}: entrando na sala`
+                          : player.isConnected === false
+                            ? `${player.nickname}: desconectado`
+                            : `${player.nickname}: conectado`
+                      }
+                    />
+                    {player.isHost ? (
+                      <ExpressiveTag
+                        align="center"
+                        label="Moderador"
+                        icon="crown"
+                        tone="action"
+                      />
+                    ) : null}
+                  </View>
                 </View>
 
-                <View style={styles.playerBadges}>
-                  <ExpressiveTag
-                    label={player.isConnected === false ? 'Offline' : 'Online'}
-                    icon={player.isConnected === false ? 'wifi-off' : 'wifi'}
-                    tone={player.isConnected === false ? 'error' : 'success'}
-                    accessibilityLabel={
-                      player.isConnected === false
-                        ? `${player.nickname}: desconectado`
-                        : `${player.nickname}: conectado`
-                    }
+                {!player.isHost && isCurrentPlayerHost && onRemovePlayer ? (
+                  <ExpressiveButton
+                    variant="icon"
+                    tone="danger"
+                    icon="trash-can-outline"
+                    disabled={pendingAction === 'remove_player'}
+                    accessibilityLabel={`Remover participante ${player.nickname}`}
+                    onPress={() => {
+                      void onRemovePlayer(player.id);
+                    }}
                   />
-                  {player.isHost ? (
-                    <ExpressiveTag
-                      label="Moderador"
-                      icon="crown"
-                      tone="action"
-                    />
-                  ) : isCurrentPlayerHost && onRemovePlayer ? (
-                    <ExpressiveButton
-                      variant="icon"
-                      tone="danger"
-                      icon="trash-can-outline"
-                      disabled={pendingAction === 'remove_player'}
-                      accessibilityLabel={`Remover participante ${player.nickname}`}
-                      onPress={() => {
-                        void onRemovePlayer(player.id);
-                      }}
-                    />
-                  ) : null}
-                </View>
-              </View>
+                ) : null}
+              </LobbyPlayerRow>
             );
           })}
         </View>
@@ -604,20 +731,47 @@ const createStyles = (activeTokens: AppTokens) => {
       borderWidth: border.thin,
       borderColor: card.border,
       paddingHorizontal: space.sm,
-      paddingVertical: space.xs,
+      paddingVertical: space.sm,
       minHeight: space['2xl'],
+    },
+    playerMain: {
+      flex: 1,
+      gap: space.xs,
+    },
+    playerRowHighlighted: {
+      backgroundColor: color.actionContainer,
+      borderColor: color.action,
+    },
+    joinToastBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.sm,
+      paddingHorizontal: space.md,
+      paddingVertical: space.sm,
+      borderRadius: banner.radius,
+      borderWidth: border.thin,
+      borderColor: banner.success.border,
+      backgroundColor: banner.success.bg,
+    },
+    joinToastText: {
+      flex: 1,
+      fontFamily: font.label.family,
+      fontSize: font.label.size,
+      lineHeight: font.label.lineHeight,
+      fontWeight: font.label.weight,
+      color: banner.success.text,
     },
     playerInfo: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: space.sm,
-      flex: 1,
     },
     playerBadges: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: space.xs,
       flexWrap: 'wrap',
+      paddingLeft: space.xl + space.sm,
     },
     playerAvatar: {
       width: space.xl,
