@@ -167,6 +167,12 @@ const baseState: AdedonhaState = {
   currentTallyColumnName: 'Personagem Bíblico',
   currentColumnSubmissions: baseRoom.submissions,
   rankedPlayers: baseRoom.players,
+  roundSummaryByPlayerId: {},
+  hasTie: false,
+  tieBreakCriterion:
+    'Desempate: maior pontuação → mais respostas únicas → mais gritos ADEDONHA!',
+  lastJoinedPlayerName: null,
+  recentlyJoinedPlayerIds: [],
   awards: {
     generalChampion: baseRoom.players[0],
     fastestHand: baseRoom.players[0],
