@@ -908,6 +908,9 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
       notifyLetterReveal: jest.fn().mockResolvedValue(undefined),
       notifyDrawerTurnStart: jest.fn().mockResolvedValue(undefined),
       notifyDrawerNudge: jest.fn().mockResolvedValue(undefined),
+      notifyAdedonhaStop: jest.fn().mockResolvedValue(undefined),
+      notifyAdedonhaStopTick: jest.fn().mockResolvedValue(undefined),
+      notifyAdedonhaVictory: jest.fn().mockResolvedValue(undefined),
       startPreGameCountdown: jest.fn(() => () => {}),
     };
 
@@ -976,6 +979,9 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
       notifyLetterReveal: jest.fn().mockResolvedValue(undefined),
       notifyDrawerTurnStart: jest.fn().mockResolvedValue(undefined),
       notifyDrawerNudge: jest.fn().mockResolvedValue(undefined),
+      notifyAdedonhaStop: jest.fn().mockResolvedValue(undefined),
+      notifyAdedonhaStopTick: jest.fn().mockResolvedValue(undefined),
+      notifyAdedonhaVictory: jest.fn().mockResolvedValue(undefined),
       startPreGameCountdown: jest.fn(() => () => {}),
     };
 

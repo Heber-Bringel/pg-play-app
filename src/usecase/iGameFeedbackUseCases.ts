@@ -30,6 +30,13 @@ export interface IGameFeedbackUseCases {
   notifyDrawerTurnStart(options: TimerFeedbackOptions): Promise<void>;
   // Desenho Relâmpago (issue #190): lembrete / cutucada quando o desenhista está inativo.
   notifyDrawerNudge(options: TimerFeedbackOptions): Promise<void>;
+  // Adedonha Bíblica (issue #223): grito ADEDONHA!, tique final (3s->1s) e vitória no pódio.
+  notifyAdedonhaStop(options: TimerFeedbackOptions): Promise<void>;
+  notifyAdedonhaStopTick(
+    secondsRemaining: number,
+    options: TimerFeedbackOptions
+  ): Promise<void>;
+  notifyAdedonhaVictory(options: TimerFeedbackOptions): Promise<void>;
   // Conduz 3 -> 2 -> 1 -> VAI! (1 s por número, VAI! por 600 ms), avisando
   // som e vibração a cada passo. Devolve uma função que cancela a contagem.
   startPreGameCountdown(callbacks: PreGameCountdownCallbacks): () => void;

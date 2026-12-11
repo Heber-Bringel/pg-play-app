@@ -70,6 +70,7 @@ import {
   type StartDesenhoTurnInput,
 } from './roomTypes';
 import { authorizeRoomAction } from './roomAuth';
+import { collectConnectedPlayerIds } from './roomPresence';
 
 const ROOM_TTL_MS = 6 * 60 * 60 * 1000; // 6 horas sem atividade
 /** Código de fechamento do WebSocket que indica sala encerrada (sem reconexão). */
@@ -217,15 +218,11 @@ export class MultiplayerRoomDO extends DurableObject {
   }
 
   private getConnectedPlayerIds(excludeWs?: WebSocket): Set<string> {
-    const connected = new Set<string>();
-    for (const ws of this.ctx.getWebSockets()) {
-      if (excludeWs && ws === excludeWs) continue;
-      const viewerId = this.ctx.getTags(ws)[0];
-      if (viewerId && viewerId !== GUEST_VIEWER_TAG) {
-        connected.add(viewerId);
-      }
-    }
-    return connected;
+    const entries = this.ctx.getWebSockets().map((ws) => ({
+      id: this.ctx.getTags(ws)[0],
+      isExcluded: Boolean(excludeWs && ws === excludeWs),
+    }));
+    return collectConnectedPlayerIds(entries, GUEST_VIEWER_TAG);
   }
 
   private projectForViewer(
@@ -257,14 +254,26 @@ export class MultiplayerRoomDO extends DurableObject {
     );
   }
 
-  private broadcastRoom(record: StoredRecord, excludeWs?: WebSocket): void {
+  private broadcastRoom(
+    record: StoredRecord,
+    options?: {
+      skipRecipientWs?: WebSocket;
+      excludeFromPresenceWs?: WebSocket;
+    }
+  ): void {
     const sockets = this.ctx.getWebSockets();
     const connectedIds =
       record.gameType === 'adedonha'
-        ? this.getConnectedPlayerIds(excludeWs)
+        ? this.getConnectedPlayerIds(options?.excludeFromPresenceWs)
         : undefined;
     for (const ws of sockets) {
-      if (excludeWs && ws === excludeWs) continue;
+      if (options?.skipRecipientWs && ws === options.skipRecipientWs) continue;
+      if (
+        options?.excludeFromPresenceWs &&
+        ws === options.excludeFromPresenceWs
+      ) {
+        continue;
+      }
       const tags = this.ctx.getTags(ws);
       const viewerId = tags[0] === GUEST_VIEWER_TAG ? undefined : tags[0];
       const projected = this.projectForViewer(record, viewerId, connectedIds);
@@ -495,9 +504,6 @@ export class MultiplayerRoomDO extends DurableObject {
           );
         }
         const viewerId = (token && record.tokens[token]) || GUEST_VIEWER_TAG;
-        const wasAlreadyConnected =
-          viewerId !== GUEST_VIEWER_TAG &&
-          this.ctx.getWebSockets(viewerId).length > 0;
 
         const pair = new WebSocketPair();
         const [client, server] = Object.values(pair);
@@ -512,12 +518,8 @@ export class MultiplayerRoomDO extends DurableObject {
             room: this.projectForViewer(record, viewerId, connectedIds),
           })
         );
-        if (
-          record.gameType === 'adedonha' &&
-          viewerId !== GUEST_VIEWER_TAG &&
-          !wasAlreadyConnected
-        ) {
-          this.broadcastRoom(record, server);
+        if (record.gameType === 'adedonha' && viewerId !== GUEST_VIEWER_TAG) {
+          this.broadcastRoom(record, { skipRecipientWs: server });
         }
         return new Response(null, { status: 101, webSocket: client });
       }
@@ -872,7 +874,7 @@ export class MultiplayerRoomDO extends DurableObject {
     if (stillConnected) return;
     const record = this.loadRecord();
     if (!record || record.gameType !== 'adedonha') return;
-    this.broadcastRoom(record, ws);
+    this.broadcastRoom(record, { excludeFromPresenceWs: ws });
   }
 
   webSocketClose(ws: WebSocket): void {

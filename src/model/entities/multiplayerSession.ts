@@ -88,6 +88,23 @@ export type AdedonhaAwards = {
   rareVocabulary: AdedonhaPlayer | null;
 };
 
+export type AdedonhaPlayerRoundSummary = {
+  playerId: string;
+  /** Pontos conquistados apenas na rodada atual (`room.currentRound`). */
+  roundPointsDelta: number;
+  /** Variação de posição em relação à rodada anterior (`> 0` subiu, `< 0` caiu, `0` manteve). */
+  rankDelta: number;
+  /** Indica se há outro jogador com exatamente a mesma pontuação total. */
+  isTied: boolean;
+};
+
+export type AdedonhaRoundStandings = {
+  rankedPlayers: AdedonhaPlayer[];
+  summaryByPlayerId: Record<string, AdedonhaPlayerRoundSummary>;
+  hasTie: boolean;
+  tieBreakCriterion: string;
+};
+
 export type AdedonhaRoom = {
   id: string;
   code: string;

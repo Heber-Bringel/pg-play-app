@@ -5,6 +5,7 @@ import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayer
 import {
   ADEDONHA_LETTER_REVEAL_SECONDS,
   ADEDONHA_MIN_STOP_ELAPSED_SECONDS,
+  type AdedonhaRoom,
   type RoomConnectionEvent,
 } from '@/model/entities/multiplayerSession';
 import {
@@ -27,7 +28,8 @@ import { mockPush, mockReplace } from '../__mocks__/expo-router';
 
 function createHookHarness(
   useCases: IAdedonhaUseCases,
-  entryPreferenceUseCase?: IMultiplayerEntryPreferenceUseCases
+  entryPreferenceUseCase?: IMultiplayerEntryPreferenceUseCases,
+  gameFeedback?: IGameFeedbackUseCases
 ) {
   let latestState!: AdedonhaState;
   let latestActions!: AdedonhaActions;
@@ -35,7 +37,7 @@ function createHookHarness(
   const Host = () => {
     const [state, actions] = useAdedonhaViewModel(
       useCases,
-      undefined,
+      gameFeedback,
       entryPreferenceUseCase
     );
     latestState = state;
@@ -436,6 +438,12 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
         generalChampion: null,
         fastestHand: null,
         rareVocabulary: null,
+      }),
+      getRoundStandings: () => ({
+        rankedPlayers: [],
+        summaryByPlayerId: {},
+        hasTie: false,
+        tieBreakCriterion: '',
       }),
     };
 
@@ -1376,5 +1384,93 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
     expect(harness.getState().roomClosedMessage).toBeNull();
 
     harness.unmount();
+  });
+
+  it('expõe entrada no lobby, resumo da rodada e dispara sons de grito, tique final e vitória (#223)', async () => {
+    jest.useFakeTimers();
+    const service = new MemoryMultiplayerRoomService();
+    const useCases = new AdedonhaUseCases(service);
+    let emitRoom: (room: AdedonhaRoom) => void = () => {};
+    const origSubscribe = useCases.subscribeToRoom.bind(useCases);
+    jest
+      .spyOn(useCases, 'subscribeToRoom')
+      .mockImplementation((roomId, onRoomUpdated, onConnectionChange) => {
+        emitRoom = onRoomUpdated;
+        return origSubscribe(roomId, onRoomUpdated, onConnectionChange);
+      });
+
+    const feedback = {
+      notifyRouletteSpin: jest.fn().mockResolvedValue(undefined),
+      notifyRouletteLock: jest.fn().mockResolvedValue(undefined),
+      notifyLetterReveal: jest.fn().mockResolvedValue(undefined),
+      notifyAdedonhaStop: jest.fn().mockResolvedValue(undefined),
+      notifyAdedonhaStopTick: jest.fn().mockResolvedValue(undefined),
+      notifyAdedonhaVictory: jest.fn().mockResolvedValue(undefined),
+    } as unknown as IGameFeedbackUseCases;
+
+    const harness = createHookHarness(useCases, undefined, feedback);
+    await harness.mount();
+
+    await act(async () => {
+      await harness.getActions().handleCreateRoom('Mod');
+    });
+    const room = harness.getState().room!;
+
+    // Novo jogador entrando no lobby aciona toast e destaque temporários
+    act(() => {
+      emitRoom({
+        ...room,
+        version: room.version + 1,
+        players: [
+          ...room.players,
+          {
+            id: 'p-ana',
+            nickname: 'Ana',
+            isHost: false,
+            isConnected: false,
+            score: 0,
+            stopCount: 0,
+            uniqueAnswersCount: 0,
+          },
+        ],
+      });
+    });
+    expect(harness.getState().lastJoinedPlayerName).toBe('Ana');
+    expect(harness.getState().recentlyJoinedPlayerIds).toEqual(['p-ana']);
+
+    // Entrar em stop_countdown com 2s restantes dispara grito e tique final
+    act(() => {
+      emitRoom({
+        ...harness.getState().room!,
+        version: harness.getState().room!.version + 1,
+        phase: 'stop_countdown',
+        currentLetter: 'M',
+        phaseEndsAt: new Date(Date.now() + 2_000).toISOString(),
+        stopTriggeredBy: 'Mod',
+      });
+    });
+    expect(feedback.notifyAdedonhaStop).toHaveBeenCalledTimes(1);
+    expect(feedback.notifyAdedonhaStopTick).toHaveBeenCalledWith(2, {
+      reduceMotion: false,
+    });
+
+    // Empate + entrada em finished dispara som de vitória
+    act(() => {
+      emitRoom({
+        ...harness.getState().room!,
+        version: harness.getState().room!.version + 1,
+        phase: 'finished',
+        phaseEndsAt: null,
+        players: harness.getState().room!.players.map((p) => ({
+          ...p,
+          score: 30,
+        })),
+      });
+    });
+    expect(harness.getState().hasTie).toBe(true);
+    expect(feedback.notifyAdedonhaVictory).toHaveBeenCalledTimes(1);
+
+    harness.unmount();
+    jest.useRealTimers();
   });
 });

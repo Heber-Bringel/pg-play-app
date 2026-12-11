@@ -37,6 +37,7 @@ import {
   submitDesenhoGuessState,
 } from '../../cloudflare/realtime-signaling/src/desenhoEngine';
 import { RoomEngineError } from '../../cloudflare/realtime-signaling/src/roomTypes';
+import { collectConnectedPlayerIds } from '../../cloudflare/realtime-signaling/src/roomPresence';
 
 describe('Cloudflare Durable Object Room Engines', () => {
   it('AdedonhaEngine: garante stop atômico e voto único em Levantar Dúvida', () => {
@@ -610,5 +611,23 @@ describe('Cloudflare Durable Object Room Engines', () => {
     expect(daviNew?.isSpectator).toBe(false);
     expect(daviNew?.isAlive).toBe(true);
     expect(daviNew?.role).toBe('cidadao');
+  });
+
+  it('collectConnectedPlayerIds: mantém recém-conectado visível ao moderador e remove apenas socket desconectado', () => {
+    const onJoinConnected = collectConnectedPlayerIds([
+      { id: 'host-1' },
+      { id: 'player-2', isExcluded: false },
+      { id: 'guest' },
+    ]);
+    expect(onJoinConnected.has('host-1')).toBe(true);
+    expect(onJoinConnected.has('player-2')).toBe(true);
+    expect(onJoinConnected.has('guest')).toBe(false);
+
+    const onDisconnectConnected = collectConnectedPlayerIds([
+      { id: 'host-1' },
+      { id: 'player-2', isExcluded: true },
+    ]);
+    expect(onDisconnectConnected.has('host-1')).toBe(true);
+    expect(onDisconnectConnected.has('player-2')).toBe(false);
   });
 });

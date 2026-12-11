@@ -3,6 +3,7 @@ import type {
   AdedonhaConfig,
   AdedonhaPack,
   AdedonhaRoom,
+  AdedonhaRoundStandings,
   AdedonhaTallyVerdict,
   RoomConnectionEvent,
 } from '@/model/entities/multiplayerSession';
@@ -93,4 +94,5 @@ export interface IAdedonhaUseCases {
   advanceToNextRound(roomId: string): Promise<AdedonhaRoom>;
   restartMatch(roomId: string): Promise<AdedonhaRoom>;
   getAwards(room: AdedonhaRoom): AdedonhaAwards;
+  getRoundStandings(room: AdedonhaRoom): AdedonhaRoundStandings;
 }

@@ -1,5 +1,6 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import {
+  Animated,
   KeyboardAvoidingView,
   ScrollView,
   StyleSheet,
@@ -38,7 +39,67 @@ const PHASE_DOT_INDEX = new Map<string, number>([
   ['finished', 3],
 ]);
 
-export const AdedonhaScreen = () => {
+export type PhaseTransitionProps = {
+  phaseKey: string;
+  reduceMotion: boolean;
+  children: React.ReactNode;
+};
+
+const PhaseTransition = ({
+  phaseKey,
+  reduceMotion,
+  children,
+}: PhaseTransitionProps) => {
+  const activeTokens = useTheme();
+  const { motion, space } = activeTokens.semantic;
+  const opacity = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
+  const translateY = useRef(
+    new Animated.Value(reduceMotion ? 0 : space.sm)
+  ).current;
+
+  useEffect(() => {
+    if (reduceMotion) {
+      opacity.setValue(1);
+      translateY.setValue(0);
+      return undefined;
+    }
+
+    opacity.setValue(0);
+    translateY.setValue(space.sm);
+    const anim = Animated.parallel([
+      Animated.timing(opacity, {
+        toValue: 1,
+        duration: motion.duration.short,
+        useNativeDriver: true,
+      }),
+      Animated.spring(translateY, {
+        toValue: 0,
+        damping: motion.spring.spatial.damping,
+        stiffness: motion.spring.spatial.stiffness,
+        useNativeDriver: true,
+      }),
+    ]);
+    anim.start();
+    return () => anim.stop();
+  }, [
+    motion.duration.short,
+    motion.spring.spatial.damping,
+    motion.spring.spatial.stiffness,
+    opacity,
+    phaseKey,
+    reduceMotion,
+    space.sm,
+    translateY,
+  ]);
+
+  return (
+    <Animated.View style={{ opacity, transform: [{ translateY }] }}>
+      {children}
+    </Animated.View>
+  );
+};
+
+const AdedonhaScreen = () => {
   const [state, actions] = useAdedonhaViewModel();
   useReduceMotion(actions.setReduceMotion);
   useHardwareBackGuard(
@@ -303,7 +364,10 @@ export const AdedonhaScreen = () => {
           />
 
           {!state.isRoomClosed && (
-            <>
+            <PhaseTransition
+              phaseKey={`${room.phase}:${isSettingsOpen ? 'settings' : 'main'}`}
+              reduceMotion={state.reduceMotion}
+            >
               {state.hostTransferNotice ? (
                 <FeedbackBanner
                   testID="adedonha-host-transfer-banner"
@@ -328,6 +392,9 @@ export const AdedonhaScreen = () => {
                   isSettingsOpen={state.isLobbySettingsOpen}
                   pinCopied={state.pinCopied}
                   pendingAction={state.pendingAction}
+                  reduceMotion={state.reduceMotion}
+                  lastJoinedPlayerName={state.lastJoinedPlayerName}
+                  recentlyJoinedPlayerIds={state.recentlyJoinedPlayerIds}
                   columnError={
                     state.errorFieldTarget === 'columnName' ? state.error : null
                   }
@@ -391,6 +458,8 @@ export const AdedonhaScreen = () => {
                   isCurrentPlayerHost={state.isCurrentPlayerHost}
                   moderatorLabel={state.moderatorLabel}
                   pendingAction={state.pendingAction}
+                  reduceMotion={state.reduceMotion}
+                  hideFooter={state.isCurrentPlayerHost}
                   onRetrySubmitAnswers={actions.handleRetrySubmitAnswers}
                   onRaiseDoubt={actions.handleRaiseDoubt}
                   onJudgeSubmission={actions.handleJudgeSubmission}
@@ -405,6 +474,10 @@ export const AdedonhaScreen = () => {
                   currentPlayerId={state.currentPlayerId}
                   awards={state.awards}
                   rankedPlayers={state.rankedPlayers}
+                  roundSummaryByPlayerId={state.roundSummaryByPlayerId}
+                  hasTie={state.hasTie}
+                  tieBreakCriterion={state.tieBreakCriterion}
+                  reduceMotion={state.reduceMotion}
                   isCurrentPlayerHost={state.isCurrentPlayerHost}
                   moderatorLabel={state.moderatorLabel}
                   pendingAction={state.pendingAction}
@@ -414,16 +487,61 @@ export const AdedonhaScreen = () => {
                   onExitArena={actions.handleExitArena}
                 />
               )}
-            </>
+            </PhaseTransition>
           )}
         </ScrollView>
+        {room.phase === 'tally' &&
+          !state.isRoomClosed &&
+          state.isCurrentPlayerHost && (
+            <View
+              testID="adedonha-tally-sticky-footer"
+              style={[
+                styles.tallyStickyFooter,
+                {
+                  paddingBottom: Math.max(
+                    activeTokens.semantic.space.md,
+                    insets.bottom
+                  ),
+                },
+              ]}
+            >
+              <View style={styles.tallyStickyInner}>
+                {actionFeedback}
+                <ExpressiveButton
+                  label={
+                    state.pendingAction === 'advance_tally'
+                      ? 'Confirmando...'
+                      : room.currentTallyColumnIndex + 1 <
+                          Math.max(1, room.config.columns.length)
+                        ? 'Confirmar e Próxima Coluna'
+                        : room.currentRound >= room.config.totalRounds
+                          ? 'Confirmar e Ir para o Placar Final'
+                          : 'Concluir Apuração da Rodada'
+                  }
+                  variant="primaryJumbo"
+                  icon={
+                    room.currentTallyColumnIndex + 1 >=
+                    Math.max(1, room.config.columns.length)
+                      ? 'trophy-outline'
+                      : 'check-all'
+                  }
+                  loading={state.pendingAction === 'advance_tally'}
+                  disabled={state.pendingAction === 'advance_tally'}
+                  onPress={() => {
+                    void actions.handleAdvanceTallyColumn();
+                  }}
+                />
+              </View>
+            </View>
+          )}
       </KeyboardAvoidingView>
     </FadeThroughView>
   );
 };
 
 const createStyles = (activeTokens: AppTokens) => {
-  const { color, font, radius, space, layout } = activeTokens.semantic;
+  const { color, font, radius, space, layout, border } = activeTokens.semantic;
+  const { card } = activeTokens.component;
   return StyleSheet.create({
     scroll: {
       flex: 1,
@@ -467,6 +585,19 @@ const createStyles = (activeTokens: AppTokens) => {
       fontWeight: font.title.weight,
       color: color.onSurface,
       textAlign: 'center',
+    },
+    tallyStickyFooter: {
+      backgroundColor: card.bg,
+      borderTopWidth: border.thin,
+      borderTopColor: card.border,
+      paddingHorizontal: space.md,
+      paddingTop: space.sm,
+    },
+    tallyStickyInner: {
+      width: '100%',
+      maxWidth: layout.maxContentWidth,
+      alignSelf: 'center',
+      gap: space.sm,
     },
   });
 };
