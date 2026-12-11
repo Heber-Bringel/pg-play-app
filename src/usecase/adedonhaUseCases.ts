@@ -4,7 +4,9 @@ import {
   type AdedonhaConfig,
   type AdedonhaPack,
   type AdedonhaPlayer,
+  type AdedonhaPlayerRoundSummary,
   type AdedonhaRoom,
+  type AdedonhaRoundStandings,
   type AdedonhaSubmission,
   type AdedonhaTallyVerdict,
   type RoomConnectionEvent,
@@ -18,6 +20,9 @@ export const ADEDONHA_REPEATED_POINTS = 5;
 export const ADEDONHA_INVALID_POINTS = 0;
 export const ADEDONHA_MAX_COLUMNS = 15;
 const DEFAULT_COLUMNS_PER_PACK = 3;
+
+export const ADEDONHA_TIE_BREAK_CRITERION =
+  'Desempate: maior pontuação → mais respostas únicas → mais gritos ADEDONHA!';
 
 export const ALL_ADEDONHA_PACKS: AdedonhaPack[] = [
   'Bíblico',
@@ -711,6 +716,83 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
       generalChampion: byScore[0] ?? null,
       fastestHand: byStop[0] ?? null,
       rareVocabulary: byUnique[0] ?? null,
+    };
+  }
+
+  getRoundStandings(room: AdedonhaRoom): AdedonhaRoundStandings {
+    if (room.players.length === 0) {
+      return {
+        rankedPlayers: [],
+        summaryByPlayerId: {},
+        hasTie: false,
+        tieBreakCriterion: ADEDONHA_TIE_BREAK_CRITERION,
+      };
+    }
+
+    const roundPointsByPlayer = new Map<string, number>();
+    for (const sub of room.submissions) {
+      if (sub.roundNumber !== room.currentRound) continue;
+      roundPointsByPlayer.set(
+        sub.playerId,
+        (roundPointsByPlayer.get(sub.playerId) ?? 0) + sub.points
+      );
+    }
+
+    const rankedPlayers = [...room.players].sort(
+      (a, b) =>
+        b.score - a.score ||
+        b.uniqueAnswersCount - a.uniqueAnswersCount ||
+        b.stopCount - a.stopCount ||
+        a.nickname.localeCompare(b.nickname)
+    );
+
+    const scoreCounts = new Map<number, number>();
+    for (const player of rankedPlayers) {
+      scoreCounts.set(player.score, (scoreCounts.get(player.score) ?? 0) + 1);
+    }
+
+    const previousIndexByPlayerId = new Map<string, number>();
+    if (room.currentRound > 1) {
+      const prevRanked = [...room.players].sort((a, b) => {
+        const prevA = Math.max(0, a.score - (roundPointsByPlayer.get(a.id) ?? 0));
+        const prevB = Math.max(0, b.score - (roundPointsByPlayer.get(b.id) ?? 0));
+        return (
+          prevB - prevA ||
+          b.uniqueAnswersCount - a.uniqueAnswersCount ||
+          b.stopCount - a.stopCount ||
+          a.nickname.localeCompare(b.nickname)
+        );
+      });
+      prevRanked.forEach((p, idx) => {
+        previousIndexByPlayerId.set(p.id, idx);
+      });
+    }
+
+    const summaryByPlayerId: Record<string, AdedonhaPlayerRoundSummary> = {};
+    let hasTie = false;
+
+    rankedPlayers.forEach((player, currentIndex) => {
+      const roundPointsDelta = roundPointsByPlayer.get(player.id) ?? 0;
+      const previousIndex = previousIndexByPlayerId.get(player.id);
+      const rankDelta =
+        previousIndex === undefined ? 0 : previousIndex - currentIndex;
+      const isTied = (scoreCounts.get(player.score) ?? 0) > 1;
+      if (isTied) {
+        hasTie = true;
+      }
+      summaryByPlayerId[player.id] = {
+        playerId: player.id,
+        roundPointsDelta,
+        rankDelta,
+        isTied,
+      };
+    });
+
+    return {
+      rankedPlayers,
+      summaryByPlayerId,
+      hasTie,
+      tieBreakCriterion: ADEDONHA_TIE_BREAK_CRITERION,
     };
   }
 

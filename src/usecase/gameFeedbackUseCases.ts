@@ -215,6 +215,50 @@ export class GameFeedbackUseCases implements IGameFeedbackUseCases {
     }
   }
 
+  async notifyAdedonhaStop(options: TimerFeedbackOptions): Promise<void> {
+    // Grito ADEDONHA! (issue #223): som de buzina/apito + vibração de impacto.
+    const [, soundEnabled] = await Promise.all([
+      !options.reduceMotion
+        ? this.hapticService.triggerTimerExpired()
+        : Promise.resolve(),
+      this.isSoundEnabled(),
+    ]);
+    if (this.soundService && soundEnabled) {
+      await this.soundService.playTimerExpired();
+    }
+  }
+
+  async notifyAdedonhaStopTick(
+    secondsRemaining: number,
+    options: TimerFeedbackOptions
+  ): Promise<void> {
+    if (secondsRemaining < 1 || secondsRemaining > 3) {
+      return;
+    }
+    const [, soundEnabled] = await Promise.all([
+      !options.reduceMotion
+        ? this.hapticService.triggerTimerPulse()
+        : Promise.resolve(),
+      this.isSoundEnabled(),
+    ]);
+    if (this.soundService && soundEnabled) {
+      await this.soundService.playTimerTick();
+    }
+  }
+
+  async notifyAdedonhaVictory(options: TimerFeedbackOptions): Promise<void> {
+    // Celebração do pódio final da Adedonha (issue #223).
+    const [, soundEnabled] = await Promise.all([
+      !options.reduceMotion
+        ? this.hapticService.triggerHit()
+        : Promise.resolve(),
+      this.isSoundEnabled(),
+    ]);
+    if (this.soundService && soundEnabled) {
+      await this.soundService.playGameStart();
+    }
+  }
+
   startPreGameCountdown({
     reduceMotion,
     onStep,
