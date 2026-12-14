@@ -1,25 +1,26 @@
 import type { ITeamDataSource } from '@/model/datasources/iTeamDataSource';
 import type {
-  IVerseDataSource,
-  VerseOfflineFallbackInfo,
-} from '@/model/datasources/iVerseDataSource';
+  IPhraseDataSource,
+  PhraseOfflineFallbackInfo,
+} from '@/model/datasources/iPhraseDataSource';
 import type { Team } from '@/model/entities/team';
 import type {
-  VerseBlankResult,
-  VerseDurationOption,
-  VerseHint,
-  VerseMatchConfig,
-  VersePassage,
-  VerseTranslationId,
-} from '@/model/entities/versePassage';
+  PhraseBlankResult,
+  PhraseDurationOption,
+  PhraseHint,
+  PhraseMatchConfig,
+  PhrasePack,
+  PhraseChallenge,
+  BibleTranslationId,
+} from '@/model/entities/phraseChallenge';
 import { ValidationError } from '@/model/errors';
 import type {
-  IVersiculoUseCases,
-  PreparedVerseMatch,
-} from '@/usecase/iVersiculoUseCases';
+  IFraseUseCases,
+  PreparedPhraseMatch,
+} from '@/usecase/iFraseUseCases';
 
-const VALID_DURATIONS: VerseDurationOption[] = [30, 45, 60];
-const VALID_TRANSLATIONS: VerseTranslationId[] = ['por_onbv', 'por_blj'];
+const VALID_DURATIONS: PhraseDurationOption[] = [30, 45, 60];
+const VALID_TRANSLATIONS: BibleTranslationId[] = ['por_onbv', 'por_blj'];
 
 function normalizeAnswer(value: string): string {
   return value
@@ -29,8 +30,8 @@ function normalizeAnswer(value: string): string {
     .toLowerCase();
 }
 
-function shufflePassages(passages: VersePassage[]): VersePassage[] {
-  const copy = [...passages];
+function shufflePhrases(phrases: PhraseChallenge[]): PhraseChallenge[] {
+  const copy = [...phrases];
   for (let i = copy.length - 1; i > 0; i -= 1) {
     const j = Math.floor(Math.random() * (i + 1));
     const current = copy[i];
@@ -40,11 +41,33 @@ function shufflePassages(passages: VersePassage[]): VersePassage[] {
   return copy;
 }
 
-export class VersiculoUseCases implements IVersiculoUseCases {
-  private readonly usedPassageIds = new Set<string>();
+/**
+ * Embaralha alternando os pacotes, para um banco maior não dominar o sorteio.
+ */
+function shuffleBalancedByPack(phrases: PhraseChallenge[]): PhraseChallenge[] {
+  const queues = new Map<PhrasePack, PhraseChallenge[]>();
+  shufflePhrases(phrases).forEach((phrase) => {
+    queues.set(phrase.pack, [...(queues.get(phrase.pack) ?? []), phrase]);
+  });
+
+  const packQueues = [...queues.values()];
+  const longest = Math.max(0, ...packQueues.map((queue) => queue.length));
+  const balanced: PhraseChallenge[] = [];
+  for (let position = 0; position < longest; position += 1) {
+    packQueues.forEach((queue) => {
+      if (position < queue.length) {
+        balanced.push(queue[position]);
+      }
+    });
+  }
+  return balanced;
+}
+
+export class FraseUseCases implements IFraseUseCases {
+  private readonly usedPhraseIds = new Set<string>();
 
   constructor(
-    private readonly verseDataSource: IVerseDataSource,
+    private readonly phraseDataSource: IPhraseDataSource,
     private readonly teamDataSource: ITeamDataSource
   ) {}
 
@@ -52,7 +75,7 @@ export class VersiculoUseCases implements IVersiculoUseCases {
     return this.teamDataSource.listTeams();
   }
 
-  async prepareMatch(config: VerseMatchConfig): Promise<PreparedVerseMatch> {
+  async prepareMatch(config: PhraseMatchConfig): Promise<PreparedPhraseMatch> {
     const teams = await this.teamDataSource.listTeams();
     if (teams.length < 2) {
       throw new ValidationError(
@@ -62,77 +85,78 @@ export class VersiculoUseCases implements IVersiculoUseCases {
 
     if (!config.packs || config.packs.length === 0) {
       throw new ValidationError(
-        'Selecione pelo menos 1 pacote de passagens bíblicas.'
+        'Selecione pelo menos 1 pacote de frases.'
       );
     }
 
     if (!VALID_DURATIONS.includes(config.durationSeconds)) {
       throw new ValidationError(
-        'Escolha um tempo válido por passagem (30s, 45s ou 60s).'
+        'Escolha um tempo válido por frase (30s, 45s ou 60s).'
       );
     }
 
     if (
-      !Number.isInteger(config.passagesPerTeam) ||
-      config.passagesPerTeam < 1 ||
-      config.passagesPerTeam > 5
+      !Number.isInteger(config.phrasesPerTeam) ||
+      config.phrasesPerTeam < 1 ||
+      config.phrasesPerTeam > 5
     ) {
       throw new ValidationError(
-        'A quantidade de passagens por equipe deve estar entre 1 e 5.'
+        'A quantidade de frases por equipe deve estar entre 1 e 5.'
       );
     }
 
-    const translationId: VerseTranslationId = config.translationId ?? 'por_onbv';
+    const translationId: BibleTranslationId = config.translationId ?? 'por_onbv';
     if (!VALID_TRANSLATIONS.includes(translationId)) {
       throw new ValidationError(
         'Escolha uma versão bíblica válida (Nova Bíblia Viva ou Bíblia Livre).'
       );
     }
 
-    let offlineFallback: VerseOfflineFallbackInfo | null = null;
-    const availablePassages = await this.verseDataSource.listPassages(
+    let offlineFallback: PhraseOfflineFallbackInfo | null = null;
+    const availablePhrases = await this.phraseDataSource.listPhrases(
       config.packs,
       translationId,
       (info) => {
         offlineFallback = info;
       }
     );
-    if (availablePassages.length === 0) {
+    if (availablePhrases.length === 0) {
       throw new ValidationError(
-        'Nenhuma passagem bíblica encontrada para os pacotes selecionados.'
+        'Nenhuma frase encontrada para os pacotes selecionados.'
       );
     }
 
-    const totalDesired = teams.length * config.passagesPerTeam;
-    const unseenPassages = shufflePassages(
-      availablePassages.filter((passage) => !this.usedPassageIds.has(passage.id))
+    const totalDesired = teams.length * config.phrasesPerTeam;
+    const unseenPhrases = shuffleBalancedByPack(
+      availablePhrases.filter((phrase) => !this.usedPhraseIds.has(phrase.id))
     );
 
-    let selectedPassages: VersePassage[];
-    if (unseenPassages.length >= totalDesired) {
-      selectedPassages = unseenPassages.slice(0, totalDesired);
+    let selectedPhrases: PhraseChallenge[];
+    if (unseenPhrases.length >= totalDesired) {
+      selectedPhrases = unseenPhrases.slice(0, totalDesired);
     } else {
-      const unseenIds = new Set(unseenPassages.map((p) => p.id));
-      const recycledPool = shufflePassages(
-        availablePassages.filter((p) => !unseenIds.has(p.id))
+      const unseenIds = new Set(unseenPhrases.map((p) => p.id));
+      const recycledPool = shuffleBalancedByPack(
+        availablePhrases.filter((p) => !unseenIds.has(p.id))
       );
-      this.usedPassageIds.clear();
-      selectedPassages = [...unseenPassages, ...recycledPool].slice(
+      this.usedPhraseIds.clear();
+      selectedPhrases = [...unseenPhrases, ...recycledPool].slice(
         0,
-        Math.min(availablePassages.length, totalDesired)
+        Math.min(availablePhrases.length, totalDesired)
       );
     }
 
-    selectedPassages.forEach((passage) => this.usedPassageIds.add(passage.id));
+    selectedPhrases.forEach((phrase) => this.usedPhraseIds.add(phrase.id));
 
     const offlineNotice =
       offlineFallback !== null
-        ? `Modo offline ativo: carregamos passagens locais na tradução ${(offlineFallback as VerseOfflineFallbackInfo).actualTranslationLabel}.`
+        ? `Modo offline ativo: carregamos passagens locais na tradução ${(offlineFallback as PhraseOfflineFallbackInfo).actualTranslationLabel}.`
         : null;
 
     return {
       teams,
-      passages: selectedPassages,
+      // A alternância entre pacotes daria sempre o mesmo pacote à mesma equipe.
+      phrases: shufflePhrases(selectedPhrases),
       config: {
         ...config,
         translationId,
@@ -142,8 +166,8 @@ export class VersiculoUseCases implements IVersiculoUseCases {
     };
   }
 
-  buildHints(passage: VersePassage): VerseHint[] {
-    return passage.blanks.map((blank) => {
+  buildHints(phrase: PhraseChallenge): PhraseHint[] {
+    return phrase.blanks.map((blank) => {
       const trimmed = blank.answer.trim();
       const firstChar = trimmed.charAt(0).toUpperCase();
       const remainingCount = Math.max(0, trimmed.length - 1);
@@ -166,13 +190,13 @@ export class VersiculoUseCases implements IVersiculoUseCases {
   }
 
   evaluateAnswers(
-    passage: VersePassage,
+    phrase: PhraseChallenge,
     answersByIndex: Record<number, string>,
     usedHint: boolean
-  ): VerseBlankResult[] {
+  ): PhraseBlankResult[] {
     const pointsPerCorrect = usedHint ? 5 : 10;
 
-    return passage.blanks.map((blank) => {
+    return phrase.blanks.map((blank) => {
       const userAnswer = (answersByIndex[blank.index] ?? '').trim();
       const isCorrect =
         userAnswer.length > 0 &&
