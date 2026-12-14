@@ -344,7 +344,7 @@ describe('useForcaViewModel — Hook da Arena do Jogo da Forca (UC05)', () => {
       harness.getActions().handleRequestExit();
       harness.getActions().handleConfirmExit();
     });
-    expect(mockReplace).toHaveBeenCalledWith('/');
+    expect(mockReplace).toHaveBeenCalledWith('/hub');
 
     harness.unmount();
   });

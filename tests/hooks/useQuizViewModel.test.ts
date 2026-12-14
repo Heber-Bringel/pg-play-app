@@ -357,7 +357,7 @@ describe('useQuizViewModel — Hook da Arena de Quiz Relâmpago (UC04)', () => {
     act(() => {
       harness.getActions().handleConfirmExit();
     });
-    expect(mockReplace).toHaveBeenCalledWith('/');
+    expect(mockReplace).toHaveBeenCalledWith('/hub');
 
     act(() => {
       harness.getActions().handleGoToScoreboard();

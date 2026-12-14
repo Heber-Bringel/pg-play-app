@@ -261,7 +261,7 @@ describe('useCidadeDormeViewModel — Hook do Cidade Dorme em Sala Multiplayer (
       harness.getActions().handleExitArena();
     });
     expect(harness.getState().room).toBeNull();
-    expect(mockReplace).toHaveBeenCalledWith('/');
+    expect(mockReplace).toHaveBeenCalledWith('/hub');
 
     harness.unmount();
   });

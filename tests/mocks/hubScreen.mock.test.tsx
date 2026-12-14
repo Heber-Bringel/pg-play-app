@@ -1,13 +1,13 @@
 import React from 'react';
 import { StyleSheet, useColorScheme } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
-import HubRoute from '@/app/index';
+import HubRoute from '@/app/hub';
 import type { Minigame } from '@/model/entities/minigame';
 import { AppHeader } from '@/view/components/appHeader';
 import { ErrorStateCard } from '@/view/components/errorStateCard';
 import { FeedbackBanner } from '@/view/components/feedbackBanner';
 import { ShortNavigationBar } from '@/view/components/shortNavigationBar';
-import HubScreen from '@/view/index';
+import HubScreen from '@/view/hub';
 import { darkTokens, ThemeProvider, tokens } from '@/view/theme';
 import * as hubVmModule from '@/viewmodel/useHubViewModel';
 import type { HubActions, HubState } from '@/viewmodel/useHubViewModel';
@@ -68,7 +68,7 @@ describe('HubScreen — Testes de Tela com Mocks de ViewModel (UC01)', () => {
     (useColorScheme as jest.Mock).mockReturnValue('light');
   });
 
-  it('deve reexportar a tela corretamente na rota fina src/app/index.tsx', () => {
+  it('deve reexportar a tela corretamente na rota fina src/app/hub.tsx', () => {
     expect(HubRoute).toBe(HubScreen);
   });
 

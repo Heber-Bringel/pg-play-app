@@ -196,7 +196,7 @@ describe('useVersiculoViewModel', () => {
     act(() => {
       hook.actions.confirmExit();
     });
-    expect(mockReplace).toHaveBeenCalledWith('/');
+    expect(mockReplace).toHaveBeenCalledWith('/hub');
 
     hook.unmount();
   });
