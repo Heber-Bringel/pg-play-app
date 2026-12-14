@@ -1,17 +1,17 @@
 import type {
-  IVerseDataSource,
-  VerseOfflineFallbackInfo,
-} from '@/model/datasources/iVerseDataSource';
+  IPhraseDataSource,
+  PhraseOfflineFallbackInfo,
+} from '@/model/datasources/iPhraseDataSource';
 import type {
-  VerseBlank,
-  VersePack,
-  VersePassage,
-  VerseTranslationId,
-} from '@/model/entities/versePassage';
+  PhraseBlank,
+  PhrasePack,
+  PhraseChallenge,
+  BibleTranslationId,
+} from '@/model/entities/phraseChallenge';
 import { DataSourceError, DomainError, TimeoutError } from '@/model/errors';
 
 type CuratedVerseRef = {
-  pack: VersePack;
+  pack: PhrasePack;
   bookId: string;
   chapter: number;
   verse: number;
@@ -32,7 +32,7 @@ type HelloAoChapterResponse = {
 
 const HELLOAO_ROOT_URL = 'https://bible.helloao.org/api';
 
-const TRANSLATION_LABELS: Record<VerseTranslationId, string> = {
+const TRANSLATION_LABELS: Record<BibleTranslationId, string> = {
   por_onbv: 'Nova Bíblia Viva (NBV)',
   por_blj: 'Bíblia Livre',
 };
@@ -219,13 +219,13 @@ function buildOptionsForBlank(
   return shuffleArray([answer, ...distractors]);
 }
 
-function buildCuratedVersePassage(
+function buildCuratedPhrase(
   entry: CuratedVerseRef,
   rawText: string,
   bookName: string,
   translationName: string,
   chapterWords: string[]
-): VersePassage | null {
+): PhraseChallenge | null {
   const cleanText = rawText.replace(/\s+/g, ' ').trim();
   if (cleanText.length < 25 || cleanText.length > 260) {
     return null;
@@ -278,7 +278,7 @@ function buildCuratedVersePassage(
   chosenWords.sort((a, b) => cleanText.indexOf(a) - cleanText.indexOf(b));
 
   let textWithBlanks = cleanText;
-  const blanks: VerseBlank[] = [];
+  const blanks: PhraseBlank[] = [];
 
   for (let i = 0; i < chosenWords.length; i += 1) {
     const word = chosenWords[i];
@@ -306,16 +306,16 @@ function buildCuratedVersePassage(
   };
 }
 
-export class HelloAoVerseDataSource implements IVerseDataSource {
+export class HelloAoBiblePhraseDataSource implements IPhraseDataSource {
   private readonly chapterCache = new Map<string, HelloAoChapterResponse>();
-  private readonly fallbackDataSource?: IVerseDataSource;
+  private readonly fallbackDataSource?: IPhraseDataSource;
 
-  constructor(fallbackDataSource?: IVerseDataSource) {
+  constructor(fallbackDataSource?: IPhraseDataSource) {
     this.fallbackDataSource = fallbackDataSource;
   }
 
   private async fetchChapter(
-    translationId: VerseTranslationId,
+    translationId: BibleTranslationId,
     bookId: string,
     chapter: number
   ): Promise<HelloAoChapterResponse> {
@@ -370,21 +370,21 @@ export class HelloAoVerseDataSource implements IVerseDataSource {
     }
   }
 
-  async listPassages(
-    packs?: VersePack[],
-    translationId: VerseTranslationId = 'por_onbv',
-    onFallbackToOffline?: (info: VerseOfflineFallbackInfo) => void
-  ): Promise<VersePassage[]> {
+  async listPhrases(
+    packs?: PhrasePack[],
+    translationId: BibleTranslationId = 'por_onbv',
+    onFallbackToOffline?: (info: PhraseOfflineFallbackInfo) => void
+  ): Promise<PhraseChallenge[]> {
     if (packs && packs.length === 0) {
       return [];
     }
 
-    const packSet = packs ? new Set<VersePack>(packs) : null;
+    const packSet = packs ? new Set<PhrasePack>(packs) : null;
     const matchingRefs = packSet
       ? CURATED_VERSE_REFS.filter((entry) => packSet.has(entry.pack))
       : CURATED_VERSE_REFS;
 
-    const refsByPack = new Map<VersePack, CuratedVerseRef[]>();
+    const refsByPack = new Map<PhrasePack, CuratedVerseRef[]>();
     for (const entry of matchingRefs) {
       const list = refsByPack.get(entry.pack) ?? [];
       list.push(entry);
@@ -396,7 +396,7 @@ export class HelloAoVerseDataSource implements IVerseDataSource {
       selectedRefs.push(...shuffleArray(entries).slice(0, 4));
     });
 
-    const dynamicPassages: VersePassage[] = [];
+    const dynamicPassages: PhraseChallenge[] = [];
     let hadTimeout = false;
 
     await Promise.all(
@@ -428,7 +428,7 @@ export class HelloAoVerseDataSource implements IVerseDataSource {
             )
           );
 
-          const built = buildCuratedVersePassage(
+          const built = buildCuratedPhrase(
             entry,
             targetVerse.text,
             bookName,
@@ -452,7 +452,7 @@ export class HelloAoVerseDataSource implements IVerseDataSource {
     }
 
     if (this.fallbackDataSource) {
-      const offlinePassages = await this.fallbackDataSource.listPassages(
+      const offlinePassages = await this.fallbackDataSource.listPhrases(
         packs,
         translationId
       );
