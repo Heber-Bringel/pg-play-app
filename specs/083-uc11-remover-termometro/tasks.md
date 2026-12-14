@@ -38,4 +38,4 @@
 ## Fase 5: Verificação e entrega
 
 - [x] **T017** Busca final por referências (`CS-01`) e `npm run check` com 0 violações
-- [ ] **T018** Commits convencionais por camada e PR para `develop` via `/commit-e-pr` (`Closes #239`)
+- [x] **T018** Commits convencionais por camada e PR para `develop` via `/commit-e-pr` (`Closes #239`)
