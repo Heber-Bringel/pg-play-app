@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import {
   adedonhaUseCases,
+  contentPackUseCases,
   gameFeedbackUseCases,
   isOnlineMultiplayerEnabled,
   multiplayerEntryPreferenceUseCases,
@@ -36,6 +37,7 @@ import {
   toMultiplayerFieldTarget,
 } from '@/model/errors';
 import type { IAdedonhaUseCases } from '@/usecase/iAdedonhaUseCases';
+import type { IContentPackUseCases } from '@/usecase/iContentPackUseCases';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
 import type { IMultiplayerEntryPreferenceUseCases } from '@/usecase/iMultiplayerEntryPreferenceUseCases';
 import {
@@ -132,6 +134,7 @@ export type AdedonhaState = {
   roomClosedMessage: string | null;
   /** Sala encerrada no servidor: a tela some com as ações da partida. */
   isRoomClosed: boolean;
+  availablePacks: AdedonhaPack[];
   selectedPacks: AdedonhaPack[];
   suggestedColumns: string[];
   availableLetters: string[];
@@ -247,7 +250,8 @@ function computeStopLockSecondsRemaining(room: AdedonhaRoom): number {
 export function useAdedonhaViewModel(
   useCase: IAdedonhaUseCases = adedonhaUseCases,
   gameFeedback: IGameFeedbackUseCases = gameFeedbackUseCases,
-  entryPreferenceUseCase: IMultiplayerEntryPreferenceUseCases = multiplayerEntryPreferenceUseCases
+  entryPreferenceUseCase: IMultiplayerEntryPreferenceUseCases = multiplayerEntryPreferenceUseCases,
+  contentPacks: IContentPackUseCases = contentPackUseCases
 ): [AdedonhaState, AdedonhaActions] {
   const router = useRouter();
 
@@ -1199,22 +1203,20 @@ export function useAdedonhaViewModel(
         currentRoom.config.selectedPacks.length > 0
           ? currentRoom.config.selectedPacks
           : DEFAULT_ADEDONHA_PACKS;
-      const isSelected = currentPacks.includes(pack);
-      if (!isSelected || currentPacks.length > 1) {
-        const nextPacks = isSelected
-          ? currentPacks.filter((p) => p !== pack)
-          : [...currentPacks, pack];
+      setPending('config');
+      setError(null);
+      try {
         setRoom({
           ...currentRoom,
           config: {
             ...currentRoom.config,
-            selectedPacks: nextPacks,
+            selectedPacks: contentPacks.toggleCategory(
+              'adedonha',
+              currentPacks,
+              pack
+            ),
           },
         });
-      }
-      setPending('config');
-      setError(null);
-      try {
         const updated = await useCase.togglePack(currentRoom.id, pack);
         lastVersionRef.current = Math.max(
           lastVersionRef.current,
@@ -1231,7 +1233,7 @@ export function useAdedonhaViewModel(
         setPending(null);
       }
     },
-    [applyError, setPending, useCase]
+    [applyError, contentPacks, setPending, useCase]
   );
 
   const handleUpdateConfig = useCallback(
@@ -1677,6 +1679,9 @@ export function useAdedonhaViewModel(
     });
   }, [applyError, applyRoomState, clearError, requestActions, requestState.canRetry, room, useCase]);
 
+  const [availablePacks] = useState<AdedonhaPack[]>(() =>
+    contentPacks.listCategories('adedonha')
+  );
   const selectedPacks: AdedonhaPack[] = useMemo(
     () =>
       room?.config.selectedPacks && room.config.selectedPacks.length > 0
@@ -1922,6 +1927,7 @@ export function useAdedonhaViewModel(
     connectionStatus,
     roomClosedMessage,
     isRoomClosed: connectionStatus === 'closed',
+    availablePacks,
     selectedPacks,
     suggestedColumns,
     availableLetters,

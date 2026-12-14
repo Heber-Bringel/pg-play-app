@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import {
+  contentPackUseCases,
   quemSouEuUseCases as defaultQuemSouEuUseCases,
   gameFeedbackUseCases,
 } from '@/di/container';
@@ -16,19 +17,8 @@ import type { PreGameCountdownStep } from '@/model/entities/preGameCountdown';
 import type { Team } from '@/model/entities/team';
 import { DomainError, toErrorVisualKind } from '@/model/errors';
 import type { IQuemSouEuUseCases } from '@/usecase/iQuemSouEuUseCases';
+import type { IContentPackUseCases } from '@/usecase/iContentPackUseCases';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
-
-export const ALL_QUEM_SOU_EU_PACKS: QuemSouEuPack[] = [
-  'Famosos',
-  'Animais',
-  'Filmes e Séries',
-  'Desenhos e Animações',
-  'Profissões',
-  'Comidas',
-  'Objetos do Dia a Dia',
-  'Lugares do Mundo',
-  'Personagens Históricos',
-];
 
 export const QUEM_SOU_EU_DURATION_OPTIONS: QuemSouEuDurationOption[] = [
   45, 60, 90,
@@ -59,7 +49,9 @@ export type QuemSouEuState = {
   sensorError: string | null;
   phase: QuemSouEuPhase;
   teams: Team[];
+  availablePacks: QuemSouEuPack[];
   selectedPacks: QuemSouEuPack[];
+  packWarning: string | null;
   durationSeconds: QuemSouEuDurationOption;
   roundsPerTeam: number;
   tiltEnabled: boolean;
@@ -86,6 +78,7 @@ export type QuemSouEuActions = {
   setReduceMotion: (enabled: boolean) => void;
   reloadTeams: () => Promise<void>;
   togglePack: (pack: QuemSouEuPack) => void;
+  dismissPackWarning: () => void;
   selectDuration: (seconds: QuemSouEuDurationOption) => void;
   selectRoundsPerTeam: (count: number) => void;
   toggleTiltEnabled: () => void;
@@ -112,7 +105,8 @@ function sumTurnPoints(results: QuemSouEuCardResult[]): number {
 
 export function useQuemSouEuViewModel(
   useCase: IQuemSouEuUseCases = defaultQuemSouEuUseCases,
-  gameFeedback: IGameFeedbackUseCases = gameFeedbackUseCases
+  gameFeedback: IGameFeedbackUseCases = gameFeedbackUseCases,
+  contentPacks: IContentPackUseCases = contentPackUseCases
 ): [QuemSouEuState, QuemSouEuActions] {
   const router = useRouter();
 
@@ -125,9 +119,13 @@ export function useQuemSouEuViewModel(
   const [sensorError, setSensorError] = useState<string | null>(null);
   const [phase, setPhase] = useState<QuemSouEuPhase>('setup');
   const [teams, setTeams] = useState<Team[]>([]);
-  const [selectedPacks, setSelectedPacks] = useState<QuemSouEuPack[]>(
-    ALL_QUEM_SOU_EU_PACKS
+  const [availablePacks] = useState<QuemSouEuPack[]>(() =>
+    contentPacks.listCategories('quem-sou-eu')
   );
+  const [selectedPacks, setSelectedPacks] = useState<QuemSouEuPack[]>(availablePacks);
+  // Dois toques antes do próximo render não podem partir da mesma seleção.
+  const selectedPacksRef = useRef<QuemSouEuPack[]>(selectedPacks);
+  const [packWarning, setPackWarning] = useState<string | null>(null);
   const [durationSeconds, setDurationSeconds] =
     useState<QuemSouEuDurationOption>(60);
   const [roundsPerTeam, setRoundsPerTeam] = useState<number>(2);
@@ -410,11 +408,26 @@ export function useQuemSouEuViewModel(
   const togglePack = useCallback((pack: QuemSouEuPack) => {
     setError(null);
     setInlineErrorVisualKind(null);
-    setSelectedPacks((prev) =>
-      prev.includes(pack)
-        ? prev.filter((item) => item !== pack)
-        : [...prev, pack]
-    );
+    setPackWarning(null);
+    try {
+      const nextPacks = contentPacks.toggleCategory(
+        'quem-sou-eu',
+        selectedPacksRef.current,
+        pack
+      );
+      selectedPacksRef.current = nextPacks;
+      setSelectedPacks(nextPacks);
+    } catch (err: unknown) {
+      setPackWarning(
+        err instanceof DomainError
+          ? err.message
+          : 'Não foi possível atualizar os pacotes. Tente novamente.'
+      );
+    }
+  }, [contentPacks]);
+
+  const dismissPackWarning = useCallback(() => {
+    setPackWarning(null);
   }, []);
 
   const selectDuration = useCallback((seconds: QuemSouEuDurationOption) => {
@@ -458,6 +471,7 @@ export function useQuemSouEuViewModel(
   }, []);
 
   const startMatch = useCallback(async () => {
+    setPackWarning(null);
     setLoading(true);
     setError(null);
     setInlineErrorVisualKind(null);
@@ -639,7 +653,9 @@ export function useQuemSouEuViewModel(
       sensorError,
       phase,
       teams,
+      availablePacks,
       selectedPacks,
+      packWarning,
       durationSeconds,
       roundsPerTeam,
       tiltEnabled,
@@ -665,6 +681,7 @@ export function useQuemSouEuViewModel(
       setReduceMotion: setReduceMotionValue,
       reloadTeams,
       togglePack,
+      dismissPackWarning,
       selectDuration,
       selectRoundsPerTeam,
       toggleTiltEnabled,
