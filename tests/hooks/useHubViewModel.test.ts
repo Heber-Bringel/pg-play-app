@@ -47,7 +47,7 @@ describe('useHubViewModel — Hook do Hub de Jogos (UC01)', () => {
     mockReplace.mockClear();
   });
 
-  it('deve carregar os 5 minigames e a equipe líder ordenada ao montar (RF01, RF02)', async () => {
+  it('deve carregar os 8 minigames e a equipe líder ordenada ao montar (RF01, RF02)', async () => {
     const teamDs = new MemoryTeamDataSource();
     await teamDs.addScore('team-2', 40);
     const useCases = new PgPlayUseCases(teamDs, new MemoryGameCatalogDataSource(), new MemoryMatchSettingsDataSource());
@@ -58,8 +58,8 @@ describe('useHubViewModel — Hook do Hub de Jogos (UC01)', () => {
     const state = harness.getState();
     expect(state.loading).toBe(false);
     expect(state.error).toBeNull();
-    expect(state.games).toHaveLength(9);
-    expect(state.allGamesCount).toBe(9);
+    expect(state.games).toHaveLength(8);
+    expect(state.allGamesCount).toBe(8);
     expect(state.totalTeams).toBe(2);
     expect(state.leaderTeam?.id).toBe('team-2');
     expect(state.leaderTeam?.score).toBe(40);
@@ -82,7 +82,7 @@ describe('useHubViewModel — Hook do Hub de Jogos (UC01)', () => {
       await harness.getActions().setSelectedModality('1 Celular');
     });
     expect(harness.getState().selectedModality).toBe('1 Celular');
-    expect(harness.getState().games).toHaveLength(6);
+    expect(harness.getState().games).toHaveLength(5);
 
     await act(async () => {
       await harness.getActions().setSearchQuery('quiz');
@@ -95,7 +95,7 @@ describe('useHubViewModel — Hook do Hub de Jogos (UC01)', () => {
     });
     expect(harness.getState().searchQuery).toBe('');
     expect(harness.getState().selectedModality).toBe('Todos');
-    expect(harness.getState().games).toHaveLength(9);
+    expect(harness.getState().games).toHaveLength(8);
 
     harness.unmount();
   });
@@ -202,7 +202,7 @@ describe('useHubViewModel — Hook do Hub de Jogos (UC01)', () => {
     });
 
     expect(harness.getState().error).toBeNull();
-    expect(harness.getState().games).toHaveLength(9);
+    expect(harness.getState().games).toHaveLength(8);
 
     harness.unmount();
   });
@@ -256,7 +256,7 @@ describe('useHubViewModel — Hook do Hub de Jogos (UC01)', () => {
     const harness = createHookHarness(partialFailingUseCases);
     await harness.mount();
     expect(harness.getState().error).toBeNull();
-    expect(harness.getState().games).toHaveLength(9);
+    expect(harness.getState().games).toHaveLength(8);
 
     await act(async () => {
       await harness.getActions().setSearchQuery('quiz');

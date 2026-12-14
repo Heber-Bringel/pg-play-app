@@ -350,7 +350,7 @@ describe('Componentes do Sistema de Design PG Play Expressive v1.1.0 (04-compone
       ).toBe('bell-ring');
     });
 
-    it('renderiza variante thermometer com faixas fria (< 70%), quente (>= 70%) e concluída (100%) (UC11, RF39)', () => {
+    it('renderiza variante thermometer com faixas fria (< 70%), quente (>= 70%) e concluída (100%)', () => {
       let tree!: renderer.ReactTestRenderer;
       act(() => {
         tree = renderer.create(
