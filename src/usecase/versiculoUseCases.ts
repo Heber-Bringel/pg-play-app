@@ -56,7 +56,7 @@ export class VersiculoUseCases implements IVersiculoUseCases {
     const teams = await this.teamDataSource.listTeams();
     if (teams.length < 2) {
       throw new ValidationError(
-        'Cadastre pelo menos 2 equipes antes de iniciar Complete o Versículo.'
+        'Cadastre pelo menos 2 equipes antes de iniciar Complete a Frase.'
       );
     }
 
