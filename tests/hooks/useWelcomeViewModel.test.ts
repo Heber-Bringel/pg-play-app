@@ -102,8 +102,8 @@ describe('useWelcomeViewModel — Hook da Tela Inicial (Issue #80 / Issue #93)',
     });
 
     expect(hasStartedEncounterInSession()).toBe(true);
-    expect(mockReplace).toHaveBeenNthCalledWith(1, '/');
-    expect(mockReplace).toHaveBeenNthCalledWith(2, '/?modality=Multi-Celular');
+    expect(mockReplace).toHaveBeenNthCalledWith(1, '/hub');
+    expect(mockReplace).toHaveBeenNthCalledWith(2, '/hub?modality=Multi-Celular');
     expect(mockReplace).toHaveBeenNthCalledWith(3, '/teams');
     expect(mockReplace).toHaveBeenNthCalledWith(4, '/scoreboard');
     expect(mockPush).not.toHaveBeenCalled();
@@ -133,7 +133,7 @@ describe('useWelcomeViewModel — Hook da Tela Inicial (Issue #80 / Issue #93)',
     await secondMount.mount();
 
     expect(secondMount.getState().splashVisible).toBe(false);
-    expect(mockReplace).toHaveBeenCalledWith('/');
+    expect(mockReplace).toHaveBeenCalledWith('/hub');
 
     secondMount.unmount();
   });

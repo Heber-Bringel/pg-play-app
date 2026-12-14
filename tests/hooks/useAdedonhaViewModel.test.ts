@@ -311,7 +311,7 @@ describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer
     expect(harness.getState().confirmingExit).toBe(false);
     expect(harness.getState().room).toBeNull();
     expect(mockPush).toHaveBeenCalledWith('/scoreboard');
-    expect(mockReplace).toHaveBeenCalledWith('/');
+    expect(mockReplace).toHaveBeenCalledWith('/hub');
 
     harness.unmount();
   });

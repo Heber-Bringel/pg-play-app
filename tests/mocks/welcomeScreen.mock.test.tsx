@@ -1,8 +1,8 @@
 import React from 'react';
 import { tokens } from '@/view/theme';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import WelcomeRoute from '@/app/welcome';
-import WelcomeScreen from '@/view/welcome';
+import WelcomeRoute from '@/app/index';
+import WelcomeScreen from '@/view/index';
 import * as welcomeVmModule from '@/viewmodel/useWelcomeViewModel';
 import type {
   WelcomeActions,
@@ -49,7 +49,7 @@ describe('WelcomeScreen — Testes de Tela com Mocks de ViewModel (Issue #80)', 
     jest.restoreAllMocks();
   });
 
-  it('reexporta WelcomeScreen na rota fina src/app/welcome.tsx', () => {
+  it('reexporta WelcomeScreen na rota inicial src/app/index.tsx (spec 082)', () => {
     expect(WelcomeRoute).toBe(WelcomeScreen);
   });
 
@@ -175,5 +175,40 @@ describe('WelcomeScreen — Testes de Tela com Mocks de ViewModel (Issue #80)', 
     expect(actions.handleStartGames).toHaveBeenCalledTimes(1);
     expect(actions.handleOpenMultiplayer).toHaveBeenCalledTimes(1);
     expect(actions.handleResetScoreboard).toHaveBeenCalledTimes(1);
+  });
+
+  it('exibe saudação fixa, sem depender do relógio do aparelho (spec 082, RF-04)', async () => {
+    const actions = createMockActions();
+    jest
+      .spyOn(welcomeVmModule, 'useWelcomeViewModel')
+      .mockReturnValue([baseState, actions]);
+
+    const dateSpy = jest.spyOn(global, 'Date');
+
+    await render(<WelcomeScreen />);
+
+    expect(screen.getByText('Boas-vindas ao PG!')).toBeTruthy();
+    expect(screen.getByText('Tudo pronto para abrir o encontro.')).toBeTruthy();
+    expect(dateSpy).not.toHaveBeenCalled();
+  });
+
+  it('mantém a saudação e esconde a navegação inferior também sem equipes (spec 082)', async () => {
+    const actions = createMockActions();
+    jest.spyOn(welcomeVmModule, 'useWelcomeViewModel').mockReturnValue([
+      {
+        ...baseState,
+        teams: [],
+        podiumTeams: [],
+        totalTeams: 0,
+        totalPoints: 0,
+      },
+      actions,
+    ]);
+
+    await render(<WelcomeScreen />);
+
+    expect(screen.getByText('Boas-vindas ao PG!')).toBeTruthy();
+    expect(screen.getByText('Monte as equipes do encontro')).toBeTruthy();
+    expect(screen.queryByLabelText('Ir para Início')).toBeNull();
   });
 });

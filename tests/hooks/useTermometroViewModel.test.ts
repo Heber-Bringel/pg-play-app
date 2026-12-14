@@ -183,11 +183,11 @@ describe('useTermometroViewModel — Hook do Termômetro de Pedidos (UC11)', () 
     expect(harness.getState().stage).toBe('closed');
     expect(mockReplace).not.toHaveBeenCalled();
 
-    // Tocar em "Voltar ao Hub" navega para '/'
+    // Tocar em "Voltar ao Hub" navega para '/hub'
     await act(async () => {
       await harness.getActions().handleBackToHub();
     });
-    expect(mockReplace).toHaveBeenCalledWith('/');
+    expect(mockReplace).toHaveBeenCalledWith('/hub');
 
     // Issue #52: desmontar o hook chama endSession() garantindo descarte de memória (RNF12)
     endSessionSpy.mockClear();
@@ -228,7 +228,7 @@ describe('useTermometroViewModel — Hook do Termômetro de Pedidos (UC11)', () 
     await act(async () => {
       await harness.getActions().handleConfirmExit();
     });
-    expect(mockReplace).toHaveBeenCalledWith('/');
+    expect(mockReplace).toHaveBeenCalledWith('/hub');
 
     harness.unmount();
 
@@ -367,7 +367,7 @@ describe('useTermometroViewModel — Hook do Termômetro de Pedidos (UC11)', () 
     await act(async () => {
       await harness.getActions().handleBackToHub();
     });
-    expect(mockReplace).toHaveBeenCalledWith('/');
+    expect(mockReplace).toHaveBeenCalledWith('/hub');
     harness.unmount();
   });
 });

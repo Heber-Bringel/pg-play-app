@@ -143,13 +143,13 @@ export function useTeamsViewModel(
       setErrorVisualKind('validation');
       return;
     }
-    router.replace('/');
+    router.replace('/hub');
   }, [router, teams.length]);
 
   const handleSelectNav = useCallback(
     (key: TeamsNavKey) => {
       if (key === 'games') {
-        router.replace('/');
+        router.replace('/hub');
         return;
       }
       if (key === 'scoreboard') {

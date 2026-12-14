@@ -181,7 +181,7 @@ describe('useTeamsViewModel — Hook de Configuração e Gestão de Equipes (UC0
       harness.getActions().handleStartRound();
     });
 
-    expect(mockReplace).toHaveBeenCalledWith('/');
+    expect(mockReplace).toHaveBeenCalledWith('/hub');
 
     mockReplace.mockClear();
     act(() => {
@@ -189,7 +189,7 @@ describe('useTeamsViewModel — Hook de Configuração e Gestão de Equipes (UC0
       harness.getActions().handleSelectNav('scoreboard');
       harness.getActions().handleSelectNav('teams');
     });
-    expect(mockReplace).toHaveBeenNthCalledWith(1, '/');
+    expect(mockReplace).toHaveBeenNthCalledWith(1, '/hub');
     expect(mockReplace).toHaveBeenNthCalledWith(2, '/scoreboard');
     expect(mockReplace).toHaveBeenCalledTimes(2);
     expect(mockReplace).not.toHaveBeenCalledWith('/welcome');

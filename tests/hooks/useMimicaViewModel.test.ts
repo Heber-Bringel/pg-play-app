@@ -419,7 +419,7 @@ describe('useMimicaViewModel — Hook da Arena de Mímica Expressiva (UC03)', ()
       harness.getActions().handleRequestExit();
       harness.getActions().handleConfirmExit();
     });
-    expect(mockReplace).toHaveBeenCalledWith('/');
+    expect(mockReplace).toHaveBeenCalledWith('/hub');
 
     // Tentar desmarcar todas as categorias na Mímica deve preservar a última e exibir categoryWarning (RF28)
     const allCats = [...harness.getState().selectedCategories];

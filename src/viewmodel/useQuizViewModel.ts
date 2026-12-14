@@ -504,7 +504,7 @@ export function useQuizViewModel(
 
   const handleConfirmExit = useCallback(() => {
     setConfirmingExit(false);
-    router.replace('/');
+    router.replace('/hub');
   }, [router]);
 
   const handleGoToScoreboard = useCallback(() => {

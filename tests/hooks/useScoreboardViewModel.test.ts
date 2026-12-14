@@ -96,7 +96,7 @@ describe('useScoreboardViewModel — Hook do Placar e Ranking Geral do PG (UC06)
     act(() => {
       harness.getActions().handleChooseAnotherGame();
     });
-    expect(mockReplace).toHaveBeenCalledWith('/');
+    expect(mockReplace).toHaveBeenCalledWith('/hub');
     expect(mockBack).not.toHaveBeenCalled();
     expect('handleBack' in harness.getActions()).toBe(false);
 
@@ -106,7 +106,7 @@ describe('useScoreboardViewModel — Hook do Placar e Ranking Geral do PG (UC06)
       harness.getActions().handleSelectNav('teams');
       harness.getActions().handleSelectNav('scoreboard');
     });
-    expect(mockReplace).toHaveBeenNthCalledWith(1, '/');
+    expect(mockReplace).toHaveBeenNthCalledWith(1, '/hub');
     expect(mockReplace).toHaveBeenNthCalledWith(2, '/teams');
     expect(mockReplace).toHaveBeenCalledTimes(2);
     expect(mockBack).not.toHaveBeenCalled();

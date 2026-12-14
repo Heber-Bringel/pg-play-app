@@ -327,7 +327,7 @@ describe('useQuemSouEuViewModel', () => {
     act(() => {
       hook.actions.confirmExit();
     });
-    expect(mockDismissTo).toHaveBeenCalledWith('/');
+    expect(mockDismissTo).toHaveBeenCalledWith('/hub');
 
     hook.unmount();
   });

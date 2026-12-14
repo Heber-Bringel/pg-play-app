@@ -26,7 +26,9 @@ jest.mock('expo-router/head', () => ({
   default: () => null,
 }));
 jest.mock('expo-status-bar', () => ({ StatusBar: () => null }));
-const mockUseFonts = jest.fn((_fonts: Record<string, number>) => [true, null]);
+const mockUseFonts = jest.fn(
+  (_fonts: Record<string, number>): [boolean, Error | null] => [true, null]
+);
 
 jest.mock('@expo-google-fonts/plus-jakarta-sans', () => ({
   useFonts: (fonts: Record<string, number>) => mockUseFonts(fonts),
@@ -69,6 +71,11 @@ const { Stack } = require('expo-router') as {
   };
 };
 // eslint-disable-next-line @typescript-eslint/no-require-imports
+const splashScreen = require('expo-splash-screen') as {
+  preventAutoHideAsync: jest.Mock;
+  hideAsync: jest.Mock;
+};
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 const layoutModule = require('@/app/_layout') as typeof import('@/app/_layout');
 
 describe('RootLayout — transição padronizada entre todas as telas (spec 040)', () => {
@@ -98,6 +105,30 @@ describe('RootLayout — transição padronizada entre todas as telas (spec 040)
         handleRetry: jest.fn(),
       },
     ]);
+  });
+
+  it('mantém o splash nativo enquanto as fontes carregam e o esconde depois (spec 082, RF-02)', () => {
+    expect(splashScreen.preventAutoHideAsync).toHaveBeenCalled();
+
+    splashScreen.hideAsync.mockClear();
+    mockUseFonts.mockReturnValueOnce([false, null]);
+    const pending = renderLayout();
+    expect(pending.toJSON()).toBeNull();
+    expect(splashScreen.hideAsync).not.toHaveBeenCalled();
+
+    const ready = renderLayout();
+    expect(ready.toJSON()).not.toBeNull();
+    expect(splashScreen.hideAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('não prende o app no splash quando a fonte falha ao carregar (spec 082)', () => {
+    splashScreen.hideAsync.mockClear();
+    mockUseFonts.mockReturnValueOnce([false, new Error('falha de rede')]);
+
+    const tree = renderLayout();
+
+    expect(tree.toJSON()).not.toBeNull();
+    expect(splashScreen.hideAsync).toHaveBeenCalledTimes(1);
   });
 
   it('desliga a animação de pilha em todas as rotas', () => {

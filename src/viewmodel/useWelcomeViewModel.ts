@@ -100,7 +100,7 @@ export function useWelcomeViewModel(
     useCallback(() => {
       if (encounterStartedInSession) {
         setSplashVisible(false);
-        routerRef.current.replace('/');
+        routerRef.current.replace('/hub');
         return;
       }
       void loadWelcome(false);
@@ -109,12 +109,12 @@ export function useWelcomeViewModel(
 
   const handleStartGames = useCallback(() => {
     markEncounterStartedInSession();
-    router.replace('/');
+    router.replace('/hub');
   }, [router]);
 
   const handleOpenMultiplayer = useCallback(() => {
     markEncounterStartedInSession();
-    router.replace('/?modality=Multi-Celular');
+    router.replace('/hub?modality=Multi-Celular');
   }, [router]);
 
   const handleOpenTeams = useCallback(() => {

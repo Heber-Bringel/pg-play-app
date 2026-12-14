@@ -1,169 +1,180 @@
 import React, { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import type { GameModalityFilter } from '@/model/entities/minigame';
 import { AppHeader } from '@/view/components/appHeader';
-import { EmptyStateCard } from '@/view/components/emptyStateCard';
+import { ConfirmModal } from '@/view/components/confirmModal';
+import { EncounterPodium } from '@/view/components/encounterPodium';
 import { ErrorStateCard } from '@/view/components/errorStateCard';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
-import { ExpressiveChip } from '@/view/components/expressiveChip';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { FeedbackBanner } from '@/view/components/feedbackBanner';
-import { GameCard } from '@/view/components/gameCard';
-import { ShortNavigationBar } from '@/view/components/shortNavigationBar';
+import { WelcomeSplashOverlay } from '@/view/components/welcomeSplashOverlay';
+import { useSafeAreaInsetsSafe } from '@/view/components/useSafeAreaInsetsSafe';
 import { useTheme, type AppTokens } from '@/view/theme';
-import { useHubViewModel } from '@/viewmodel/useHubViewModel';
+import { useWelcomeViewModel } from '@/viewmodel/useWelcomeViewModel';
 
-type ModalityOption = {
-  value: GameModalityFilter;
-  label: string;
-  iconName: keyof typeof MaterialCommunityIcons.glyphMap;
-};
-
-const MODALITY_OPTIONS: ModalityOption[] = [
-  { value: 'Todos', label: 'Todos', iconName: 'apps' },
-  { value: '1 Celular', label: '1 Celular', iconName: 'cellphone' },
-  {
-    value: 'Multi-Celular',
-    label: 'Multi-Celular',
-    iconName: 'cellphone-link',
-  },
-];
-
-export const HubScreen = () => {
-  const [state, actions] = useHubViewModel();
+const WelcomeScreen = () => {
+  const [state, actions] = useWelcomeViewModel();
   const activeTokens = useTheme();
+  const insets = useSafeAreaInsetsSafe();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
-  const maxScale = activeTokens.semantic.typography.maxScale;
-
-  // Estado de carregamento dentro da área de conteúdo: a barra inferior
-  // fica montada e o texto só aparece se a leitura passar de 300 ms (#114).
-  const loadingFallback = (
-    <View
-      style={styles.centerScreen}
-      accessibilityRole="progressbar"
-      accessibilityLabel="Carregando Catálogo de Jogos do PG"
-    >
-      <Text
-        allowFontScaling
-        maxFontSizeMultiplier={maxScale}
-        style={styles.loadingTitle}
-      >
-        Carregando Jogos do PG...
-      </Text>
-    </View>
-  );
 
   return (
-    <View style={styles.screen}>
-      <FadeThroughView ready={!state.loading} fallback={loadingFallback}>
+    <View style={styles.root}>
+      <FadeThroughView
+        // Depois do splash de abertura e com os dados prontos (#100/#114).
+        ready={!state.splashVisible && !state.loading}
+        fallback={
+          <View
+            style={[
+              styles.centerCard,
+              {
+                paddingBottom:
+                  activeTokens.semantic.space.lg + insets.bottom,
+              },
+            ]}
+            accessibilityRole="progressbar"
+            accessibilityLabel="Carregando Painel do Encontro"
+          >
+            <Text allowFontScaling style={styles.loadingText}>
+              Preparando o Painel do Encontro...
+            </Text>
+          </View>
+        }
+      >
         <ScrollView
           style={styles.scroll}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            {
+              paddingBottom:
+                activeTokens.semantic.space.lg + insets.bottom,
+            },
+          ]}
           showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
         >
           <AppHeader />
 
-          <Text
-            allowFontScaling
-            maxFontSizeMultiplier={maxScale}
-            accessibilityRole="header"
-            style={styles.pageTitle}
-          >
-            Jogos do Encontro
-          </Text>
+          {/* Saudação fixa (spec 082): sem bom dia/boa noite para não depender
+              do relógio do aparelho nem mudar de texto entre encontros. */}
+          <View style={styles.greetingBlock}>
+            <Text allowFontScaling style={styles.greetingTitle}>
+              Boas-vindas ao PG!
+            </Text>
+            <Text allowFontScaling style={styles.greetingSubtitle}>
+              Tudo pronto para abrir o encontro.
+            </Text>
+          </View>
 
           {state.error ? (
-            <ErrorStateCard
-              testID="hub-error-card"
-              title="Não conseguimos carregar os jogos"
-              description={state.error}
-              kind={state.errorVisualKind ?? 'generic'}
-              onRetry={() => {
-                void actions.handleRetry();
-              }}
-            />
-          ) : (
-            <>
-              <View style={styles.chipsRow}>
-                {MODALITY_OPTIONS.map((option) => {
-                  const selected = state.selectedModality === option.value;
-                  return (
-                    <ExpressiveChip
-                      key={option.value}
-                      label={option.label}
-                      icon={selected ? 'check-circle' : option.iconName}
-                      selected={selected}
-                      accessibilityLabel={`Filtrar por ${option.label}`}
-                      onPress={() => {
-                        void actions.setSelectedModality(option.value);
-                      }}
+            <View style={styles.errorBlock}>
+              <ErrorStateCard
+                testID="welcome-error-card"
+                title="Não conseguimos carregar o encontro"
+                description={state.error}
+                kind={state.errorVisualKind ?? 'generic'}
+                onRetry={() => {
+                  void actions.handleRetry();
+                }}
+              />
+            </View>
+          ) : state.teams.length === 0 ? (
+            <View style={styles.emptySection}>
+              <Text allowFontScaling style={styles.sectionTitle}>
+                Ranking do Encontro
+              </Text>
+              <View style={styles.emptyOuterCard}>
+                <View style={styles.emptyInnerBox}>
+                  <View style={styles.emptyIconCircle}>
+                    <MaterialCommunityIcons
+                      name="account-group"
+                      size={activeTokens.semantic.icon.lg}
+                      color={activeTokens.semantic.color.onActionContainer}
                     />
-                  );
-                })}
+                  </View>
+                  <Text allowFontScaling style={styles.emptyTitle}>
+                    Monte as equipes do encontro
+                  </Text>
+                  <Text allowFontScaling style={styles.emptyDescription}>
+                    Cadastre de 2 a 6 equipes para acompanhar o pódio ao vivo entre
+                    as dinâmicas.
+                  </Text>
+                </View>
+                <ExpressiveButton
+                  label="Cadastrar Equipes"
+                  variant="tonal"
+                  icon="plus"
+                  onPress={actions.handleOpenTeams}
+                />
               </View>
-
-              {state.filterError ? (
+            </View>
+          ) : (
+            <View style={styles.errorBlock}>
+              {state.actionError ? (
                 <FeedbackBanner
-                  testID="hub-filter-error-banner"
-                  message={state.filterError}
-                  onDismiss={actions.handleDismissFilterError}
+                  testID="welcome-action-error-banner"
+                  message={state.actionError}
+                  kind={state.actionErrorKind ?? 'generic'}
+                  onDismiss={actions.handleDismissActionError}
+                  primaryActionLabel="Tentar novamente"
+                  onPrimaryAction={() => {
+                    void actions.handleResetScoreboard();
+                  }}
                 />
               ) : null}
-
-              {state.games.length === 0 ? (
-                <EmptyStateCard
-                  title="Nenhum minigame encontrado"
-                  description="Nenhum jogo disponível para esta modalidade."
-                  icon="magnify-close"
-                  action={
-                    <ExpressiveButton
-                      label="Limpar filtros"
-                      variant="tonal"
-                      icon="filter-remove"
-                      onPress={() => {
-                        void actions.handleClearFilters();
-                      }}
-                    />
-                  }
-                />
-              ) : (
-                <View style={styles.gamesList}>
-                  {state.games.map((game) => (
-                    <GameCard
-                      key={game.id}
-                      title={game.title}
-                      description={game.description}
-                      playersTag={game.playersTag}
-                      icon={game.icon}
-                      disabled={!game.available}
-                      onPress={
-                        game.available
-                          ? () => actions.handleSelectGame(game)
-                          : undefined
-                      }
-                    />
-                  ))}
-                </View>
-              )}
-            </>
+              <EncounterPodium
+                teams={state.podiumTeams}
+                totalPoints={state.totalPoints}
+                onOpenScoreboard={actions.handleOpenScoreboard}
+                onRequestReset={actions.handleRequestReset}
+              />
+            </View>
           )}
+
+          <View style={styles.ctaGroup}>
+            <ExpressiveButton
+              label="Iniciar Jogos"
+              variant="primaryJumbo"
+              icon="play-circle"
+              onPress={actions.handleStartGames}
+            />
+            <ExpressiveButton
+              label="Sala Multiplayer (PIN)"
+              variant="tonal"
+              icon="cellphone-link"
+              onPress={actions.handleOpenMultiplayer}
+            />
+          </View>
         </ScrollView>
       </FadeThroughView>
 
-      <ShortNavigationBar
-        activeKey="games"
-        onSelect={actions.handleSelectNav}
+      <ConfirmModal
+        visible={state.confirmingReset}
+        title="Zerar o placar do PG?"
+        description="Todas as equipes voltam a 0 pts. Essa ação não pode ser desfeita."
+        cancelLabel="Cancelar"
+        confirmLabel="Confirmar e Zerar"
+        confirmIcon="refresh"
+        icon="refresh"
+        onCancel={actions.handleCancelReset}
+        onConfirm={() => {
+          void actions.handleResetScoreboard();
+        }}
+      />
+
+      <WelcomeSplashOverlay
+        visible={state.splashVisible}
+        onFinish={actions.handleDismissSplash}
       />
     </View>
   );
 };
 
 const createStyles = (activeTokens: AppTokens) => {
-  const { color, font, space, layout } = activeTokens.semantic;
+  const { color, font, radius, space, border, layout } = activeTokens.semantic;
+  const { card } = activeTokens.component;
   return StyleSheet.create({
-    screen: {
+    root: {
       flex: 1,
       backgroundColor: color.surface,
     },
@@ -171,24 +182,91 @@ const createStyles = (activeTokens: AppTokens) => {
       flex: 1,
     },
     scrollContent: {
+      flexGrow: 1,
       width: '100%',
       maxWidth: layout.maxContentWidth,
       alignSelf: 'center',
+      justifyContent: 'space-between',
       paddingHorizontal: space.md,
       paddingTop: space.md,
-      paddingBottom: space.xl,
-      gap: space.md,
+      paddingBottom: space.lg,
+      gap: space.lg,
     },
-    centerScreen: {
+    centerCard: {
       flex: 1,
       width: '100%',
       maxWidth: layout.maxContentWidth,
       alignSelf: 'center',
-      padding: space.md,
+      padding: space.lg,
+      alignItems: 'center',
       justifyContent: 'center',
+    },
+    greetingBlock: {
+      gap: space.xs,
+    },
+    greetingTitle: {
+      fontFamily: font.display.family,
+      fontSize: font.display.size,
+      fontWeight: font.display.weight,
+      lineHeight: font.display.lineHeight,
+      color: color.onSurface,
+    },
+    greetingSubtitle: {
+      fontFamily: font.body.family,
+      fontSize: font.body.size,
+      fontWeight: font.body.weight,
+      lineHeight: font.body.lineHeight,
+      color: color.onSurfaceMuted,
+    },
+    loadingText: {
+      fontFamily: font.subtitle.family,
+      fontSize: font.subtitle.size,
+      fontWeight: font.subtitle.weight,
+      lineHeight: font.subtitle.lineHeight,
+      color: color.onSurfaceMuted,
+      textAlign: 'center',
+    },
+    errorBlock: {
       gap: space.md,
     },
-    loadingTitle: {
+    emptySection: {
+      gap: space.md,
+      alignItems: 'center',
+    },
+    sectionTitle: {
+      fontFamily: font.title.family,
+      fontSize: font.title.size,
+      fontWeight: font.title.weight,
+      lineHeight: font.title.lineHeight,
+      color: color.onSurface,
+      textAlign: 'center',
+    },
+    emptyOuterCard: {
+      width: '100%',
+      backgroundColor: card.bg,
+      borderColor: card.border,
+      borderWidth: border.thin,
+      borderRadius: card.radius,
+      padding: card.padding,
+      gap: space.md,
+    },
+    emptyInnerBox: {
+      backgroundColor: color.surfaceVariant,
+      borderRadius: radius.lg,
+      paddingHorizontal: space.md,
+      paddingVertical: space.lg,
+      alignItems: 'center',
+      gap: space.sm,
+    },
+    emptyIconCircle: {
+      width: space.container,
+      height: space.container,
+      borderRadius: radius.full,
+      backgroundColor: color.actionContainer,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    emptyTitle: {
       fontFamily: font.subtitle.family,
       fontSize: font.subtitle.size,
       fontWeight: font.subtitle.weight,
@@ -196,22 +274,18 @@ const createStyles = (activeTokens: AppTokens) => {
       color: color.onSurface,
       textAlign: 'center',
     },
-    pageTitle: {
-      fontFamily: font.title.family,
-      fontSize: font.title.size,
-      fontWeight: font.title.weight,
-      lineHeight: font.title.lineHeight,
-      color: color.onSurface,
+    emptyDescription: {
+      fontFamily: font.body.family,
+      fontSize: font.body.size,
+      fontWeight: font.body.weight,
+      lineHeight: font.body.lineHeight,
+      color: color.onSurfaceMuted,
+      textAlign: 'center',
     },
-    chipsRow: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
+    ctaGroup: {
       gap: space.sm,
-    },
-    gamesList: {
-      gap: space.md,
     },
   });
 };
 
-export default HubScreen;
+export default WelcomeScreen;

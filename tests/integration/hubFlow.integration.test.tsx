@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react-native';
-import HubScreen from '@/view/index';
+import HubScreen from '@/view/hub';
 import { router } from 'expo-router';
 
 jest.mock('@react-native-async-storage/async-storage', () => {

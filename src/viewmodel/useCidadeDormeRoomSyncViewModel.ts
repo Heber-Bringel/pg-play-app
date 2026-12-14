@@ -387,7 +387,7 @@ export function useCidadeDormeRoomSyncViewModel(
     clearError();
     setPendingAction(null);
     pendingActionRef.current = null;
-    router.replace('/');
+    router.replace('/hub');
   }, [activePlayerId, clearError, requestActions, resetSessionRefs, room?.id, router, useCase]);
 
   const handleCancelRequest = useCallback((): void => {

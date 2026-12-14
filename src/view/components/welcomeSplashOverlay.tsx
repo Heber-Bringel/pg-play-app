@@ -138,6 +138,15 @@ export const WelcomeSplashOverlay = ({
         styles.overlay,
         {
           opacity: overlayOpacity,
+          // A tela vive dentro da área segura da pilha (src/app/_layout.tsx), que
+          // recorta o topo com padding. Os deslocamentos negativos devolvem essa
+          // faixa ao overlay para ele cobrir também a barra de status (spec 082,
+          // RF-03) — sem eles, o fundo claro aparece acima do splash. Como agora
+          // o overlay desenha sob o notch, o recuo de insets.top volta a ser
+          // necessário no conteúdo, deixando de ser duplicado.
+          top: -insets.top,
+          left: -insets.left,
+          right: -insets.right,
           paddingTop: activeTokens.semantic.space['2xl'] + insets.top,
           paddingBottom: activeTokens.semantic.space['2xl'] + insets.bottom,
           paddingLeft: activeTokens.semantic.space.lg + insets.left,

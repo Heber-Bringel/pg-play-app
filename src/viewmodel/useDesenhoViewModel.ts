@@ -1586,7 +1586,7 @@ export function useDesenhoViewModel(
         // Ignora erro de saída ao navegar de volta ao Hub.
       });
     }
-    router.replace('/');
+    router.replace('/hub');
   }, [room, currentPlayerId, requestActions, useCase, router]);
 
   const handleCancelRequest = useCallback(() => {

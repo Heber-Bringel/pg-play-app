@@ -1,7 +1,8 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import Head from 'expo-router/head';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -17,8 +18,13 @@ import { useSoundPreferenceViewModel } from '@/viewmodel/useSoundPreferenceViewM
 import { useThemePreferenceViewModel } from '@/viewmodel/useThemePreferenceViewModel';
 
 export const unstable_settings = {
-  anchor: 'welcome',
+  anchor: 'index',
 };
+
+// Mantém o splash nativo na tela durante o carregamento do bundle e das fontes
+// (spec 082, RF-02): sem isso o Expo o esconde no primeiro frame e aparece a
+// tela branca antes do WelcomeSplashOverlay.
+void SplashScreen.preventAutoHideAsync();
 
 type LayoutShellProps = {
   preferenceError?: string | null;
@@ -117,7 +123,7 @@ export const ErrorBoundary = (props: ErrorBoundaryProps) => {
 };
 
 export const RootLayout = () => {
-  useFonts({
+  const [fontsLoaded, fontsError] = useFonts({
     PlusJakartaSans_400Regular,
     PlusJakartaSans_700Bold,
     PlusJakartaSans_800ExtraBold,
@@ -126,6 +132,19 @@ export const RootLayout = () => {
   const [soundState, soundActions] = useSoundPreferenceViewModel();
 
   const preferenceError = themeState.error ?? soundState.error ?? null;
+  // Falha ao baixar a fonte não pode prender o app no splash nativo: seguimos
+  // com a tipografia do sistema em vez de deixar a tela travada (spec 082).
+  const isBootReady = fontsLoaded || fontsError !== null;
+
+  useEffect(() => {
+    if (isBootReady) {
+      void SplashScreen.hideAsync();
+    }
+  }, [isBootReady]);
+
+  if (!isBootReady) {
+    return null;
+  }
 
   return (
     <ThemeProvider

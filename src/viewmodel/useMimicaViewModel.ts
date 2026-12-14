@@ -522,7 +522,7 @@ export function useMimicaViewModel(
 
   const handleConfirmExit = useCallback(() => {
     setConfirmingExit(false);
-    router.replace('/');
+    router.replace('/hub');
   }, [router]);
 
   const handleGoToTeams = useCallback(() => {

@@ -607,7 +607,7 @@ export function useForcaViewModel(
   }, []);
 
   const handleConfirmExit = useCallback(() => {
-    router.replace('/');
+    router.replace('/hub');
   }, [router]);
 
   const handleGoToTeams = useCallback(() => {
