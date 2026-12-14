@@ -15,6 +15,7 @@ import {
   resolveAdedonhaStopUnlockMs,
   type AdedonhaAwards,
   type AdedonhaConfig,
+  DEFAULT_ADEDONHA_PACKS,
   type AdedonhaPack,
   type AdedonhaPhase,
   type AdedonhaPlayer,
@@ -1197,7 +1198,7 @@ export function useAdedonhaViewModel(
         currentRoom.config.selectedPacks &&
         currentRoom.config.selectedPacks.length > 0
           ? currentRoom.config.selectedPacks
-          : ['Bíblico'];
+          : DEFAULT_ADEDONHA_PACKS;
       const isSelected = currentPacks.includes(pack);
       if (!isSelected || currentPacks.length > 1) {
         const nextPacks = isSelected
@@ -1680,7 +1681,7 @@ export function useAdedonhaViewModel(
     () =>
       room?.config.selectedPacks && room.config.selectedPacks.length > 0
         ? room.config.selectedPacks
-        : ['Bíblico'],
+        : DEFAULT_ADEDONHA_PACKS,
     [room?.config.selectedPacks]
   );
   const suggestedColumns = useMemo(

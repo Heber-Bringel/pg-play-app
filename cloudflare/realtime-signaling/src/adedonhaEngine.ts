@@ -106,9 +106,9 @@ export function classifyRoundSubmissions(
 }
 
 export const DEFAULT_ADEDONHA_COLUMNS: string[] = [
-  'Personagem Bíblico',
-  'Livro da Bíblia',
-  'Cidade, Monte ou Rio Bíblico',
+  'Nome',
+  'CEP / Lugar',
+  'Animal',
 ];
 
 function recalculatePlayersScore(
@@ -160,7 +160,7 @@ export function createAdedonhaRoom(
     tallyLocked: false,
     config: {
       columns,
-      selectedPacks: ['Bíblico'],
+      selectedPacks: ['Adedonha Clássica'],
       roundDurationSeconds: 90,
       totalRounds: 5,
       excludeHardLetters: true,

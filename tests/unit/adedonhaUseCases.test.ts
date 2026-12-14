@@ -5,7 +5,7 @@ import {
   ADEDONHA_MIN_STOP_ELAPSED_SECONDS,
 } from '@/model/entities/multiplayerSession';
 import { AuthError, ConflictError, DataSourceError, ValidationError } from '@/model/errors';
-import { AdedonhaUseCases } from '@/usecase/adedonhaUseCases';
+import { ADEDONHA_COLUMNS_BY_PACK, AdedonhaUseCases } from '@/usecase/adedonhaUseCases';
 
 
 describe('AdedonhaUseCases — Regras de Negócio da Adedonha (UC08)', () => {
@@ -41,13 +41,13 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha (UC08)', () => {
       ValidationError
     );
     await expect(
-      useCases.addColumn(room.id, 'personagem biblico')
+      useCases.addColumn(room.id, 'nome')
     ).rejects.toThrow(ValidationError);
 
-    await useCases.removeColumn(room.id, 'Livro da Bíblia');
-    await useCases.removeColumn(room.id, 'Cidade, Monte ou Rio Bíblico');
+    await useCases.removeColumn(room.id, 'CEP / Lugar');
+    await useCases.removeColumn(room.id, 'Animal');
     await expect(
-      useCases.removeColumn(room.id, 'Personagem Bíblico')
+      useCases.removeColumn(room.id, 'Nome')
     ).rejects.toThrow(ValidationError);
   });
 
@@ -84,11 +84,11 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha (UC08)', () => {
       'A resposta deve começar com a letra D'
     );
 
-    const columns = ['Personagem Bíblico', 'Livro da Bíblia'];
+    const columns = ['Nome', 'CEP / Lugar'];
     expect(
       useCases.canTriggerStop(
         columns,
-        { 'Personagem Bíblico': 'Davi', 'Livro da Bíblia': '' },
+        { 'Nome': 'Davi', 'CEP / Lugar': '' },
         'D'
       )
     ).toBe(false);
@@ -96,7 +96,7 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha (UC08)', () => {
     expect(
       useCases.canTriggerStop(
         columns,
-        { 'Personagem Bíblico': 'Davi', 'Livro da Bíblia': 'Daniel' },
+        { 'Nome': 'Davi', 'CEP / Lugar': 'Diadema' },
         'D'
       )
     ).toBe(true);
@@ -121,16 +121,16 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha (UC08)', () => {
     try {
       await expect(
         useCases.triggerAdedonha(room.id, 'player-host', {
-          'Personagem Bíblico': 'Davi',
-          'Livro da Bíblia': 'Malaquias',
-          'Cidade, Monte ou Rio Bíblico': 'Damasco',
+          'Nome': 'Davi',
+          'CEP / Lugar': 'Manaus',
+          'Animal': 'Damasco',
         })
       ).rejects.toThrow(ValidationError);
 
       tallyRoom = await useCases.triggerAdedonha(room.id, 'player-host', {
-        'Personagem Bíblico': 'Débora',
-        'Livro da Bíblia': 'Daniel',
-        'Cidade, Monte ou Rio Bíblico': 'Damasco',
+        'Nome': 'Débora',
+        'CEP / Lugar': 'Diadema',
+        'Animal': 'Damasco',
       });
     } finally {
       nowSpy.mockRestore();
@@ -140,13 +140,13 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha (UC08)', () => {
     expect(tallyRoom.stopTriggeredBy).toBe('Líder do PG');
 
     const deboraSub = tallyRoom.submissions.find(
-      (s) => s.playerId === 'player-host' && s.columnName === 'Personagem Bíblico'
+      (s) => s.playerId === 'player-host' && s.columnName === 'Nome'
     );
     expect(deboraSub?.status).toBe('unique');
     expect(deboraSub?.points).toBe(10);
 
     const danielBookSub = tallyRoom.submissions.find(
-      (s) => s.playerId === 'player-host' && s.columnName === 'Livro da Bíblia'
+      (s) => s.playerId === 'player-host' && s.columnName === 'CEP / Lugar'
     );
     expect(danielBookSub?.status).toBe('repeated');
     expect(danielBookSub?.points).toBe(5);
@@ -287,9 +287,9 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha (UC08)', () => {
         room.id,
         'player-host',
         {
-          'Personagem Bíblico': 'Davi',
-          'Livro da Bíblia': 'Daniel',
-          'Cidade, Monte ou Rio Bíblico': 'Damasco',
+          'Nome': 'Davi',
+          'CEP / Lugar': 'Diadema',
+          'Animal': 'Damasco',
         }
       );
     } finally {
@@ -299,9 +299,9 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha (UC08)', () => {
     expect(countdownRoom.stopTriggeredBy).toBe('Heber');
 
     await useCases.submitAnswers(room.id, 'player-2', {
-      'Personagem Bíblico': 'Débora',
-      'Livro da Bíblia': 'Deuteronômio',
-      'Cidade, Monte ou Rio Bíblico': 'Dã',
+      'Nome': 'Débora',
+      'CEP / Lugar': 'Dinamarca',
+      'Animal': 'Dã',
     });
 
     const tallyRoom = await useCases.finalizeStopCountdown(room.id);
@@ -338,9 +338,9 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha (UC08)', () => {
       );
     try {
       await useCases.triggerAdedonha(created.id, 'player-host', {
-        'Personagem Bíblico': 'Davi',
-        'Livro da Bíblia': 'Daniel',
-        'Cidade, Monte ou Rio Bíblico': 'Damasco',
+        'Nome': 'Davi',
+        'CEP / Lugar': 'Diadema',
+        'Animal': 'Damasco',
       });
     } finally {
       nowSpy.mockRestore();
@@ -362,31 +362,76 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha (UC08)', () => {
     expect(openSpy).not.toHaveBeenCalled();
   });
 
+  it('participantes simulados respondem às categorias padrão com a letra sorteada (#234)', async () => {
+    const roomService = new MemoryMultiplayerRoomService();
+    const useCases = new AdedonhaUseCases(roomService);
+    const room = await useCases.createRoom('Ana');
+    await useCases.spinRoulette(room.id, 'P');
+    await roomService.openRoundFilling(room.id);
+    const answered = await roomService.submitPlayerAnswers(room.id, 'player-host', {
+      Nome: 'Priscila',
+      'CEP / Lugar': 'Picos',
+      Animal: 'Pavão',
+    });
+
+    const simulated = answered.submissions.filter((s) => s.playerId !== 'player-host');
+    expect(simulated).toHaveLength(6);
+    expect(simulated.map((s) => s.answerText)).toEqual(
+      expect.arrayContaining(['Patrícia', 'Pedro', 'Piripiri', 'Portugal', 'Pato', 'Panda'])
+    );
+  });
+
+  it('não sugere categoria bíblica com o pacote Bíblico desmarcado (#234)', () => {
+    const useCases = new AdedonhaUseCases(new MemoryMultiplayerRoomService());
+    const neutras = [
+      ...useCases.getSuggestedColumns(),
+      ...useCases.getSuggestedColumns(['Adedonha Clássica', 'Entretenimento & Cultura']),
+    ];
+    for (const column of neutras) {
+      expect(ADEDONHA_COLUMNS_BY_PACK['Bíblico']).not.toContain(column);
+    }
+  });
+
+  it('só com o pacote Bíblico, mantém as 3 categorias iniciais e as 7 sugestões de antes (#234)', async () => {
+    const useCases = new AdedonhaUseCases(new MemoryMultiplayerRoomService());
+    const room = await useCases.createRoom('Ana');
+    await useCases.togglePack(room.id, 'Bíblico');
+    const onlyBiblico = await useCases.togglePack(room.id, 'Adedonha Clássica');
+
+    expect(onlyBiblico.config.selectedPacks).toEqual(['Bíblico']);
+    expect(onlyBiblico.config.columns).toEqual([
+      'Personagem Bíblico',
+      'Livro da Bíblia',
+      'Cidade, Monte ou Rio Bíblico',
+    ]);
+    expect(
+      useCases.getSuggestedColumns(onlyBiblico.config.selectedPacks)
+    ).toHaveLength(7);
+  });
+
   it('deve combinar pacotes temáticos, impedir desmarcar o último, aceitar até 15 colunas e novas durações/rodadas (Spec 059)', async () => {
     const roomService = new MemoryMultiplayerRoomService();
     const useCases = new AdedonhaUseCases(roomService);
     const room = await useCases.createRoom('Ana');
 
-    // Padrão inicia apenas com Bíblico
-    expect(room.config.selectedPacks).toEqual(['Bíblico']);
+    // Sala nova é uma Adedonha comum, sem nada bíblico (#234)
+    expect(room.config.selectedPacks).toEqual(['Adedonha Clássica']);
+    expect(room.config.columns).toEqual(['Nome', 'CEP / Lugar', 'Animal']);
 
     // Não permite desmarcar o último pacote ativo
-    await expect(useCases.togglePack(room.id, 'Bíblico')).rejects.toThrow(
-      ValidationError
-    );
+    await expect(
+      useCases.togglePack(room.id, 'Adedonha Clássica')
+    ).rejects.toThrow(ValidationError);
 
-    // Combina com Adedonha Clássica e Entretenimento & Cultura
-    const withClassica = await useCases.togglePack(room.id, 'Adedonha Clássica');
-    expect(withClassica.config.selectedPacks).toEqual([
-      'Bíblico',
+    // Combina com o pacote Bíblico
+    const withBiblico = await useCases.togglePack(room.id, 'Bíblico');
+    expect(withBiblico.config.selectedPacks).toEqual([
       'Adedonha Clássica',
+      'Bíblico',
     ]);
-    expect(withClassica.config.columns).toContain('Nome');
-    expect(withClassica.config.columns).toContain('CEP / Lugar');
-    expect(withClassica.config.columns).toContain('Animal');
-    const suggested = useCases.getSuggestedColumns(withClassica.config.selectedPacks);
+    expect(withBiblico.config.columns).toContain('Personagem Bíblico');
+    const suggested = useCases.getSuggestedColumns(withBiblico.config.selectedPacks);
     expect(suggested).toContain('Personagem Bíblico');
-    expect(suggested).toContain('Animal');
     expect(suggested).toContain('CEP / Lugar');
 
     // Coluna personalizada é preservada quando desmarca o pacote Bíblico
@@ -394,9 +439,12 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha (UC08)', () => {
     expect(withCustom.config.columns).toContain('Versículo Favorito');
     const onlyClassica = await useCases.togglePack(room.id, 'Bíblico');
     expect(onlyClassica.config.selectedPacks).toEqual(['Adedonha Clássica']);
-    expect(onlyClassica.config.columns).not.toContain('Personagem Bíblico');
-    expect(onlyClassica.config.columns).toContain('Nome');
-    expect(onlyClassica.config.columns).toContain('Versículo Favorito');
+    expect(onlyClassica.config.columns).toEqual([
+      'Nome',
+      'CEP / Lugar',
+      'Animal',
+      'Versículo Favorito',
+    ]);
 
     const withCulture = await useCases.togglePack(
       room.id,
@@ -482,9 +530,9 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha (UC08)', () => {
       room.id,
       'player-host',
       {
-        'Personagem Bíblico': 'Davi',
-        'Livro da Bíblia': 'Daniel',
-        'Cidade, Monte ou Rio Bíblico': 'Damasco',
+        'Nome': 'Davi',
+        'CEP / Lugar': 'Diadema',
+        'Animal': 'Damasco',
       }
     );
     expect(countdownRoom.phase).toBe('stop_countdown');
@@ -493,19 +541,19 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha (UC08)', () => {
     // submitAnswers não faz GET redundante antes do POST
     getRoomSpy.mockClear();
     await useCases.submitAnswers(room.id, brunoId, {
-      'Personagem Bíblico': 'Débora',
-      'Livro da Bíblia': 'Deuteronômio',
-      'Cidade, Monte ou Rio Bíblico': 'Derbe',
+      'Nome': 'Débora',
+      'CEP / Lugar': 'Dinamarca',
+      'Animal': 'Derbe',
     });
     await useCases.submitAnswers(room.id, carlaId, {
-      'Personagem Bíblico': 'Dalila',
-      'Livro da Bíblia': 'Daniel',
-      'Cidade, Monte ou Rio Bíblico': 'Dã',
+      'Nome': 'Dalila',
+      'CEP / Lugar': 'Diadema',
+      'Animal': 'Dã',
     });
     await useCases.submitAnswers(room.id, daviId, {
-      'Personagem Bíblico': 'Daniel',
-      'Livro da Bíblia': 'Daniel',
-      'Cidade, Monte ou Rio Bíblico': 'Damasco',
+      'Nome': 'Daniel',
+      'CEP / Lugar': 'Diadema',
+      'Animal': 'Damasco',
     });
     expect(getRoomSpy).not.toHaveBeenCalled();
 
@@ -525,9 +573,9 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha (UC08)', () => {
     // Antes dos 15s mínimos, startStopCountdown falha com ConflictError
     await expect(
       useCases.startStopCountdown(room.id, 'player-host', {
-        'Personagem Bíblico': 'Davi',
-        'Livro da Bíblia': 'Daniel',
-        'Cidade, Monte ou Rio Bíblico': 'Damasco',
+        'Nome': 'Davi',
+        'CEP / Lugar': 'Diadema',
+        'Animal': 'Damasco',
       })
     ).rejects.toThrow(ConflictError);
 
@@ -541,9 +589,9 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha (UC08)', () => {
         room.id,
         'player-2',
         {
-          'Personagem Bíblico': 'Débora',
-          'Livro da Bíblia': 'Deuteronômio',
-          'Cidade, Monte ou Rio Bíblico': 'Derbe',
+          'Nome': 'Débora',
+          'CEP / Lugar': 'Dinamarca',
+          'Animal': 'Derbe',
         }
       );
       expect(winnerRoom.stopTriggeredBy).toBe('Ana');
@@ -553,9 +601,9 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha (UC08)', () => {
         room.id,
         'player-host',
         {
-          'Personagem Bíblico': 'Davi',
-          'Livro da Bíblia': 'Daniel',
-          'Cidade, Monte ou Rio Bíblico': 'Damasco',
+          'Nome': 'Davi',
+          'CEP / Lugar': 'Diadema',
+          'Animal': 'Damasco',
         }
       );
       expect(loserRoom.stopTriggeredBy).toBe('Ana');
@@ -581,9 +629,9 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha (UC08)', () => {
 
     await expect(
       useCases.startStopCountdown(room.id, 'player-host', {
-        'Personagem Bíblico': 'Barnabé',
-        'Livro da Bíblia': 'Baruque',
-        'Cidade, Monte ou Rio Bíblico': 'Belém',
+        'Nome': 'Barnabé',
+        'CEP / Lugar': 'Belém',
+        'Animal': 'Belém',
       })
     ).rejects.toThrow(ConflictError);
 
@@ -605,7 +653,7 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha (UC08)', () => {
       version: 4,
       phaseEndsAt: null,
       config: {
-        columns: ['Personagem Bíblico', 'Livro da Bíblia'],
+        columns: ['Nome', 'CEP / Lugar'],
         roundDurationSeconds: 90,
         totalRounds: 3,
         excludeHardLetters: true,
@@ -649,7 +697,7 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha (UC08)', () => {
           roundNumber: 1,
           playerId: 'p1',
           playerNickname: 'Mod',
-          columnName: 'Personagem Bíblico',
+          columnName: 'Nome',
           answerText: 'Abraão',
           status: 'unique',
           doubtCount: 0,
@@ -662,7 +710,7 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha (UC08)', () => {
           roundNumber: 2,
           playerId: 'p2',
           playerNickname: 'Ana',
-          columnName: 'Personagem Bíblico',
+          columnName: 'Nome',
           answerText: 'Moisés',
           status: 'unique',
           doubtCount: 0,
@@ -674,7 +722,7 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha (UC08)', () => {
           roundNumber: 2,
           playerId: 'p1',
           playerNickname: 'Mod',
-          columnName: 'Personagem Bíblico',
+          columnName: 'Nome',
           answerText: 'Mateus',
           status: 'unique',
           doubtCount: 0,
@@ -686,7 +734,7 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha (UC08)', () => {
           roundNumber: 2,
           playerId: 'p3',
           playerNickname: 'Bruno',
-          columnName: 'Personagem Bíblico',
+          columnName: 'Nome',
           answerText: 'Marcos',
           status: 'repeated',
           doubtCount: 0,
@@ -712,7 +760,7 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha (UC08)', () => {
     const roomService = new MemoryMultiplayerRoomService();
     const useCases = new AdedonhaUseCases(roomService);
     const created = await useCases.createRoom('Host217', [
-      'Personagem Bíblico',
+      'Nome',
       'Lugar Bíblico',
     ]);
     await useCases.joinRoom(created.code, 'Ana217');
@@ -724,21 +772,21 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha (UC08)', () => {
     const p3 = started.players[2].id;
 
     await useCases.submitAnswers(started.id, p1, {
-      'Personagem Bíblico': 'Abraão',
+      'Nome': 'Abraão',
       'Lugar Bíblico': 'Abraão',
     });
     await useCases.submitAnswers(started.id, p2, {
-      'Personagem Bíblico': '  abraao  ',
+      'Nome': '  abraao  ',
       'Lugar Bíblico': 'Antioquia',
     });
     const tally = await useCases.finishRoundByTimeOut(started.id, p3, {
-      'Personagem Bíblico': 'ABRAÃO',
+      'Nome': 'ABRAÃO',
       'Lugar Bíblico': '',
     });
 
     const getPersonagem = (r: typeof tally, pid: string) =>
       r.submissions.find(
-        (s) => s.columnName === 'Personagem Bíblico' && s.playerId === pid
+        (s) => s.columnName === 'Nome' && s.playerId === pid
       )!;
     const getLugar = (r: typeof tally, pid: string) =>
       r.submissions.find(
@@ -826,7 +874,7 @@ describe('AdedonhaUseCases — Regras de Negócio da Adedonha (UC08)', () => {
             id: 'sub-blank',
             roomId: room.id,
             roundNumber: 1,
-            columnName: 'Personagem Bíblico',
+            columnName: 'Nome',
             playerId: 'player-host',
             playerNickname: 'HostSpy',
             answerText: '   ',

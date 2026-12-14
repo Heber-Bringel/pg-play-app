@@ -45,9 +45,9 @@ export type AdedonhaSubmissionStatus =
 export type AdedonhaTallyVerdict = 'valid' | 'invalid';
 
 export type AdedonhaPack =
-  | 'Bíblico'
   | 'Adedonha Clássica'
-  | 'Entretenimento & Cultura';
+  | 'Entretenimento & Cultura'
+  | 'Bíblico';
 
 export type AdedonhaRoundDuration = 45 | 60 | 90 | 120;
 export type AdedonhaTotalRounds = 3 | 5 | 7 | 10;

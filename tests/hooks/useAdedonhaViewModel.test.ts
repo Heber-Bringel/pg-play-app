@@ -182,19 +182,19 @@ describe('useAdedonhaViewModel — Hook da Adedonha em Sala Multiplayer (UC08)',
     act(() => {
       harness
         .getActions()
-        .handleChangeAnswer('Personagem Bíblico', 'Moisés');
+        .handleChangeAnswer('Nome', 'Moisés');
     });
-    expect(harness.getState().fieldErrors['Personagem Bíblico']).toBe(
+    expect(harness.getState().fieldErrors['Nome']).toBe(
       'A resposta deve começar com a letra D'
     );
     expect(harness.getState().canTriggerAdedonha).toBe(false);
 
     act(() => {
-      harness.getActions().handleChangeAnswer('Personagem Bíblico', 'Davi');
-      harness.getActions().handleChangeAnswer('Livro da Bíblia', 'Daniel');
+      harness.getActions().handleChangeAnswer('Nome', 'Daniela');
+      harness.getActions().handleChangeAnswer('CEP / Lugar', 'Diadema');
       harness
         .getActions()
-        .handleChangeAnswer('Cidade, Monte ou Rio Bíblico', 'Damasco');
+        .handleChangeAnswer('Animal', 'Damasco');
     });
     // Enquanto o tempo mínimo de 15s (após roleta) não zera, o botão permanece travado
     expect(harness.getState().stopLockSecondsRemaining).toBe(
@@ -222,7 +222,7 @@ describe('useAdedonhaViewModel — Hook da Adedonha em Sala Multiplayer (UC08)',
     });
     expect(harness.getState().room?.phase).toBe('tally');
     expect(harness.getState().currentTallyColumnName).toBe(
-      'Personagem Bíblico'
+      'Nome'
     );
 
     const ownSub = harness
@@ -558,16 +558,16 @@ describe('useAdedonhaViewModel — Hook da Adedonha em Sala Multiplayer (UC08)',
     expect(harness.getState().pendingAction).toBeNull();
 
     // Pacotes temáticos na ViewModel atualizam suggestedColumns dinamicamente (Spec 059)
-    expect(harness.getState().selectedPacks).toEqual(['Bíblico']);
+    expect(harness.getState().selectedPacks).toEqual(['Adedonha Clássica']);
     await act(async () => {
-      await harness.getActions().handleTogglePack('Adedonha Clássica');
+      await harness.getActions().handleTogglePack('Bíblico');
     });
     expect(harness.getState().selectedPacks).toEqual([
-      'Bíblico',
       'Adedonha Clássica',
+      'Bíblico',
     ]);
-    expect(harness.getState().suggestedColumns).toContain('CEP / Lugar');
-    expect(harness.getState().room?.config.columns).toContain('CEP / Lugar');
+    expect(harness.getState().suggestedColumns).toContain('Livro da Bíblia');
+    expect(harness.getState().room?.config.columns).toContain('Livro da Bíblia');
 
     harness.unmount();
   });
@@ -956,13 +956,13 @@ describe('useAdedonhaViewModel — Hook da Adedonha em Sala Multiplayer (UC08)',
     const fillingRoom = await service.openRoundFilling(created.id, 'roulette');
     act(() => {
       emitAnaRoom(fillingRoom);
-      anaHarness.getActions().handleChangeAnswer('Personagem Bíblico', 'Davi');
+      anaHarness.getActions().handleChangeAnswer('Nome', 'Davi');
       anaHarness
         .getActions()
-        .handleChangeAnswer('Livro da Bíblia', 'Deuteronômio');
+        .handleChangeAnswer('CEP / Lugar', 'Dinamarca');
       anaHarness
         .getActions()
-        .handleChangeAnswer('Cidade, Monte ou Rio Bíblico', 'Damasco');
+        .handleChangeAnswer('Animal', 'Damasco');
     });
 
     // Entra em stop_countdown: disparo automático imediato falha após 2 tentativas -> status 'failed'
@@ -1047,15 +1047,15 @@ describe('useAdedonhaViewModel — Hook da Adedonha em Sala Multiplayer (UC08)',
     });
 
     act(() => {
-      hostHarness.getActions().handleChangeAnswer('Personagem Bíblico', 'Davi');
-      hostHarness.getActions().handleChangeAnswer('Livro da Bíblia', 'Daniel');
+      hostHarness.getActions().handleChangeAnswer('Nome', 'Davi');
+      hostHarness.getActions().handleChangeAnswer('CEP / Lugar', 'Diadema');
       // 3ª coluna deixada com 1 letra (incompleta)
       hostHarness
         .getActions()
-        .handleChangeAnswer('Cidade, Monte ou Rio Bíblico', 'D');
+        .handleChangeAnswer('Animal', 'D');
     });
     expect(hostHarness.getState().incompleteColumnsOnStop).toEqual([
-      'Cidade, Monte ou Rio Bíblico',
+      'Animal',
     ]);
 
     act(() => {
@@ -1073,7 +1073,7 @@ describe('useAdedonhaViewModel — Hook da Adedonha em Sala Multiplayer (UC08)',
     act(() => {
       hostHarness
         .getActions()
-        .handleChangeAnswer('Cidade, Monte ou Rio Bíblico', 'Damasco');
+        .handleChangeAnswer('Animal', 'Damasco');
     });
     await act(async () => {
       await hostHarness.getActions().handleTriggerAdedonha();
@@ -1136,7 +1136,7 @@ describe('useAdedonhaViewModel — Hook da Adedonha em Sala Multiplayer (UC08)',
             roundNumber: 1,
             playerId: p.id,
             playerNickname: p.nickname,
-            columnName: 'Personagem Bíblico',
+            columnName: 'Nome',
             answerText: 'Barnabé',
             status: 'pending' as const,
             doubtCount: 0,
@@ -1148,7 +1148,7 @@ describe('useAdedonhaViewModel — Hook da Adedonha em Sala Multiplayer (UC08)',
             roundNumber: 1,
             playerId: 'ghost-player',
             playerNickname: 'Saiu',
-            columnName: 'Personagem Bíblico',
+            columnName: 'Nome',
             answerText: 'Boaz',
             status: 'pending' as const,
             doubtCount: 0,

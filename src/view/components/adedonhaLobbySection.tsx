@@ -21,9 +21,9 @@ const HARD_LETTERS_SET = new Set(['K', 'W', 'Y']);
 const DURATION_OPTIONS: AdedonhaRoundDuration[] = [45, 60, 90, 120];
 const ROUNDS_OPTIONS: AdedonhaTotalRounds[] = [3, 5, 7, 10];
 const ADEDONHA_PACK_OPTIONS: AdedonhaPack[] = [
-  'Bíblico',
   'Adedonha Clássica',
   'Entretenimento & Cultura',
+  'Bíblico',
 ];
 
 type LobbyPlayerRowProps = {
@@ -179,9 +179,7 @@ export const AdedonhaLobbySection = ({
   const activePacks: AdedonhaPack[] =
     selectedPacks && selectedPacks.length > 0
       ? selectedPacks
-      : room.config.selectedPacks && room.config.selectedPacks.length > 0
-        ? room.config.selectedPacks
-        : ['Bíblico'];
+      : (room.config.selectedPacks ?? []);
 
   const onAddCustomColumn = async () => {
     const added = await onAddColumn(newColumnInput);
