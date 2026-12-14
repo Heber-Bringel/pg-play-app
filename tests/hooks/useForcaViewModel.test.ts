@@ -77,7 +77,7 @@ describe('useForcaViewModel — Hook da Arena do Jogo da Forca (UC05)', () => {
     const state = harness.getState();
     expect(state.phase).toBe('setup');
     expect(state.teams).toHaveLength(2);
-    expect(state.currentTeam?.name).toBe('Tribo de Judá');
+    expect(state.currentTeam?.name).toBe('Equipe Azul');
     expect(state.maxAttempts).toBe(6);
     expect(state.remainingAttempts).toBe(6);
     expect(state.currentPuzzle?.word).toBe('COMUNHÃO');

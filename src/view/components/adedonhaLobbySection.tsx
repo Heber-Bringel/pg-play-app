@@ -566,7 +566,7 @@ export const AdedonhaLobbySection = ({
       {isCurrentPlayerHost ? (
         <View style={styles.footerBlock}>
           <Text allowFontScaling style={styles.configSummaryHint}>
-            {`${room.config.columns.length} coluna(s) bíblica(s) · ${room.config.roundDurationSeconds}s por rodada · ${room.config.totalRounds} rodadas`}
+            {`${room.config.columns.length} coluna(s) · ${room.config.roundDurationSeconds}s por rodada · ${room.config.totalRounds} rodadas`}
           </Text>
 
           <ExpressiveButton

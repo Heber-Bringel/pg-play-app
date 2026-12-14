@@ -484,7 +484,7 @@ export function useAdedonhaViewModel(
           onError: (err) => {
             applyError(
               err,
-              'Não foi possível criar a sala da Adedonha Bíblica. Tente novamente.'
+              'Não foi possível criar a sala da Adedonha. Tente novamente.'
             );
           },
         }
@@ -1144,7 +1144,7 @@ export function useAdedonhaViewModel(
         setRoom(prevRoom);
         applyError(
           err,
-          'Não foi possível adicionar a coluna bíblica. Tente novamente.',
+          'Não foi possível adicionar a coluna. Tente novamente.',
           'columnName'
         );
         return false;
@@ -1670,7 +1670,7 @@ export function useAdedonhaViewModel(
       onError: (err) => {
         applyError(
           err,
-          'Não foi possível reconectar à sala da Adedonha Bíblica. Verifique sua internet e tente novamente.'
+          'Não foi possível reconectar à sala da Adedonha. Verifique sua internet e tente novamente.'
         );
       },
     });

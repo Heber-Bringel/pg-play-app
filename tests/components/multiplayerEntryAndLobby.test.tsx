@@ -448,7 +448,7 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
   it('MultiplayerEntrySection evita flash antes de 300ms, exibe aviso tonal de lentidão com barra de progresso e erro sem botões extras', async () => {
     const screen = await render(
       <MultiplayerEntrySection
-        gameTitle="Adedonha Bíblica · Sala Multiplayer"
+        gameTitle="Adedonha · Sala Multiplayer"
         gameDescription="Descrição"
         playersTag="2 a 16 jogadores"
         gameIcon="alphabetical-variant"
@@ -471,7 +471,7 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
 
     await screen.rerender(
       <MultiplayerEntrySection
-        gameTitle="Adedonha Bíblica · Sala Multiplayer"
+        gameTitle="Adedonha · Sala Multiplayer"
         gameDescription="Descrição"
         playersTag="2 a 16 jogadores"
         gameIcon="alphabetical-variant"
@@ -499,7 +499,7 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
 
     await screen.rerender(
       <MultiplayerEntrySection
-        gameTitle="Adedonha Bíblica · Sala Multiplayer"
+        gameTitle="Adedonha · Sala Multiplayer"
         gameDescription="Descrição"
         playersTag="2 a 16 jogadores"
         gameIcon="alphabetical-variant"
@@ -569,7 +569,7 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
     const onJoinRoom = jest.fn().mockResolvedValue(false);
     const screen = await render(
       <MultiplayerEntrySection
-        gameTitle="Adedonha Bíblica · Sala Multiplayer"
+        gameTitle="Adedonha · Sala Multiplayer"
         gameDescription="Jogo bíblico"
         playersTag="2 a 16 jogadores"
         gameIcon="alphabetical-variant"
@@ -595,7 +595,7 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
     const onJoinDemoRoom = jest.fn().mockResolvedValue(true);
     const screen = await render(
       <MultiplayerEntrySection
-        gameTitle="Adedonha Bíblica · Sala Multiplayer"
+        gameTitle="Adedonha · Sala Multiplayer"
         gameDescription="Jogo bíblico"
         playersTag="2 a 16 jogadores"
         gameIcon="alphabetical-variant"

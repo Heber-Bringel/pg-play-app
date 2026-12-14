@@ -81,7 +81,7 @@ const KICKED_TOKEN_SENTINEL = '__kicked__';
 const GUEST_VIEWER_TAG = 'guest';
 
 const GAME_LABELS: Record<GameType, string> = {
-  adedonha: 'Adedonha Bíblica',
+  adedonha: 'Adedonha',
   cidade_dorme: 'Cidade Dorme',
   desenho: 'Desenho Relâmpago',
 };
@@ -666,7 +666,7 @@ export class MultiplayerRoomDO extends DurableObject {
           break;
         default:
           throw new RoomEngineError(
-            'Esta ação não está disponível na Adedonha Bíblica.',
+            'Esta ação não está disponível na Adedonha.',
             400
           );
       }

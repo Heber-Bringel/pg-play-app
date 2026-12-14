@@ -204,7 +204,7 @@ describe('Feedback tátil do cronômetro nas ViewModels (#77)', () => {
     hook.unmount();
   });
 
-  it('Complete o Versículo: 10 pulsos e 1 vibração forte; responder antes não vibra forte', async () => {
+  it('Complete a Frase: 10 pulsos e 1 vibração forte; responder antes não vibra forte', async () => {
     const { haptic, feedback } = buildFeedback();
     const useCase = new VersiculoUseCases(new MemoryVerseDataSource(), twoTeams());
     const hook = renderHook(() => useVersiculoViewModel(useCase, feedback));
@@ -417,7 +417,7 @@ describe('Vibração de acerto e erro nas ViewModels (#77)', () => {
     hook.unmount();
   });
 
-  it('Complete o Versículo: envio certo vibra sucesso, envio errado vibra erro e tempo esgotado só o esgotado', async () => {
+  it('Complete a Frase: envio certo vibra sucesso, envio errado vibra erro e tempo esgotado só o esgotado', async () => {
     const { haptic, feedback } = buildFeedback();
     const useCase = new VersiculoUseCases(new MemoryVerseDataSource(), twoTeams());
     const hook = renderHook(() => useVersiculoViewModel(useCase, feedback));

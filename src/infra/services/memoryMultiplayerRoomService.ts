@@ -808,7 +808,7 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
       return this.saveAndNotify(room);
     } catch (err: unknown) {
       if (err instanceof DataSourceError) throw err;
-      throw new DataSourceError('Não foi possível criar a sala de Adedonha Bíblica.');
+      throw new DataSourceError('Não foi possível criar a sala de Adedonha.');
     }
   }
 
@@ -819,7 +819,7 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
     );
     if (!found) {
       throw new DataSourceError(
-        `Nenhuma sala de Adedonha Bíblica encontrada com o código "${normalizedCode}". Confira o código PIN e tente novamente.`,
+        `Nenhuma sala de Adedonha encontrada com o código "${normalizedCode}". Confira o código PIN e tente novamente.`,
         { code: 'NOT_FOUND' }
       );
     }

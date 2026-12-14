@@ -1,6 +1,6 @@
 # PG PLAY — Cloudflare Multiplayer Worker
 
-Worker que hospeda **100% da infraestrutura multiplayer** do PG PLAY na Cloudflare (Adedonha Bíblica, Cidade Dorme e Desenho Relâmpago).
+Worker que hospeda **100% da infraestrutura multiplayer** do PG PLAY na Cloudflare (Adedonha, Cidade Dorme e Desenho Relâmpago).
 
 ## Salas com Durable Objects + SQLite (`MultiplayerRoomDO`)
 

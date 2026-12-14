@@ -62,7 +62,7 @@ function createHookHarness(
   };
 }
 
-describe('useAdedonhaViewModel — Hook da Adedonha Bíblica em Sala Multiplayer (UC08)', () => {
+describe('useAdedonhaViewModel — Hook da Adedonha em Sala Multiplayer (UC08)', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     mockPush.mockClear();

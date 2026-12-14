@@ -322,7 +322,7 @@ export function useVersiculoViewModel(
             setError(err.message);
             setInlineErrorVisualKind(toErrorVisualKind(err));
           } else {
-            setError('Não foi possível iniciar Complete o Versículo. Tente novamente.');
+            setError('Não foi possível iniciar Complete a Frase. Tente novamente.');
             setInlineErrorVisualKind('generic');
           }
         },

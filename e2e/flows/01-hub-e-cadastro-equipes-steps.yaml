@@ -6,7 +6,7 @@ appId: br.edu.ifpi.pgplay
 - tapOn: "1 Celular"
 - assertVisible: "Quiz Relâmpago"
 - tapOn: "Multi-Celular"
-- assertVisible: "Adedonha Bíblica"
+- assertVisible: "Adedonha"
 - tapOn: "Todos"
 - assertVisible: "Mímica Expressiva"
 - runFlow:

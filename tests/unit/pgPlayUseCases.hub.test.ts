@@ -44,6 +44,24 @@ describe('PgPlayUseCases — Catálogo e Hub de Jogos (UC01)', () => {
     expect(await useCases.listMinigames('pedidos')).toEqual([]);
   });
 
+  it('não cita religião no título nem na descrição de nenhum jogo (#233)', async () => {
+    const useCases = new PgPlayUseCases(
+      new MemoryTeamDataSource(),
+      new MemoryGameCatalogDataSource(),
+      new MemoryMatchSettingsDataSource()
+    );
+
+    const games = await useCases.listMinigames();
+
+    expect(games.find((g) => g.id === 'adedonha')?.title).toBe('Adedonha');
+    expect(games.find((g) => g.id === 'versiculo')?.title).toBe('Complete a Frase');
+    for (const game of games) {
+      expect(`${game.title} ${game.description}`).not.toMatch(
+        /b[íi]bli|vers[íi]culo|passagem|igreja|crist|deus|ora[çc][ãa]o/i
+      );
+    }
+  });
+
   it('deve filtrar minigames por texto ignorando acentos, espaços e caixa (RF03)', async () => {
     const useCases = new PgPlayUseCases(
       new MemoryTeamDataSource(),

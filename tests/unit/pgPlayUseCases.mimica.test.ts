@@ -14,8 +14,8 @@ describe('PgPlayUseCases — Regras de Negócio da Arena de Mímica Expressiva (
     const cards = await useCases.listMimicaCards();
 
     expect(teams).toHaveLength(2);
-    expect(teams[0].name).toBe('Tribo de Judá');
-    expect(teams[1].name).toBe('Leões da Fé');
+    expect(teams[0].name).toBe('Equipe Azul');
+    expect(teams[1].name).toBe('Equipe Laranja');
     expect(cards.length).toBeGreaterThanOrEqual(10);
   });
 
@@ -90,8 +90,8 @@ describe('PgPlayUseCases — Regras de Negócio da Arena de Mímica Expressiva (
 
   it('deve descontar 5 pontos ao pular palavra quando a equipe possui saldo suficiente (RF25)', async () => {
     const teamDs = new MemoryTeamDataSource([
-      { id: 'team-1', name: 'Tribo de Judá', score: 20 },
-      { id: 'team-2', name: 'Leões da Fé', score: 0 },
+      { id: 'team-1', name: 'Equipe Azul', score: 20 },
+      { id: 'team-2', name: 'Equipe Laranja', score: 0 },
     ]);
     const catalogDs = new MemoryGameCatalogDataSource();
     const useCases = new PgPlayUseCases(teamDs, catalogDs, new MemoryMatchSettingsDataSource());
@@ -104,8 +104,8 @@ describe('PgPlayUseCases — Regras de Negócio da Arena de Mímica Expressiva (
 
   it('não deve permitir pontuação negativa ao pular palavra com placar zero ou menor que 5 (RF25)', async () => {
     const teamDs = new MemoryTeamDataSource([
-      { id: 'team-1', name: 'Tribo de Judá', score: 0 },
-      { id: 'team-2', name: 'Leões da Fé', score: 3 },
+      { id: 'team-1', name: 'Equipe Azul', score: 0 },
+      { id: 'team-2', name: 'Equipe Laranja', score: 3 },
     ]);
     const catalogDs = new MemoryGameCatalogDataSource();
     const useCases = new PgPlayUseCases(teamDs, catalogDs, new MemoryMatchSettingsDataSource());

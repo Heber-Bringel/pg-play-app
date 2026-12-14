@@ -95,7 +95,7 @@ export const TeamsScreen = () => {
               <ExpressiveTextField
                 testID="team-name-input"
                 label="Nome da Equipe"
-                placeholder="Ex.: Tribo de Judá"
+                placeholder="Ex.: Equipe Azul"
                 value={state.newTeamName}
                 onChangeText={actions.setNewTeamName}
                 onSubmitEditing={() => {

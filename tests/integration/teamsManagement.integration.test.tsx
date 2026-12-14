@@ -17,8 +17,8 @@ describe('TeamsManagement Integration (View + ViewModel + UseCase + MemoryDataSo
     await render(<TeamsScreen />);
 
     await waitFor(() => {
-      expect(screen.getByText('Tribo de Judá')).toBeTruthy();
-      expect(screen.getByText('Leões da Fé')).toBeTruthy();
+      expect(screen.getByText('Equipe Azul')).toBeTruthy();
+      expect(screen.getByText('Equipe Laranja')).toBeTruthy();
     });
 
     const input = screen.getByLabelText('Nome da Equipe');

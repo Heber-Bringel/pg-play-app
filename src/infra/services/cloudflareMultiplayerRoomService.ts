@@ -659,7 +659,7 @@ export class CloudflareMultiplayerRoomService
   }
 
   // ---------------------------------------------------------------------------
-  // Adedonha Bíblica (UC08)
+  // Adedonha (UC08)
   // ---------------------------------------------------------------------------
 
   async getAdedonhaRoom(roomId?: string): Promise<AdedonhaRoom> {

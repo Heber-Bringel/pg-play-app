@@ -8,7 +8,7 @@ import { AuthError, ConflictError, DataSourceError, ValidationError } from '@/mo
 import { AdedonhaUseCases } from '@/usecase/adedonhaUseCases';
 
 
-describe('AdedonhaUseCases — Regras de Negócio da Adedonha Bíblica (UC08)', () => {
+describe('AdedonhaUseCases — Regras de Negócio da Adedonha (UC08)', () => {
   it('deve carregar a sala padrão, sugerir colunas bíblicas e permitir adicionar/remover colunas (RF21)', async () => {
     const roomService = new MemoryMultiplayerRoomService();
     const useCases = new AdedonhaUseCases(roomService);
