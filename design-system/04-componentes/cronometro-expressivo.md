@@ -46,7 +46,7 @@ Origem no sistema base: Não existe no Material 3 base; construído com os subsi
   - **Esgotado (`0s`):** uma vibração forte (`notificação de erro`).
   - **Reduzir movimento:** sem pulsos (assim como sem pulsação visual); a vibração de tempo esgotado continua, por ser um aviso único de fim de turno.
   - O cronômetro só vibra quando desce de 1 em 1 segundo: reiniciar o turno, abrir o modal "Sair" ou terminar antes do tempo não vibra. Em aparelhos sem motor de vibração (web, emuladores), nada acontece.
-  - Fica fora do Termômetro de Pedidos (momento de oração) e dos jogos em rede (Adedonha e Cidade Dorme).
+  - Fica fora dos jogos em rede (Adedonha e Cidade Dorme).
   - Implementação: `GameFeedbackUseCases` (regra) e `IHapticService` (`triggerTimerPulse` / `triggerTimerExpired`); spec `specs/026-ds-feedback-haptico-cronometro/`.
   - Acerto e erro das respostas (Quiz, Forca e Versículo) seguem a mesma lógica: ver [alternativa-quiz.md](alternativa-quiz.md) e [teclado-forca.md](teclado-forca.md).
 - **Feedback sonoro (sons de jogo):** nos jogos de 1 celular com contagem regressiva (Mímica, Quiz, Quem Sou Eu e Complete o Versículo), o cronômetro também emite avisos sonoros curtos quando o som de jogo está ligado (`SoundPreference.enabled = true`, botão `volume-high` / `volume-off` no cabeçalho):
@@ -54,7 +54,7 @@ Origem no sistema base: Não existe no Material 3 base; construído com os subsi
   - **Tempo correndo (acima de `10s`):** um tic-tac suave e baixo por segundo (`tique-calmo.wav`, `playTimerCalmTick`), sem vibração, para o grupo sentir o tempo passar sem cansar.
   - **Crítico (`10s` → `1s`):** um pulso sonoro ritmado curto (`< 200 ms`) por segundo (`tick-10s.wav`, `playTimerTick`), sincronizado com a pulsação visual elástica e a vibração tátil da contagem regressiva final.
   - **Tempo esgotado (`1s → 0s`):** um apito curto de encerramento (`tempo-esgotado.wav`, `playTimerExpired`).
-  - **Silêncio e degradação:** respeita o botão de som do cabeçalho e o modo silencioso do iOS (`playsInSilentMode: false`). Fora do Termômetro de Pedidos, Cidade Dorme e Adedonha. Implementação: `GameFeedbackUseCases` + `ISoundService`; specs `specs/027-ds-sons-de-jogo/` e `specs/028-ds-som-contagem-regressiva/` e `specs/034-ds-tique-cronometro/`.
+  - **Silêncio e degradação:** respeita o botão de som do cabeçalho e o modo silencioso do iOS (`playsInSilentMode: false`). Fora do Cidade Dorme e da Adedonha. Implementação: `GameFeedbackUseCases` + `ISoundService`; specs `specs/027-ds-sons-de-jogo/` e `specs/028-ds-som-contagem-regressiva/` e `specs/034-ds-tique-cronometro/`.
 
 ## Faça e evite
 

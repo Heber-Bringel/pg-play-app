@@ -16,7 +16,7 @@ Origem no sistema base: Material 3 Expressive + padrão vetorial *line-art* repe
 1. **Superfície base:** `semantic.color.surface` (`#FDF8FF` no claro e `#141218` no escuro), acompanhando automaticamente o `ThemeProvider` (inclusive na transição Dia/Noite do *Cidade Dorme*).
 2. **Tile repetitivo com deslocamento em tijolo (*brick offset*):** módulo de `200×200 dp` (`backgroundPattern.tileSize`, escalado de `baseTileSize = 260`) deslocado horizontalmente em `-50%` nas linhas ímpares para eliminar aparência de grade rígida em qualquer tela (celular, tablet e Web).
 3. **18 doodles line-art do PG PLAY + micro-preenchedores:**
-   - **Minigames e dinâmicas:** grade de palavras cruzadas (Forca/Adedonha), cronômetro, raio, lâmpada de ideia, ponto de interrogação `?`, máscara de teatro (Mímica), lápis (Desenho), lua crescente e lupa (Cidade Dorme), livro aberto (Complete o Versículo), coração (Termômetro), troféu e coroa (Placar), balão de fala sorridente (PG).
+   - **Minigames e dinâmicas:** grade de palavras cruzadas (Forca/Adedonha), cronômetro, raio, lâmpada de ideia, ponto de interrogação `?`, máscara de teatro (Mímica), lápis (Desenho), lua crescente e lupa (Cidade Dorme), livro aberto (Complete o Versículo), coração (comunhão), troféu e coroa (Placar), balão de fala sorridente (PG).
    - **Jogos clássicos em grupo:** dado D6, cartas, ampulheta e gamepad.
    - **Micro-preenchedores:** estrelinhas de 4 pontas, `+`, `×`, losangos e pontinhos distribuídos nos espaços livres.
 
