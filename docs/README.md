@@ -27,7 +27,7 @@ docs/
 └── jogos/
     ├── README.md                                    # Catálogo de jogos (Modo Sala Multiplayer vs. Modo 1 Celular)
     ├── cidade-dorme.md                              # Especificação completa do Cidade Dorme (Narrador por áudio)
-    └── adedonha-biblica.md                          # Especificação completa da Adedonha Bíblica (Roleta Expressiva M3)
+    └── adedonha.md                                  # Especificação completa da Adedonha (Roleta Expressiva M3)
 ```
 
 ---
@@ -44,6 +44,6 @@ docs/
    - Requisitos Funcionais (`RF01` a `RF31`), Requisitos Não Funcionais (`RNF01` a `RNF11`), Casos de Uso (`UC01` a `UC08`) e Matriz de Rastreabilidade.
 5. 🎮 **[Catálogo de Jogos (`jogos/README.md`)](jogos/README.md)**
    - 🌙 **[Cidade Dorme (`jogos/cidade-dorme.md`)](jogos/cidade-dorme.md)** — Dedução social em Sala Multiplayer com Narrador do próprio app via voz clonada (masculina ou feminina) e transição automática entre tema Escuro (Noite) e Claro (Dia).
-   - ✍️📖 **[Adedonha Bíblica (`jogos/adedonha-biblica.md`)](jogos/adedonha-biblica.md)** — Disputa em Sala Multiplayer com Roleta Expressiva do Alfabeto (Material 3 Expressive), colunas criadas pelo Moderador e apuração assistida com botão *"Levantar Dúvida ✋"*.
+   - ✍️ **[Adedonha (`jogos/adedonha.md`)](jogos/adedonha.md)** — Disputa em Sala Multiplayer com Roleta Expressiva do Alfabeto (Material 3 Expressive), colunas criadas pelo Moderador e apuração assistida com botão *"Levantar Dúvida ✋"*.
 6. 🎨 **[Sistema de Design PG Play Expressive (`../design-system/README.md`)](../design-system/README.md)**
    - Princípios, Tokens, Fundamentos, Componentes em React Native + Expo, Padrões, Acessibilidade e Testes.

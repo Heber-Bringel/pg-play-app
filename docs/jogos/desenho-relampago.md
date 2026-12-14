@@ -27,7 +27,7 @@ Configurados pelo **Anfitrião** no Lobby antes de iniciar a partida:
 | Jogadores na sala | `2+` | `2` a `16` participantes (entrada por código PIN + apelido, sem login) |
 | Tempo por turno | `90s` | `60s`, `90s`, `120s` |
 | Número de rodadas | `2` | `1` a `5` (cada rodada = todos os jogadores da sala desenham 1 vez) |
-| Pacotes desenháveis (`RF44`) | `6` iniciais | seleção múltipla por `ExpressiveChip` entre os `10` pacotes (*Bíblico*, *Animais*, *Objetos*, *Comidas*, *Lugares e Natureza*, *Transportes*, *Profissões*, *Esportes*, *Ações*, *Instrumentos Musicais*); ao menos 1 ativo |
+| Pacotes desenháveis (`RF44`) | `6` iniciais | seleção múltipla por `ExpressiveChip` entre os `10` pacotes (*Animais*, *Objetos*, *Comidas*, *Lugares e Natureza*, *Transportes*, *Profissões*, *Esportes*, *Ações*, *Instrumentos Musicais*, *Bíblico*); ao menos 1 ativo |
 | Exibição inicial do tema (`RF42`) | `5s` | fixo (`5s` no início do turno; botão discreto **"Espiar palavra"** exibe novamente por `3s` para o desenhista) |
 
 ---
