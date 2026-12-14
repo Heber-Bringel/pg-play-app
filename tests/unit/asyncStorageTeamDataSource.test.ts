@@ -24,13 +24,26 @@ describe('AsyncStorageTeamDataSource', () => {
     const teams = await dataSource.listTeams();
 
     expect(teams).toHaveLength(2);
-    expect(teams[0].name).toBe('Tribo de Judá');
-    expect(teams[1].name).toBe('Leões da Fé');
+    expect(teams[0].name).toBe('Equipe Azul');
+    expect(teams[1].name).toBe('Equipe Laranja');
     expect(mockedAsyncStorage.setItem).toHaveBeenCalledTimes(1);
   });
 
   it('retorna equipes salvas quando storage já possui dados', async () => {
     const saved = [{ id: 't1', name: 'Alfa', score: 30 }];
+    mockedAsyncStorage.getItem.mockResolvedValueOnce(JSON.stringify(saved));
+
+    const teams = await dataSource.listTeams();
+
+    expect(teams).toEqual(saved);
+    expect(mockedAsyncStorage.setItem).not.toHaveBeenCalled();
+  });
+
+  it('mantém intactas as equipes padrão antigas já gravadas no aparelho (#233)', async () => {
+    const saved = [
+      { id: 'team-1', name: 'Tribo de Judá', score: 40 },
+      { id: 'team-2', name: 'Leões da Fé', score: 25 },
+    ];
     mockedAsyncStorage.getItem.mockResolvedValueOnce(JSON.stringify(saved));
 
     const teams = await dataSource.listTeams();
