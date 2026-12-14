@@ -37,13 +37,11 @@ import type { IMultiplayerEntryPreferenceUseCases } from '@/usecase/iMultiplayer
 import type { IPgPlayUseCases } from '@/usecase/iPgPlayUseCases';
 import type { IQuemSouEuUseCases } from '@/usecase/iQuemSouEuUseCases';
 import type { ISoundPreferenceUseCases } from '@/usecase/iSoundPreferenceUseCases';
-import type { ITermometroUseCases } from '@/usecase/iTermometroUseCases';
 import type { IThemePreferenceUseCases } from '@/usecase/iThemePreferenceUseCases';
 import type { IVersiculoUseCases } from '@/usecase/iVersiculoUseCases';
 import { PgPlayUseCases } from '@/usecase/pgPlayUseCases';
 import { QuemSouEuUseCases } from '@/usecase/quemSouEuUseCases';
 import { SoundPreferenceUseCases } from '@/usecase/soundPreferenceUseCases';
-import { TermometroUseCases } from '@/usecase/termometroUseCases';
 import { ThemePreferenceUseCases } from '@/usecase/themePreferenceUseCases';
 import { VersiculoUseCases } from '@/usecase/versiculoUseCases';
 
@@ -128,9 +126,6 @@ export const themePreferenceUseCases: IThemePreferenceUseCases =
 
 export const soundPreferenceUseCases: ISoundPreferenceUseCases =
   new SoundPreferenceUseCases(soundPreferenceDataSource);
-
-export const termometroUseCases: ITermometroUseCases =
-  new TermometroUseCases();
 
 export const desenhoUseCases: IDesenhoUseCases = new DesenhoUseCases(
   multiplayerRoomService,
