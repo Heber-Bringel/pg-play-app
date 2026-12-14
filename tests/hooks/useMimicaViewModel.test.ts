@@ -76,7 +76,7 @@ describe('useMimicaViewModel — Hook da Arena de Mímica Expressiva (UC03)', ()
     const state = harness.getState();
     expect(state.loading).toBe(false);
     expect(state.phase).toBe('pass-turn');
-    expect(state.currentTeam?.name).toBe('Tribo de Judá');
+    expect(state.currentTeam?.name).toBe('Equipe Azul');
     expect(state.secondsRemaining).toBe(60);
     expect(state.currentCard?.word).toBe('Noé Construindo a Arca');
 
@@ -302,7 +302,7 @@ describe('useMimicaViewModel — Hook da Arena de Mímica Expressiva (UC03)', ()
       harness.getActions().handleNextTurn();
     });
     expect(harness.getState().phase).toBe('pass-turn');
-    expect(harness.getState().currentTeam?.name).toBe('Leões da Fé');
+    expect(harness.getState().currentTeam?.name).toBe('Equipe Laranja');
 
     act(() => {
       harness.getActions().handleStartTurn();

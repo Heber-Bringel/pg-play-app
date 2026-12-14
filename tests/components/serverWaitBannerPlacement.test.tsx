@@ -44,7 +44,7 @@ function makeRoom(phase: AdedonhaRoom['phase']): AdedonhaRoom {
 
 describe('Avisos de espera/erro junto ao botão tocado (Issue #185)', () => {
   const entryProps = {
-    gameTitle: 'Adedonha Bíblica · Sala Multiplayer',
+    gameTitle: 'Adedonha · Sala Multiplayer',
     gameDescription: 'Descrição',
     playersTag: '2 a 16 jogadores',
     gameIcon: 'alphabetical-variant' as const,

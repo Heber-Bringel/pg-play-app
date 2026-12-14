@@ -13,8 +13,8 @@ describe('PgPlayUseCases — Gestão e Configuração de Equipes (UC01 / UC02)',
     const teams = await useCases.listTeams();
 
     expect(teams).toHaveLength(2);
-    expect(teams[0].name).toBe('Tribo de Judá');
-    expect(teams[1].name).toBe('Leões da Fé');
+    expect(teams[0].name).toBe('Equipe Azul');
+    expect(teams[1].name).toBe('Equipe Laranja');
     expect(teams[0].score).toBe(0);
   });
 
@@ -60,7 +60,7 @@ describe('PgPlayUseCases — Gestão e Configuração de Equipes (UC01 / UC02)',
     const catalogDs = new MemoryGameCatalogDataSource();
     const useCases = new PgPlayUseCases(teamDs, catalogDs, new MemoryMatchSettingsDataSource());
 
-    await expect(useCases.addTeam('  tribo de judá  ')).rejects.toThrow(
+    await expect(useCases.addTeam('  equipe azul  ')).rejects.toThrow(
       'Já existe uma equipe cadastrada com este nome.'
     );
   });
@@ -70,7 +70,7 @@ describe('PgPlayUseCases — Gestão e Configuração de Equipes (UC01 / UC02)',
     const catalogDs = new MemoryGameCatalogDataSource();
     const useCases = new PgPlayUseCases(teamDs, catalogDs, new MemoryMatchSettingsDataSource());
 
-    // Já existem 2 equipes (Tribo de Judá e Leões da Fé)
+    // Já existem 2 equipes (Equipe Azul e Equipe Laranja)
     await useCases.addTeam('Equipe 3');
     await useCases.addTeam('Equipe 4');
     await useCases.addTeam('Equipe 5');

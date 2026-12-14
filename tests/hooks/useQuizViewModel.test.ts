@@ -76,7 +76,7 @@ describe('useQuizViewModel — Hook da Arena de Quiz Relâmpago (UC04)', () => {
     expect(state.loading).toBe(false);
     expect(state.phase).toBe('pass-turn');
     expect(state.teams).toHaveLength(2);
-    expect(state.currentTeam?.name).toBe('Tribo de Judá');
+    expect(state.currentTeam?.name).toBe('Equipe Azul');
     // Padrão da doc do jogo: 10 perguntas, 5 por equipe com 2 equipes.
     expect(state.totalQuestions).toBe(10);
     expect(state.questionsPerTeam).toBe(5);
@@ -290,7 +290,7 @@ describe('useQuizViewModel — Hook da Arena de Quiz Relâmpago (UC04)', () => {
     expect(state.answerOutcome).toBeNull();
     expect(state.currentQuestionIndex).toBe(1);
     expect(state.currentTeamIndex).toBe(1);
-    expect(state.currentTeam?.name).toBe('Leões da Fé');
+    expect(state.currentTeam?.name).toBe('Equipe Laranja');
 
     harness.unmount();
   });

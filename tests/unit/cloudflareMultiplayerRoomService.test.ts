@@ -558,7 +558,7 @@ describe('CloudflareMultiplayerRoomService — sessão persistida, RNF11 e encer
       status: 409,
       json: async () => ({
         error:
-          'Este código PIN pertence a uma sala de Adedonha Bíblica. Abra esse jogo e entre por lá.',
+          'Este código PIN pertence a uma sala de Adedonha. Abra esse jogo e entre por lá.',
         code: 'wrong_game',
         actualGameType: 'adedonha',
       }),
@@ -578,7 +578,7 @@ describe('CloudflareMultiplayerRoomService — sessão persistida, RNF11 e encer
     } catch (err: unknown) {
       expect(err).toBeInstanceOf(ConflictError);
       expect((err as ConflictError).code).toBe('WRONG_GAME');
-      expect((err as ConflictError).message).toContain('Adedonha Bíblica');
+      expect((err as ConflictError).message).toContain('Adedonha');
     }
 
     const finishedFetch = (async () => ({

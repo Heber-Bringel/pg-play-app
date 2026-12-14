@@ -133,7 +133,7 @@ describe('useTeamsViewModel — Hook de Configuração e Gestão de Equipes (UC0
     await harness.mount();
 
     act(() => {
-      harness.getActions().setNewTeamName('Tribo de Judá');
+      harness.getActions().setNewTeamName('Equipe Azul');
     });
 
     await act(async () => {

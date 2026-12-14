@@ -35,7 +35,7 @@ describe('QuizRound Integration (View + ViewModel + UseCase + MemoryDataSource)'
     await fireEvent.press(screen.getByLabelText('Estou Pronto!'));
 
     // Contagem "3, 2, 1, VAI!" antes da pergunta (#99).
-    expect(screen.getByText('Vez da equipe Tribo de Judá, vamos lá!')).toBeTruthy();
+    expect(screen.getByText('Vez da equipe Equipe Azul, vamos lá!')).toBeTruthy();
     expect(screen.getByText('3')).toBeTruthy();
     await act(async () => {
       jest.advanceTimersByTime(PRE_GAME_STEP_MS * 3 + PRE_GAME_GO_MS);

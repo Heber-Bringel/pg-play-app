@@ -208,7 +208,7 @@ describe('AdedonhaScreen — Testes de Tela com Mocks de ViewModel (UC08)', () =
     const loadingTexts = loadingTree.root.findAllByType('Text' as any);
     expect(
       loadingTexts.some(
-        (t) => t.props.children === 'Conectando à Sala da Adedonha Bíblica...'
+        (t) => t.props.children === 'Conectando à Sala da Adedonha...'
       )
     ).toBe(true);
     jest.useRealTimers();
