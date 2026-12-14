@@ -311,7 +311,6 @@ export const AdedonhaSummarySection = ({
             {rankedPlayers.map((player, index) => {
               const isLeader = index === 0;
               const isMe = player.id === currentPlayerId;
-              const isFastest = awards.fastestHand?.id === player.id;
               return (
                 <AnimatedRankRow
                   key={player.id}
@@ -324,28 +323,29 @@ export const AdedonhaSummarySection = ({
                     style={[styles.rankRow, isLeader && styles.rankRowLeader]}
                   >
                     <View style={styles.rankLeft}>
-                      <MaterialCommunityIcons
-                        name={
-                          isLeader
-                            ? 'crown'
-                            : isFastest
-                              ? 'hand-back-right'
-                              : 'account'
-                        }
-                        size={activeTokens.semantic.icon.md}
-                        color={
-                          isLeader
-                            ? activeTokens.component.card.borderLeader
-                            : activeTokens.semantic.color.action
-                        }
-                      />
+                      <View
+                        style={[
+                          styles.rankPosBadge,
+                          isLeader && styles.rankPosBadgeLeader,
+                        ]}
+                      >
+                        <Text
+                          allowFontScaling
+                          style={[
+                            styles.rankPosText,
+                            isLeader && styles.rankPosTextLeader,
+                          ]}
+                        >
+                          {`${index + 1}º`}
+                        </Text>
+                      </View>
                       <View style={styles.rankInfo}>
                         <Text
                           allowFontScaling
                           numberOfLines={1}
                           style={styles.rankName}
                         >
-                          {`${index + 1}º · ${player.nickname}${isMe ? ' (Você)' : ''}`}
+                          {`${player.nickname}${isMe ? ' (Você)' : ''}`}
                         </Text>
                         <Text
                           allowFontScaling

@@ -1,7 +1,5 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { useTheme, type AppTokens, type ThemeMode } from '@/view/theme';
 
 export type RankingTeamRowProps = {
@@ -43,21 +41,16 @@ export const RankingTeamRow = ({
           isLeader ? styles.positionBadgeLeader : styles.positionBadgeDefault,
         ]}
       >
-        {isLeader ? (
-          <MaterialCommunityIcons
-            name="crown"
-            size={activeTokens.semantic.icon.md}
-            color={activeTokens.semantic.color.onHighlight}
-          />
-        ) : (
-          <Text
-            allowFontScaling
-            maxFontSizeMultiplier={maxScale}
-            style={styles.positionText}
-          >
-            {`${position}º`}
-          </Text>
-        )}
+        <Text
+          allowFontScaling
+          maxFontSizeMultiplier={maxScale}
+          style={[
+            styles.positionText,
+            isLeader ? styles.positionTextLeader : styles.positionTextDefault,
+          ]}
+        >
+          {`${position}º`}
+        </Text>
       </View>
 
       <View style={styles.teamInfo}>
@@ -70,13 +63,6 @@ export const RankingTeamRow = ({
         >
           {teamName}
         </Text>
-        {isLeader ? (
-          <ExpressiveTag
-            label="Líder"
-            tone="highlight"
-            themeMode={themeMode}
-          />
-        ) : null}
       </View>
 
       <Text
@@ -138,12 +124,15 @@ const createStyles = (activeTokens: AppTokens) => {
       fontSize: font.label.size,
       fontWeight: font.label.weight,
       lineHeight: font.label.lineHeight,
+    },
+    positionTextDefault: {
       color: color.onSurface,
+    },
+    positionTextLeader: {
+      color: color.onHighlight,
     },
     teamInfo: {
       flex: 1,
-      gap: space.xs,
-      alignItems: 'flex-start',
     },
     teamName: {
       fontFamily: font.subtitle.family,

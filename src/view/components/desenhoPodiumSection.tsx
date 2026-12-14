@@ -155,34 +155,12 @@ export const DesenhoPodiumSection = ({
         </View>
       )}
 
-      {(awards.generalChampion || awards.bestArtist || awards.eagleEye) && (
+      {(awards.bestArtist || awards.eagleEye) && (
         <View style={styles.sectionCard}>
           <Text allowFontScaling style={styles.sectionTitle}>
             Destaques da Sala
           </Text>
           <View style={styles.awardsList}>
-            {awards.generalChampion && (
-              <View style={styles.awardRow}>
-                <MaterialCommunityIcons
-                  name="crown"
-                  size={activeTokens.semantic.icon.md}
-                  color={activeTokens.component.podium.firstBadgeBg}
-                />
-                <View style={styles.awardInfo}>
-                  <Text allowFontScaling style={styles.awardTitle}>
-                    {`Campeão: ${awards.generalChampion.nickname}${
-                      awards.generalChampion.id === currentPlayerId
-                        ? ' (Você)'
-                        : ''
-                    }`}
-                  </Text>
-                  <Text allowFontScaling style={styles.awardMetric}>
-                    {`${awards.generalChampion.score} pontos no placar geral`}
-                  </Text>
-                </View>
-              </View>
-            )}
-
             {awards.bestArtist && (
               <View style={styles.awardRow}>
                 <MaterialCommunityIcons
