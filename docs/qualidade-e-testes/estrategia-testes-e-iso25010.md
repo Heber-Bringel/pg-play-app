@@ -25,7 +25,7 @@ Para cada característica abaixo, respondemos aos **4 tópicos obrigatórios** d
 2. **Qual funcionalidade, tela ou fluxo está relacionado a ela?**
    - **Gestão de Equipes (`UC01` / `src/view/teams.tsx`)**: validação de nome mínimo (`>= 2` letras), bloqueio de nomes duplicados (`case-insensitive`) e exigência de no mínimo `2` equipes para liberar o botão *"Começar Rodada!"* (**RF06**, **RF08**).
    - **Arenas de Mímica, Quiz e Forca (`UC03–UC05`)**: cálculo de `+20 pts` por acerto e `-5 pts` por pulo (piso em `0 pts`) na *Mímica* (**RF13**, **RF25**); `+10 pts` no *Quiz* (**RF14**, **RF26**); `+30 pts + 2 pts × tentativas restantes` e comparação de letras ignorando acentos/cedilha (`A` revela `Á`, `Ã`, `Â`; `C` revela `Ç`) na *Forca* (**RF15**, **RF27**).
-   - **Adedonha Bíblica (`UC08`)**: pré-classificação automática de respostas únicas (`+10 pts`), repetidas (`+5 pts`) e inválidas/vazias (`0 pts`) (**RF22**, **RF23**).
+   - **Adedonha (`UC08`)**: pré-classificação automática de respostas únicas (`+10 pts`), repetidas (`+5 pts`) e inválidas/vazias (`0 pts`) (**RF22**, **RF23**).
 3. **Como a equipe buscou atendê-la?**
    - Isolando 100% das regras de negócio, cálculos e validações na camada pura `src/usecase/pgPlayUseCases.ts` e nas entidades de `src/model/`, lançando erros semânticos (`ValidationError`) antes de alterar qualquer estado.
 4. **Qual teste, evidência ou demonstração comprova essa preocupação?**

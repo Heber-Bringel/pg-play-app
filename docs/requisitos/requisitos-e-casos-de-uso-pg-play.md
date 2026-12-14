@@ -4,7 +4,7 @@
 **Disciplinas:** Interação Humano-Computador (IHC) e Programação para Dispositivos Móveis (PDM)  
 **Instituição:** IFPI Campus Piripiri  
 **Equipe:** Héber Bringel, Douglas Leone, Mikaelle Barroso e Roger Pierre  
-**Versão do Documento:** 1.5.0 (remoção do Termômetro de Pedidos: UC11, RF38–RF40 e RNF12 retirados do escopo pela Issue #239, sem renumerar os demais códigos)  
+**Versão do Documento:** 1.6.0 (jogos tematicamente neutros: Adedonha e Complete a Frase trocam de nome e o conteúdo religioso passa a existir só como pacote, Issue #238. A versão 1.5.0 retirou do escopo o Termômetro de Pedidos: UC11, RF38–RF40 e RNF12, pela Issue #239, sem renumerar os demais códigos)  
 
 ---
 
@@ -12,9 +12,11 @@
 
 Este documento formaliza os **Requisitos Funcionais (RF)**, os **Requisitos Não Funcionais (RNF)** e os **Casos de Uso (UC)** do aplicativo móvel **PG PLAY**, alinhados com a arquitetura de componentes (`src/`), o sistema de design **PG Play Expressive** (`design-system/`) e as especificações dos jogos (`docs/jogos/`).
 
-O **PG PLAY** é um aplicativo voltado para dinâmicas presenciais em Pequenos Grupos (PGs) de jovens e adultos, oferecendo tanto jogos rápidos em **1 celular compartilhado** (**Mímica Expressiva**, **Quiz Relâmpago** e **Jogo da Forca**) quanto jogos em **Sala Multiplayer** cada participante no próprio aparelho ([**Cidade Dorme**](../jogos/cidade-dorme.md), [**Adedonha Bíblica**](../jogos/adedonha-biblica.md) e [**Desenho Relâmpago**](../jogos/desenho-relampago.md)).
+O **PG PLAY** é um aplicativo voltado para dinâmicas presenciais em Pequenos Grupos (PGs) de jovens e adultos, oferecendo tanto jogos rápidos em **1 celular compartilhado** (**Mímica Expressiva**, **Quiz Relâmpago** e **Jogo da Forca**) quanto jogos em **Sala Multiplayer** cada participante no próprio aparelho ([**Cidade Dorme**](../jogos/cidade-dorme.md), [**Adedonha**](../jogos/adedonha.md) e [**Desenho Relâmpago**](../jogos/desenho-relampago.md)).
 
-As versões 1.2.0 a 1.4.0 acrescentam duas dinâmicas competitivas em 1 celular ([**Quem Sou Eu?**](../jogos/quem-sou-eu.md) e [**Complete o Versículo**](../jogos/complete-o-versiculo.md)) e a arena multiplayer de desenho em tempo real ([**Desenho Relâmpago**](../jogos/desenho-relampago.md)).
+Os jogos são **tematicamente neutros**: nome, mecânica e regras não dependem de religião. O conteúdo cristão existe como **pacote selecionável** (**RF28**), ao lado de pacotes como *Animais* ou *Filmes e Séries*, e qualquer grupo pode jogar sem ele.
+
+As versões 1.2.0 a 1.4.0 acrescentam duas dinâmicas competitivas em 1 celular ([**Quem Sou Eu?**](../jogos/quem-sou-eu.md) e [**Complete a Frase**](../jogos/complete-a-frase.md)) e a arena multiplayer de desenho em tempo real ([**Desenho Relâmpago**](../jogos/desenho-relampago.md)).
 
 ---
 
@@ -22,7 +24,7 @@ As versões 1.2.0 a 1.4.0 acrescentam duas dinâmicas competitivas em 1 celular 
 
 | Ator | Descrição e Responsabilidades |
 | :--- | :--- |
-| **Líder / Moderador (Anfitrião)** | Participante responsável por conduzir o momento de dinâmica no encontro: configura equipes ou cria a Sala Multiplayer, define parâmetros da partida (voz do narrador no *Cidade Dorme*, colunas bíblicas na *Adedonha Bíblica*), valida dúvidas de apuração e gerencia o placar geral — podendo também jogar ativamente nas modalidades multiplayer. |
+| **Líder / Moderador (Anfitrião)** | Participante responsável por conduzir o momento de dinâmica no encontro: configura equipes ou cria a Sala Multiplayer, define parâmetros da partida (voz do narrador no *Cidade Dorme*, categorias na *Adedonha*), valida dúvidas de apuração e gerencia o placar geral — podendo também jogar ativamente nas modalidades multiplayer. |
 | **Jogador / Equipe da Vez** | Participante individual (no modo Sala Multiplayer) ou representante de equipe (no modo 1 Celular) que interage diretamente com a arena do jogo sob contagem regressiva, turnos noturnos/diurnos ou controle de tentativas. |
 | **Narrador do App (Sistema)** | Agente automatizado de áudio (com opção de voz masculina ou feminina clonada dos líderes) que conduz as fases de *A Noite* e *O Dia* no jogo [**Cidade Dorme**](../jogos/cidade-dorme.md) para que todos os humanos possam jogar. |
 
@@ -34,7 +36,7 @@ As versões 1.2.0 a 1.4.0 acrescentam duas dinâmicas competitivas em 1 celular 
 
 | Código | Requisito | Descrição Detalhada | Prioridade | Origem no Projeto |
 | :--- | :--- | :--- | :---: | :--- |
-| **RF01** | Exibir catálogo de minigames no Hub | O sistema deve apresentar na tela inicial (*Hub de Jogos*) os cards interativos dos minigames disponíveis (*Mímica Expressiva*, *Quiz Relâmpago*, *Jogo da Forca*, *Cidade Dorme* e *Adedonha Bíblica*), contendo ícone expressivo, título, descrição curta e tag com número recomendado de jogadores. | Alta | `design-system/README.md`, `GameCard.tsx` |
+| **RF01** | Exibir catálogo de minigames no Hub | O sistema deve apresentar na tela inicial (*Hub de Jogos*) os cards interativos dos minigames disponíveis (*Mímica Expressiva*, *Quiz Relâmpago*, *Jogo da Forca*, *Quem Sou Eu?*, *Complete a Frase*, *Cidade Dorme*, *Adedonha* e *Desenho Relâmpago*), contendo ícone expressivo, título, descrição curta e tag com número recomendado de jogadores. | Alta | `design-system/README.md`, `GameCard.tsx` |
 | **RF02** | Exibir destaque da equipe líder no Hub | O sistema deve exibir no topo do Hub de Jogos um banner ou card destacando a equipe ou jogador que está liderando a pontuação do encontro atual. | Média | `design-system/05-padroes.md` (Padrão 3) |
 | **RF03** | Filtrar minigames em tempo real | O sistema deve permitir buscar minigames pelo nome ou tema por meio de um campo de busca, filtrando a lista em tempo real a cada caractere digitado, sem necessidade de confirmar com a tecla *Enter*. | Média | `design-system/05-padroes.md`, `ExpressiveTextField.tsx` |
 | **RF04** | Tratar busca vazia e limpar filtro | Quando nenhum minigame corresponder ao termo pesquisado, o sistema deve exibir o estado vazio (*"Nenhum minigame encontrado"*) acompanhado de um botão *"Limpar busca"* que restaura a lista completa com um único toque. | Média | `design-system/05-padroes.md` (Padrão 3) |
@@ -71,7 +73,7 @@ As versões 1.2.0 a 1.4.0 acrescentam duas dinâmicas competitivas em 1 celular 
 | **RF25** | Aplicar penalidade ao pular palavra na Mímica | Ao tocar em *"Pular (-5 pts)"* na *Mímica Expressiva*, o sistema deve descartar a palavra, descontar `5` pontos da equipe da vez (a pontuação nunca pode ficar negativa) e sortear outra palavra em até `300 ms`. Palavras puladas só voltam ao sorteio depois que as demais do banco forem usadas. | Média | [`mimica-expressiva.md`](../jogos/mimica-expressiva.md) |
 | **RF26** | Tratar tempo esgotado no Quiz Relâmpago | Quando o cronômetro da pergunta chegar a `00:00` sem resposta, o sistema deve bloquear as alternativas, revelar a correta, manter a pontuação da equipe (`0 pts`) e habilitar *"Próxima Pergunta"*. Cada acerto vale `+10 pts` (padrão). | Alta | [`quiz-relampago.md`](../jogos/quiz-relampago.md) |
 | **RF27** | Resolver a palavra e pontuar no Jogo da Forca | No *Jogo da Forca*, quando todas as letras forem reveladas, o sistema deve registrar a vitória e somar `+30 pts` mais `+2 pts` por tentativa não usada. Quando as tentativas chegarem a `0`, deve registrar a derrota, revelar a palavra e não pontuar. A comparação de letras deve ignorar acentos e cedilha (`A` revela `Á`, `Ã`, `Â`; `C` revela `Ç`). | Alta | [`jogo-da-forca.md`](../jogos/jogo-da-forca.md) |
-| **RF28** | Selecionar pacotes de conteúdo misto | Antes de iniciar *Mímica Expressiva*, *Quiz Relâmpago* ou *Jogo da Forca*, o sistema deve permitir selecionar um ou mais pacotes de conteúdo por chips (ex.: *Bíblico*, *Filmes e Séries*, *Animais*, *Conhecimentos Gerais*), combinando-os na mesma partida. Por padrão, todos os pacotes vêm selecionados e ao menos um deve permanecer ativo. | Média | [`docs/jogos/`](../jogos/README.md) |
+| **RF28** | Selecionar pacotes de conteúdo misto | Antes de iniciar *Mímica Expressiva*, *Quiz Relâmpago*, *Jogo da Forca*, *Quem Sou Eu?*, *Complete a Frase*, *Adedonha* ou *Desenho Relâmpago*, o sistema deve permitir selecionar um ou mais pacotes de conteúdo por chips (ex.: *Filmes e Séries*, *Animais*, *Conhecimentos Gerais*, *Bíblico*), combinando-os na mesma partida. Ao menos um pacote deve permanecer ativo, e só pode ser sorteado conteúdo dos pacotes marcados. Nos jogos de 1 celular, todos os pacotes vêm selecionados; na *Adedonha*, só *Adedonha Clássica*; no *Desenho Relâmpago*, 6 dos 10. Nenhum jogo exige pacote religioso. | Média | [`docs/jogos/`](../jogos/README.md) |
 | **RF29** | Configurar parâmetros da partida | O sistema deve oferecer valores padrão e permitir ajustar os parâmetros de cada jogo: *Mímica* (tempo `45s`/`60s`/`90s`, rodadas `1` a `5`), *Quiz* (tempo `15s`/`20s`/`30s`, perguntas `5`/`10`/`15`, nível de dificuldade `Fácil`/`Médio`/`Difícil`/`Misto`) e *Forca* (tentativas `5`/`6`/`8`, palavras por equipe `1` a `5`, nível de dificuldade `Fácil`/`Médio`/`Difícil`/`Misto`). O nível padrão é `Misto` e apenas filtra o conteúdo sorteado. Iniciar com os padrões deve exigir apenas `1` toque. | Média | [`docs/jogos/`](../jogos/README.md) |
 | **RF30** | Evitar repetição de conteúdo na partida | O sistema não deve repetir palavra, pergunta ou palavra secreta dentro da mesma partida. Quando o banco selecionado se esgotar antes do fim das rodadas, deve acionar o card de conclusão (**RF12**). | Média | [`docs/jogos/`](../jogos/README.md) |
 | **RF31** | Encerrar partida e integrar pontos ao placar | Ao terminar o número configurado de rodadas, perguntas ou palavras, o sistema deve exibir o resumo da partida e enviar os pontos de cada equipe ao placar acumulado do PG (**RF16**, **RF17**), levando o Líder ao UC06 por meio de *"Ir para o Placar Final"*. | Alta | [`docs/jogos/`](../jogos/README.md) |
@@ -83,31 +85,31 @@ As versões 1.2.0 a 1.4.0 acrescentam duas dinâmicas competitivas em 1 celular 
 | **RF16** | Exibir pódio e ranking ordenado | O sistema deve exibir a lista de equipes/jogadores ordenada de forma decrescente pela pontuação acumulada, aplicando destaque visual e ícone de coroa/troféu ao 1º lugar. | Alta | `design-system/07-teste-com-ia.md`, `card-de-jogo.md` |
 | **RF17** | Alternar jogo ou zerar placar do encontro | Na tela de Placar e Ranking, o sistema deve permitir retornar ao catálogo para escolher outro minigame mantendo os pontos acumulados (*"Escolher Outro Jogo"*) ou reiniciar as pontuações (*"Zerar Placar do PG"*). | Média | `design-system/07-teste-com-ia.md` |
 
-### 3.6. Arenas Multiplayer: Cidade Dorme e Adedonha Bíblica
+### 3.6. Arenas Multiplayer: Cidade Dorme e Adedonha
 
 | Código | Requisito | Descrição Detalhada | Prioridade | Origem no Projeto |
 | :--- | :--- | :--- | :---: | :--- |
 | **RF18** | Distribuir papéis secretos no Cidade Dorme | No *Cidade Dorme*, o sistema deve sortear e distribuir individualmente nos aparelhos os papéis de **Cidadão**, **Assassino**, **Anjo** e **Detetive**, exigindo confirmação de visualização e ocultação do card antes do início da noite. | Alta | [`docs/jogos/cidade-dorme.md`](../jogos/cidade-dorme.md) |
 | **RF19** | Conduzir Noite e Dia com Narrador por Áudio | O sistema deve permitir ao Moderador escolher a voz do Narrador (**Masculina** ou **Feminina**, clonada dos líderes) e conduzir sequencialmente a fase da Noite (tema escuro, liberando a ação apenas para Assassino, Anjo e Detetive em seus turnos) e a fase do Dia (tema claro, anunciando eliminados ou salvamento pelo Anjo). Na versão atual, a fala é sintetizada com `expo-speech` (texto para voz) usando as vozes masculina e feminina disponíveis no aparelho do Anfitrião; a voz clonada dos líderes fica para uma versão futura. | Alta | [`docs/jogos/cidade-dorme.md`](../jogos/cidade-dorme.md) |
 | **RF20** | Realizar votação secreta e verificar vitória no Cidade Dorme | Ao fim do debate diurno, o sistema deve coletar o voto secreto de cada jogador vivo (ou abstenção), eliminar o mais votado por maioria simples e encerrar a partida quando todos os Assassinos forem eliminados (vitória da Cidade) ou quando o número de Assassinos igualar/superar o de inocentes vivos. | Alta | [`docs/jogos/cidade-dorme.md`](../jogos/cidade-dorme.md) |
-| **RF21** | Configurar colunas e girar Roleta Expressiva na Adedonha Bíblica | Na *Adedonha Bíblica*, o sistema deve permitir ao Moderador criar/editar as colunas bíblicas da partida e sortear a letra da rodada por meio da **Roleta Expressiva do Alfabeto** (com física de mola M3 Expressive e exclusão de letras já usadas). | Alta | [`docs/jogos/adedonha-biblica.md`](../jogos/adedonha-biblica.md) |
-| **RF22** | Validar letra inicial e acionar "ADEDONHA!" | O sistema deve validar em tempo real se as respostas digitadas por cada jogador começam com a letra sorteada e habilitar o botão Jumbo *"ADEDONHA!"* assim que o jogador preencher todas as colunas, disparando a contagem final de encerramento para toda a sala. | Alta | [`docs/jogos/adedonha-biblica.md`](../jogos/adedonha-biblica.md) |
-| **RF23** | Apurar respostas pelo Moderador com detecção automática de repetição e botão "Levantar Dúvida ✋" | Na apuração da *Adedonha Bíblica*, o sistema deve classificar automaticamente palavras válidas únicas (`+10 pts`), repetidas (`+5 pts`) e vazias/inválidas (`0 pts`), permitindo aos jogadores acionar *"Levantar Dúvida ✋"* e ao Moderador julgar apenas se cada resposta é **Válida** ou **Inválida** (recalculando automaticamente a duplicidade da coluna em tempo real). | Alta | [`docs/jogos/adedonha-biblica.md`](../jogos/adedonha-biblica.md) |
+| **RF21** | Configurar colunas e girar Roleta Expressiva na Adedonha | Na *Adedonha*, o sistema deve permitir ao Moderador escolher pacotes, criar/editar as colunas (categorias) da partida e sortear a letra da rodada por meio da **Roleta Expressiva do Alfabeto** (com física de mola M3 Expressive e exclusão de letras já usadas). | Alta | [`docs/jogos/adedonha.md`](../jogos/adedonha.md) |
+| **RF22** | Validar letra inicial e acionar "ADEDONHA!" | O sistema deve validar em tempo real se as respostas digitadas por cada jogador começam com a letra sorteada e habilitar o botão Jumbo *"ADEDONHA!"* assim que o jogador preencher todas as colunas, disparando a contagem final de encerramento para toda a sala. | Alta | [`docs/jogos/adedonha.md`](../jogos/adedonha.md) |
+| **RF23** | Apurar respostas pelo Moderador com detecção automática de repetição e botão "Levantar Dúvida ✋" | Na apuração da *Adedonha*, o sistema deve classificar automaticamente palavras válidas únicas (`+10 pts`), repetidas (`+5 pts`) e vazias/inválidas (`0 pts`), permitindo aos jogadores acionar *"Levantar Dúvida ✋"* e ao Moderador julgar apenas se cada resposta é **Válida** ou **Inválida** (recalculando automaticamente a duplicidade da coluna em tempo real). | Alta | [`docs/jogos/adedonha.md`](../jogos/adedonha.md) |
 
-### 3.7. Novas Dinâmicas: Quem Sou Eu?, Complete o Versículo e Desenho Relâmpago (Multiplayer)
+### 3.7. Novas Dinâmicas: Quem Sou Eu?, Complete a Frase e Desenho Relâmpago (Multiplayer)
 
 | Código | Requisito | Descrição Detalhada | Prioridade | Origem no Projeto |
 | :--- | :--- | :--- | :---: | :--- |
-| **RF32** | Exibir carta no modo testa em Quem Sou Eu? | No *Quem Sou Eu?*, após a passagem de turno e uma contagem de `3` segundos, o sistema deve exibir uma carta de conteúdo **genérico por tema** (ex.: famosos, animais, filmes, profissões; **não bíblico**) em tipografia *Display* de alto impacto, legível pela equipe enquanto o representante segura o celular na testa. | Média | [`docs/jogos/quem-sou-eu.md`](../jogos/quem-sou-eu.md) |
+| **RF32** | Exibir carta no modo testa em Quem Sou Eu? | No *Quem Sou Eu?*, após a passagem de turno e uma contagem de `3` segundos, o sistema deve exibir uma carta de conteúdo **genérico por tema** (ex.: famosos, animais, filmes, profissões) em tipografia *Display* de alto impacto, legível pela equipe enquanto o representante segura o celular na testa. | Média | [`docs/jogos/quem-sou-eu.md`](../jogos/quem-sou-eu.md) |
 | **RF33** | Registrar acerto ou passe por inclinação ou botão | O sistema deve registrar **acerto** quando o celular for inclinado para baixo e **passe** quando for inclinado para cima, ignorando novos gestos por `1 s` após cada registro, e oferecer botões Jumbo equivalentes, com opção de desativar o gesto. | Média | [`docs/jogos/quem-sou-eu.md`](../jogos/quem-sou-eu.md) |
 | **RF34** | Pontuar e resumir o turno no Quem Sou Eu? | O sistema deve somar `+10 pts` por acerto, não descontar pontos no passe e, ao zerar o cronômetro, exibir o resumo do turno com as cartas acertadas e passadas. | Média | [`docs/jogos/quem-sou-eu.md`](../jogos/quem-sou-eu.md) |
-| **RF35** | Exibir passagem bíblica com lacunas | No *Complete o Versículo*, o sistema deve exibir uma passagem famosa com `1` a `2` lacunas numeradas em palavras-chave, mantendo a referência oculta, e oferecer um campo de resposta por lacuna e o botão *"Ver Dica"* (primeira letra e número de letras). | Média | [`docs/jogos/complete-o-versiculo.md`](../jogos/complete-o-versiculo.md) |
-| **RF36** | Conferir respostas e revelar a referência | Ao tocar em *"Conferir"* ou ao fim do tempo, o sistema deve validar cada lacuna sem diferenciar maiúsculas e ignorando acentos, e revelar as palavras corretas, o versículo completo, a referência e a tradução. | Média | [`docs/jogos/complete-o-versiculo.md`](../jogos/complete-o-versiculo.md) |
-| **RF37** | Pontuar lacunas no Complete o Versículo | O sistema deve somar `+10 pts` por lacuna correta, `+5 pts` quando a dica tiver sido usada e `0 pts` para lacuna errada ou vazia. | Média | [`docs/jogos/complete-o-versiculo.md`](../jogos/complete-o-versiculo.md) |
+| **RF35** | Exibir frase com lacunas | No *Complete a Frase*, o sistema deve exibir uma frase conhecida com `1` a `2` lacunas numeradas em palavras-chave e oferecer `4` alternativas (A–D) por lacuna e o botão *"Dica 50/50"*, que elimina `2` alternativas erradas. Quando a frase tiver referência (pacotes bíblicos), ela deve ficar oculta até a conferência. | Média | [`docs/jogos/complete-a-frase.md`](../jogos/complete-a-frase.md) |
+| **RF36** | Conferir respostas e revelar a frase completa | Ao tocar em *"Conferir"* ou ao fim do tempo, o sistema deve validar cada lacuna e revelar as palavras corretas e a frase completa. Nos pacotes bíblicos, deve revelar também a referência e a tradução. | Média | [`docs/jogos/complete-a-frase.md`](../jogos/complete-a-frase.md) |
+| **RF37** | Pontuar lacunas no Complete a Frase | O sistema deve somar `+10 pts` por lacuna correta, `+5 pts` quando a dica tiver sido usada e `0 pts` para lacuna errada ou vazia. | Média | [`docs/jogos/complete-a-frase.md`](../jogos/complete-a-frase.md) |
 | **RF41** | Desenhar em tempo real com pincel, formas geométricas e canvas expandido | No *Desenho Relâmpago* (Sala Multiplayer), o sistema deve oferecer uma folha de desenho expandida (`DrawingCanvas` sobre fundo de papel claro fixo) sincronizada em tempo real com os aparelhos da sala, equipada com **pincel livre**, **4 formas geométricas** (*Linha*, *Retângulo*, *Círculo* e *Triângulo*) com alternância entre **contorno** e **preenchido** (arrastando para dimensionar), `4` cores acessíveis (`Grafite`, `Roxo`, `Coral` e `Verde`), `2` espessuras (`4 dp` e `8 dp`), *"Desfazer"* e *"Limpar"*. | Alta | [`docs/jogos/desenho-relampago.md`](../jogos/desenho-relampago.md), `tela-de-desenho.md` |
 | **RF42** | Exibir tema temporário por 5s, expandir canvas e permitir espiar por 3s | No início de cada turno do *Desenho Relâmpago*, o sistema deve exibir o tema/palavra secreta **exclusivamente ao Desenhista** por `5 segundos` junto ao aviso *"Sem letras nem números"*; após `5 segundos`, o bloco do tema deve desaparecer automaticamente para o canvas ocupar a área do tema, mantendo um botão discreto *"Espiar palavra"* que reexibe o tema ao Desenhista por `3 segundos`. | Alta | [`docs/jogos/desenho-relampago.md`](../jogos/desenho-relampago.md) |
 | **RF43** | Enviar palpites em tempo real com validação automática e pontuação | Durante o turno do *Desenho Relâmpago*, os adivinhadores devem visualizar o desenho em modo somente leitura e enviar palpites digitados no próprio aparelho; o sistema deve validar automaticamente ignorando maiúsculas, acentos e espaços extras, ocultar a resposta correta do chat público (*"[Jogador] acertou!"*), pontuar adivinhadores por ordem de acerto (`+20` / `+15` / `+10 pts`) e o Desenhista (`+10 pts` + `+5 pts` por acerto extra), encerrando o turno quando todos acertarem ou o tempo zerar. | Alta | [`docs/jogos/desenho-relampago.md`](../jogos/desenho-relampago.md) |
-| **RF44** | Criar/entrar em sala e configurar tempo, rodadas e pacotes desenháveis | No Lobby multiplayer do *Desenho Relâmpago*, participantes devem criar ou entrar na sala por apelido e código PIN (`2` a `16` jogadores, sem login), e o Anfitrião deve poder ajustar tempo por turno (`60s`, `90s` padrão ou `120s`), rodadas (`1` a `5`, padrão `2`) e selecionar um ou mais pacotes próprios de palavras concretas desenháveis (*Bíblico*, *Animais*, *Objetos*, *Comidas* e *Lugares e Natureza*). | Alta | [`docs/jogos/desenho-relampago.md`](../jogos/desenho-relampago.md) |
+| **RF44** | Criar/entrar em sala e configurar tempo, rodadas e pacotes desenháveis | No Lobby multiplayer do *Desenho Relâmpago*, participantes devem criar ou entrar na sala por apelido e código PIN (`2` a `16` jogadores, sem login), e o Anfitrião deve poder ajustar tempo por turno (`60s`, `90s` padrão ou `120s`), rodadas (`1` a `5`, padrão `2`) e selecionar um ou mais pacotes próprios de palavras concretas desenháveis (*Animais*, *Objetos*, *Comidas*, *Lugares e Natureza*, *Transportes*, *Profissões*, *Esportes*, *Ações*, *Instrumentos Musicais* e *Bíblico*). | Alta | [`docs/jogos/desenho-relampago.md`](../jogos/desenho-relampago.md) |
 
 ---
 
@@ -123,7 +125,7 @@ As versões 1.2.0 a 1.4.0 acrescentam duas dinâmicas competitivas em 1 celular 
 | **RNF06** | Acessibilidade Visual | Independência de cor (WCAG 1.4.1) | Nenhum estado de acerto, erro, investigação ou alerta de tempo pode ser comunicado apenas por cor; deve combinar obrigatoriamente **cor semântica + mudança de forma (raio) + ícone ou estilo tipográfico**. | `01-principios.md`, `06-acessibilidade.md` |
 | **RNF07** | Acessibilidade Motora | Dimensões mínimas de alvos de toque | Todo elemento interativo deve ter no mínimo `48 dp × 48 dp` (campos e alternativas com `56 dp`, botões Jumbo de ação decisiva com `64 dp` de altura) e espaçamento mínimo de `8 dp` entre alvos vizinhos. | `03-fundamentos.md`, `06-acessibilidade.md` |
 | **RNF08** | Acessibilidade Assistiva | Suporte a leitores de tela, legendas e foco | Todos os componentes devem implementar `accessibilityRole`, `accessibilityLabel`, `accessibilityState`, anel de foco de `3 dp` (`color.focus`) e legendas visuais sincronizadas para todas as falas do Narrador do *Cidade Dorme*. | `06-acessibilidade.md`, [`cidade-dorme.md`](../jogos/cidade-dorme.md) |
-| **RNF09** | Acessibilidade Visual e Vestibular | Escala dinâmica de fonte e redução de movimento | Textos devem suportar `allowFontScaling` até `200%` (com `maxFontSizeMultiplier={1.5}` em botões/cronômetro) e respeitar `prefers-reduced-motion`, desativando pulsações e giros longos da roleta quando ativo. | `06-acessibilidade.md`, [`adedonha-biblica.md`](../jogos/adedonha-biblica.md) |
+| **RNF09** | Acessibilidade Visual e Vestibular | Escala dinâmica de fonte e redução de movimento | Textos devem suportar `allowFontScaling` até `200%` (com `maxFontSizeMultiplier={1.5}` em botões/cronômetro) e respeitar `prefers-reduced-motion`, desativando pulsações e giros longos da roleta quando ativo. | `06-acessibilidade.md`, [`adedonha.md`](../jogos/adedonha.md) |
 | **RNF10** | Manutenibilidade | Arquitetura estrita baseada em Design Tokens | Nenhum componente ou tela pode conter valores hexadecimais, tamanhos ou raios literais (*magic numbers*) no `StyleSheet`; 100% das propriedades visuais devem referenciar `src/theme/tokens.ts`. | `design-system/README.md`, `07-teste-com-ia.md` |
 | **RNF11** | Segurança e Anti-Trapaça (Multiplayer) | Isolamento de estado secreto e cadência da noite | No *Cidade Dorme*, cada aparelho deve receber apenas seu próprio papel secreto (e veredito do Detetive), e os turnos noturnos devem respeitar janela mínima de tempo para impedir dedução pela velocidade do toque. O Anfitrião configura a sala apenas no Lobby; depois da distribuição dos papéis, ele é um jogador como os demais e não pode ver papéis, ações noturnas ou o veredito do Detetive de outros jogadores. No *Desenho Relâmpago*, apenas o Desenhista da vez recebe a palavra secreta durante o turno, e palpites corretos nunca expõem o texto da resposta aos demais participantes. | [`docs/jogos/cidade-dorme.md`](../jogos/cidade-dorme.md), [`docs/jogos/desenho-relampago.md`](../jogos/desenho-relampago.md) |
 
@@ -144,16 +146,16 @@ Fluxo de relacionamento entre os atores e os casos de uso do **PG PLAY**:
 |         |---> (UC02: Buscar e Selecionar Minigame no Hub)                         |
 |         |---> (UC06: Consultar e Gerenciar Placar do PG)                          |
 |         |---> (UC07: Jogar Partida de Cidade Dorme) <----- [Narrador por Áudio]   |
-|         |---> (UC08: Configurar e Apurar Adedonha Bíblica)                        |
+|         |---> (UC08: Configurar e Apurar Adedonha)                                |
 |                                                                                   |
 |  [Jogador / Equipe da Vez]                                                        |
 |         |---> (UC03: Jogar Rodada de Mímica Expressiva)                           |
 |         |---> (UC04: Jogar Rodada de Quiz Relâmpago)                              |
 |         |---> (UC05: Jogar Rodada do Jogo da Forca)                               |
 |         |---> (UC07: Jogar Partida de Cidade Dorme)                               |
-|         |---> (UC08: Jogar Rodada de Adedonha Bíblica)                            |
+|         |---> (UC08: Jogar Rodada de Adedonha)                                    |
 |         |---> (UC09: Jogar Rodada de Quem Sou Eu?)                                |
-|         |---> (UC10: Jogar Rodada de Complete o Versículo)                        |
+|         |---> (UC10: Jogar Rodada de Complete a Frase)                            |
 |         |---> (UC12: Jogar Rodada de Desenho Relâmpago)                           |
 +-----------------------------------------------------------------------------------+
 ```
@@ -186,7 +188,7 @@ Fluxo de relacionamento entre os atores e os casos de uso do **PG PLAY**:
 * **Pré-condições:** Aplicativo na tela inicial (*Hub de Jogos*).
 * **Pós-condições:** Arena ou Lobby do minigame selecionado aberto.
 * **Fluxo Principal:**
-    1. O sistema exibe no Hub o destaque da equipe líder e a lista de cards dos minigames disponíveis (*Mímica Expressiva*, *Quiz Relâmpago*, *Jogo da Forca*, *Cidade Dorme* e *Adedonha Bíblica*).
+    1. O sistema exibe no Hub o destaque da equipe líder e a lista de cards dos minigames disponíveis (*Mímica Expressiva*, *Quiz Relâmpago*, *Jogo da Forca*, *Quem Sou Eu?*, *Complete a Frase*, *Cidade Dorme*, *Adedonha* e *Desenho Relâmpago*).
     2. O Líder digita parte do nome ou tema do jogo no campo de busca e o sistema filtra instantaneamente (`0 ms`) os cards exibidos.
     3. O Líder toca no card do minigame desejado, que executa *shape morphing* (`28 dp` → `16 dp`) e abre o jogo escolhido.
 
@@ -274,12 +276,12 @@ Fluxo de relacionamento entre os atores e os casos de uso do **PG PLAY**:
 
 ---
 
-#### UC08 — Jogar e Apurar Rodada de Adedonha Bíblica (Multiplayer com Roleta M3)
+#### UC08 — Jogar e Apurar Rodada de Adedonha (Multiplayer com Roleta M3)
 * **Atores:** Moderador/Anfitrião e Jogadores da Sala
-* **Referência Detalhada:** [`docs/jogos/adedonha-biblica.md`](../jogos/adedonha-biblica.md)
-* **Objetivo:** Preencher palavras bíblicas iniciadas pela letra sorteada nas colunas criadas pelo Moderador no menor tempo possível.
+* **Referência Detalhada:** [`docs/jogos/adedonha.md`](../jogos/adedonha.md)
+* **Objetivo:** Preencher palavras iniciadas pela letra sorteada nas colunas definidas pelo Moderador no menor tempo possível.
 * **Fluxo Principal:**
-    1. No Lobby, o Moderador cria/personaliza as colunas bíblicas da partida (**RF21**).
+    1. No Lobby, o Moderador escolhe os pacotes e personaliza as colunas da partida (**RF21**, **RF28**).
     2. No início da rodada, a **Roleta Expressiva do Alfabeto** gira com física de mola (`motion.spring.spatial`) e trava na letra da rodada com *shape morphing* (**RF21**).
     3. Os jogadores preenchem os campos [`ExpressiveTextField`](../../src/components/ExpressiveTextField.tsx) de cada coluna; o app valida instantaneamente se cada resposta começa com a letra sorteada (**RF22**).
     4. O primeiro jogador a preencher todas as colunas válidas toca no botão Jumbo **"ADEDONHA!"**, disparando a contagem crítica final de `5 segundos` para toda a sala (**RF22**).
@@ -290,7 +292,7 @@ Fluxo de relacionamento entre os atores e os casos de uso do **PG PLAY**:
 #### UC09 — Jogar Rodada de Quem Sou Eu?
 * **Ator Principal:** Jogador / Equipe da Vez
 * **Referência Detalhada:** [`docs/jogos/quem-sou-eu.md`](../jogos/quem-sou-eu.md)
-* **Objetivo:** Fazer o representante adivinhar o maior número de cartas temáticas (conteúdo genérico, não bíblico) a partir das dicas da equipe, com o celular na testa, antes que o cronômetro zere.
+* **Objetivo:** Fazer o representante adivinhar o maior número de cartas temáticas (conteúdo genérico) a partir das dicas da equipe, com o celular na testa, antes que o cronômetro zere.
 * **Pré-condições:** Ao menos `2` equipes cadastradas (UC01); jogo escolhido no Hub (UC02); pacotes temáticos de cartas e parâmetros definidos (**RF28**, **RF29**).
 * **Fluxo Principal:**
     1. O sistema exibe a tela de passagem de turno com a equipe da vez e o botão *"Estou Pronto!"* (**RF09**, **RF24**).
@@ -307,20 +309,21 @@ Fluxo de relacionamento entre os atores e os casos de uso do **PG PLAY**:
 
 ---
 
-#### UC10 — Jogar Rodada de Complete o Versículo
+#### UC10 — Jogar Rodada de Complete a Frase
 * **Ator Principal:** Jogador / Equipe da Vez
-* **Referência Detalhada:** [`docs/jogos/complete-o-versiculo.md`](../jogos/complete-o-versiculo.md)
-* **Objetivo:** Completar as lacunas de passagens bíblicas famosas dentro do tempo e conhecer a referência de cada uma.
-* **Pré-condições:** Ao menos `2` equipes cadastradas (UC01); jogo escolhido no Hub (UC02); pacotes de passagens e parâmetros definidos (**RF28**, **RF29**).
+* **Referência Detalhada:** [`docs/jogos/complete-a-frase.md`](../jogos/complete-a-frase.md)
+* **Objetivo:** Completar as lacunas de frases conhecidas dentro do tempo.
+* **Pré-condições:** Ao menos `2` equipes cadastradas (UC01); jogo escolhido no Hub (UC02); pacotes de frases e parâmetros definidos (**RF28**, **RF29**).
 * **Fluxo Principal:**
-    1. O sistema exibe a tela de passagem de turno com a equipe da vez, *"Passagem N de M"* e o botão *"Estou Pronto!"* (**RF09**, **RF24**).
-    2. Após o toque, o sistema exibe a passagem com as lacunas numeradas, um campo de resposta por lacuna e o *Cronômetro Expressivo* (**RF10**, **RF35**).
-    3. A equipe digita as respostas e toca em *"Conferir"*; o sistema valida cada lacuna ignorando acentos e maiúsculas, revela as palavras corretas, o versículo completo, a referência e a tradução (**RF36**), e soma os pontos (**RF37**).
-    4. O jogador toca em *"Próxima Passagem"*, passando a vez à equipe seguinte (volta ao passo 1).
-    5. Concluídas as passagens configuradas, o sistema exibe o resumo da partida e envia os pontos ao placar (**RF31**).
+    1. O sistema exibe a tela de passagem de turno com a equipe da vez, *"Frase N de M"* e o botão *"Estou Pronto!"* (**RF09**, **RF24**).
+    2. Após o toque, o sistema exibe a frase com as lacunas numeradas, as alternativas A–D de cada lacuna e o *Cronômetro Expressivo* (**RF10**, **RF35**).
+    3. A equipe escolhe as alternativas e toca em *"Conferir"*; o sistema valida cada lacuna, revela as palavras corretas e a frase completa, com referência e tradução nos pacotes bíblicos (**RF36**), e soma os pontos (**RF37**).
+    4. O jogador toca em *"Próxima Frase"*, passando a vez à equipe seguinte (volta ao passo 1).
+    5. Concluídas as frases configuradas, o sistema exibe o resumo da partida e envia os pontos ao placar (**RF31**).
 * **Fluxos Alternativos:**
-    * **FA01 — Usar dica:** a equipe toca em *"Ver Dica"*; o sistema mostra a primeira letra e o número de letras de cada lacuna, e cada lacuna correta passa a valer `+5 pts` (**RF35**, **RF37**).
+    * **FA01 — Usar dica:** a equipe toca em *"Dica 50/50"*; o sistema elimina `2` alternativas erradas de cada lacuna, e cada lacuna correta passa a valer `+5 pts` (**RF35**, **RF37**).
     * **FA02 — Tempo esgotado:** o cronômetro chega a `00:00`; o sistema confere as respostas como estão e revela as corretas (**RF36**).
+    * **FA03 — Sem internet:** com pacote bíblico marcado e sem conexão, o sistema usa as passagens guardadas no app e avisa; *Ditados Populares* não depende de rede.
     * **FA04 — Banco esgotado:** o sistema exibe o card de conclusão com *"Ir para o Placar Final"* (**RF12**, **RF30**).
     * **FA05 — Sair da partida:** o Líder toca em *"Sair"* e confirma (**RF11**).
 * **Pós-condições:** Pontos das equipes atualizados no placar acumulado do PG.
@@ -358,7 +361,7 @@ Fluxo de relacionamento entre os atores e os casos de uso do **PG PLAY**:
 | **UC05 — Jogar Jogo da Forca** | RF09, RF11, RF12, RF15, RF24, RF27, RF28, RF29, RF30, RF31 | RNF05, RNF06, RNF07, RNF08, RNF10 | `GameCard`, `LetterKey`, `ExpressiveButton` |
 | **UC06 — Consultar e Gerenciar Placar** | RF16, RF17 | RNF04, RNF05, RNF07, RNF08, RNF10 | `GameCard`, `ExpressiveButton` |
 | **UC07 — Jogar Cidade Dorme** | RF18, RF19, RF20 | RNF03, RNF05, RNF06, RNF08, RNF11 | `GameCard`, `ExpressiveButton`, `ExpressiveTimer`, `QuizOption` |
-| **UC08 — Jogar Adedonha Bíblica** | RF21, RF22, RF23 | RNF03, RNF06, RNF07, RNF09, RNF10 | `LetterKey` / `AlphabetRoulette`, `ExpressiveTextField`, `ExpressiveTimer`, `ExpressiveButton`, `GameCard` |
+| **UC08 — Jogar Adedonha** | RF21, RF22, RF23, RF28 | RNF03, RNF06, RNF07, RNF09, RNF10 | `LetterKey` / `AlphabetRoulette`, `ExpressiveTextField`, `ExpressiveTimer`, `ExpressiveButton`, `GameCard` |
 | **UC09 — Jogar Quem Sou Eu?** | RF09, RF10, RF11, RF12, RF24, RF28, RF29, RF30, RF31, RF32, RF33, RF34 | RNF02, RNF04, RNF06, RNF07, RNF09 | `GameCard`, `ExpressiveTimer`, `ExpressiveButton`, `ExpressiveChip` |
-| **UC10 — Jogar Complete o Versículo** | RF09, RF10, RF11, RF12, RF24, RF28, RF29, RF30, RF31, RF35, RF36, RF37 | RNF04, RNF06, RNF07, RNF08, RNF09 | `GameCard`, `ExpressiveTextField`, `ExpressiveTimer`, `ExpressiveButton`, `ExpressiveChip` |
+| **UC10 — Jogar Complete a Frase** | RF09, RF10, RF11, RF12, RF24, RF28, RF29, RF30, RF31, RF35, RF36, RF37 | RNF04, RNF06, RNF07, RNF08, RNF09 | `FraseOptionTile`, `ExpressiveTimer`, `ExpressiveButton`, `ExpressiveChip` |
 | **UC12 — Jogar Desenho Relâmpago (Multiplayer)** | RF09, RF10, RF11, RF12, RF28, RF29, RF30, RF41, RF42, RF43, RF44 | RNF01, RNF02, RNF03, RNF04, RNF05, RNF06, RNF07, RNF08, RNF09, RNF10, RNF11 | `DrawingCanvas`, `ExpressiveTextField`, `ExpressiveTimer`, `GameCard`, `ExpressiveButton`, `ExpressiveChip`, `ExpressiveTag`, `ConfirmModal` |

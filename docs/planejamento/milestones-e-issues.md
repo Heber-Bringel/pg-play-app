@@ -186,7 +186,7 @@ Este documento especifica o roteiro oficial de entregas (**Milestones**), **Labe
 #### Issue #10 — `[UC08] Implementar Adedonha Bíblica em Sala Multiplayer com Roleta Expressiva (RF21–RF23)`
 - **Milestone:** `v1.0.0 — Jogos em Sala Multiplayer (UC07–UC08)`
 - **Labels:** `camada:model`, `camada:infra`, `camada:usecase`, `camada:viewmodel`, `camada:view`, `modo:multiplayer`, `tests`
-- **Especificação detalhada:** [`docs/jogos/adedonha-biblica.md`](../jogos/adedonha-biblica.md) e [`docs/harness/05-infraestrutura-e-multiplayer.md`](../harness/05-infraestrutura-e-multiplayer.md)
+- **Especificação detalhada:** [`docs/jogos/adedonha-biblica.md`](../jogos/adedonha.md) e [`docs/harness/05-infraestrutura-e-multiplayer.md`](../harness/05-infraestrutura-e-multiplayer.md)
 - **Descrição:**
   Disputa em Sala Multiplayer via **WebSocket (Cloudflare Durable Objects)** com sorteio da letra da rodada, preenchimento de categorias bíblicas/temáticas, validação da letra inicial, botão Jumbo **ADEDONHA!** para travar a rodada e apuração assistida com botão *"Levantar Dúvida ✋"*.
 - **Arquivos por camada:**

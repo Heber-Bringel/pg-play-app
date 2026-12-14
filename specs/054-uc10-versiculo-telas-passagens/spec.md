@@ -1,5 +1,7 @@
 # 📋 Especificação de Funcionalidade (`spec.md`): 054-uc10-versiculo-telas-passagens
 
+> ⚠️ **Alterada em parte.** O jogo passou a se chamar **Complete a Frase** na Issue `#233` (`specs/084-uc02-catalogo-neutro/`), e as passagens bíblicas viraram pacotes ao lado de Ditados Populares na Issue `#235` (`specs/086-uc10-complete-a-frase-pacotes/`). O texto abaixo permanece como histórico.
+
 - **Branch da Feature:** `fix/054-uc10-versiculo-telas-passagens`
 - **Criado em:** 2026-12-03
 - **Status:** Em Revisão

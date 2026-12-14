@@ -1,5 +1,7 @@
 # 📋 Especificação de Funcionalidade (`spec.md`): uc10-complete-o-versiculo
 
+> ⚠️ **Alterada em parte.** O jogo passou a se chamar **Complete a Frase** na Issue `#233` (`specs/084-uc02-catalogo-neutro/`), e as passagens bíblicas viraram pacotes ao lado de Ditados Populares na Issue `#235` (`specs/086-uc10-complete-a-frase-pacotes/`). O texto abaixo permanece como histórico.
+
 - **Branch da Feature:** `feat/011-uc10-complete-o-versiculo`
 - **Criado em:** 2026-11-19
 - **Status:** Em Revisão

@@ -2,6 +2,8 @@
 
 Este repositório contém o aplicativo **PG PLAY** (Minigames para Pequenos Grupos), desenvolvido em **React Native + Expo + TypeScript** como projeto final integrado das disciplinas de **Programação para Dispositivos Móveis (PDM)** e **Interação Humano-Computador (IHC)** do **IFPI Campus Piripiri**.
 
+Os jogos são **tematicamente neutros**: nome, mecânica e dados padrão não citam religião. Conteúdo cristão existe só como **pacote selecionável** (`RF28`), igual a qualquer outro tema.
+
 O projeto segue estritamente:
 1. O fluxo **GitHub Spec Kit (Spec-Driven Development — SDD)** regido pela Constituição em `.specify/memory/constitution.md`;
 2. A arquitetura **MVVM Sofisticado** (evolução do MVVM Simplificado dos Capítulos 8 e 10 do livro *Tutoriais de PDM*);

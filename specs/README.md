@@ -47,3 +47,16 @@ specs/
 | `specs/007-uc06-placar-geral/` | Issue `#8` — `UC06` Placar e Ranking Geral | `v0.2.0` |
 | `specs/008-uc07-cidade-dorme/` | Issue `#9` — `UC07` Cidade Dorme (Sala Multiplayer) | `v1.0.0` |
 | `specs/009-uc08-adedonha-biblica/` | Issue `#10` — `UC08` Adedonha Bíblica (Sala Multiplayer) | `v1.0.0` |
+
+---
+
+## 🔁 Nomes e Regras que Mudaram
+
+As specs entregues não são reescritas. Ao ler uma spec antiga, use esta tabela:
+
+| Nas specs antigas | Hoje | Spec que mudou |
+| :--- | :--- | :--- |
+| Adedonha Bíblica · `docs/jogos/adedonha-biblica.md` | **Adedonha** · `docs/jogos/adedonha.md` | `084` (nome) e `085` (pacote padrão) |
+| Complete o Versículo · `docs/jogos/complete-o-versiculo.md` · rota `/versiculo` | **Complete a Frase** · `docs/jogos/complete-a-frase.md` · rota `/frase` | `084` (nome) e `086` (pacotes e rota) |
+| Termômetro de Pedidos (`UC11`) | Removido do app | `083` |
+| Listas de pacotes em cada jogo | Lista e regra únicas | `087` |

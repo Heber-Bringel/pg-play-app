@@ -9,7 +9,7 @@ Este guia especifica a arquitetura da camada `src/infra/` e a injeção de depen
 | Fase | Milestones | Escopo Funcional | Tecnologias em `src/infra/` |
 | :--- | :---: | :--- | :--- |
 | **Roteiro 1 — Local & Offline** | **`v0.1.0` (M1)** e **`v0.2.0` (M2)** | Hub de Jogos, Equipes, Mímica Expressiva, Quiz Relâmpago, Jogo da Forca e Placar Geral (`UC01` a `UC06`) | `Memory*DataSource` (obrigatório para testes e resposta `< 150 ms`) + `@react-native-async-storage/async-storage` (`AsyncStorage*DataSource`) |
-| **Roteiro 2 — Sala Multiplayer** | **`v1.0.0` (M3)** | Cidade Dorme com Narrador (`UC07`), Adedonha Bíblica com Roleta Expressiva (`UC08`) e Desenho Relâmpago (`UC12`) | `Memory*Service` (testes/offline) + **Cloudflare Workers + Durable Objects** (HTTP + WebSocket, `CloudflareMultiplayerRoomService`) + `expo-speech` (Narrador) |
+| **Roteiro 2 — Sala Multiplayer** | **`v1.0.0` (M3)** | Cidade Dorme com Narrador (`UC07`), Adedonha com Roleta Expressiva (`UC08`) e Desenho Relâmpago (`UC12`) | `Memory*Service` (testes/offline) + **Cloudflare Workers + Durable Objects** (HTTP + WebSocket, `CloudflareMultiplayerRoomService`) + `expo-speech` (Narrador) |
 
 > **Regra Inegociável (Isolamento de Infraestrutura)**:
 > - Toda classe em `src/infra/` deve declarar explicitamente `implements I...DataSource` ou `implements I...Service`.
@@ -24,7 +24,7 @@ Este guia especifica a arquitetura da camada `src/infra/` e a injeção de depen
 Nos jogos presenciais de **Passa-Celular**, o requisito não funcional **RNF02** exige operação 100% local e tempo de sorteio/busca inferior a `150 ms`, sem depender de conexão com a internet.
 
 ### 2.1. Bancos de Palavras e Catálogo (`MemoryGameCatalogDataSource`)
-- Os pacotes temáticos (*Bíblico*, *Filmes e Séries*, *Animais*, *Conhecimentos Gerais*) de **Mímica**, **Quiz** e **Forca** ficam embarcados localmente em `src/infra/datasources/memoryGameCatalogDataSource.ts`.
+- Os pacotes temáticos (*Filmes e Séries*, *Animais*, *Conhecimentos Gerais*, *Bíblico*) de **Mímica**, **Quiz** e **Forca** ficam embarcados localmente em `src/infra/datasources/memoryGameCatalogDataSource.ts`.
 - O filtro de busca em tempo real (**RF03**) e o controle de palavras já sorteadas na partida (**RF30**) operam em memória com latência `0 ms`.
 
 ### 2.2. Equipes e Placar Acumulado (`MemoryTeamDataSource` / `AsyncStorageTeamDataSource`)
@@ -119,7 +119,7 @@ export class AsyncStorageTeamDataSource implements ITeamDataSource {
 
 ## 3. Roteiro 2: Salas Multiplayer na Cloudflare (`UC07`, `UC08` e `UC12`)
 
-Para o [**Cidade Dorme**](../jogos/cidade-dorme.md), a [**Adedonha Bíblica**](../jogos/adedonha-biblica.md) e o **Desenho Relâmpago**, o backend multiplayer roda **100% na Cloudflare**: um **Worker** com **Durable Objects (SQLite)** e **Hibernatable WebSockets**, versionado em [`cloudflare/realtime-signaling/`](../../cloudflare/realtime-signaling/README.md). Não há banco de dados externo nem login (especificação: [`specs/069-infra-cloudflare-multiplayer/`](../../specs/069-infra-cloudflare-multiplayer/spec.md)).
+Para o [**Cidade Dorme**](../jogos/cidade-dorme.md), a [**Adedonha**](../jogos/adedonha.md) e o **Desenho Relâmpago**, o backend multiplayer roda **100% na Cloudflare**: um **Worker** com **Durable Objects (SQLite)** e **Hibernatable WebSockets**, versionado em [`cloudflare/realtime-signaling/`](../../cloudflare/realtime-signaling/README.md). Não há banco de dados externo nem login (especificação: [`specs/069-infra-cloudflare-multiplayer/`](../../specs/069-infra-cloudflare-multiplayer/spec.md)).
 
 ### 3.1. Como cada requisito é atendido
 

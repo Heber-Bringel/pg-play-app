@@ -1,6 +1,6 @@
 # Roleta Expressiva da Adedonha (AdedonhaLetterReel)
 
-Rolo de caça-níquel **deitado** que sorteia visualmente a letra da rodada da *Adedonha Bíblica* (`UC08`, `RF21`, issue `#209`). A letra vem do servidor (`room.currentLetter`); o rolo é só a apresentação, igual para todos os jogadores.
+Rolo de caça-níquel **deitado** que sorteia visualmente a letra da rodada da *Adedonha* (`UC08`, `RF21`, issue `#209`). A letra vem do servidor (`room.currentLetter`); o rolo é só a apresentação, igual para todos os jogadores.
 
 ## Quando usar
 

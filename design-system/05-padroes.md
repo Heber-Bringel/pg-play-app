@@ -72,7 +72,7 @@ Este documento descreve os fluxos completos de interação do **PG PLAY**, conec
 
 ---
 
-## Padrão 4: Inscrição e Lobby em Sala Multiplayer (Adedonha Bíblica, Cidade Dorme e Desenho Relâmpago)
+## Padrão 4: Inscrição e Lobby em Sala Multiplayer (Adedonha, Cidade Dorme e Desenho Relâmpago)
 
 - **Objetivo do usuário:** criar uma nova sala multiplayer como Moderador ou ingressar rapidamente via código PIN curto informando apenas o apelido (`RNF03`), visualizar quem já entrou na roda e configurar/consultar as regras antes de iniciar a partida.
 - **Componentes usados:** [Botão](04-componentes/botao.md) (`Delineado`, `Primário Jumbo` e `Ícone`), [Tag](04-componentes/tag.md), [Card de Minigame](04-componentes/card-de-jogo.md), [Campo de Texto](04-componentes/campo-de-texto.md), [Chip](04-componentes/chip.md) (`role="tab"`, `flexGrow`), [Modal de Confirmação](04-componentes/modal-confirmacao.md).

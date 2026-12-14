@@ -1,6 +1,8 @@
-# ✍️📖 Adedonha Bíblica — Especificação de Jogo (PG PLAY)
+# ✍️ Adedonha — Especificação de Jogo (PG PLAY)
 
-A **Adedonha Bíblica** (também conhecida como *Stop! Bíblico*) é um jogo rápido de vocabulário, memória e agilidade mental adaptado para grupos presenciais. No **PG PLAY**, ele funciona no formato **Sala Multiplayer** (cada participante digita no próprio celular), contando com uma **Roleta Expressiva do Alfabeto (Material 3 Expressive)**, criação livre de colunas/categorias pelo **Moderador** e apuração dinâmica assistida.
+A **Adedonha** (também conhecida como *Stop!*) é um jogo rápido de vocabulário, memória e agilidade mental adaptado para grupos presenciais. No **PG PLAY**, ele funciona no formato **Sala Multiplayer** (cada participante digita no próprio celular), contando com uma **Roleta Expressiva do Alfabeto (Material 3 Expressive)**, criação livre de colunas/categorias pelo **Moderador** e apuração dinâmica assistida.
+
+> O jogo se chamava *Adedonha Bíblica*. Hoje a partida nasce com categorias comuns, e o conteúdo bíblico é um dos pacotes (Issues #233 e #234).
 
 ---
 
@@ -9,7 +11,7 @@ A **Adedonha Bíblica** (também conhecida como *Stop! Bíblico*) é um jogo rá
 - **Formato:** Sala Multiplayer presencial (entrada rápida via código curto ou QR Code, sem necessidade de cadastro).
 - **Número de participantes:** 2 a 16 jogadores (o próprio Moderador/Anfitrião também joga normalmente).
 - **Diferenciais no PG PLAY:**
-  1. **Colunas/Categorias criadas pelo Moderador:** Liberdade total para o líder personalizar os temas da rodada de acordo com o estudo ou perfil do grupo.
+  1. **Colunas/Categorias criadas pelo Moderador:** Liberdade total para o líder personalizar os temas da rodada de acordo com o perfil do grupo.
   2. **Roleta Expressiva do Alfabeto (M3 Expressive):** Sorteio visual e tátil sincronizado em todos os aparelhos com física de mola espacial e transformação de forma (*shape morphing*).
   3. **Apuração Ágil ("Moderador Juiz + Botão Levantar Dúvida ✋"):** O sistema agrupa e pré-pontua automaticamente as respostas, os jogadores podem sinalizar dúvidas em tempo real e o Moderador dá a palavra final sem travar o ritmo da roda.
 
@@ -20,17 +22,17 @@ A **Adedonha Bíblica** (também conhecida como *Stop! Bíblico*) é um jogo rá
 Na Sala de Espera da partida, o **Moderador** configura a estrutura do jogo:
 
 ### 2.1. Pacotes Temáticos e Colunas da Partida
-- O Moderador pode ativar e combinar **3 pacotes temáticos** via `ExpressiveChip` (mantendo pelo menos `1` pacote ativo, com **Bíblico** selecionado por padrão):
-  - **Bíblico:** *Personagem Bíblico*, *Livro da Bíblia*, *Cidade, Monte ou Rio Bíblico*, *Rei, Profeta ou Apóstolo*, *Objeto, Alimento ou Animal na Bíblia*, *Milagre ou Parábola*, *Atributo de Deus / Palavra de Fé*.
+- O Moderador pode ativar e combinar **3 pacotes temáticos** via `ExpressiveChip` (mantendo pelo menos `1` pacote ativo, com **Adedonha Clássica** selecionado por padrão e as colunas *Nome*, *CEP / Lugar* e *Animal*):
   - **Adedonha Clássica:** *Nome*, *CEP / Lugar*, *Animal*, *Fruta ou Comida*, *Objeto*, *Profissão*, *Cor*, *Verbo*.
   - **Entretenimento & Cultura:** *Filme ou Série*, *Música ou Banda*, *Esporte ou Jogo*, *Marca Famosa*, *Adjetivo*, *Parte do Corpo*, *Meio de Transporte*.
+  - **Bíblico:** *Personagem Bíblico*, *Livro da Bíblia*, *Cidade, Monte ou Rio Bíblico*, *Rei, Profeta ou Apóstolo*, *Objeto, Alimento ou Animal na Bíblia*, *Milagre ou Parábola*, *Atributo de Deus / Palavra de Fé*.
 - Utilizando o componente [`ExpressiveTextField`](../../src/components/ExpressiveTextField.tsx), botões tonais ([`ExpressiveButton`](../../src/components/ExpressiveButton.tsx)) e chips de sugestão dos pacotes selecionados, o Moderador pode adicionar colunas personalizadas ou incluir sugestões com 1 toque, até o limite máximo de **15 colunas** por rodada.
 - O Moderador pode adicionar ou remover colunas entre uma rodada e outra (mantendo pelo menos `1` coluna ativa).
 
 ### 2.2. Regras da Rodada
 - **Tempo Máximo por Rodada:** `45s`, `60s`, `90s` (padrão) ou `120s`.
 - **Quantidade de Rodadas (Letras):** `3`, `5` (padrão), `7` ou `10` rodadas.
-- **Filtro de Letras Difíceis:** Por padrão, as letras `K`, `W` e `Y` (e opcionalmente `X` e `Z`) vêm desativadas do sorteio para evitar rodadas sem palavras bíblicas em português, podendo ser ativadas pelo Moderador.
+- **Filtro de Letras Difíceis:** Por padrão, as letras `K`, `W` e `Y` vêm desativadas do sorteio para evitar rodadas com poucas palavras em português, podendo ser ativadas pelo Moderador.
 - **Regra do Botão "ADEDONHA!":** Exigir `100%` das colunas preenchidas pelo jogador para liberar o botão de parar a rodada.
 
 ---
@@ -77,11 +79,11 @@ Para manter o ritmo ágil e preservar a conversa divertida na roda presencial, a
 1. **Pré-Processamento Inteligente do Servidor:**
    - O aplicativo normaliza os textos (remove acentos, espaços extras e diferenças entre maiúsculas/minúsculas) e já classifica cada resposta automaticamente:
      - 🌟 **Resposta Única (`+10 pts`):** Apenas um jogador escreveu aquela palavra na coluna.
-     - 🤝 **Resposta Repetida (`+5 pts`):** Dois ou mais jogadores escreveram exatamente a mesma palavra (ex.: três pessoas digitaram *"Davi"*).
+     - 🤝 **Resposta Repetida (`+5 pts`):** Dois ou mais jogadores escreveram exatamente a mesma palavra (ex.: três pessoas digitaram *"Daniel"*).
      - ❌ **Vazia ou Letra Incorreta (`0 pts`):** Já marcada como inválida automaticamente.
 
 2. **Visão dos Jogadores (Botão "Levantar Dúvida ✋"):**
-   - Todos os jogadores veem no próprio celular o [`GameCard`](../../src/components/GameCard.tsx) da coluna atual (ex.: *"Coluna 1 de 5: Personagem Bíblico — Letra D"*) com a lista do que cada participante respondeu.
+   - Todos os jogadores veem no próprio celular o [`GameCard`](../../src/components/GameCard.tsx) da coluna atual (ex.: *"Coluna 1 de 3: Nome — Letra D"*) com a lista do que cada participante respondeu.
    - Ao lado de cada resposta aparece um botão tonal compacto **"Levantar Dúvida ✋"**.
    - Se um jogador achar que a resposta de alguém não existe ou não pertence à categoria, ele toca em **"Levantar Dúvida ✋"**.
 
@@ -100,7 +102,7 @@ Para manter o ritmo ágil e preservar a conversa divertida na roda presencial, a
    - Ao fim da última coluna da rodada, o aplicativo exibe a soma de pontos ganhos na letra atual e o **Ranking Acumulado** da sala.
 2. **Próxima Letra ou Encerramento:**
    - Se ainda houver rodadas restantes, o Moderador toca em **"Girar Próxima Letra"** (podendo inclusive adicionar ou ajustar uma coluna antes do próximo giro, se desejar).
-   - Ao concluir todas as rodadas configuradas, o aplicativo exibe o **Pódio Final da Adedonha Bíblica**, destacando:
+   - Ao concluir todas as rodadas configuradas, o aplicativo exibe o **Pódio Final da Adedonha**, destacando:
      - 🥇 **Campeão Geral de Pontos**
      - ⚡ **Mão Mais Rápida** (quem mais acionou o botão *"ADEDONHA!"*)
      - 🧠 **Vocabulário Raro** (quem teve mais respostas únicas de `+10 pts`)

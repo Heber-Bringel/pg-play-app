@@ -3,7 +3,7 @@
 O **Quem Sou Eu?** é um jogo de adivinhação em que um participante segura o celular na testa, **sem ver a tela**, enquanto a própria equipe dá dicas sobre a carta que aparece nela. Funciona no formato **1 Celular Compartilhado**, com equipes se alternando.
 
 > [!IMPORTANT]
-> **O Quem Sou Eu? não é um jogo bíblico.** O conteúdo é **genérico, organizado por temas** (famosos, animais, filmes, profissões etc.), para funcionar com qualquer grupo e variar das outras dinâmicas do PG, que já têm conteúdo bíblico (Complete o Versículo, Adedonha Bíblica e os pacotes bíblicos do Quiz).
+> **O Quem Sou Eu? não tem pacote bíblico.** O conteúdo é **genérico, organizado por temas** (famosos, animais, filmes, profissões etc.), para funcionar com qualquer grupo. Quem quiser conteúdo bíblico encontra pacotes na Mímica, no Quiz, na Forca, na Adedonha, no Complete a Frase e no Desenho Relâmpago.
 
 Referências: `UC09` e `RF32`–`RF34` em [`requisitos-e-casos-de-uso-pg-play.md`](../requisitos/requisitos-e-casos-de-uso-pg-play.md). Issue: #33.
 
