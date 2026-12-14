@@ -29,6 +29,7 @@ import type {
   DesenhoTurnEndReason,
 } from '@/model/entities/multiplayerSession';
 import {
+  DEFAULT_ADEDONHA_PACKS,
   ADEDONHA_LATE_SUBMISSION_GRACE_MS,
   ADEDONHA_LETTER_REVEAL_SECONDS,
   ADEDONHA_MIN_STOP_ELAPSED_SECONDS,
@@ -46,53 +47,80 @@ const ADEDONHA_REPEATED_POINTS = 5;
 const ADEDONHA_INVALID_POINTS = 0;
 
 export const DEFAULT_ADEDONHA_COLUMNS: string[] = [
-  'Personagem Bíblico',
-  'Livro da Bíblia',
-  'Cidade, Monte ou Rio Bíblico',
+  'Nome',
+  'CEP / Lugar',
+  'Animal',
 ];
 
-const COMPANION_BIBLICAL_BANK: Record<string, Record<string, string[]>> = {
+const COMPANION_ANSWER_BANK: Record<string, Record<string, string[]>> = {
   A: {
+    Nome: ['Amanda', 'André'],
+    'CEP / Lugar': ['Aracaju', 'Argentina'],
+    Animal: ['Abelha', 'Anta'],
     'Personagem Bíblico': ['Abraão', 'Arão'],
     'Livro da Bíblia': ['Atos', 'Amós'],
     'Cidade, Monte ou Rio Bíblico': ['Antioquia', 'Ararate'],
   },
   B: {
+    Nome: ['Bruna', 'Bernardo'],
+    'CEP / Lugar': ['Belém', 'Bolívia'],
+    Animal: ['Baleia', 'Búfalo'],
     'Personagem Bíblico': ['Barnabé', 'Boaz'],
     'Livro da Bíblia': ['Baruque', 'Filipenses'],
     'Cidade, Monte ou Rio Bíblico': ['Belém', 'Betel'],
   },
   C: {
+    Nome: ['Camila', 'Carlos'],
+    'CEP / Lugar': ['Campinas', 'Canadá'],
+    Animal: ['Cavalo', 'Coelho'],
     'Personagem Bíblico': ['Calebe', 'Cornélio'],
     'Livro da Bíblia': ['Colossenses', 'Cantares'],
     'Cidade, Monte ou Rio Bíblico': ['Cafarnaum', 'Carmelo'],
   },
   D: {
+    Nome: ['Daniela', 'Diego'],
+    'CEP / Lugar': ['Diadema', 'Dinamarca'],
+    Animal: ['Dromedário', 'Dourado'],
     'Personagem Bíblico': ['Davi', 'Daniel'],
     'Livro da Bíblia': ['Daniel', 'Deuteronômio'],
     'Cidade, Monte ou Rio Bíblico': ['Damasco', 'Dã'],
   },
   E: {
+    Nome: ['Eduarda', 'Emanuel'],
+    'CEP / Lugar': ['Espanha', 'Equador'],
+    Animal: ['Elefante', 'Ema'],
     'Personagem Bíblico': ['Ester', 'Elias'],
     'Livro da Bíblia': ['Efésios', 'Êxodo'],
     'Cidade, Monte ou Rio Bíblico': ['Éfeso', 'Emaús'],
   },
   J: {
+    Nome: ['Juliana', 'João'],
+    'CEP / Lugar': ['Joinville', 'Japão'],
+    Animal: ['Jacaré', 'Javali'],
     'Personagem Bíblico': ['Josué', 'Jonas'],
     'Livro da Bíblia': ['Josué', 'João'],
     'Cidade, Monte ou Rio Bíblico': ['Jerusalém', 'Jordão'],
   },
   M: {
+    Nome: ['Mariana', 'Marcos'],
+    'CEP / Lugar': ['Manaus', 'México'],
+    Animal: ['Macaco', 'Morcego'],
     'Personagem Bíblico': ['Moisés', 'Maria'],
     'Livro da Bíblia': ['Mateus', 'Marcos'],
     'Cidade, Monte ou Rio Bíblico': ['Moriá', 'Macedônia'],
   },
   P: {
+    Nome: ['Patrícia', 'Pedro'],
+    'CEP / Lugar': ['Piripiri', 'Portugal'],
+    Animal: ['Pato', 'Panda'],
     'Personagem Bíblico': ['Paulo', 'Pedro'],
     'Livro da Bíblia': ['Provérbios', 'Salmos'],
     'Cidade, Monte ou Rio Bíblico': ['Patmos', 'Peníel'],
   },
   S: {
+    Nome: ['Sabrina', 'Samuel'],
+    'CEP / Lugar': ['Salvador', 'Suécia'],
+    Animal: ['Sapo', 'Serpente'],
     'Personagem Bíblico': ['Salomão', 'Samuel'],
     'Livro da Bíblia': ['Salmos', 'Sofonias'],
     'Cidade, Monte ou Rio Bíblico': ['Sinai', 'Samaria'],
@@ -113,7 +141,7 @@ function createDefaultRoom(): AdedonhaRoom {
     tallyLocked: false,
     config: {
       columns: [...DEFAULT_ADEDONHA_COLUMNS],
-      selectedPacks: ['Bíblico'],
+      selectedPacks: [...DEFAULT_ADEDONHA_PACKS],
       roundDurationSeconds: 90,
       totalRounds: 5,
       excludeHardLetters: true,
@@ -221,7 +249,7 @@ function cloneRoom(room: AdedonhaRoom): AdedonhaRoom {
       columns: [...room.config.columns],
       selectedPacks: room.config.selectedPacks
         ? [...room.config.selectedPacks]
-        : ['Bíblico'],
+        : [...DEFAULT_ADEDONHA_PACKS],
     },
     usedLetters: [...room.usedLetters],
     players: room.players.map((p) => ({ ...p })),
@@ -762,7 +790,7 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
         tallyLocked: false,
         config: {
           columns: [...initialColumns],
-          selectedPacks: ['Bíblico'],
+          selectedPacks: [...DEFAULT_ADEDONHA_PACKS],
           roundDurationSeconds: 90,
           totalRounds: 5,
           excludeHardLetters: true,
@@ -988,7 +1016,7 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
           ? [...partialConfig.selectedPacks]
           : room.config.selectedPacks
             ? [...room.config.selectedPacks]
-            : ['Bíblico'],
+            : [...DEFAULT_ADEDONHA_PACKS],
       },
     };
     return this.saveAndNotify(updated);
@@ -1115,7 +1143,7 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
 
     // Se o anfitrião submeteu e os companheiros simulados ainda não têm respostas nesta rodada, gera respostas temáticas para demonstrar a apuração multiplayer
     if (playerId === room.hostId && room.currentLetter) {
-      const letterBank = COMPANION_BIBLICAL_BANK[room.currentLetter] ?? {};
+      const letterBank = COMPANION_ANSWER_BANK[room.currentLetter] ?? {};
       const companionPlayers = room.players.filter((p) => p.id !== room.hostId);
 
       for (let pIndex = 0; pIndex < companionPlayers.length; pIndex++) {
