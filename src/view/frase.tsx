@@ -17,22 +17,22 @@ import { useAppBackgroundPause } from '@/view/components/useAppBackgroundPause';
 import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { useSafeAreaInsetsSafe } from '@/view/components/useSafeAreaInsetsSafe';
-import { VersiculoOptionTile } from '@/view/components/versiculoOptionTile';
+import { FraseOptionTile } from '@/view/components/fraseOptionTile';
 import { useTheme, type AppTokens } from '@/view/theme';
 import {
-  ALL_VERSE_PACKS,
-  useVersiculoViewModel,
-  VERSE_DURATION_OPTIONS,
-  VERSE_ROUNDS_OPTIONS,
-  VERSE_TRANSLATION_OPTIONS,
-} from '@/viewmodel/useVersiculoViewModel';
+  ALL_PHRASE_PACKS,
+  useFraseViewModel,
+  PHRASE_DURATION_OPTIONS,
+  PHRASE_ROUNDS_OPTIONS,
+  BIBLE_TRANSLATION_OPTIONS,
+} from '@/viewmodel/useFraseViewModel';
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
 const BLANK_TOKEN_REGEX = /(______ \(\d+\))/g;
 const BLANK_INDEX_REGEX = /^______ \((\d+)\)$/;
 
-const VersiculoScreen = () => {
-  const [state, actions] = useVersiculoViewModel();
+const FraseScreen = () => {
+  const [state, actions] = useFraseViewModel();
   useReduceMotion(actions.setReduceMotion);
   useHardwareBackGuard(
     !state.loading &&
@@ -52,16 +52,16 @@ const VersiculoScreen = () => {
 
   const hasEnoughTeams = state.teams.length >= 2;
   const activeBlank =
-    state.currentPassage?.blanks.find(
+    state.currentPhrase?.blanks.find(
       (b) => b.index === state.activeBlankIndex
     ) ??
-    state.currentPassage?.blanks[0] ??
+    state.currentPhrase?.blanks[0] ??
     null;
   const activeHint =
     state.hints.find((h) => h.index === activeBlank?.index) ?? null;
 
   const selectedTranslationLabel =
-    VERSE_TRANSLATION_OPTIONS.find((item) => item.id === state.translationId)
+    BIBLE_TRANSLATION_OPTIONS.find((item) => item.id === state.translationId)
       ?.label ?? 'Nova Bíblia Viva (NBV)';
 
   const hasAnyFilledBlank = Object.values(state.answersByIndex).some(
@@ -78,7 +78,7 @@ const VersiculoScreen = () => {
     [state.sessionScoresByTeamId, state.teams]
   );
 
-  const renderPassageBody = (textWithBlanks: string) => {
+  const renderPhraseBody = (textWithBlanks: string) => {
     if (!hasAnyFilledBlank) {
       return textWithBlanks;
     }
@@ -93,13 +93,13 @@ const VersiculoScreen = () => {
       const chosen = (state.answersByIndex[blankIndex] ?? '').trim();
       if (chosen) {
         return (
-          <Text key={`blank-${idx}`} style={styles.passageBlankFilled}>
+          <Text key={`blank-${idx}`} style={styles.phraseBlankFilled}>
             {`${chosen} (${blankIndex})`}
           </Text>
         );
       }
       return (
-        <Text key={`blank-${idx}`} style={styles.passageBlankEmpty}>
+        <Text key={`blank-${idx}`} style={styles.phraseBlankEmpty}>
           {part}
         </Text>
       );
@@ -112,9 +112,9 @@ const VersiculoScreen = () => {
       (state.phase === 'handoff' ||
         state.phase === 'playing' ||
         state.phase === 'review') &&
-      state.passages.length > 0
+      state.phrases.length > 0
     ) {
-      return `Passagem ${state.currentPassageIndex + 1} de ${state.passages.length}`;
+      return `Frase ${state.currentPhraseIndex + 1} de ${state.phrases.length}`;
     }
     if (state.phase === 'finished') return 'Partida Concluída';
     return null;
@@ -150,7 +150,7 @@ const VersiculoScreen = () => {
           />
           {!state.loading && state.loadError ? (
             <ErrorStateCard
-              testID="versiculo-load-error-card"
+              testID="frase-load-error-card"
               title="Não conseguimos carregar as equipes"
               description={state.loadError}
               kind={state.errorVisualKind ?? 'generic'}
@@ -164,7 +164,7 @@ const VersiculoScreen = () => {
 
           {state.error && state.phase !== 'setup' && state.phase !== 'review' ? (
             <FeedbackBanner
-              testID="versiculo-error-banner"
+              testID="frase-error-banner"
               message={state.error}
               kind={state.inlineErrorVisualKind ?? 'generic'}
               onDismiss={actions.dismissError}
@@ -173,7 +173,7 @@ const VersiculoScreen = () => {
 
           {state.offlineNotice && state.phase !== 'setup' && state.phase !== 'finished' ? (
             <FeedbackBanner
-              testID="versiculo-offline-notice"
+              testID="frase-offline-notice"
               tone="warning"
               kind="connection"
               message={state.offlineNotice}
@@ -192,7 +192,7 @@ const VersiculoScreen = () => {
                 color={activeTokens.semantic.color.action}
               />
               <Text allowFontScaling style={styles.helperText}>
-                Carregando passagens bíblicas...
+                Carregando frases...
               </Text>
               {waitBanner}
             </View>
@@ -236,7 +236,7 @@ const VersiculoScreen = () => {
                   Preparar Partida
                 </Text>
                 <Text allowFontScaling style={styles.bodyText}>
-                  Cada equipe lê a passagem com lacunas e escolhe a palavra
+                  Cada equipe lê a frase com lacunas e escolhe a palavra
                   correta entre as opções (A–D) antes do tempo zerar. (+10 pts
                   por lacuna, +5 pts com dica)
                 </Text>
@@ -244,10 +244,10 @@ const VersiculoScreen = () => {
 
               <View style={styles.card}>
                 <Text allowFontScaling style={styles.sectionLabel}>
-                  Pacotes de Passagens
+                  Pacotes de Frases
                 </Text>
                 <View style={styles.chipWrap}>
-                  {ALL_VERSE_PACKS.map((pack) => {
+                  {ALL_PHRASE_PACKS.map((pack) => {
                     const isSelected = state.selectedPacks.includes(pack);
                     return (
                       <ExpressiveChip
@@ -261,29 +261,33 @@ const VersiculoScreen = () => {
                   })}
                 </View>
 
-                <Text allowFontScaling style={styles.sectionLabel}>
-                  Versão Bíblica
-                </Text>
-                <View style={styles.chipWrap}>
-                  {VERSE_TRANSLATION_OPTIONS.map((option) => {
-                    const isSelected = state.translationId === option.id;
-                    return (
-                      <ExpressiveChip
-                        key={option.id}
-                        label={option.label}
-                        icon={isSelected ? 'check' : 'book-open-page-variant'}
-                        selected={isSelected}
-                        onPress={() => actions.selectTranslation(option.id)}
-                      />
-                    );
-                  })}
-                </View>
+                {state.hasBiblePack ? (
+                  <>
+                    <Text allowFontScaling style={styles.sectionLabel}>
+                      Versão Bíblica
+                    </Text>
+                    <View style={styles.chipWrap}>
+                      {BIBLE_TRANSLATION_OPTIONS.map((option) => {
+                        const isSelected = state.translationId === option.id;
+                        return (
+                          <ExpressiveChip
+                            key={option.id}
+                            label={option.label}
+                            icon={isSelected ? 'check' : 'book-open-page-variant'}
+                            selected={isSelected}
+                            onPress={() => actions.selectTranslation(option.id)}
+                          />
+                        );
+                      })}
+                    </View>
+                  </>
+                ) : null}
 
                 <Text allowFontScaling style={styles.sectionLabel}>
-                  Tempo por Passagem
+                  Tempo por Frase
                 </Text>
                 <View style={styles.chipWrap}>
-                  {VERSE_DURATION_OPTIONS.map((seconds) => {
+                  {PHRASE_DURATION_OPTIONS.map((seconds) => {
                     const isSelected = state.durationSeconds === seconds;
                     return (
                       <ExpressiveChip
@@ -298,18 +302,18 @@ const VersiculoScreen = () => {
                 </View>
 
                 <Text allowFontScaling style={styles.sectionLabel}>
-                  Passagens por Equipe
+                  Frases por Equipe
                 </Text>
                 <View style={styles.chipWrap}>
-                  {VERSE_ROUNDS_OPTIONS.map((count) => {
-                    const isSelected = state.passagesPerTeam === count;
+                  {PHRASE_ROUNDS_OPTIONS.map((count) => {
+                    const isSelected = state.phrasesPerTeam === count;
                     return (
                       <ExpressiveChip
                         key={count}
                         label={`${count}`}
                         icon={isSelected ? 'check' : undefined}
                         selected={isSelected}
-                        onPress={() => actions.selectPassagesPerTeam(count)}
+                        onPress={() => actions.selectPhrasesPerTeam(count)}
                       />
                     );
                   })}
@@ -328,7 +332,7 @@ const VersiculoScreen = () => {
               {waitBanner}
               {state.error ? (
                 <FeedbackBanner
-                  testID="versiculo-setup-error"
+                  testID="frase-setup-error"
                   message={state.error}
                   kind={state.inlineErrorVisualKind ?? 'generic'}
                   onDismiss={actions.dismissError}
@@ -352,11 +356,11 @@ const VersiculoScreen = () => {
           state.phase === 'handoff' &&
           state.preGameStep === null &&
           state.currentTeam &&
-          state.currentPassage ? (
+          state.currentPhrase ? (
             <View style={styles.sectionStack}>
               <View style={styles.card}>
                 <ExpressiveTag
-                  label={`Passagem ${state.currentPassageIndex + 1} de ${state.passages.length}`}
+                  label={`Frase ${state.currentPhraseIndex + 1} de ${state.phrases.length}`}
                   icon="bookmark-outline"
                   tone="action"
                 />
@@ -364,7 +368,11 @@ const VersiculoScreen = () => {
                   {`Vez da Equipe ${state.currentTeam.name}`}
                 </Text>
                 <Text allowFontScaling style={styles.bodyText}>
-                  {`Pacote: ${state.currentPassage.pack} · Tempo: ${state.durationSeconds}s · Versão: ${selectedTranslationLabel}`}
+                  {`Pacote: ${state.currentPhrase.pack} · Tempo: ${state.durationSeconds}s${
+                    state.currentPhrase.translation
+                      ? ` · Versão: ${selectedTranslationLabel}`
+                      : ''
+                  }`}
                 </Text>
               </View>
 
@@ -380,12 +388,12 @@ const VersiculoScreen = () => {
           {!state.loading &&
           state.phase === 'playing' &&
           state.currentTeam &&
-          state.currentPassage ? (
+          state.currentPhrase ? (
             <View style={styles.sectionStack}>
               <View style={styles.timerRow}>
                 <View style={styles.timerTeamWrap}>
                   <ExpressiveTag
-                    label={`Equipe ${state.currentTeam.name} · ${state.currentPassageIndex + 1}/${state.passages.length}`}
+                    label={`Equipe ${state.currentTeam.name} · ${state.currentPhraseIndex + 1}/${state.phrases.length}`}
                     tone="action"
                   />
                 </View>
@@ -398,21 +406,23 @@ const VersiculoScreen = () => {
               <View
                 style={styles.card}
                 accessible
-                accessibilityLabel={`Passagem bíblica: ${state.currentPassage.textWithBlanks}`}
+                accessibilityLabel={`Frase: ${state.currentPhrase.textWithBlanks}`}
               >
                 <Text allowFontScaling style={styles.eyebrow}>
-                  {`${state.currentPassage.pack} · Referência oculta`}
+                  {state.currentPhrase.reference
+                    ? `${state.currentPhrase.pack} · Referência oculta`
+                    : state.currentPhrase.pack}
                 </Text>
-                <Text allowFontScaling style={styles.passageText}>
-                  {renderPassageBody(state.currentPassage.textWithBlanks)}
+                <Text allowFontScaling style={styles.phraseText}>
+                  {renderPhraseBody(state.currentPhrase.textWithBlanks)}
                 </Text>
               </View>
 
               {activeBlank ? (
                 <View style={styles.card}>
-                  {state.currentPassage.blanks.length > 1 ? (
+                  {state.currentPhrase.blanks.length > 1 ? (
                     <View style={styles.chipWrap}>
-                      {state.currentPassage.blanks.map((blank) => {
+                      {state.currentPhrase.blanks.map((blank) => {
                         const chosen = state.answersByIndex[blank.index];
                         return (
                           <ExpressiveChip
@@ -445,7 +455,7 @@ const VersiculoScreen = () => {
                         Boolean(activeHint?.eliminatedOptions.includes(option));
 
                       return (
-                        <VersiculoOptionTile
+                        <FraseOptionTile
                           key={`${activeBlank.index}-${option}`}
                           letter={letter}
                           option={option}
@@ -482,18 +492,24 @@ const VersiculoScreen = () => {
           {!state.loading &&
           state.phase === 'review' &&
           state.currentTeam &&
-          state.currentPassage ? (
+          state.currentPhrase ? (
             <View style={styles.sectionStack}>
               <View
                 style={styles.card}
                 accessible
-                accessibilityLabel={`Referência revelada: ${state.currentPassage.reference}, tradução ${state.currentPassage.translation}. ${state.currentPassage.fullText}`}
+                accessibilityLabel={
+                  state.currentPhrase.reference
+                    ? `Referência revelada: ${state.currentPhrase.reference}, tradução ${state.currentPhrase.translation}. ${state.currentPhrase.fullText}`
+                    : `Frase completa: ${state.currentPhrase.fullText}`
+                }
               >
                 <Text allowFontScaling style={styles.eyebrow}>
-                  {`${state.currentPassage.reference} · ${state.currentPassage.translation}`}
+                  {state.currentPhrase.reference
+                    ? `${state.currentPhrase.reference} · ${state.currentPhrase.translation}`
+                    : state.currentPhrase.pack}
                 </Text>
-                <Text allowFontScaling style={styles.passageText}>
-                  {state.currentPassage.fullText}
+                <Text allowFontScaling style={styles.phraseText}>
+                  {state.currentPhrase.fullText}
                 </Text>
                 <ExpressiveTag
                   label={`Pontuação (${state.currentTeam.name}): +${state.turnPoints} pts`}
@@ -544,7 +560,7 @@ const VersiculoScreen = () => {
 
               {state.error ? (
                 <FeedbackBanner
-                  testID="versiculo-review-error"
+                  testID="frase-review-error"
                   message={state.error}
                   kind={state.inlineErrorVisualKind ?? 'generic'}
                   onDismiss={actions.dismissError}
@@ -553,9 +569,9 @@ const VersiculoScreen = () => {
 
               <ExpressiveButton
                 label={
-                  state.currentPassageIndex + 1 >= state.passages.length
+                  state.currentPhraseIndex + 1 >= state.phrases.length
                     ? 'Finalizar Partida'
-                    : 'Próxima Passagem'
+                    : 'Próxima Frase'
                 }
                 icon="arrow-right-circle"
                 variant="primaryJumbo"
@@ -742,18 +758,18 @@ const createStyles = (activeTokens: AppTokens) => {
       flexShrink: 1,
       maxWidth: '100%',
     },
-    passageText: {
+    phraseText: {
       fontFamily: font.subtitle.family,
       fontSize: font.subtitle.size,
       lineHeight: font.subtitle.lineHeight,
       fontWeight: font.subtitle.weight,
       color: color.onSurface,
     },
-    passageBlankFilled: {
+    phraseBlankFilled: {
       color: color.action,
       textDecorationLine: 'underline',
     },
-    passageBlankEmpty: {
+    phraseBlankEmpty: {
       color: color.secondary,
     },
     optionsList: {
@@ -860,4 +876,4 @@ const createStyles = (activeTokens: AppTokens) => {
   });
 };
 
-export default VersiculoScreen;
+export default FraseScreen;
