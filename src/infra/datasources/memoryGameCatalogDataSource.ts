@@ -40,12 +40,12 @@ const DEFAULT_MINIGAMES: Minigame[] = [
     id: 'quiz',
     title: 'Quiz Relâmpago',
     description:
-      'Responda perguntas bíblicas e temáticas em 4 alternativas com explicação imediata.',
+      'Responda perguntas de temas variados em 4 alternativas com explicação imediata.',
     modality: '1 Celular',
     playersTag: '1 Celular · 2+ equipes',
     route: '/quiz',
     icon: 'lightning-bolt',
-    themes: ['perguntas', 'biblico', 'conhecimentos gerais', 'equipes', 'passa-celular'],
+    themes: ['perguntas', 'biblico', 'biblica', 'conhecimentos gerais', 'equipes', 'passa-celular'],
     available: true,
   },
   {
@@ -62,14 +62,14 @@ const DEFAULT_MINIGAMES: Minigame[] = [
   },
   {
     id: 'adedonha',
-    title: 'Adedonha Bíblica',
+    title: 'Adedonha',
     description:
-      'Gire a roleta de letras, preencha as categorias bíblicas e grite ADEDONHA na sala!',
+      'Gire a roleta de letras, preencha as categorias e grite ADEDONHA na sala!',
     modality: 'Multi-Celular',
     playersTag: 'Multi-Celular · 2–12 jogadores',
     route: '/adedonha',
     icon: 'format-list-checks',
-    themes: ['stop', 'roleta', 'biblico', 'multiplayer', 'categorias', 'sala'],
+    themes: ['stop', 'roleta', 'biblico', 'biblica', 'multiplayer', 'categorias', 'sala'],
     available: true,
   },
   {
@@ -86,14 +86,14 @@ const DEFAULT_MINIGAMES: Minigame[] = [
   },
   {
     id: 'versiculo',
-    title: 'Complete o Versículo',
+    title: 'Complete a Frase',
     description:
-      'Leia a passagem bíblica com lacunas e complete as palavras-chave antes do tempo acabar.',
+      'Leia o texto com lacunas e complete as palavras-chave antes do tempo acabar.',
     modality: '1 Celular',
     playersTag: '1 Celular · 2+ equipes',
     route: '/versiculo',
     icon: 'book-open-variant',
-    themes: ['biblico', 'versiculo', 'memoria', 'equipes', 'passa-celular'],
+    themes: ['biblico', 'biblica', 'versiculo', 'frase', 'memoria', 'equipes', 'passa-celular'],
     available: true,
   },
   {

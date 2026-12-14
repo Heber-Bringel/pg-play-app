@@ -6,8 +6,8 @@ import { DataSourceError } from '@/model/errors';
 const TEAMS_STORAGE_KEY = '@pgplay:teams:v1';
 
 const DEFAULT_TEAMS: Team[] = [
-  { id: 'team-1', name: 'Tribo de Judá', score: 0 },
-  { id: 'team-2', name: 'Leões da Fé', score: 0 },
+  { id: 'team-1', name: 'Equipe Azul', score: 0 },
+  { id: 'team-2', name: 'Equipe Laranja', score: 0 },
 ];
 
 const isValidTeamRecord = (value: unknown): value is Team => {
