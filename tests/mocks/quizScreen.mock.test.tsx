@@ -62,6 +62,7 @@ const baseState: QuizState = {
       { key: 'D', text: 'Davi' },
     ],
   },
+  availableCategories: ['Ciência', 'Bíblico'],
   selectedCategories: ['Bíblico', 'Ciência'],
   selectedOptionKey: null,
   isCorrect: null,

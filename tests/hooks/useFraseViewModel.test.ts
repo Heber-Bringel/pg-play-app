@@ -232,7 +232,7 @@ describe('useFraseViewModel', () => {
     hook.unmount();
   });
 
-  it('exibe erro de validação quando todos os pacotes são desmarcados', async () => {
+  it('mantém o último pacote marcado e avisa, sem bloquear a partida (RF28)', async () => {
     const { useCase } = buildUseCase();
     const hook = renderFraseHook(useCase);
     await hook.mount();
@@ -245,12 +245,18 @@ describe('useFraseViewModel', () => {
       hook.actions.togglePack('Antigo Testamento');
     });
 
-    await act(async () => {
-      await hook.actions.startMatch();
-    });
-
     expect(hook.state.phase).toBe('setup');
-    expect(hook.state.error).toContain('Selecione pelo menos 1 pacote');
+    expect(hook.state.selectedPacks).toEqual(['Antigo Testamento']);
+    expect(hook.state.packWarning).toContain('Mantenha pelo menos 1 pacote');
+
+    act(() => {
+      hook.actions.togglePack('Ditados Populares');
+    });
+    expect(hook.state.selectedPacks).toEqual([
+      'Ditados Populares',
+      'Antigo Testamento',
+    ]);
+    expect(hook.state.packWarning).toBeNull();
 
     act(() => {
       hook.actions.requestExit();

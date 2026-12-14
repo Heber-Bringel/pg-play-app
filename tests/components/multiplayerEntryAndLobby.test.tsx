@@ -379,6 +379,7 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
 
     const adedonhaHost = await render(
       <AdedonhaLobbySection
+        availablePacks={['Adedonha Clássica', 'Entretenimento & Cultura', 'Bíblico']}
         room={sampleAdedonhaRoom}
         currentPlayerId="p1"
         isCurrentPlayerHost
@@ -399,6 +400,7 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
 
     const adedonhaGuestSettings = await render(
       <AdedonhaLobbySection
+        availablePacks={['Adedonha Clássica', 'Entretenimento & Cultura', 'Bíblico']}
         room={sampleAdedonhaRoom}
         currentPlayerId="p2"
         isCurrentPlayerHost={false}
@@ -667,6 +669,7 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
   it('padroniza indicador de Moderador com ícone crown e tag amigável Online / Prática Local nos 3 lobbies (Issue #202 / Spec 075)', async () => {
     const adedonhaOnline = await render(
       <AdedonhaLobbySection
+        availablePacks={['Adedonha Clássica', 'Entretenimento & Cultura', 'Bíblico']}
         room={sampleAdedonhaRoom}
         currentPlayerId="p1"
         isCurrentPlayerHost

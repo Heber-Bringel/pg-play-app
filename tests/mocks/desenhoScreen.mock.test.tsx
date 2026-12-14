@@ -10,18 +10,6 @@ import type { DesenhoActions, DesenhoState } from '@/viewmodel/useDesenhoViewMod
 const mockUseDesenhoViewModel = jest.fn();
 
 jest.mock('@/viewmodel/useDesenhoViewModel', () => ({
-  ALL_DESENHO_CATEGORIES: [
-    'Bíblico',
-    'Animais',
-    'Objetos',
-    'Comidas',
-    'Lugares e Natureza',
-    'Transportes',
-    'Profissões',
-    'Esportes',
-    'Ações',
-    'Instrumentos Musicais',
-  ],
   useDesenhoViewModel: () => mockUseDesenhoViewModel(),
 }));
 
@@ -162,6 +150,7 @@ const createMockState = (overrides: Partial<DesenhoState> = {}): DesenhoState =>
   connectionStatus: 'connected',
   roomClosedMessage: null,
   isRoomClosed: false,
+  availableCategories: ['Transportes', 'Instrumentos Musicais', 'Bíblico'],
   categoryWarning: null,
   ...overrides,
 });

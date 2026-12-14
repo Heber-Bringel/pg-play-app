@@ -229,6 +229,7 @@ describe('Adedonha — Momentos, celebração, grito e transições (#223)', () 
     });
     const { getByTestId, getByText, getByLabelText } = await render(
       <AdedonhaLobbySection
+        availablePacks={['Adedonha Clássica', 'Entretenimento & Cultura', 'Bíblico']}
         room={room}
         currentPlayerId="p1"
         isCurrentPlayerHost

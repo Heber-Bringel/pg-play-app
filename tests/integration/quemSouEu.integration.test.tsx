@@ -38,6 +38,25 @@ describe('Integração Quem Sou Eu? (UC09)', () => {
     jest.useRealTimers();
   });
 
+  it('impede desmarcar o último pacote e mostra o aviso junto dos chips (RF28)', async () => {
+    const screen = await render(<QuemSouEuScreen />);
+    await waitFor(() => {
+      expect(screen.getByText('Preparar Partida')).toBeTruthy();
+    });
+
+    for (const chip of screen.getAllByLabelText(/^Pacote /)) {
+      await fireEvent.press(chip);
+    }
+
+    expect(
+      screen.getByText('Mantenha pelo menos 1 pacote selecionado.')
+    ).toBeTruthy();
+    expect(
+      screen.getByLabelText('Pacote Personagens Históricos').props
+        .accessibilityState
+    ).toMatchObject({ selected: true });
+  });
+
   it('renderiza tela de configuração com os 8 pacotes genéricos e inicia o fluxo até a carta na testa', async () => {
     const screen = await render(<QuemSouEuScreen />);
 

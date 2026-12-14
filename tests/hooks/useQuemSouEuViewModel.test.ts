@@ -87,6 +87,31 @@ describe('useQuemSouEuViewModel', () => {
     return { useCase, teamDs, tiltService, orientationService };
   };
 
+  it('mantém o último pacote marcado e avisa até o líder marcar outro (RF28)', async () => {
+    const hook = renderQuemSouEuHook(buildUseCase().useCase);
+    await hook.mount();
+
+    const packs = [...hook.state.availablePacks];
+    act(() => {
+      packs.forEach((pack) => hook.actions.togglePack(pack));
+    });
+
+    const last = packs[packs.length - 1];
+    expect(hook.state.selectedPacks).toEqual([last]);
+    expect(hook.state.packWarning).toContain('Mantenha pelo menos 1 pacote');
+
+    act(() => {
+      hook.actions.dismissPackWarning();
+    });
+    expect(hook.state.packWarning).toBeNull();
+
+    act(() => {
+      hook.actions.togglePack(packs[0]);
+    });
+    expect(hook.state.selectedPacks).toEqual([packs[0], last]);
+    hook.unmount();
+  });
+
   it('conduz fluxo completo de setup -> handoff -> countdown -> playing -> summary -> finished e envia pontos ao placar', async () => {
     const { useCase, teamDs, tiltService, orientationService } = buildUseCase();
     const hook = renderQuemSouEuHook(useCase);
