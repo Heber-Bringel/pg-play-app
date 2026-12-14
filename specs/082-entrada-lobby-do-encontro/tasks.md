@@ -67,8 +67,8 @@
 ## Fase 9: Verificação Arquitetural e Pull Request
 
 - [x] **T021** Executar `npm run check` (`node scripts/check-arquitetura.mjs && tsc --noEmit && jest`) e confirmar **0 violações**
-- [ ] **T022** ⚠️ PENDENTE (exige aparelho real — o splash nativo não existe no alvo web) Validar no aplicativo rodando: *cold start* sem tela branca, sem faixa clara no topo, sem troca de fonte; `Iniciar Jogos` abrindo `/hub`; voltar do sistema não reexibindo a abertura
-- [ ] **T023** Commits convencionais e Pull Request via `/commit-e-pr`, vinculando `Closes #231` e `specs/082-entrada-lobby-do-encontro/`
+- [x] **T022** Validado pelo autor no **Expo Go** em 2026-12-14 ("testei no expo go e está bom") — validar no aplicativo rodando: *cold start* sem tela branca, sem faixa clara no topo, sem troca de fonte; `Iniciar Jogos` abrindo `/hub`; voltar do sistema não reexibindo a abertura
+- [x] **T023** Commits convencionais e Pull Request via `/commit-e-pr`, vinculando `Closes #231` e `specs/082-entrada-lobby-do-encontro/`
 
 ---
 
