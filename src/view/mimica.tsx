@@ -19,7 +19,6 @@ import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { useSafeAreaInsetsSafe } from '@/view/components/useSafeAreaInsetsSafe';
 import { useTheme, type AppTokens } from '@/view/theme';
 import {
-  ALL_MIMICA_CATEGORIES,
   MIMICA_FEEDBACK_DURATION_MS,
   useMimicaViewModel,
   type MimicaDurationOption,
@@ -248,7 +247,7 @@ export const MimicaScreen = () => {
                   Toque nos chips para combinar os temas desta partida (mínimo 1 pacote).
                 </Text>
                 <View style={styles.chipsWrap}>
-                  {ALL_MIMICA_CATEGORIES.map((category) => {
+                  {state.availableCategories.map((category) => {
                     const isSelected = state.selectedCategories.includes(category);
                     return (
                       <ExpressiveChip

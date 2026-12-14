@@ -400,6 +400,7 @@ const AdedonhaScreen = () => {
                   }
                   onClearError={actions.handleDismissError}
                   suggestedColumns={state.suggestedColumns}
+                  availablePacks={state.availablePacks}
                   selectedPacks={state.selectedPacks}
                   availableLetters={state.availableLetters}
                   onSpinRoulette={actions.handleSpinRoulette}

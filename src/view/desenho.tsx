@@ -33,7 +33,6 @@ import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { useSafeAreaInsetsSafe } from '@/view/components/useSafeAreaInsetsSafe';
 import { useTheme, type AppTokens } from '@/view/theme';
 import {
-  ALL_DESENHO_CATEGORIES,
   useDesenhoViewModel,
 } from '@/viewmodel/useDesenhoViewModel';
 
@@ -318,7 +317,7 @@ export const DesenhoScreen = () => {
                 moderatorLabel={state.moderatorLabel}
                 isSettingsOpen={state.isLobbySettingsOpen}
                 pinCopied={state.pinCopied}
-                availableCategories={ALL_DESENHO_CATEGORIES}
+                availableCategories={state.availableCategories}
                 categoryWarning={state.categoryWarning}
                 isStartingMatch={state.pendingAction === 'starting_match'}
                 onStartMatch={actions.handleStartMatch}

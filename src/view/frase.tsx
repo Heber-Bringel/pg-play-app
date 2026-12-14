@@ -20,7 +20,6 @@ import { useSafeAreaInsetsSafe } from '@/view/components/useSafeAreaInsetsSafe';
 import { FraseOptionTile } from '@/view/components/fraseOptionTile';
 import { useTheme, type AppTokens } from '@/view/theme';
 import {
-  ALL_PHRASE_PACKS,
   useFraseViewModel,
   PHRASE_DURATION_OPTIONS,
   PHRASE_ROUNDS_OPTIONS,
@@ -246,8 +245,12 @@ const FraseScreen = () => {
                 <Text allowFontScaling style={styles.sectionLabel}>
                   Pacotes de Frases
                 </Text>
+                <Text allowFontScaling style={styles.bodyText}>
+                  Toque nos chips para combinar os temas desta partida (mínimo 1
+                  pacote).
+                </Text>
                 <View style={styles.chipWrap}>
-                  {ALL_PHRASE_PACKS.map((pack) => {
+                  {state.availablePacks.map((pack) => {
                     const isSelected = state.selectedPacks.includes(pack);
                     return (
                       <ExpressiveChip
@@ -255,11 +258,21 @@ const FraseScreen = () => {
                         label={pack}
                         icon={isSelected ? 'check' : undefined}
                         selected={isSelected}
+                        accessibilityLabel={`Pacote ${pack}`}
                         onPress={() => actions.togglePack(pack)}
                       />
                     );
                   })}
                 </View>
+                {state.packWarning ? (
+                  <FeedbackBanner
+                    testID="frase-pack-warning"
+                    tone="warning"
+                    kind="validation"
+                    message={state.packWarning}
+                    onDismiss={actions.dismissPackWarning}
+                  />
+                ) : null}
 
                 {state.hasBiblePack ? (
                   <>

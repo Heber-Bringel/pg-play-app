@@ -25,7 +25,6 @@ import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { useSafeAreaInsetsSafe } from '@/view/components/useSafeAreaInsetsSafe';
 import { useTheme, type AppTokens } from '@/view/theme';
 import {
-  ALL_QUEM_SOU_EU_PACKS,
   QUEM_SOU_EU_DURATION_OPTIONS,
   QUEM_SOU_EU_FEEDBACK_DURATION_MS,
   QUEM_SOU_EU_ROUNDS_OPTIONS,
@@ -470,8 +469,12 @@ const QuemSouEuScreen = () => {
                       <Text allowFontScaling style={styles.sectionLabel}>
                         Pacotes de Temas
                       </Text>
+                      <Text allowFontScaling style={styles.bodyText}>
+                        Toque nos chips para combinar os temas desta partida (mínimo 1
+                        pacote).
+                      </Text>
                       <View style={styles.chipWrap}>
-                        {ALL_QUEM_SOU_EU_PACKS.map((pack) => {
+                        {state.availablePacks.map((pack) => {
                           const isSelected = state.selectedPacks.includes(pack);
                           return (
                             <ExpressiveChip
@@ -479,11 +482,21 @@ const QuemSouEuScreen = () => {
                               label={pack}
                               icon={isSelected ? 'check' : undefined}
                               selected={isSelected}
+                              accessibilityLabel={`Pacote ${pack}`}
                               onPress={() => actions.togglePack(pack)}
                             />
                           );
                         })}
                       </View>
+                      {state.packWarning ? (
+                        <FeedbackBanner
+                          testID="quem-sou-eu-pack-warning"
+                          tone="warning"
+                          kind="validation"
+                          message={state.packWarning}
+                          onDismiss={actions.dismissPackWarning}
+                        />
+                      ) : null}
 
                       <Text allowFontScaling style={styles.sectionLabel}>
                         Tempo por Turno

@@ -23,7 +23,6 @@ import { SafeScreenContainer } from '@/view/components/safeScreenContainer';
 import { useSafeAreaInsetsSafe } from '@/view/components/useSafeAreaInsetsSafe';
 import { useTheme, type AppTokens } from '@/view/theme';
 import {
-  ALL_QUIZ_CATEGORIES,
   DIFFICULTY_CHIPS,
   useQuizViewModel,
   type QuizDurationOption,
@@ -258,7 +257,7 @@ export const QuizScreen = () => {
                     Toque nos chips para combinar os temas desta partida (mínimo 1 pacote).
                   </Text>
                   <View style={styles.chipsWrap}>
-                    {ALL_QUIZ_CATEGORIES.map((category) => {
+                    {state.availableCategories.map((category) => {
                       const isSelected = state.selectedCategories.includes(category);
                       return (
                         <ExpressiveChip

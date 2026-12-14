@@ -22,7 +22,6 @@ import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { useSafeAreaInsetsSafe } from '@/view/components/useSafeAreaInsetsSafe';
 import { useTheme, type AppTokens } from '@/view/theme';
 import {
-  ALL_FORCA_CATEGORIES,
   DIFFICULTY_CHIPS,
   normalizeChar,
   useForcaViewModel,
@@ -324,7 +323,7 @@ export const ForcaScreen = () => {
 
         {state.phase === 'setup' && (
           <ForcaSetupSection
-            categories={ALL_FORCA_CATEGORIES}
+            categories={state.availableCategories}
             selectedCategories={state.selectedCategories}
             categoryWarning={state.categoryWarning}
             difficultyWarning={state.difficultyWarning}
