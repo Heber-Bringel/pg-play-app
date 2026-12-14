@@ -15,7 +15,11 @@ import type {
   QuizCategory,
   QuizQuestion,
 } from '@/model/entities/arenaChallenge';
-import type { ContentPack, ContentPackGameId } from '@/model/entities/contentPack';
+import {
+  CONTENT_PACKS,
+  type ContentPack,
+  type ContentPackGameId,
+} from '@/model/entities/contentPack';
 import type { DesenhoCard, DesenhoCategory } from '@/model/entities/drawingChallenge';
 import {
   DEFAULT_MATCH_SETTINGS,
@@ -35,6 +39,7 @@ import {
 import type { GameModalityFilter, Minigame } from '@/model/entities/minigame';
 import type { Team } from '@/model/entities/team';
 import { ValidationError } from '@/model/errors';
+import { assertContentPackSelection } from '@/usecase/contentPackUseCases';
 import type { IPgPlayUseCases } from '@/usecase/iPgPlayUseCases';
 
 const VALID_MODALITIES: ReadonlySet<GameModalityFilter> = new Set([
@@ -43,12 +48,9 @@ const VALID_MODALITIES: ReadonlySet<GameModalityFilter> = new Set([
   'Multi-Celular',
 ]);
 
-const VALID_CONTENT_PACK_GAMES: ReadonlySet<ContentPackGameId> = new Set([
-  'mimica',
-  'quiz',
-  'forca',
-  'desenho',
-]);
+const VALID_CONTENT_PACK_GAMES: ReadonlySet<ContentPackGameId> = new Set(
+  CONTENT_PACKS.map((pack) => pack.gameId)
+);
 
 function normalizeSearchText(value: string): string {
   return value
@@ -245,8 +247,8 @@ export class PgPlayUseCases implements IPgPlayUseCases {
   }
 
   async listMimicaCards(categories?: MimicaCategory[]): Promise<MimicaCard[]> {
-    if (categories !== undefined && categories.length === 0) {
-      throw new ValidationError('Selecione pelo menos um pacote de categoria para a Mímica.');
+    if (categories !== undefined) {
+      assertContentPackSelection('mimica', categories);
     }
     const cards = await this.gameCatalogDataSource.listMimicaCards(categories);
     if (cards.length === 0) {
@@ -308,8 +310,8 @@ export class PgPlayUseCases implements IPgPlayUseCases {
     categories?: ForcaCategory[],
     difficulty: DifficultyFilter = DEFAULT_DIFFICULTY_FILTER
   ): Promise<ForcaPuzzle[]> {
-    if (categories !== undefined && categories.length === 0) {
-      throw new ValidationError('Selecione pelo menos um pacote de categoria para o Jogo da Forca.');
+    if (categories !== undefined) {
+      assertContentPackSelection('forca', categories);
     }
     assertDifficulty(difficulty);
     const puzzles = await this.gameCatalogDataSource.listForcaPuzzles(categories);
@@ -357,8 +359,8 @@ export class PgPlayUseCases implements IPgPlayUseCases {
     categories?: QuizCategory[],
     difficulty: DifficultyFilter = DEFAULT_DIFFICULTY_FILTER
   ): Promise<QuizQuestion[]> {
-    if (categories !== undefined && categories.length === 0) {
-      throw new ValidationError('Selecione pelo menos um pacote de categoria para o Quiz.');
+    if (categories !== undefined) {
+      assertContentPackSelection('quiz', categories);
     }
     assertDifficulty(difficulty);
     const questions = await this.gameCatalogDataSource.listQuizQuestions(categories);
@@ -399,10 +401,8 @@ export class PgPlayUseCases implements IPgPlayUseCases {
   }
 
   async listDesenhoCards(categories?: DesenhoCategory[]): Promise<DesenhoCard[]> {
-    if (categories !== undefined && categories.length === 0) {
-      throw new ValidationError(
-        'Selecione pelo menos um pacote de categoria para o Desenho Relâmpago.'
-      );
+    if (categories !== undefined) {
+      assertContentPackSelection('desenho', categories);
     }
     return this.gameCatalogDataSource.listDesenhoCards(categories);
   }

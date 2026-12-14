@@ -14,6 +14,7 @@ import {
 } from '@/model/entities/multiplayerSession';
 import { ConflictError, ValidationError } from '@/model/errors';
 import type { IMultiplayerRoomService } from '@/model/services/iMultiplayerRoomService';
+import { toggleContentPack } from '@/usecase/contentPackUseCases';
 import type { IAdedonhaUseCases } from '@/usecase/iAdedonhaUseCases';
 
 export const ADEDONHA_UNIQUE_POINTS = 10;
@@ -24,12 +25,6 @@ const DEFAULT_COLUMNS_PER_PACK = 3;
 
 export const ADEDONHA_TIE_BREAK_CRITERION =
   'Desempate: maior pontuação → mais respostas únicas → mais gritos ADEDONHA!';
-
-export const ALL_ADEDONHA_PACKS: AdedonhaPack[] = [
-  'Adedonha Clássica',
-  'Entretenimento & Cultura',
-  'Bíblico',
-];
 
 export const ADEDONHA_COLUMNS_BY_PACK: Record<AdedonhaPack, string[]> = {
   'Adedonha Clássica': [
@@ -243,19 +238,7 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
         : [...DEFAULT_ADEDONHA_PACKS];
 
     const isActive = currentPacks.includes(pack);
-    if (isActive && currentPacks.length <= 1) {
-      throw new ValidationError(
-        'Mantenha pelo menos 1 pacote temático selecionado.'
-      );
-    }
-
-    const nextSet = new Set<AdedonhaPack>(currentPacks);
-    if (isActive) {
-      nextSet.delete(pack);
-    } else {
-      nextSet.add(pack);
-    }
-    const nextPacks = ALL_ADEDONHA_PACKS.filter((item) => nextSet.has(item));
+    const nextPacks = toggleContentPack('adedonha', currentPacks, pack);
 
     let nextColumns = [...room.config.columns];
     if (isActive) {

@@ -13,6 +13,7 @@ import { type DomainError, ValidationError } from '@/model/errors';
 import type { IHapticService } from '@/model/services/iHapticService';
 import type { IScreenOrientationService } from '@/model/services/iScreenOrientationService';
 import type { ITiltSensorService } from '@/model/services/iTiltSensorService';
+import { assertContentPackSelection } from '@/usecase/contentPackUseCases';
 import type {
   IQuemSouEuUseCases,
   PreparedQuemSouEuMatch,
@@ -76,11 +77,7 @@ export class QuemSouEuUseCases implements IQuemSouEuUseCases {
       );
     }
 
-    if (!config.packs || config.packs.length === 0) {
-      throw new ValidationError(
-        'Selecione pelo menos 1 pacote de temas para iniciar a partida.'
-      );
-    }
+    assertContentPackSelection('quem-sou-eu', config.packs);
 
     if (!ALLOWED_DURATIONS.includes(config.durationSeconds)) {
       throw new ValidationError(
