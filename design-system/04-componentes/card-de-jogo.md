@@ -28,7 +28,7 @@ Origem no sistema base: Material 3 Expressive, Outlined + Elevated Card com *Sha
 | Estado | Aparência (tokens) | Comportamento | Acessibilidade |
 | --- | --- | --- | --- |
 | Padrão | `card.bg`, `card.border`, `card.radius` (`28 dp`) | Resumo estático ou cartão interativo | `accessibilityRole="button"` (se `onPress`) ou `"summary"` |
-| Pódio Líder | `card.borderLeader` (`#A16207` claro / `#FACC15` escuro), `ExpressiveTag tone="highlight"`, `elevation.floating` | Destaca 1º lugar sem violar WCAG 1.4.11 | Contraste de borda `4,70:1` (claro) / `12,14:1` (escuro) |
+| Pódio Líder | `card.borderLeader` (`#A16207` claro / `#FACC15` escuro), `ExpressiveTag tone="highlight"`, `elevation.floating` | Destaca o 1º lugar sem violar WCAG 1.4.11; o título mantém a posição em número (`1º · Equipe`) e o emblema não usa coroa ([Padrão 6](../05-padroes.md)) | Contraste de borda `4,70:1` (claro) / `12,14:1` (escuro) |
 | Pressionado | `card.borderPressed` (`color.action`), `radius.md` (`16 dp`) | *Shape Morphing* ao tocar | Dispara `onPress` |
 | Foco (`:focus-visible`) | Anel duplo externo de `3 dp` em `card.borderFocus` (`color.focus`) | Somente navegação por teclado/switch | Contraste `>= 14,35:1` |
 | Desabilitado | `color.disabled-bg`, texto `color.disabled-text`, `elevation.none` | Jogo indisponível | `accessibilityState={{ disabled: true }}` |

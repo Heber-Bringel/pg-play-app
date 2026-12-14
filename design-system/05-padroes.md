@@ -117,3 +117,17 @@ Este documento descreve os fluxos completos de interação do **PG PLAY**, conec
   - `rightSlot`: `flexShrink: 0` quando há conteúdo central (preservando botões/chips compactos) e `flexShrink: 1, minWidth: 0` quando não há conteúdo central (evitando overflow horizontal de tags longas).
 - **Faça:** use `ArenaTopBar` em todas as arenas e pré-salas multiplayer, com `exitSize="compact"` nas barras densas (`Cidade Dorme`) e `allowFontScaling` + `maxFontSizeMultiplier={typography.maxScale}`.
 - **Evite:** posicionar o título central com `position: 'absolute'`, usar `flex: 1` nas laterais quando os rótulos centrais variam, ou permitir quebra em 2 linhas dentro de tags/chips/botões da barra superior.
+
+---
+
+## Padrão 6: Ranking e Pódio (Placar, Adedonha e Desenho Relâmpago)
+
+- **Objetivo do usuário:** ler a classificação de relance, do mesmo jeito em todas as telas.
+- **Componentes usados:** `RankingTeamRow` (Placar), linhas da Classificação Parcial e Final da Adedonha, pódio do Desenho Relâmpago, [Tag](04-componentes/tag.md) (`tone="highlight"` na pontuação do 1º).
+- **Regra do 1º lugar (`v1.7.0`, Issue `#248`):**
+  - Toda linha de ranking mostra a posição em número (`1º`, `2º`, `3º`…) num círculo de `40 dp` (`radius.full`). Nenhuma posição troca o número por ícone.
+  - O 1º lugar se diferencia pelo círculo `color.highlight` com texto `color.on-highlight`, fundo `card.bgHighlight` e borda `card.borderLeader`. O número garante que o destaque não dependa só da cor (WCAG 1.4.1).
+  - Sem etiqueta "Líder" e sem linha "Líder: [equipe]" ou "Campeão: [nome]" que repita o 1º da lista. As linhas do ranking têm a mesma altura.
+  - O leitor de tela anuncia posição, nome e pontos (ex.: *"1º lugar, líder: Equipe A, 120 pontos"*).
+- **Faça:** manter a comemoração nos banners de vitória (etiqueta *"Campeão Geral"* com coroa na Adedonha, frase *"Campeão Geral: …"* no cabeçalho do pódio do Desenho) e os prêmios que o pódio não mostra (*Melhor Artista*, *Olho de Águia*, *Mão Mais Rápida* no texto da linha).
+- **Evite:** coroa, mão ou pessoa no lugar da posição. A coroa fica reservada ao **Moderador** (Padrão 4).

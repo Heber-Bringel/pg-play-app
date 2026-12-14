@@ -4,6 +4,17 @@ Versões no formato `MAIOR.MENOR.CORREÇÃO` (Semantic Versioning). Mudanças qu
 
 ---
 
+## 1.7.0 · 14/12/2026
+
+- 1º lugar só com o número no ranking (`Issue #248` / `specs/089-ds-ranking-sem-coroa/`):
+  - **Novo [Padrão 6: Ranking e Pódio](05-padroes.md):** toda linha de ranking mostra a posição em número; nenhuma troca o número por ícone. O 1º se destaca pelo círculo `color.highlight` + `color.on-highlight`, fundo `card.bgHighlight` e borda `card.borderLeader`.
+  - **`RankingTeamRow` (Placar):** `1º` no lugar da coroa e sem a etiqueta "Líder"; o card do 1º fica com a mesma altura dos demais. O resumo do Placar deixa de repetir "Líder: [equipe]".
+  - **Adedonha:** Classificação Final com o mesmo círculo de posição da Classificação Parcial. A etiqueta "Campeão Geral" do banner de vitória continua.
+  - **Desenho Relâmpago:** Destaques da Sala sem "Campeão", que repetia o 1º do pódio.
+  - **Documentação:** [Card de Minigame](04-componentes/card-de-jogo.md) (linha "Pódio Líder"), [Tag](04-componentes/tag.md) (tom `highlight`) e nota em [07-teste-com-ia.md](07-teste-com-ia.md).
+
+---
+
 ## 1.6.0 · 08/12/2026
 
 - Padronização de feedback visual, acessível e textual de erros (`Issue #187` e `#198` / `specs/068-ds-feedback-erros/`):

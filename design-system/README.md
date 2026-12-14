@@ -1,6 +1,6 @@
 # PG Play Expressive · Sistema de design do app PG PLAY
 
-> Versão: 1.6.0 · Grupo: Heber Bringel e equipe ([pg-play-app](https://github.com/Heber-Bringel/pg-play-app.git)) · Disciplinas: IHC e PDM · IFPI Piripiri
+> Versão: 1.7.0 · Grupo: Heber Bringel e equipe ([pg-play-app](https://github.com/Heber-Bringel/pg-play-app.git)) · Disciplinas: IHC e PDM · IFPI Piripiri
 
 ## 1. Visão geral
 
@@ -47,7 +47,7 @@ O **PG PLAY** é um aplicativo móvel de minigames presenciais (Mímica, Quiz, F
 | [04-componentes/roleta-adedonha.md](04-componentes/roleta-adedonha.md) | `AdedonhaLetterReel` — Roleta Expressiva da Adedonha como rolo de caça-níquel deitado, com trava por mola (`UC08`, `#209`) |
 | [04-componentes/banner-de-feedback.md](04-componentes/banner-de-feedback.md) | `FeedbackBanner` para erros/avisos inline com ícone automático, `assertive`, `useReduceMotion` e ações `>= 48 dp` (`#187`) |
 | [04-componentes/card-de-erro.md](04-componentes/card-de-erro.md) | `ErrorStateCard` para estados bloqueantes com título acolhedor, `wifi-off`/`alert-circle`, retry e saída segura (`#187`) |
-| [05-padroes.md](05-padroes.md) | Fluxos completos: Equipes, Rodada com Tempo, Filtro por Modalidade no Hub, Lobby Multiplayer e `ArenaTopBar` (Padrões 1–5) |
+| [05-padroes.md](05-padroes.md) | Fluxos completos: Equipes, Rodada com Tempo, Filtro por Modalidade no Hub, Lobby Multiplayer, `ArenaTopBar` e Ranking e Pódio (Padrões 1–6) |
 | [06-acessibilidade.md](06-acessibilidade.md) | Contraste de textos (≥ 4,5:1) e componentes (≥ 3:1), alvos, foco `:focus-visible`, leitor de tela e movimento reduzido |
 | [07-teste-com-ia.md](07-teste-com-ia.md) | Validação do sistema com assistente de IA |
 | [CHANGELOG.md](CHANGELOG.md) | Histórico de versões (`1.0.0` → `1.5.0`) |
