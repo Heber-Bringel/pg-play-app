@@ -22,13 +22,13 @@ describe('PgPlayUseCases — Catálogo e Hub de Jogos (UC01)', () => {
       'forca',
       'adedonha',
       'cidade-dorme',
-      'versiculo',
+      'frase',
       'quem-sou-eu',
       'desenho',
     ]);
     expect(games.find((g) => g.id === 'cidade-dorme')?.available).toBe(true);
     expect(games.find((g) => g.id === 'mimica')?.available).toBe(true);
-    expect(games.find((g) => g.id === 'versiculo')?.available).toBe(true);
+    expect(games.find((g) => g.id === 'frase')?.available).toBe(true);
     expect(games.find((g) => g.id === 'quem-sou-eu')?.available).toBe(true);
     expect(games.find((g) => g.id === 'desenho')?.available).toBe(true);
   });
@@ -54,7 +54,7 @@ describe('PgPlayUseCases — Catálogo e Hub de Jogos (UC01)', () => {
     const games = await useCases.listMinigames();
 
     expect(games.find((g) => g.id === 'adedonha')?.title).toBe('Adedonha');
-    expect(games.find((g) => g.id === 'versiculo')?.title).toBe('Complete a Frase');
+    expect(games.find((g) => g.id === 'frase')?.title).toBe('Complete a Frase');
     for (const game of games) {
       expect(`${game.title} ${game.description}`).not.toMatch(
         /b[íi]bli|vers[íi]culo|passagem|igreja|crist|deus|ora[çc][ãa]o/i
@@ -76,7 +76,7 @@ describe('PgPlayUseCases — Catálogo e Hub de Jogos (UC01)', () => {
     expect(biblicoResult.map((g) => g.id)).toEqual([
       'quiz',
       'adedonha',
-      'versiculo',
+      'frase',
     ]);
 
     const themeResult = await useCases.listMinigames('roleta');
@@ -112,7 +112,7 @@ describe('PgPlayUseCases — Catálogo e Hub de Jogos (UC01)', () => {
       'mimica',
       'quiz',
       'forca',
-      'versiculo',
+      'frase',
     ]);
 
     const emptyResult = await useCases.listMinigames('xadrez', 'Todos');

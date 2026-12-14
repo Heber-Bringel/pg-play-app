@@ -1,15 +1,15 @@
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { VersiculoOptionTile } from '@/view/components/versiculoOptionTile';
+import { FraseOptionTile } from '@/view/components/fraseOptionTile';
 import { darkTokens, tokens } from '@/view/theme';
 
-describe('VersiculoOptionTile (RNTL)', () => {
+describe('FraseOptionTile (RNTL)', () => {
   it('renderiza letra, texto da opção e dispara onPress quando disponível', async () => {
     const onPress = jest.fn();
 
     await render(
-      <VersiculoOptionTile
+      <FraseOptionTile
         letter="B"
         option="fortalece"
         isSelected={false}
@@ -49,7 +49,7 @@ describe('VersiculoOptionTile (RNTL)', () => {
 
   it('aplica tokens de seleção quando isSelected é verdadeiro', async () => {
     await render(
-      <VersiculoOptionTile
+      <FraseOptionTile
         letter="B"
         option="fortalece"
         isSelected
@@ -72,7 +72,7 @@ describe('VersiculoOptionTile (RNTL)', () => {
     const onPress = jest.fn();
 
     await render(
-      <VersiculoOptionTile
+      <FraseOptionTile
         letter="A"
         option="sustenta"
         isSelected={false}
@@ -95,7 +95,7 @@ describe('VersiculoOptionTile (RNTL)', () => {
 
   it('aplica tokens do tema escuro quando themeMode="dark"', async () => {
     await render(
-      <VersiculoOptionTile
+      <FraseOptionTile
         letter="D"
         option="acompanha"
         isSelected={false}

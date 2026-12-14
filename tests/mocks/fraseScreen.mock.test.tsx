@@ -1,28 +1,28 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
-import VersiculoScreen from '@/view/versiculo';
+import FraseScreen from '@/view/frase';
 import type {
-  VersiculoActions,
-  VersiculoState,
-} from '@/viewmodel/useVersiculoViewModel';
+  FraseActions,
+  FraseState,
+} from '@/viewmodel/useFraseViewModel';
 
-const mockUseVersiculoViewModel = jest.fn();
+const mockUseFraseViewModel = jest.fn();
 
-jest.mock('@/viewmodel/useVersiculoViewModel', () => {
-  const actual = jest.requireActual('@/viewmodel/useVersiculoViewModel');
+jest.mock('@/viewmodel/useFraseViewModel', () => {
+  const actual = jest.requireActual('@/viewmodel/useFraseViewModel');
   return {
     ...actual,
-    useVersiculoViewModel: () => mockUseVersiculoViewModel(),
+    useFraseViewModel: () => mockUseFraseViewModel(),
   };
 });
 
-const createMockActions = (): VersiculoActions => ({
+const createMockActions = (): FraseActions => ({
   setReduceMotion: jest.fn(),
   reloadTeams: jest.fn(async () => {}),
   togglePack: jest.fn(),
   selectTranslation: jest.fn(),
   selectDuration: jest.fn(),
-  selectPassagesPerTeam: jest.fn(),
+  selectPhrasesPerTeam: jest.fn(),
   startMatch: jest.fn(async () => {}),
   startTurn: jest.fn(),
   selectBlank: jest.fn(),
@@ -42,7 +42,7 @@ const createMockActions = (): VersiculoActions => ({
   retryRequest: jest.fn(async () => {}),
 });
 
-const baseState = (): VersiculoState => ({
+const baseState = (): FraseState => ({
   reduceMotion: false,
   preGameStep: null,
   loading: false,
@@ -60,12 +60,13 @@ const baseState = (): VersiculoState => ({
     { id: 't2', name: 'Beta', score: 0 },
   ],
   selectedPacks: ['Evangelhos'],
+  hasBiblePack: true,
   translationId: 'por_onbv',
   durationSeconds: 45,
-  passagesPerTeam: 3,
-  passages: [],
-  currentPassageIndex: 0,
-  currentPassage: null,
+  phrasesPerTeam: 3,
+  phrases: [],
+  currentPhraseIndex: 0,
+  currentPhrase: null,
   currentTeam: null,
   secondsRemaining: 45,
   activeBlankIndex: 1,
@@ -78,34 +79,34 @@ const baseState = (): VersiculoState => ({
   exitConfirmVisible: false,
 });
 
-describe('VersiculoScreen (Mocks)', () => {
+describe('FraseScreen (Mocks)', () => {
   it('renderiza estado de carregamento', () => {
-    mockUseVersiculoViewModel.mockReturnValue([
+    mockUseFraseViewModel.mockReturnValue([
       { ...baseState(), loading: true },
       createMockActions(),
     ]);
 
     let tree!: renderer.ReactTestRenderer;
     act(() => {
-      tree = renderer.create(<VersiculoScreen />);
+      tree = renderer.create(<FraseScreen />);
     });
 
     const texts = tree.root.findAllByType('Text' as any).map((n) => n.props.children);
-    expect(texts).toContain('Carregando passagens bíblicas...');
+    expect(texts).toContain('Carregando frases...');
   });
 
   it('renderiza erro de validação e estado de preparação', () => {
-    mockUseVersiculoViewModel.mockReturnValue([
+    mockUseFraseViewModel.mockReturnValue([
       {
         ...baseState(),
-        error: 'Selecione pelo menos 1 pacote de passagens bíblicas.',
+        error: 'Selecione pelo menos 1 pacote de frases.',
       },
       createMockActions(),
     ]);
 
     let tree!: renderer.ReactTestRenderer;
     act(() => {
-      tree = renderer.create(<VersiculoScreen />);
+      tree = renderer.create(<FraseScreen />);
     });
 
     const texts = tree.root.findAllByType('Text' as any).map((n) => n.props.children);
@@ -118,7 +119,7 @@ describe('VersiculoScreen (Mocks)', () => {
       )
     ).toBe(true);
     expect(texts).toContain(
-      'Selecione pelo menos 1 pacote de passagens bíblicas.'
+      'Selecione pelo menos 1 pacote de frases.'
     );
     expect(texts).toContain('Nova Bíblia Viva (NBV)');
     expect(texts).toContain('Bíblia Livre');
@@ -126,12 +127,12 @@ describe('VersiculoScreen (Mocks)', () => {
 
   it('renderiza fase de jogo com opções A-D, dica 50/50 e botão Conferir', () => {
     const actions = createMockActions();
-    mockUseVersiculoViewModel.mockReturnValue([
+    mockUseFraseViewModel.mockReturnValue([
       {
         ...baseState(),
         phase: 'playing',
         currentTeam: { id: 't1', name: 'Alfa', score: 0 },
-        currentPassage: {
+        currentPhrase: {
           id: 'verse-php-4-13',
           pack: 'Cartas de Paulo',
           textWithBlanks: 'Tudo posso naquele que me ______ (1).',
@@ -146,7 +147,7 @@ describe('VersiculoScreen (Mocks)', () => {
           reference: 'Filipenses 4:13',
           translation: 'Bíblia Livre',
         },
-        passages: [
+        phrases: [
           {
             id: 'verse-php-4-13',
             pack: 'Cartas de Paulo',
@@ -177,7 +178,7 @@ describe('VersiculoScreen (Mocks)', () => {
 
     let tree!: renderer.ReactTestRenderer;
     act(() => {
-      tree = renderer.create(<VersiculoScreen />);
+      tree = renderer.create(<FraseScreen />);
     });
 
     const texts = tree.root.findAllByType('Text' as any).map((n) => n.props.children);
@@ -203,12 +204,12 @@ describe('VersiculoScreen (Mocks)', () => {
 
   it('renderiza conferência com referência revelada e sem botão Aceitar mesmo assim', () => {
     const actions = createMockActions();
-    mockUseVersiculoViewModel.mockReturnValue([
+    mockUseFraseViewModel.mockReturnValue([
       {
         ...baseState(),
         phase: 'review',
         currentTeam: { id: 't1', name: 'Alfa', score: 0 },
-        currentPassage: {
+        currentPhrase: {
           id: 'verse-php-4-13',
           pack: 'Cartas de Paulo',
           textWithBlanks: 'Tudo posso naquele que me ______ (1).',
@@ -239,7 +240,7 @@ describe('VersiculoScreen (Mocks)', () => {
 
     let tree!: renderer.ReactTestRenderer;
     act(() => {
-      tree = renderer.create(<VersiculoScreen />);
+      tree = renderer.create(<FraseScreen />);
     });
 
     const texts = tree.root
@@ -252,14 +253,59 @@ describe('VersiculoScreen (Mocks)', () => {
     ).toHaveLength(0);
   });
 
+  it('esconde versão bíblica, referência e tradução com Ditados Populares (#235)', () => {
+    const saying = {
+      id: 'saying-caca-com-gato',
+      pack: 'Ditados Populares' as const,
+      textWithBlanks: 'Quem não tem cão caça com ______ (1).',
+      fullText: 'Quem não tem cão caça com gato.',
+      blanks: [
+        { index: 1, answer: 'gato', options: ['rede', 'gato', 'isca', 'arco'] },
+      ],
+    };
+    const neutralState = (): FraseState => ({
+      ...baseState(),
+      selectedPacks: ['Ditados Populares'],
+      hasBiblePack: false,
+      currentTeam: { id: 't1', name: 'Alfa', score: 0 },
+      phrases: [saying],
+      currentPhrase: saying,
+    });
+    const renderTexts = (state: FraseState) => {
+      mockUseFraseViewModel.mockReturnValue([state, createMockActions()]);
+      let tree!: renderer.ReactTestRenderer;
+      act(() => {
+        tree = renderer.create(<FraseScreen />);
+      });
+      return tree.root
+        .findAllByType('Text' as any)
+        .map((n) => n.props.children);
+    };
+
+    const setup = renderTexts(neutralState());
+    expect(setup).toContain('Ditados Populares');
+    expect(setup).not.toContain('Versão Bíblica');
+
+    const handoff = renderTexts({ ...neutralState(), phase: 'handoff' });
+    expect(handoff).toContain('Pacote: Ditados Populares · Tempo: 45s');
+
+    const playing = renderTexts({ ...neutralState(), phase: 'playing' });
+    expect(playing).toContain('Ditados Populares');
+    expect(playing.join(' ')).not.toContain('Referência oculta');
+
+    const review = renderTexts({ ...neutralState(), phase: 'review' });
+    expect(review).toContain('Quem não tem cão caça com gato.');
+    expect(review.join(' ')).not.toContain('undefined');
+  });
+
   it('destaca a palavra selecionada dentro da passagem e ordena placar na conclusão', () => {
     const actions = createMockActions();
-    mockUseVersiculoViewModel.mockReturnValue([
+    mockUseFraseViewModel.mockReturnValue([
       {
         ...baseState(),
         phase: 'playing',
         currentTeam: { id: 't1', name: 'Equipe com Nome Muito Longo no PG', score: 0 },
-        currentPassage: {
+        currentPhrase: {
           id: 'verse-php-4-13',
           pack: 'Cartas de Paulo',
           textWithBlanks: 'Tudo posso naquele que me ______ (1).',
@@ -281,14 +327,14 @@ describe('VersiculoScreen (Mocks)', () => {
 
     let playingTree!: renderer.ReactTestRenderer;
     act(() => {
-      playingTree = renderer.create(<VersiculoScreen />);
+      playingTree = renderer.create(<FraseScreen />);
     });
     const playingTexts = playingTree.root
       .findAllByType('Text' as any)
       .map((n) => n.props.children);
     expect(playingTexts).toContain('fortalece (1)');
 
-    mockUseVersiculoViewModel.mockReturnValue([
+    mockUseFraseViewModel.mockReturnValue([
       {
         ...baseState(),
         phase: 'finished',
@@ -303,7 +349,7 @@ describe('VersiculoScreen (Mocks)', () => {
 
     let finishedTree!: renderer.ReactTestRenderer;
     act(() => {
-      finishedTree = renderer.create(<VersiculoScreen />);
+      finishedTree = renderer.create(<FraseScreen />);
     });
     const finishedTexts = finishedTree.root
       .findAllByType('Text' as any)
@@ -314,7 +360,7 @@ describe('VersiculoScreen (Mocks)', () => {
 
   it('renderiza estado padronizado de equipes insuficientes com Voltar aos Jogos', () => {
     const actions = createMockActions();
-    mockUseVersiculoViewModel.mockReturnValue([
+    mockUseFraseViewModel.mockReturnValue([
       {
         ...baseState(),
         teams: [{ id: 't1', name: 'Alfa', score: 0 }],
@@ -324,7 +370,7 @@ describe('VersiculoScreen (Mocks)', () => {
 
     let tree!: renderer.ReactTestRenderer;
     act(() => {
-      tree = renderer.create(<VersiculoScreen />);
+      tree = renderer.create(<FraseScreen />);
     });
 
     const texts = tree.root
@@ -349,7 +395,7 @@ describe('VersiculoScreen (Mocks)', () => {
 
   it('renderiza ErrorStateCard em loadError mesmo com teams vazio e FeedbackBanner para offlineNotice', () => {
     const actions = createMockActions();
-    mockUseVersiculoViewModel.mockReturnValue([
+    mockUseFraseViewModel.mockReturnValue([
       {
         ...baseState(),
         teams: [],
@@ -360,7 +406,7 @@ describe('VersiculoScreen (Mocks)', () => {
 
     let tree!: renderer.ReactTestRenderer;
     act(() => {
-      tree = renderer.create(<VersiculoScreen />);
+      tree = renderer.create(<FraseScreen />);
     });
 
     const texts = tree.root
@@ -382,12 +428,12 @@ describe('VersiculoScreen (Mocks)', () => {
     expect(actions.reloadTeams).toHaveBeenCalledTimes(1);
     expect(actions.confirmExit).toHaveBeenCalledTimes(1);
 
-    mockUseVersiculoViewModel.mockReturnValue([
+    mockUseFraseViewModel.mockReturnValue([
       {
         ...baseState(),
         phase: 'handoff',
         currentTeam: { id: 't1', name: 'Alfa', score: 0 },
-        passages: [
+        phrases: [
           {
             id: 'p1',
             reference: 'João 3:16',
@@ -409,7 +455,7 @@ describe('VersiculoScreen (Mocks)', () => {
       actions,
     ]);
     act(() => {
-      tree.update(<VersiculoScreen />);
+      tree.update(<FraseScreen />);
     });
     const handoffTexts = tree.root
       .findAllByType('Text' as any)

@@ -1,11 +1,12 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import { MemoryTeamDataSource } from '@/infra/datasources/memoryTeamDataSource';
-import { MemoryVerseDataSource } from '@/infra/datasources/memoryVerseDataSource';
-import type { IVerseDataSource } from '@/model/datasources/iVerseDataSource';
-import type { VersePassage } from '@/model/entities/versePassage';
-import { VersiculoUseCases } from '@/usecase/versiculoUseCases';
-import { useVersiculoViewModel } from '@/viewmodel/useVersiculoViewModel';
+import { MemoryBiblePhraseDataSource } from '@/infra/datasources/memoryBiblePhraseDataSource';
+import { MemorySayingPhraseDataSource } from '@/infra/datasources/memorySayingPhraseDataSource';
+import type { IPhraseDataSource } from '@/model/datasources/iPhraseDataSource';
+import type { PhraseChallenge } from '@/model/entities/phraseChallenge';
+import { FraseUseCases } from '@/usecase/fraseUseCases';
+import { useFraseViewModel } from '@/viewmodel/useFraseViewModel';
 import { PRE_GAME_GO_MS, PRE_GAME_STEP_MS } from '@/model/entities/preGameCountdown';
 
 // Contagem "3, 2, 1, VAI!" (issue #99): a rodada só começa depois dela.
@@ -26,12 +27,12 @@ jest.mock('expo-router', () => ({
   }),
 }));
 
-function renderVersiculoHook(useCase: VersiculoUseCases) {
-  let latestState!: ReturnType<typeof useVersiculoViewModel>[0];
-  let latestActions!: ReturnType<typeof useVersiculoViewModel>[1];
+function renderFraseHook(useCase: FraseUseCases) {
+  let latestState!: ReturnType<typeof useFraseViewModel>[0];
+  let latestActions!: ReturnType<typeof useFraseViewModel>[1];
 
   const Host = () => {
-    const [state, actions] = useVersiculoViewModel(useCase);
+    const [state, actions] = useFraseViewModel(useCase);
     latestState = state;
     latestActions = actions;
     return null;
@@ -59,7 +60,7 @@ function renderVersiculoHook(useCase: VersiculoUseCases) {
   };
 }
 
-describe('useVersiculoViewModel', () => {
+describe('useFraseViewModel', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     mockPush.mockClear();
@@ -75,13 +76,13 @@ describe('useVersiculoViewModel', () => {
       { id: 't1', name: 'Alfa', score: 0 },
       { id: 't2', name: 'Beta', score: 0 },
     ]);
-    const verseDs = new MemoryVerseDataSource();
-    return { useCase: new VersiculoUseCases(verseDs, teamDs), teamDs };
+    const phraseDs = new MemoryBiblePhraseDataSource();
+    return { useCase: new FraseUseCases(phraseDs, teamDs), teamDs };
   };
 
   it('carrega equipes e conduz fluxo completo de setup -> handoff -> playing -> review -> finished', async () => {
     const { useCase, teamDs } = buildUseCase();
-    const hook = renderVersiculoHook(useCase);
+    const hook = renderFraseHook(useCase);
     await hook.mount();
 
     expect(hook.state.loading).toBe(false);
@@ -95,7 +96,7 @@ describe('useVersiculoViewModel', () => {
       hook.actions.togglePack('Antigo Testamento');
       hook.actions.selectTranslation('por_blj');
       hook.actions.selectDuration(30);
-      hook.actions.selectPassagesPerTeam(1);
+      hook.actions.selectPhrasesPerTeam(1);
     });
     expect(hook.state.translationId).toBe('por_blj');
 
@@ -104,7 +105,7 @@ describe('useVersiculoViewModel', () => {
     });
 
     expect(hook.state.phase).toBe('handoff');
-    expect(hook.state.passages).toHaveLength(2);
+    expect(hook.state.phrases).toHaveLength(2);
 
     act(() => {
       hook.actions.startTurn();
@@ -121,9 +122,9 @@ describe('useVersiculoViewModel', () => {
     expect(hook.state.usedHint).toBe(true);
     expect(hook.state.hints.length).toBeGreaterThan(0);
 
-    const firstPassage = hook.state.currentPassage!;
+    const firstPhrase = hook.state.currentPhrase!;
     act(() => {
-      firstPassage.blanks.forEach((blank) => {
+      firstPhrase.blanks.forEach((blank) => {
         hook.actions.setAnswer(blank.index, blank.answer);
       });
     });
@@ -133,14 +134,14 @@ describe('useVersiculoViewModel', () => {
     });
 
     expect(hook.state.phase).toBe('review');
-    expect(hook.state.turnPoints).toBe(firstPassage.blanks.length * 5);
+    expect(hook.state.turnPoints).toBe(firstPhrase.blanks.length * 5);
 
     await act(async () => {
       await hook.actions.nextTurn();
     });
 
     expect(hook.state.phase).toBe('handoff');
-    expect(hook.state.currentPassageIndex).toBe(1);
+    expect(hook.state.currentPhraseIndex).toBe(1);
 
     act(() => {
       hook.actions.startTurn();
@@ -158,7 +159,7 @@ describe('useVersiculoViewModel', () => {
 
     expect(hook.state.phase).toBe('finished');
     const savedTeams = await teamDs.listTeams();
-    expect(savedTeams[0].score).toBe(firstPassage.blanks.length * 5);
+    expect(savedTeams[0].score).toBe(firstPhrase.blanks.length * 5);
     expect(savedTeams[1].score).toBe(0);
 
     act(() => {
@@ -169,12 +170,75 @@ describe('useVersiculoViewModel', () => {
     hook.unmount();
   });
 
+  it('só oferece versão bíblica quando há pacote bíblico marcado (#235)', async () => {
+    const hook = renderFraseHook(buildUseCase().useCase);
+    await hook.mount();
+
+    expect(hook.state.selectedPacks).toEqual([
+      'Ditados Populares',
+      'Salmos e Provérbios',
+      'Evangelhos',
+      'Cartas de Paulo',
+      'Antigo Testamento',
+    ]);
+    expect(hook.state.hasBiblePack).toBe(true);
+
+    act(() => {
+      hook.actions.togglePack('Salmos e Provérbios');
+      hook.actions.togglePack('Evangelhos');
+      hook.actions.togglePack('Cartas de Paulo');
+      hook.actions.togglePack('Antigo Testamento');
+    });
+    expect(hook.state.hasBiblePack).toBe(false);
+
+    hook.unmount();
+  });
+
+  it('conduz uma partida só com Ditados Populares (#235)', async () => {
+    const useCase = new FraseUseCases(
+      new MemorySayingPhraseDataSource(),
+      new MemoryTeamDataSource([
+        { id: 't1', name: 'Alfa', score: 0 },
+        { id: 't2', name: 'Beta', score: 0 },
+      ])
+    );
+    const hook = renderFraseHook(useCase);
+    await hook.mount();
+
+    await act(async () => {
+      await hook.actions.startMatch();
+    });
+    expect(hook.state.phase).toBe('handoff');
+    expect(hook.state.offlineNotice).toBeNull();
+
+    act(() => {
+      hook.actions.startTurn();
+    });
+    finishPreGameCountdown();
+
+    const phrase = hook.state.currentPhrase!;
+    expect(phrase.pack).toBe('Ditados Populares');
+    act(() => {
+      phrase.blanks.forEach((blank) => {
+        hook.actions.setAnswer(blank.index, blank.answer);
+      });
+    });
+    act(() => {
+      hook.actions.submitAnswers();
+    });
+    expect(hook.state.phase).toBe('review');
+    expect(hook.state.turnPoints).toBe(phrase.blanks.length * 10);
+
+    hook.unmount();
+  });
+
   it('exibe erro de validação quando todos os pacotes são desmarcados', async () => {
     const { useCase } = buildUseCase();
-    const hook = renderVersiculoHook(useCase);
+    const hook = renderFraseHook(useCase);
     await hook.mount();
 
     act(() => {
+      hook.actions.togglePack('Ditados Populares');
       hook.actions.togglePack('Salmos e Provérbios');
       hook.actions.togglePack('Evangelhos');
       hook.actions.togglePack('Cartas de Paulo');
@@ -205,7 +269,7 @@ describe('useVersiculoViewModel', () => {
     const { useCase, teamDs } = buildUseCase();
     jest.spyOn(teamDs, 'listTeams').mockRejectedValueOnce(new Error('storage failure'));
 
-    const failHook = renderVersiculoHook(useCase);
+    const failHook = renderFraseHook(useCase);
     await failHook.mount();
     expect(failHook.state.teams).toEqual([]);
     expect(failHook.state.loadError).toBe(
@@ -220,7 +284,7 @@ describe('useVersiculoViewModel', () => {
     expect(failHook.state.teams).toHaveLength(2);
     failHook.unmount();
 
-    const samplePassages: VersePassage[] = [
+    const samplePhrases: PhraseChallenge[] = [
       {
         id: 'p1',
         reference: 'João 3:16',
@@ -237,25 +301,25 @@ describe('useVersiculoViewModel', () => {
         ],
       },
     ];
-    const fallbackVerseDs: IVerseDataSource = {
-      listPassages: async (_packs, _translationId, onFallbackToOffline) => {
+    const fallbackPhraseDs: IPhraseDataSource = {
+      listPhrases: async (_packs, _translationId, onFallbackToOffline) => {
         onFallbackToOffline?.({
           requestedTranslationId: 'por_onbv',
           actualTranslationLabel: 'Bíblia Livre',
         });
-        return samplePassages;
+        return samplePhrases;
       },
     };
     const teamDsOffline = new MemoryTeamDataSource([
       { id: 't1', name: 'Alfa', score: 0 },
       { id: 't2', name: 'Beta', score: 0 },
     ]);
-    const offlineUseCase = new VersiculoUseCases(fallbackVerseDs, teamDsOffline);
-    const offlineHook = renderVersiculoHook(offlineUseCase);
+    const offlineUseCase = new FraseUseCases(fallbackPhraseDs, teamDsOffline);
+    const offlineHook = renderFraseHook(offlineUseCase);
     await offlineHook.mount();
 
     act(() => {
-      offlineHook.actions.selectPassagesPerTeam(1);
+      offlineHook.actions.selectPhrasesPerTeam(1);
     });
     await act(async () => {
       await offlineHook.actions.startMatch();
