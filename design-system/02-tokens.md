@@ -73,7 +73,7 @@ Os tokens do **PG Play Expressive (v1.5.0)** organizam todas as decisões visuai
 
 | Token | Claro | Escuro | Uso | Origem |
 | --- | --- | --- | --- | --- |
-| `color.action` | `purple-600` (`#5B21B6`) | `purple-300` (`#D8B4FE`) | Ação principal da tela e preenchimento tranquilo do termômetro | Adaptado (M3 `md.sys.color.primary`) |
+| `color.action` | `purple-600` (`#5B21B6`) | `purple-300` (`#D8B4FE`) | Ação principal da tela e preenchimento tranquilo do cronômetro | Adaptado (M3 `md.sys.color.primary`) |
 | `color.action-hover` | `purple-700` (`#4C1D95`) | `purple-200` (`#DDD6FE`) | Estado hover de ação principal | Adaptado (M3 Primary Hover State) |
 | `color.action-pressed` | `purple-800` (`#3B0764`) | `purple-100` (`#EDE9FE`) | Estado pressionado de ação principal | Adaptado (M3 Primary Pressed State) |
 | `color.on-action` | `neutral-0` (`#FFFFFF`) | `purple-950` (`#2E1065`) | Texto e ícone sobre `color.action` | Herdado (M3 `md.sys.color.on-primary`) |

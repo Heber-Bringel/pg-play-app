@@ -4,7 +4,7 @@
 
 ## 1. Visão geral
 
-O **PG PLAY** é um aplicativo móvel de minigames presenciais (Mímica, Quiz, Forca, Cidade Dorme, Adedonha Bíblica, Complete o Versículo e dinâmicas de encerramento) projetado para animar encontros de Pequenos Grupos (PGs) com jovens e adultos. O sistema de design **PG Play Expressive** transmite energia comunitária, acolhimento e diversão imediata, priorizando leitura rápida à distância (`RNF04`), alvos de toque generosos (`RNF07`) e feedback visual acessível (`RNF06`, `RNF08`).
+O **PG PLAY** é um aplicativo móvel de minigames presenciais (Mímica, Quiz, Forca, Cidade Dorme, Adedonha Bíblica, Quem Sou Eu?, Complete o Versículo e Desenho Relâmpago) projetado para animar encontros de Pequenos Grupos (PGs) com jovens e adultos. O sistema de design **PG Play Expressive** transmite energia comunitária, acolhimento e diversão imediata, priorizando leitura rápida à distância (`RNF04`), alvos de toque generosos (`RNF07`) e feedback visual acessível (`RNF06`, `RNF08`).
 
 - **App:** PG PLAY ([Repositório Oficial no GitHub](https://github.com/Heber-Bringel/pg-play-app.git))
 - **Plataforma e stack:** Android, iOS e Web com **React Native + Expo** (TypeScript)

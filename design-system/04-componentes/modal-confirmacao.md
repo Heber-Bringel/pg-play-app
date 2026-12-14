@@ -4,8 +4,8 @@ Origem no sistema base: Material 3 Basic Dialog. Situação: **Adaptado** (`v1.1
 
 ## Quando usar
 
-- **Modo 2 botões (confirmação):** antes de ações destrutivas ou irreversíveis (ex.: sair da rodada/sala, zerar placar do PG, encerrar sem o Momento de Oração).
-- **Modo 1 botão (encerramento/aviso — `v1.1.0`):** quando não existe ação de cancelar (basta omitir `onCancel` ou `cancelLabel`), como o encerramento acolhedor do encontro no Termômetro (#54).
+- **Modo 2 botões (confirmação):** antes de ações destrutivas ou irreversíveis (ex.: sair da rodada/sala, zerar placar do PG).
+- **Modo 1 botão (encerramento/aviso — `v1.1.0`):** quando não existe ação de cancelar (basta omitir `onCancel` ou `cancelLabel`), como um aviso apenas informativo (#54).
 
 ## Quando não usar
 

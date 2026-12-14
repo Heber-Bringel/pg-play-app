@@ -10,7 +10,6 @@ export type MinigameRoute =
   | '/cidade-dorme'
   | '/versiculo'
   | '/quem-sou-eu'
-  | '/termometro'
   | '/desenho';
 
 export type MinigameIconName =
@@ -21,7 +20,6 @@ export type MinigameIconName =
   | 'weather-night'
   | 'book-open-variant'
   | 'account-question-outline'
-  | 'thermometer-lines'
   | 'palette';
 
 export type Minigame = {

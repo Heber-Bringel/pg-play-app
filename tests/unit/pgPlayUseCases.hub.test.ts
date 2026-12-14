@@ -6,7 +6,7 @@ import { PgPlayUseCases } from '@/usecase/pgPlayUseCases';
 import { MemoryMatchSettingsDataSource } from '@/infra/datasources/memoryMatchSettingsDataSource';
 
 describe('PgPlayUseCases — Catálogo e Hub de Jogos (UC01)', () => {
-  it('deve listar os 5 minigames oficiais do catálogo no Hub (RF01)', async () => {
+  it('deve listar os 8 minigames oficiais do catálogo no Hub (RF01)', async () => {
     const useCases = new PgPlayUseCases(
       new MemoryTeamDataSource(),
       new MemoryGameCatalogDataSource(),
@@ -15,7 +15,7 @@ describe('PgPlayUseCases — Catálogo e Hub de Jogos (UC01)', () => {
 
     const games = await useCases.listMinigames();
 
-    expect(games).toHaveLength(9);
+    expect(games).toHaveLength(8);
     expect(games.map((g) => g.id)).toEqual([
       'mimica',
       'quiz',
@@ -24,17 +24,24 @@ describe('PgPlayUseCases — Catálogo e Hub de Jogos (UC01)', () => {
       'cidade-dorme',
       'versiculo',
       'quem-sou-eu',
-      'termometro',
       'desenho',
     ]);
     expect(games.find((g) => g.id === 'cidade-dorme')?.available).toBe(true);
-    expect(games.find((g) => g.id === 'termometro')?.playersTag).toBe(
-      '1 Celular · Encerramento'
-    );
     expect(games.find((g) => g.id === 'mimica')?.available).toBe(true);
     expect(games.find((g) => g.id === 'versiculo')?.available).toBe(true);
     expect(games.find((g) => g.id === 'quem-sou-eu')?.available).toBe(true);
     expect(games.find((g) => g.id === 'desenho')?.available).toBe(true);
+  });
+
+  it('não deve encontrar o Termômetro de Pedidos, removido do catálogo (#239)', async () => {
+    const useCases = new PgPlayUseCases(
+      new MemoryTeamDataSource(),
+      new MemoryGameCatalogDataSource(),
+      new MemoryMatchSettingsDataSource()
+    );
+
+    expect(await useCases.listMinigames('termometro')).toEqual([]);
+    expect(await useCases.listMinigames('pedidos')).toEqual([]);
   });
 
   it('deve filtrar minigames por texto ignorando acentos, espaços e caixa (RF03)', async () => {
@@ -66,7 +73,7 @@ describe('PgPlayUseCases — Catálogo e Hub de Jogos (UC01)', () => {
     );
 
     const onePhone = await useCases.listMinigames('', '1 Celular');
-    expect(onePhone).toHaveLength(6);
+    expect(onePhone).toHaveLength(5);
     expect(onePhone.every((g) => g.modality === '1 Celular')).toBe(true);
 
     const multiplayer = await useCases.listMinigames('', 'Multi-Celular');

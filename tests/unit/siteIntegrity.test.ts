@@ -251,9 +251,9 @@ describe('Landing Page', () => {
       'Jogo da Forca',
       'Quem Sou Eu?',
       'Complete o Versículo',
-      'Termômetro de Pedidos',
       'Cidade Dorme',
       'Adedonha Bíblica',
+      'Desenho Relâmpago',
     ]) {
       expect(html).toContain(`">${game}</h3>`);
       expect(html).toMatch(new RegExp(`<h3 id="t-[a-z-]+">${game.replace('?', '\\?')}</h3>`));

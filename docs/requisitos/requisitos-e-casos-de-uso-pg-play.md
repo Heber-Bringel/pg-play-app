@@ -4,7 +4,7 @@
 **Disciplinas:** Interação Humano-Computador (IHC) e Programação para Dispositivos Móveis (PDM)  
 **Instituição:** IFPI Campus Piripiri  
 **Equipe:** Héber Bringel, Douglas Leone, Mikaelle Barroso e Roger Pierre  
-**Versão do Documento:** 1.4.0 (Desenho Relâmpago UC12 refatorado para Sala Multiplayer com formas geométricas, canvas expandido e tema temporário de 5s)  
+**Versão do Documento:** 1.5.0 (remoção do Termômetro de Pedidos: UC11, RF38–RF40 e RNF12 retirados do escopo pela Issue #239, sem renumerar os demais códigos)  
 
 ---
 
@@ -14,7 +14,7 @@ Este documento formaliza os **Requisitos Funcionais (RF)**, os **Requisitos Não
 
 O **PG PLAY** é um aplicativo voltado para dinâmicas presenciais em Pequenos Grupos (PGs) de jovens e adultos, oferecendo tanto jogos rápidos em **1 celular compartilhado** (**Mímica Expressiva**, **Quiz Relâmpago** e **Jogo da Forca**) quanto jogos em **Sala Multiplayer** cada participante no próprio aparelho ([**Cidade Dorme**](../jogos/cidade-dorme.md), [**Adedonha Bíblica**](../jogos/adedonha-biblica.md) e [**Desenho Relâmpago**](../jogos/desenho-relampago.md)).
 
-As versões 1.2.0 a 1.4.0 acrescentam duas dinâmicas competitivas em 1 celular ([**Quem Sou Eu?**](../jogos/quem-sou-eu.md) e [**Complete o Versículo**](../jogos/complete-o-versiculo.md)), a arena multiplayer de desenho em tempo real ([**Desenho Relâmpago**](../jogos/desenho-relampago.md)), e o [**Termômetro de Pedidos**](../jogos/termometro-de-pedidos.md), um momento de pedidos de oração com tempo de fala por pessoa, sem pontuação, usado para fechar o encontro.
+As versões 1.2.0 a 1.4.0 acrescentam duas dinâmicas competitivas em 1 celular ([**Quem Sou Eu?**](../jogos/quem-sou-eu.md) e [**Complete o Versículo**](../jogos/complete-o-versiculo.md)) e a arena multiplayer de desenho em tempo real ([**Desenho Relâmpago**](../jogos/desenho-relampago.md)).
 
 ---
 
@@ -25,7 +25,6 @@ As versões 1.2.0 a 1.4.0 acrescentam duas dinâmicas competitivas em 1 celular 
 | **Líder / Moderador (Anfitrião)** | Participante responsável por conduzir o momento de dinâmica no encontro: configura equipes ou cria a Sala Multiplayer, define parâmetros da partida (voz do narrador no *Cidade Dorme*, colunas bíblicas na *Adedonha Bíblica*), valida dúvidas de apuração e gerencia o placar geral — podendo também jogar ativamente nas modalidades multiplayer. |
 | **Jogador / Equipe da Vez** | Participante individual (no modo Sala Multiplayer) ou representante de equipe (no modo 1 Celular) que interage diretamente com a arena do jogo sob contagem regressiva, turnos noturnos/diurnos ou controle de tentativas. |
 | **Narrador do App (Sistema)** | Agente automatizado de áudio (com opção de voz masculina ou feminina clonada dos líderes) que conduz as fases de *A Noite* e *O Dia* no jogo [**Cidade Dorme**](../jogos/cidade-dorme.md) para que todos os humanos possam jogar. |
-| **Participante do Momento de Pedidos** | Pessoa do encontro que, no [**Termômetro de Pedidos**](../jogos/termometro-de-pedidos.md), recebe sua vez de falar, pode compartilhar um pedido de oração dentro do tempo ou pular a vez. |
 
 ---
 
@@ -95,7 +94,7 @@ As versões 1.2.0 a 1.4.0 acrescentam duas dinâmicas competitivas em 1 celular 
 | **RF22** | Validar letra inicial e acionar "ADEDONHA!" | O sistema deve validar em tempo real se as respostas digitadas por cada jogador começam com a letra sorteada e habilitar o botão Jumbo *"ADEDONHA!"* assim que o jogador preencher todas as colunas, disparando a contagem final de encerramento para toda a sala. | Alta | [`docs/jogos/adedonha-biblica.md`](../jogos/adedonha-biblica.md) |
 | **RF23** | Apurar respostas pelo Moderador com detecção automática de repetição e botão "Levantar Dúvida ✋" | Na apuração da *Adedonha Bíblica*, o sistema deve classificar automaticamente palavras válidas únicas (`+10 pts`), repetidas (`+5 pts`) e vazias/inválidas (`0 pts`), permitindo aos jogadores acionar *"Levantar Dúvida ✋"* e ao Moderador julgar apenas se cada resposta é **Válida** ou **Inválida** (recalculando automaticamente a duplicidade da coluna em tempo real). | Alta | [`docs/jogos/adedonha-biblica.md`](../jogos/adedonha-biblica.md) |
 
-### 3.7. Novas Dinâmicas: Quem Sou Eu?, Complete o Versículo, Termômetro de Pedidos e Desenho Relâmpago (Multiplayer)
+### 3.7. Novas Dinâmicas: Quem Sou Eu?, Complete o Versículo e Desenho Relâmpago (Multiplayer)
 
 | Código | Requisito | Descrição Detalhada | Prioridade | Origem no Projeto |
 | :--- | :--- | :--- | :---: | :--- |
@@ -105,9 +104,6 @@ As versões 1.2.0 a 1.4.0 acrescentam duas dinâmicas competitivas em 1 celular 
 | **RF35** | Exibir passagem bíblica com lacunas | No *Complete o Versículo*, o sistema deve exibir uma passagem famosa com `1` a `2` lacunas numeradas em palavras-chave, mantendo a referência oculta, e oferecer um campo de resposta por lacuna e o botão *"Ver Dica"* (primeira letra e número de letras). | Média | [`docs/jogos/complete-o-versiculo.md`](../jogos/complete-o-versiculo.md) |
 | **RF36** | Conferir respostas e revelar a referência | Ao tocar em *"Conferir"* ou ao fim do tempo, o sistema deve validar cada lacuna sem diferenciar maiúsculas e ignorando acentos, e revelar as palavras corretas, o versículo completo, a referência e a tradução. | Média | [`docs/jogos/complete-o-versiculo.md`](../jogos/complete-o-versiculo.md) |
 | **RF37** | Pontuar lacunas no Complete o Versículo | O sistema deve somar `+10 pts` por lacuna correta, `+5 pts` quando a dica tiver sido usada e `0 pts` para lacuna errada ou vazia. | Média | [`docs/jogos/complete-o-versiculo.md`](../jogos/complete-o-versiculo.md) |
-| **RF38** | Configurar o momento de pedidos | No *Termômetro de Pedidos*, o sistema deve permitir ao Líder definir os participantes (nomes digitados na hora ou modo livre sem nomes), o tempo de fala por pessoa (`1`, `2` ou `3 min`) e a ordem (lista ou sorteio). | Média | [`docs/jogos/termometro-de-pedidos.md`](../jogos/termometro-de-pedidos.md) |
-| **RF39** | Conduzir a vez de fala com o termômetro | O sistema deve mostrar de quem é a vez e um termômetro que enche com o tempo de fala, iniciado apenas quando a pessoa tocar em *"Começar a falar"*, sinalizando o fim do tempo **sem interromper a fala**, e oferecer *"Próximo"*, *"Pular minha vez"* e *"Pausar"*. | Média | [`docs/jogos/termometro-de-pedidos.md`](../jogos/termometro-de-pedidos.md) |
-| **RF40** | Encerrar o momento sem pontuação | Ao fim da roda, o sistema deve exibir um resumo apenas com números (quantos falaram e quantos pularam, sem nomes), oferecer a tela *"Momento de Oração"* sem cronômetro e encerrar voltando ao Hub, **sem alterar o placar** do encontro. | Média | [`docs/jogos/termometro-de-pedidos.md`](../jogos/termometro-de-pedidos.md) |
 | **RF41** | Desenhar em tempo real com pincel, formas geométricas e canvas expandido | No *Desenho Relâmpago* (Sala Multiplayer), o sistema deve oferecer uma folha de desenho expandida (`DrawingCanvas` sobre fundo de papel claro fixo) sincronizada em tempo real com os aparelhos da sala, equipada com **pincel livre**, **4 formas geométricas** (*Linha*, *Retângulo*, *Círculo* e *Triângulo*) com alternância entre **contorno** e **preenchido** (arrastando para dimensionar), `4` cores acessíveis (`Grafite`, `Roxo`, `Coral` e `Verde`), `2` espessuras (`4 dp` e `8 dp`), *"Desfazer"* e *"Limpar"*. | Alta | [`docs/jogos/desenho-relampago.md`](../jogos/desenho-relampago.md), `tela-de-desenho.md` |
 | **RF42** | Exibir tema temporário por 5s, expandir canvas e permitir espiar por 3s | No início de cada turno do *Desenho Relâmpago*, o sistema deve exibir o tema/palavra secreta **exclusivamente ao Desenhista** por `5 segundos` junto ao aviso *"Sem letras nem números"*; após `5 segundos`, o bloco do tema deve desaparecer automaticamente para o canvas ocupar a área do tema, mantendo um botão discreto *"Espiar palavra"* que reexibe o tema ao Desenhista por `3 segundos`. | Alta | [`docs/jogos/desenho-relampago.md`](../jogos/desenho-relampago.md) |
 | **RF43** | Enviar palpites em tempo real com validação automática e pontuação | Durante o turno do *Desenho Relâmpago*, os adivinhadores devem visualizar o desenho em modo somente leitura e enviar palpites digitados no próprio aparelho; o sistema deve validar automaticamente ignorando maiúsculas, acentos e espaços extras, ocultar a resposta correta do chat público (*"[Jogador] acertou!"*), pontuar adivinhadores por ordem de acerto (`+20` / `+15` / `+10 pts`) e o Desenhista (`+10 pts` + `+5 pts` por acerto extra), encerrando o turno quando todos acertarem ou o tempo zerar. | Alta | [`docs/jogos/desenho-relampago.md`](../jogos/desenho-relampago.md) |
@@ -130,7 +126,6 @@ As versões 1.2.0 a 1.4.0 acrescentam duas dinâmicas competitivas em 1 celular 
 | **RNF09** | Acessibilidade Visual e Vestibular | Escala dinâmica de fonte e redução de movimento | Textos devem suportar `allowFontScaling` até `200%` (com `maxFontSizeMultiplier={1.5}` em botões/cronômetro) e respeitar `prefers-reduced-motion`, desativando pulsações e giros longos da roleta quando ativo. | `06-acessibilidade.md`, [`adedonha-biblica.md`](../jogos/adedonha-biblica.md) |
 | **RNF10** | Manutenibilidade | Arquitetura estrita baseada em Design Tokens | Nenhum componente ou tela pode conter valores hexadecimais, tamanhos ou raios literais (*magic numbers*) no `StyleSheet`; 100% das propriedades visuais devem referenciar `src/theme/tokens.ts`. | `design-system/README.md`, `07-teste-com-ia.md` |
 | **RNF11** | Segurança e Anti-Trapaça (Multiplayer) | Isolamento de estado secreto e cadência da noite | No *Cidade Dorme*, cada aparelho deve receber apenas seu próprio papel secreto (e veredito do Detetive), e os turnos noturnos devem respeitar janela mínima de tempo para impedir dedução pela velocidade do toque. O Anfitrião configura a sala apenas no Lobby; depois da distribuição dos papéis, ele é um jogador como os demais e não pode ver papéis, ações noturnas ou o veredito do Detetive de outros jogadores. No *Desenho Relâmpago*, apenas o Desenhista da vez recebe a palavra secreta durante o turno, e palpites corretos nunca expõem o texto da resposta aos demais participantes. | [`docs/jogos/cidade-dorme.md`](../jogos/cidade-dorme.md), [`docs/jogos/desenho-relampago.md`](../jogos/desenho-relampago.md) |
-| **RNF12** | Privacidade | Dinâmicas pessoais sem registro de conteúdo | O *Termômetro de Pedidos* não deve gravar áudio, registrar o texto dos pedidos nem enviar dados para a rede; a lista de nomes existe apenas em memória durante o momento e é descartada ao encerrar. | [`docs/jogos/termometro-de-pedidos.md`](../jogos/termometro-de-pedidos.md) |
 
 ---
 
@@ -150,7 +145,6 @@ Fluxo de relacionamento entre os atores e os casos de uso do **PG PLAY**:
 |         |---> (UC06: Consultar e Gerenciar Placar do PG)                          |
 |         |---> (UC07: Jogar Partida de Cidade Dorme) <----- [Narrador por Áudio]   |
 |         |---> (UC08: Configurar e Apurar Adedonha Bíblica)                        |
-|         |---> (UC11: Conduzir Termômetro de Pedidos) <--- [Participante]          |
 |                                                                                   |
 |  [Jogador / Equipe da Vez]                                                        |
 |         |---> (UC03: Jogar Rodada de Mímica Expressiva)                           |
@@ -333,25 +327,6 @@ Fluxo de relacionamento entre os atores e os casos de uso do **PG PLAY**:
 
 ---
 
-#### UC11 — Conduzir Termômetro de Pedidos
-* **Atores:** Líder / Moderador do PG e Participantes do Momento de Pedidos
-* **Referência Detalhada:** [`docs/jogos/termometro-de-pedidos.md`](../jogos/termometro-de-pedidos.md)
-* **Objetivo:** Fechar o encontro com um momento de pedidos de oração organizado, em que cada pessoa tem um tempo de fala, sem pontuação e sem registro do que foi compartilhado.
-* **Pré-condições:** Dinâmica escolhida no Hub (UC02).
-* **Fluxo Principal:**
-    1. O Líder define os participantes, o tempo de fala por pessoa e a ordem, e toca em *"Começar"* (**RF38**).
-    2. O sistema mostra a vez da pessoa e o termômetro vazio; a pessoa toca em *"Começar a falar"* e o termômetro passa a encher (**RF39**).
-    3. Ao fim do tempo, o sistema sinaliza *"Tempo concluído"* sem interromper; a pessoa conclui e toca em *"Próximo"* (**RF39**).
-    4. Os passos 2 e 3 se repetem até todos terem tido sua vez.
-    5. O sistema mostra o resumo apenas com números, oferece o *"Momento de Oração"* e, em *"Encerrar Encontro"*, descarta a lista de nomes e volta ao Hub (**RF40**, **RNF12**).
-* **Fluxos Alternativos:**
-    * **FA01 — Pular a vez:** a pessoa toca em *"Pular minha vez"* e a vez passa à próxima, contando apenas no resumo anônimo (**RF39**).
-    * **FA02 — Pausar:** o Líder toca em *"Pausar"* para o grupo orar ou comentar no meio da roda; o termômetro para até *"Continuar"* (**RF39**).
-    * **FA03 — Modo livre:** sem nomes cadastrados, a tela mostra *"Próxima pessoa"* a cada vez (**RF38**).
-* **Pós-condições:** Placar do encontro inalterado e nenhum dado do momento armazenado ou enviado.
-
----
-
 #### UC12 — Jogar Partida de Desenho Relâmpago (Multiplayer em Tempo Real)
 * **Atores:** Moderador/Anfitrião e Jogadores da Sala (`2` a `16` participantes)
 * **Referência Detalhada:** [`docs/jogos/desenho-relampago.md`](../jogos/desenho-relampago.md)
@@ -386,5 +361,4 @@ Fluxo de relacionamento entre os atores e os casos de uso do **PG PLAY**:
 | **UC08 — Jogar Adedonha Bíblica** | RF21, RF22, RF23 | RNF03, RNF06, RNF07, RNF09, RNF10 | `LetterKey` / `AlphabetRoulette`, `ExpressiveTextField`, `ExpressiveTimer`, `ExpressiveButton`, `GameCard` |
 | **UC09 — Jogar Quem Sou Eu?** | RF09, RF10, RF11, RF12, RF24, RF28, RF29, RF30, RF31, RF32, RF33, RF34 | RNF02, RNF04, RNF06, RNF07, RNF09 | `GameCard`, `ExpressiveTimer`, `ExpressiveButton`, `ExpressiveChip` |
 | **UC10 — Jogar Complete o Versículo** | RF09, RF10, RF11, RF12, RF24, RF28, RF29, RF30, RF31, RF35, RF36, RF37 | RNF04, RNF06, RNF07, RNF08, RNF09 | `GameCard`, `ExpressiveTextField`, `ExpressiveTimer`, `ExpressiveButton`, `ExpressiveChip` |
-| **UC11 — Conduzir Termômetro de Pedidos** | RF38, RF39, RF40 | RNF03, RNF06, RNF07, RNF08, RNF09, RNF12 | `GameCard`, `ExpressiveTimer` (variante termômetro), `ExpressiveButton`, `ExpressiveChip`, `ExpressiveTextField` |
 | **UC12 — Jogar Desenho Relâmpago (Multiplayer)** | RF09, RF10, RF11, RF12, RF28, RF29, RF30, RF41, RF42, RF43, RF44 | RNF01, RNF02, RNF03, RNF04, RNF05, RNF06, RNF07, RNF08, RNF09, RNF10, RNF11 | `DrawingCanvas`, `ExpressiveTextField`, `ExpressiveTimer`, `GameCard`, `ExpressiveButton`, `ExpressiveChip`, `ExpressiveTag`, `ConfirmModal` |
