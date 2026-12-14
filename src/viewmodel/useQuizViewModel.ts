@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
-import { pgPlayUseCases, gameFeedbackUseCases } from '@/di/container';
+import {
+  contentPackUseCases,
+  gameFeedbackUseCases,
+  pgPlayUseCases,
+} from '@/di/container';
 import type {
   QuizCategory,
   QuizOptionItem,
@@ -22,6 +26,7 @@ import type { ErrorVisualKind } from '@/model/entities/errorFeedback';
 import type { PreGameCountdownStep } from '@/model/entities/preGameCountdown';
 import type { Team } from '@/model/entities/team';
 import { DomainError, toErrorVisualKind } from '@/model/errors';
+import type { IContentPackUseCases } from '@/usecase/iContentPackUseCases';
 import type { IPgPlayUseCases } from '@/usecase/iPgPlayUseCases';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
 
@@ -38,17 +43,6 @@ export const DIFFICULTY_CHIPS: readonly DifficultyChip[] = DIFFICULTY_FILTER_OPT
 
 export type { QuizDurationOption, QuizQuestionCountOption } from '@/model/entities/matchSettings';
 
-export const ALL_QUIZ_CATEGORIES: QuizCategory[] = [
-  'Bíblico',
-  'Conhecimentos Gerais',
-  'Geografia',
-  'História',
-  'Ciência',
-  'Música e Cinema',
-  'Esportes',
-  'Natureza e Animais',
-];
-
 export type QuizState = {
   reduceMotion: boolean;
   preGameStep: PreGameCountdownStep | null;
@@ -64,6 +58,7 @@ export type QuizState = {
   availableQuestionCounts: QuizQuestionCountOption[];
   questionCountNotice: string | null;
   currentQuestion: QuizQuestion | null;
+  availableCategories: QuizCategory[];
   selectedCategories: QuizCategory[];
   selectedOptionKey: QuizOptionKey | null;
   isCorrect: boolean | null;
@@ -119,7 +114,8 @@ export function shuffleDeck<T>(items: T[], randomFn: () => number = Math.random)
 export function useQuizViewModel(
   useCase: IPgPlayUseCases = pgPlayUseCases,
   gameFeedback: IGameFeedbackUseCases = gameFeedbackUseCases,
-  randomFn: () => number = Math.random
+  randomFn: () => number = Math.random,
+  contentPacks: IContentPackUseCases = contentPackUseCases
 ): [QuizState, QuizActions] {
   const router = useRouter();
   const randomFnRef = useRef(randomFn);
@@ -128,8 +124,11 @@ export function useQuizViewModel(
   const [phase, setPhase] = useState<QuizPhase>('pass-turn');
   const [teams, setTeams] = useState<Team[]>([]);
   const [currentTeamIndex, setCurrentTeamIndex] = useState<number>(0);
+  const [availableCategories] = useState<QuizCategory[]>(() =>
+    contentPacks.listCategories('quiz')
+  );
   const [selectedCategories, setSelectedCategories] =
-    useState<QuizCategory[]>(ALL_QUIZ_CATEGORIES);
+    useState<QuizCategory[]>(availableCategories);
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
   const [difficulty, setDifficulty] = useState<DifficultyFilter>(
     DEFAULT_MATCH_SETTINGS.quiz.difficulty
@@ -180,7 +179,7 @@ export function useQuizViewModel(
   const [difficultyWarning, setDifficultyWarning] = useState<string | null>(null);
 
   const loadData = useCallback(
-    async (categoriesToLoad: QuizCategory[] = ALL_QUIZ_CATEGORIES) => {
+    async (categoriesToLoad: QuizCategory[]) => {
       setLoading(true);
       setError(null);
       setErrorVisualKind(null);
@@ -241,8 +240,8 @@ export function useQuizViewModel(
   );
 
   useEffect(() => {
-    void loadData(ALL_QUIZ_CATEGORIES);
-  }, [loadData]);
+    void loadData(availableCategories);
+  }, [availableCategories, loadData]);
 
   const currentTeam: Team | null = teams[currentTeamIndex] ?? null;
   const currentQuestion: QuizQuestion | null = questions[currentQuestionIndex] ?? null;
@@ -448,14 +447,14 @@ export function useQuizViewModel(
 
   const handleToggleCategory = useCallback(
     async (category: QuizCategory) => {
-      const exists = selectedCategories.includes(category);
-      const nextCategories = exists
-        ? selectedCategories.filter((c) => c !== category)
-        : [...selectedCategories, category];
-
       try {
         setCategoryWarning(null);
         setDifficultyWarning(null);
+        const nextCategories = contentPacks.toggleCategory(
+          'quiz',
+          selectedCategories,
+          category
+        );
         const filteredQuestions = await useCase.listQuizQuestions(nextCategories, difficulty);
         setSelectedCategories(nextCategories);
         setQuestions(shuffleDeck(filteredQuestions, randomFnRef.current));
@@ -468,7 +467,7 @@ export function useQuizViewModel(
         }
       }
     },
-    [difficulty, selectedCategories, useCase]
+    [contentPacks, difficulty, selectedCategories, useCase]
   );
 
   // Troca o nível só se a combinação com os pacotes atuais tiver itens (RF29, Spec 042).
@@ -548,6 +547,7 @@ export function useQuizViewModel(
     questionCountNotice,
     difficulty,
     currentQuestion,
+    availableCategories,
     selectedCategories,
     selectedOptionKey,
     isCorrect,

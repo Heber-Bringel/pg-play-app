@@ -56,6 +56,7 @@ const baseState: ForcaState = {
   totalRounds: 3,
   maxAttempts: 5,
   remainingAttempts: 5,
+  availableCategories: ['Animais', 'Bíblico'],
   selectedCategories: ['Bíblico'],
   currentPuzzle: {
     id: 'f1',

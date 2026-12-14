@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import {
+  contentPackUseCases,
   desenhoUseCases,
   gameFeedbackUseCases,
   isOnlineMultiplayerEnabled,
@@ -39,6 +40,7 @@ import {
   DESENHO_INACTIVITY_WARNING_SECONDS,
   type IDesenhoUseCases,
 } from '@/usecase/iDesenhoUseCases';
+import type { IContentPackUseCases } from '@/usecase/iContentPackUseCases';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
 import type { IMultiplayerEntryPreferenceUseCases } from '@/usecase/iMultiplayerEntryPreferenceUseCases';
 import {
@@ -53,19 +55,6 @@ export const DESENHO_THEME_INITIAL_SECONDS = 5;
 export const DESENHO_THEME_PEEK_SECONDS = 3;
 export const DESENHO_NUDGE_COOLDOWN_MS = 5000;
 const PIN_COPIED_FEEDBACK_MS = 2_000;
-
-export const ALL_DESENHO_CATEGORIES: DesenhoCategory[] = [
-  'Bíblico',
-  'Animais',
-  'Objetos',
-  'Comidas',
-  'Lugares e Natureza',
-  'Transportes',
-  'Profissões',
-  'Esportes',
-  'Ações',
-  'Instrumentos Musicais',
-];
 
 export type DesenhoGuessFeedbackTone = 'success' | 'warning' | 'info' | 'error';
 
@@ -130,6 +119,7 @@ export type DesenhoState = {
   roomClosedMessage: string | null;
   /** Sala encerrada no servidor: a tela some com as ações da partida. */
   isRoomClosed: boolean;
+  availableCategories: DesenhoCategory[];
   categoryWarning: string | null;
 };
 
@@ -272,7 +262,8 @@ function isDrawingTurnExpired(
 export function useDesenhoViewModel(
   useCase: IDesenhoUseCases = desenhoUseCases,
   gameFeedback: IGameFeedbackUseCases = gameFeedbackUseCases,
-  entryPreferenceUseCase: IMultiplayerEntryPreferenceUseCases = multiplayerEntryPreferenceUseCases
+  entryPreferenceUseCase: IMultiplayerEntryPreferenceUseCases = multiplayerEntryPreferenceUseCases,
+  contentPacks: IContentPackUseCases = contentPackUseCases
 ): [DesenhoState, DesenhoActions] {
   const router = useRouter();
 
@@ -318,6 +309,9 @@ export function useDesenhoViewModel(
   // Sala cujo estado de conexão está sendo exibido; recarregar a mesma sala
   // não pode esconder um aviso de "sem conexão" ou "sala encerrada".
   const connectionRoomIdRef = useRef<string | null>(null);
+  const [availableCategories] = useState<DesenhoCategory[]>(() =>
+    contentPacks.listCategories('desenho')
+  );
   const [categoryWarning, setCategoryWarning] = useState<string | null>(null);
   const [savedNickname, setSavedNickname] = useState<string>('');
   const [savedRoomCode, setSavedRoomCode] = useState<string>('');
@@ -929,11 +923,12 @@ export function useDesenhoViewModel(
       const previousRoom = room;
       setCategoryWarning(null);
       clearError();
-      const exists = previousRoom.config.categories.includes(category);
-      const nextCategories = exists
-        ? previousRoom.config.categories.filter((c) => c !== category)
-        : [...previousRoom.config.categories, category];
-      if (nextCategories.length > 0) {
+      try {
+        const nextCategories = contentPacks.toggleCategory(
+          'desenho',
+          previousRoom.config.categories,
+          category
+        );
         setRoom((prev) =>
           prev && prev.id === previousRoom.id
             ? {
@@ -942,8 +937,6 @@ export function useDesenhoViewModel(
               }
             : prev
         );
-      }
-      try {
         const updated = await useCase.updateConfig(previousRoom.id, {
           categories: nextCategories,
         });
@@ -965,7 +958,7 @@ export function useDesenhoViewModel(
         }
       }
     },
-    [applyError, clearError, room, useCase]
+    [applyError, clearError, contentPacks, room, useCase]
   );
 
   useEffect(() => {
@@ -1706,6 +1699,7 @@ export function useDesenhoViewModel(
     connectionStatus,
     roomClosedMessage,
     isRoomClosed: connectionStatus === 'closed',
+    availableCategories,
     categoryWarning,
   };
 

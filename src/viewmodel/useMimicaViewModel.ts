@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
-import { pgPlayUseCases, gameFeedbackUseCases } from '@/di/container';
+import {
+  contentPackUseCases,
+  gameFeedbackUseCases,
+  pgPlayUseCases,
+} from '@/di/container';
 import type { MimicaCard, MimicaCategory } from '@/model/entities/arenaChallenge';
 import {
   DEFAULT_MATCH_SETTINGS,
@@ -11,25 +15,13 @@ import type { ErrorVisualKind } from '@/model/entities/errorFeedback';
 import type { PreGameCountdownStep } from '@/model/entities/preGameCountdown';
 import type { Team } from '@/model/entities/team';
 import { DomainError, toErrorVisualKind } from '@/model/errors';
+import type { IContentPackUseCases } from '@/usecase/iContentPackUseCases';
 import type { IPgPlayUseCases } from '@/usecase/iPgPlayUseCases';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
 
 export type MimicaPhase = 'pass-turn' | 'playing' | 'turn-summary' | 'finished';
 
 export type { MimicaDurationOption } from '@/model/entities/matchSettings';
-
-export const ALL_MIMICA_CATEGORIES: MimicaCategory[] = [
-  'Bíblico',
-  'Filmes e Séries',
-  'Animais',
-  'Profissões',
-  'Esportes',
-  'Ações do Dia a Dia',
-  'Cultura Pop',
-  'Objetos',
-  'Comidas',
-  'Brincadeiras',
-];
 
 /** Embaralha (Fisher–Yates) sem mutar a lista original; `randomFn` injetável para testes. */
 export function shuffleDeck<T>(items: T[], randomFn: () => number = Math.random): T[] {
@@ -66,6 +58,7 @@ export type MimicaState = {
   isLastTurn: boolean;
   turnDurationSeconds: MimicaDurationOption;
   secondsRemaining: number;
+  availableCategories: MimicaCategory[];
   selectedCategories: MimicaCategory[];
   currentCard: MimicaCard | null;
   remainingCardsCount: number;
@@ -106,7 +99,8 @@ export type MimicaActions = {
 export function useMimicaViewModel(
   useCases: IPgPlayUseCases = pgPlayUseCases,
   gameFeedback: IGameFeedbackUseCases = gameFeedbackUseCases,
-  randomFn: () => number = Math.random
+  randomFn: () => number = Math.random,
+  contentPacks: IContentPackUseCases = contentPackUseCases
 ): [MimicaState, MimicaActions] {
   const router = useRouter();
   const randomFnRef = useRef(randomFn);
@@ -145,7 +139,11 @@ export function useMimicaViewModel(
   const handleSetReduceMotion = useCallback((enabled: boolean) => {
     setReduceMotionState(enabled);
   }, []);
-  const [selectedCategories, setSelectedCategories] = useState<MimicaCategory[]>(ALL_MIMICA_CATEGORIES);
+  const [availableCategories] = useState<MimicaCategory[]>(() =>
+    contentPacks.listCategories('mimica')
+  );
+  const [selectedCategories, setSelectedCategories] =
+    useState<MimicaCategory[]>(availableCategories);
   const [freshDeck, setFreshDeck] = useState<MimicaCard[]>([]);
   const [skippedDeck, setSkippedDeck] = useState<MimicaCard[]>([]);
   const [wordVisible, setWordVisible] = useState<boolean>(true);
@@ -239,8 +237,8 @@ export function useMimicaViewModel(
   );
 
   useEffect(() => {
-    void loadSession(ALL_MIMICA_CATEGORIES);
-  }, [loadSession]);
+    void loadSession(availableCategories);
+  }, [availableCategories, loadSession]);
 
   const currentCard: MimicaCard | null =
     freshDeck.length > 0
@@ -488,15 +486,15 @@ export function useMimicaViewModel(
 
   const handleToggleCategory = useCallback(
     async (category: MimicaCategory) => {
-      const exists = selectedCategories.includes(category);
-      const nextCategories = exists
-        ? selectedCategories.filter((c) => c !== category)
-        : [...selectedCategories, category];
-
       try {
         setInlineError(null);
         setInlineErrorVisualKind(null);
         setCategoryWarning(null);
+        const nextCategories = contentPacks.toggleCategory(
+          'mimica',
+          selectedCategories,
+          category
+        );
         const cards = await useCases.listMimicaCards(nextCategories);
         setSelectedCategories(nextCategories);
         setFreshDeck(shuffleDeck(cards, randomFnRef.current));
@@ -509,7 +507,7 @@ export function useMimicaViewModel(
         }
       }
     },
-    [selectedCategories, useCases]
+    [contentPacks, selectedCategories, useCases]
   );
 
   const handleRequestExit = useCallback(() => {
@@ -559,6 +557,7 @@ export function useMimicaViewModel(
     isLastTurn,
     turnDurationSeconds,
     secondsRemaining,
+    availableCategories,
     selectedCategories,
     currentCard,
     remainingCardsCount,

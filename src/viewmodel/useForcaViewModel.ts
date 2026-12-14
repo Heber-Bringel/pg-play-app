@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
-import { gameFeedbackUseCases, pgPlayUseCases } from '@/di/container';
+import {
+  contentPackUseCases,
+  gameFeedbackUseCases,
+  pgPlayUseCases,
+} from '@/di/container';
 import type { ForcaCategory, ForcaPuzzle } from '@/model/entities/arenaChallenge';
 import {
   DIFFICULTY_FILTER_OPTIONS,
@@ -17,6 +21,7 @@ import type { PreGameCountdownStep } from '@/model/entities/preGameCountdown';
 import type { Team } from '@/model/entities/team';
 import { DomainError, toErrorVisualKind } from '@/model/errors';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
+import type { IContentPackUseCases } from '@/usecase/iContentPackUseCases';
 import type { IPgPlayUseCases } from '@/usecase/iPgPlayUseCases';
 
 export type ForcaPhase = 'setup' | 'pass-turn' | 'playing' | 'word-result' | 'finished';
@@ -31,20 +36,6 @@ export type DifficultyChip = { value: DifficultyFilter; label: string };
 export const DIFFICULTY_CHIPS: readonly DifficultyChip[] = DIFFICULTY_FILTER_OPTIONS.map(
   (value) => ({ value, label: DIFFICULTY_LABELS[value] })
 );
-
-export const ALL_FORCA_CATEGORIES: ForcaCategory[] = [
-  'Bíblico',
-  'Animais',
-  'Países e Cidades',
-  'Frutas e Comidas',
-  'Filmes',
-  'Profissões',
-  'Esportes',
-  'Objetos',
-  'Instrumentos Musicais',
-  'Corpo Humano',
-  'Natureza',
-];
 
 export type MaskedLetter = {
   original: string;
@@ -68,6 +59,7 @@ export type ForcaState = {
   maxAttempts: ForcaAttemptsOption;
   difficulty: DifficultyFilter;
   remainingAttempts: number;
+  availableCategories: ForcaCategory[];
   selectedCategories: ForcaCategory[];
   currentPuzzle: ForcaPuzzle | null;
   remainingPuzzlesCount: number;
@@ -171,7 +163,8 @@ export function shufflePuzzles(
 export function useForcaViewModel(
   useCases: IPgPlayUseCases = pgPlayUseCases,
   gameFeedback: IGameFeedbackUseCases = gameFeedbackUseCases,
-  randomFn: () => number = Math.random
+  randomFn: () => number = Math.random,
+  contentPacks: IContentPackUseCases = contentPackUseCases
 ): [ForcaState, ForcaActions] {
   const router = useRouter();
   const randomFnRef = useRef(randomFn);
@@ -190,7 +183,11 @@ export function useForcaViewModel(
   const [remainingAttempts, setRemainingAttempts] = useState<number>(
     DEFAULT_MATCH_SETTINGS.forca.maxAttempts
   );
-  const [selectedCategories, setSelectedCategories] = useState<ForcaCategory[]>(ALL_FORCA_CATEGORIES);
+  const [availableCategories] = useState<ForcaCategory[]>(() =>
+    contentPacks.listCategories('forca')
+  );
+  const [selectedCategories, setSelectedCategories] =
+    useState<ForcaCategory[]>(availableCategories);
   const [difficulty, setDifficulty] = useState<DifficultyFilter>(
     DEFAULT_MATCH_SETTINGS.forca.difficulty
   );
@@ -265,8 +262,8 @@ export function useForcaViewModel(
   );
 
   useEffect(() => {
-    void loadSession(ALL_FORCA_CATEGORIES);
-  }, [loadSession]);
+    void loadSession(availableCategories);
+  }, [availableCategories, loadSession]);
 
   const currentTeam = teams[currentTeamIndex] ?? null;
 
@@ -548,16 +545,16 @@ export function useForcaViewModel(
 
   const handleToggleCategory = useCallback(
     async (category: ForcaCategory) => {
-      const exists = selectedCategories.includes(category);
-      const updated = exists
-        ? selectedCategories.filter((c) => c !== category)
-        : [...selectedCategories, category];
-
       try {
         setInlineError(null);
         setInlineErrorVisualKind(null);
         setCategoryWarning(null);
         setDifficultyWarning(null);
+        const updated = contentPacks.toggleCategory(
+          'forca',
+          selectedCategories,
+          category
+        );
         const loadedPuzzles = await useCases.listForcaPuzzles(updated, difficulty);
         const shuffledPuzzles = shufflePuzzles(loadedPuzzles, randomFnRef.current);
         setSelectedCategories(updated);
@@ -571,7 +568,7 @@ export function useForcaViewModel(
         }
       }
     },
-    [difficulty, selectedCategories, useCases]
+    [contentPacks, difficulty, selectedCategories, useCases]
   );
 
   // Troca o nível só se a combinação com os pacotes atuais tiver itens (RF29, Spec 042).
@@ -651,6 +648,7 @@ export function useForcaViewModel(
       maxAttempts,
       difficulty,
       remainingAttempts,
+      availableCategories,
       selectedCategories,
       currentPuzzle,
       remainingPuzzlesCount: freshDeck.length,

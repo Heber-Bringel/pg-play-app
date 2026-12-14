@@ -18,6 +18,7 @@ import type {
   IMultiplayerRoomService,
   SubmitDesenhoGuessResult,
 } from '@/model/services/iMultiplayerRoomService';
+import { assertContentPackSelection } from '@/usecase/contentPackUseCases';
 import {
   DESENHO_INACTIVITY_SKIP_SECONDS,
   DESENHO_INACTIVITY_WARNING_SECONDS,
@@ -35,18 +36,6 @@ export const DESENHO_THEME_REVEAL_SECONDS = 5;
 export const DESENHO_THEME_PEEK_SECONDS = 3;
 
 const VALID_DURATIONS = new Set<number>([60, 90, 120]);
-const VALID_CATEGORIES = new Set<DesenhoCategory>([
-  'Bíblico',
-  'Animais',
-  'Objetos',
-  'Comidas',
-  'Lugares e Natureza',
-  'Transportes',
-  'Profissões',
-  'Esportes',
-  'Ações',
-  'Instrumentos Musicais',
-]);
 
 export type DesenhoGuessProximity = 'exact' | 'close' | 'miss';
 
@@ -261,7 +250,7 @@ export class DesenhoUseCases implements IDesenhoUseCases {
       );
     }
     if (initialCategories !== undefined) {
-      this.validateCategories(initialCategories);
+      assertContentPackSelection('desenho', initialCategories);
     }
     return this.roomService.createDesenhoRoom(cleanHost, initialCategories);
   }
@@ -315,7 +304,7 @@ export class DesenhoUseCases implements IDesenhoUseCases {
       );
     }
     if (partialConfig.categories !== undefined) {
-      this.validateCategories(partialConfig.categories);
+      assertContentPackSelection('desenho', partialConfig.categories);
     }
     return this.roomService.updateDesenhoConfig(roomId, partialConfig);
   }
@@ -335,7 +324,7 @@ export class DesenhoUseCases implements IDesenhoUseCases {
         'O Desenho Relâmpago suporta no máximo 16 jogadores por sala.'
       );
     }
-    this.validateCategories(room.config.categories);
+    assertContentPackSelection('desenho', room.config.categories);
 
     const cards = await this.catalogDataSource.listDesenhoCards(
       room.config.categories
@@ -559,17 +548,5 @@ export class DesenhoUseCases implements IDesenhoUseCases {
       bestArtist: bestArtist && bestArtist.drawingScore > 0 ? bestArtist : null,
       eagleEye: eagleEye && eagleEye.firstGuessCount > 0 ? eagleEye : null,
     };
-  }
-
-  private validateCategories(categories: DesenhoCategory[]): void {
-    if (categories.length === 0) {
-      throw new ValidationError(
-        'Selecione pelo menos 1 pacote de palavras desenháveis.'
-      );
-    }
-    const hasInvalid = categories.some((c) => !VALID_CATEGORIES.has(c));
-    if (hasInvalid) {
-      throw new ValidationError('Categoria de Desenho Relâmpago inválida.');
-    }
   }
 }

@@ -20,11 +20,6 @@ const HARD_LETTERS_SET = new Set(['K', 'W', 'Y']);
 
 const DURATION_OPTIONS: AdedonhaRoundDuration[] = [45, 60, 90, 120];
 const ROUNDS_OPTIONS: AdedonhaTotalRounds[] = [3, 5, 7, 10];
-const ADEDONHA_PACK_OPTIONS: AdedonhaPack[] = [
-  'Adedonha Clássica',
-  'Entretenimento & Cultura',
-  'Bíblico',
-];
 
 type LobbyPlayerRowProps = {
   isHighlighted: boolean;
@@ -113,6 +108,7 @@ export type AdedonhaLobbySectionProps = {
   recentlyJoinedPlayerIds?: string[];
   columnError?: string | null;
   suggestedColumns: string[];
+  availablePacks: AdedonhaPack[];
   selectedPacks?: AdedonhaPack[];
   availableLetters?: string[];
   onSpinRoulette: (preferredLetter?: string) => Promise<void>;
@@ -142,6 +138,7 @@ export const AdedonhaLobbySection = ({
   recentlyJoinedPlayerIds = [],
   columnError = null,
   suggestedColumns,
+  availablePacks,
   selectedPacks,
   availableLetters,
   onSpinRoulette,
@@ -223,7 +220,7 @@ export const AdedonhaLobbySection = ({
               Pacotes Temáticos
             </Text>
             <View style={styles.chipsWrap}>
-              {ADEDONHA_PACK_OPTIONS.map((pack) => {
+              {availablePacks.map((pack) => {
                 const isSelected = activePacks.includes(pack);
                 return (
                   <ExpressiveChip

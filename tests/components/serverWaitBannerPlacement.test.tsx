@@ -91,6 +91,7 @@ describe('Avisos de espera/erro junto ao botão tocado (Issue #185)', () => {
 
     await render(
       <AdedonhaLobbySection
+        availablePacks={['Adedonha Clássica', 'Entretenimento & Cultura', 'Bíblico']}
         room={makeRoom('lobby')}
         currentPlayerId="p1"
         isCurrentPlayerHost

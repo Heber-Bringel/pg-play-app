@@ -14,6 +14,7 @@ import type {
   BibleTranslationId,
 } from '@/model/entities/phraseChallenge';
 import { ValidationError } from '@/model/errors';
+import { assertContentPackSelection } from '@/usecase/contentPackUseCases';
 import type {
   IFraseUseCases,
   PreparedPhraseMatch,
@@ -83,11 +84,7 @@ export class FraseUseCases implements IFraseUseCases {
       );
     }
 
-    if (!config.packs || config.packs.length === 0) {
-      throw new ValidationError(
-        'Selecione pelo menos 1 pacote de frases.'
-      );
-    }
+    assertContentPackSelection('frase', config.packs);
 
     if (!VALID_DURATIONS.includes(config.durationSeconds)) {
       throw new ValidationError(

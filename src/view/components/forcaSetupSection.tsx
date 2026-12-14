@@ -78,7 +78,7 @@ export const ForcaSetupSection = ({
             maxFontSizeMultiplier={maxScale}
             style={styles.sectionCaption}
           >
-            Combine um ou mais temas para esta partida.
+            Toque nos chips para combinar os temas desta partida (mínimo 1 pacote).
           </Text>
           <View style={styles.chipsWrap}>
             {categories.map((category) => {

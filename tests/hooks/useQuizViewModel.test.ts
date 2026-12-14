@@ -445,8 +445,8 @@ describe('useQuizViewModel — Hook da Arena de Quiz Relâmpago (UC04)', () => {
     const initialCats = [...harness.getState().selectedCategories];
     expect(initialCats).toHaveLength(8);
 
-    // Desmarca todas menos a primeira ('Bíblico')
-    for (let i = 1; i < initialCats.length; i += 1) {
+    // Desmarca todas menos a última ('Bíblico')
+    for (let i = 0; i < initialCats.length - 1; i += 1) {
       await act(async () => {
         await harness.getActions().handleToggleCategory(initialCats[i]);
       });
@@ -462,13 +462,13 @@ describe('useQuizViewModel — Hook da Arena de Quiz Relâmpago (UC04)', () => {
     });
 
     expect(harness.getState().selectedCategories).toEqual(['Bíblico']);
-    expect(harness.getState().categoryWarning).toContain('Selecione pelo menos um pacote');
+    expect(harness.getState().categoryWarning).toContain('Mantenha pelo menos 1 pacote');
 
     // Reativar uma categoria limpa o warning
     await act(async () => {
       await harness.getActions().handleToggleCategory('Ciência');
     });
-    expect(harness.getState().selectedCategories).toEqual(['Bíblico', 'Ciência']);
+    expect(harness.getState().selectedCategories).toEqual(['Ciência', 'Bíblico']);
     expect(harness.getState().categoryWarning).toBeNull();
 
     harness.unmount();

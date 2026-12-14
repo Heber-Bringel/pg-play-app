@@ -37,12 +37,14 @@ import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
 import type { IHostModerationUseCases } from '@/usecase/iHostModerationUseCases';
 import type { IMultiplayerEntryPreferenceUseCases } from '@/usecase/iMultiplayerEntryPreferenceUseCases';
 import type { IPgPlayUseCases } from '@/usecase/iPgPlayUseCases';
+import type { IContentPackUseCases } from '@/usecase/iContentPackUseCases';
 import type { IQuemSouEuUseCases } from '@/usecase/iQuemSouEuUseCases';
 import type { ISoundPreferenceUseCases } from '@/usecase/iSoundPreferenceUseCases';
 import type { IThemePreferenceUseCases } from '@/usecase/iThemePreferenceUseCases';
 import { BIBLE_PHRASE_PACKS } from '@/model/entities/phraseChallenge';
 import type { IFraseUseCases } from '@/usecase/iFraseUseCases';
 import { PgPlayUseCases } from '@/usecase/pgPlayUseCases';
+import { ContentPackUseCases } from '@/usecase/contentPackUseCases';
 import { QuemSouEuUseCases } from '@/usecase/quemSouEuUseCases';
 import { SoundPreferenceUseCases } from '@/usecase/soundPreferenceUseCases';
 import { ThemePreferenceUseCases } from '@/usecase/themePreferenceUseCases';
@@ -105,6 +107,10 @@ export const pgPlayUseCases: IPgPlayUseCases = new PgPlayUseCases(
   gameCatalogDataSource,
   matchSettingsDataSource
 );
+
+// Seleção de pacotes comum a todos os jogos (RF28, issue #236).
+export const contentPackUseCases: IContentPackUseCases =
+  new ContentPackUseCases();
 
 export const adedonhaUseCases: IAdedonhaUseCases = new AdedonhaUseCases(
   multiplayerRoomService

@@ -20,6 +20,7 @@ const createMockActions = (): FraseActions => ({
   setReduceMotion: jest.fn(),
   reloadTeams: jest.fn(async () => {}),
   togglePack: jest.fn(),
+  dismissPackWarning: jest.fn(),
   selectTranslation: jest.fn(),
   selectDuration: jest.fn(),
   selectPhrasesPerTeam: jest.fn(),
@@ -59,6 +60,8 @@ const baseState = (): FraseState => ({
     { id: 't1', name: 'Alfa', score: 0 },
     { id: 't2', name: 'Beta', score: 0 },
   ],
+  availablePacks: ['Ditados Populares', 'Evangelhos'],
+  packWarning: null,
   selectedPacks: ['Evangelhos'],
   hasBiblePack: true,
   translationId: 'por_onbv',
@@ -99,7 +102,7 @@ describe('FraseScreen (Mocks)', () => {
     mockUseFraseViewModel.mockReturnValue([
       {
         ...baseState(),
-        error: 'Selecione pelo menos 1 pacote de frases.',
+        packWarning: 'Mantenha pelo menos 1 pacote selecionado.',
       },
       createMockActions(),
     ]);
@@ -119,7 +122,7 @@ describe('FraseScreen (Mocks)', () => {
       )
     ).toBe(true);
     expect(texts).toContain(
-      'Selecione pelo menos 1 pacote de frases.'
+      'Mantenha pelo menos 1 pacote selecionado.'
     );
     expect(texts).toContain('Nova Bíblia Viva (NBV)');
     expect(texts).toContain('Bíblia Livre');

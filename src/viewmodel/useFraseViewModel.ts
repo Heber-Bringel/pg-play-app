@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import {
+  contentPackUseCases,
   fraseUseCases as defaultFraseUseCases,
   gameFeedbackUseCases,
 } from '@/di/container';
@@ -18,13 +19,9 @@ import type {
 import { BIBLE_PHRASE_PACKS } from '@/model/entities/phraseChallenge';
 import { DomainError, toErrorVisualKind } from '@/model/errors';
 import type { IFraseUseCases } from '@/usecase/iFraseUseCases';
+import type { IContentPackUseCases } from '@/usecase/iContentPackUseCases';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
 import { useProgressiveRequestViewModel } from '@/viewmodel/useProgressiveRequestViewModel';
-
-export const ALL_PHRASE_PACKS: PhrasePack[] = [
-  'Ditados Populares',
-  ...BIBLE_PHRASE_PACKS,
-];
 
 export const PHRASE_DURATION_OPTIONS: PhraseDurationOption[] = [30, 45, 60];
 
@@ -59,7 +56,9 @@ export type FraseState = {
   offlineNotice: string | null;
   phase: FrasePhase;
   teams: Team[];
+  availablePacks: PhrasePack[];
   selectedPacks: PhrasePack[];
+  packWarning: string | null;
   hasBiblePack: boolean;
   translationId: BibleTranslationId;
   durationSeconds: PhraseDurationOption;
@@ -85,6 +84,7 @@ export type FraseActions = {
   dismissError: () => void;
   dismissOfflineNotice: () => void;
   togglePack: (pack: PhrasePack) => void;
+  dismissPackWarning: () => void;
   selectTranslation: (translationId: BibleTranslationId) => void;
   selectDuration: (seconds: PhraseDurationOption) => void;
   selectPhrasesPerTeam: (count: number) => void;
@@ -111,7 +111,8 @@ function sumResultPoints(results: PhraseBlankResult[]): number {
 
 export function useFraseViewModel(
   useCase: IFraseUseCases = defaultFraseUseCases,
-  gameFeedback: IGameFeedbackUseCases = gameFeedbackUseCases
+  gameFeedback: IGameFeedbackUseCases = gameFeedbackUseCases,
+  contentPacks: IContentPackUseCases = contentPackUseCases
 ): [FraseState, FraseActions] {
   const router = useRouter();
 
@@ -125,8 +126,13 @@ export function useFraseViewModel(
   const [offlineNotice, setOfflineNotice] = useState<string | null>(null);
   const [phase, setPhase] = useState<FrasePhase>('setup');
   const [teams, setTeams] = useState<Team[]>([]);
-  const [selectedPacks, setSelectedPacks] =
-    useState<PhrasePack[]>(ALL_PHRASE_PACKS);
+  const [availablePacks] = useState<PhrasePack[]>(() =>
+    contentPacks.listCategories('frase')
+  );
+  const [selectedPacks, setSelectedPacks] = useState<PhrasePack[]>(availablePacks);
+  // Dois toques antes do próximo render não podem partir da mesma seleção.
+  const selectedPacksRef = useRef<PhrasePack[]>(selectedPacks);
+  const [packWarning, setPackWarning] = useState<string | null>(null);
   const [translationId, setTranslationId] =
     useState<BibleTranslationId>('por_onbv');
   const [durationSeconds, setDurationSeconds] =
@@ -251,11 +257,26 @@ export function useFraseViewModel(
 
   const togglePack = useCallback((pack: PhrasePack) => {
     setError(null);
-    setSelectedPacks((prev) =>
-      prev.includes(pack)
-        ? prev.filter((item) => item !== pack)
-        : [...prev, pack]
-    );
+    setPackWarning(null);
+    try {
+      const nextPacks = contentPacks.toggleCategory(
+        'frase',
+        selectedPacksRef.current,
+        pack
+      );
+      selectedPacksRef.current = nextPacks;
+      setSelectedPacks(nextPacks);
+    } catch (err: unknown) {
+      setPackWarning(
+        err instanceof DomainError
+          ? err.message
+          : 'Não foi possível atualizar os pacotes. Tente novamente.'
+      );
+    }
+  }, [contentPacks]);
+
+  const dismissPackWarning = useCallback(() => {
+    setPackWarning(null);
   }, []);
 
   const selectTranslation = useCallback((nextTranslationId: BibleTranslationId) => {
@@ -284,6 +305,7 @@ export function useFraseViewModel(
   }, []);
 
   const startMatch = useCallback(async () => {
+    setPackWarning(null);
     // A tela só mostra o carregamento após 300 ms; até lá o botão segue
     // visível, então ignora toques repetidos enquanto a preparação roda.
     if (requestState.isRunning) return;
@@ -538,7 +560,9 @@ export function useFraseViewModel(
       offlineNotice,
       phase,
       teams,
+      availablePacks,
       selectedPacks,
+      packWarning,
       hasBiblePack: selectedPacks.some((pack) =>
         BIBLE_PHRASE_PACKS.includes(pack)
       ),
@@ -565,6 +589,7 @@ export function useFraseViewModel(
       dismissError,
       dismissOfflineNotice,
       togglePack,
+      dismissPackWarning,
       selectTranslation,
       selectDuration,
       selectPhrasesPerTeam,

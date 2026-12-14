@@ -36,7 +36,6 @@ describe('PgPlayUseCases — Regras de Negócio do Desenho Relâmpago (UC12)', (
     const packs = await useCases.listContentPacks('desenho');
     expect(packs).toHaveLength(10);
     expect(packs.map((pack) => pack.category)).toEqual([
-      'Bíblico',
       'Animais',
       'Objetos',
       'Comidas',
@@ -46,6 +45,7 @@ describe('PgPlayUseCases — Regras de Negócio do Desenho Relâmpago (UC12)', (
       'Esportes',
       'Ações',
       'Instrumentos Musicais',
+      'Bíblico',
     ]);
 
     for (const pack of packs) {

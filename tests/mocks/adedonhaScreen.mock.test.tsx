@@ -144,6 +144,7 @@ const baseState: AdedonhaState = {
   connectionStatus: 'connected',
   roomClosedMessage: null,
   isRoomClosed: false,
+  availablePacks: ['Adedonha Clássica', 'Entretenimento & Cultura', 'Bíblico'],
   selectedPacks: ['Bíblico'],
   suggestedColumns: ['Personagem Bíblico', 'Livro da Bíblia', 'Milagre ou Parábola'],
   availableLetters: ['B', 'C', 'D'],

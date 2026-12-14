@@ -50,6 +50,7 @@ const baseState: MimicaState = {
   isLastTurn: false,
   turnDurationSeconds: 60,
   secondsRemaining: 60,
+  availableCategories: ['Animais', 'Bíblico'],
   selectedCategories: ['Bíblico'],
   currentCard: { id: 'c1', word: 'Arca de Noé', category: 'Bíblico', points: 20 },
   remainingCardsCount: 10,
@@ -135,7 +136,7 @@ describe('MimicaScreen — Testes de Tela com Mocks de ViewModel (UC03)', () => 
         {
           ...baseState,
           inlineError: 'Erro ao registrar pontuação da carta.',
-          categoryWarning: 'Selecione pelo menos um pacote de categoria para a Mímica.',
+          categoryWarning: 'Mantenha pelo menos 1 pacote selecionado.',
         },
         actions,
       ]);
@@ -147,7 +148,7 @@ describe('MimicaScreen — Testes de Tela com Mocks de ViewModel (UC03)', () => 
 
     const texts = tree.root.findAllByType('Text' as any).map((t) => t.props.children);
     expect(texts).toContain('Erro ao registrar pontuação da carta.');
-    expect(texts).toContain('Selecione pelo menos um pacote de categoria para a Mímica.');
+    expect(texts).toContain('Mantenha pelo menos 1 pacote selecionado.');
   });
 
   it('deve renderizar o estado vazio quando houver menos de 2 equipes cadastradas', () => {

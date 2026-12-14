@@ -411,7 +411,7 @@ describe('useForcaViewModel — Hook da Arena do Jogo da Forca (UC05)', () => {
     await harness.mount();
 
     const initialCats = [...harness.getState().selectedCategories];
-    for (let i = 1; i < initialCats.length; i += 1) {
+    for (let i = 0; i < initialCats.length - 1; i += 1) {
       await act(async () => {
         await harness.getActions().handleToggleCategory(initialCats[i]);
       });
@@ -425,7 +425,7 @@ describe('useForcaViewModel — Hook da Arena do Jogo da Forca (UC05)', () => {
     });
 
     expect(harness.getState().selectedCategories).toEqual(['Bíblico']);
-    expect(harness.getState().categoryWarning).toContain('Selecione pelo menos um pacote');
+    expect(harness.getState().categoryWarning).toContain('Mantenha pelo menos 1 pacote');
 
     harness.unmount();
   });

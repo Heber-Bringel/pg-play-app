@@ -434,7 +434,7 @@ describe('useMimicaViewModel — Hook da Arena de Mímica Expressiva (UC03)', ()
       await harness.getActions().handleToggleCategory(lastCat);
     });
     expect(harness.getState().selectedCategories).toEqual([lastCat]);
-    expect(harness.getState().categoryWarning).toContain('Selecione pelo menos um pacote');
+    expect(harness.getState().categoryWarning).toContain('Mantenha pelo menos 1 pacote');
 
     const failingUseCases: IPgPlayUseCases = {
       listMinigames: async () => [],
