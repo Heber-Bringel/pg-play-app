@@ -13,6 +13,8 @@ import {
   submitPlayerAnswers,
   startTallyPhase,
   triggerAdedonhaStop,
+  updateAdedonhaColumns,
+  updateAdedonhaConfig,
 } from '../../cloudflare/realtime-signaling/src/adedonhaEngine';
 import {
   advanceCidadeDormeNightTurnState,
@@ -40,15 +42,29 @@ import { RoomEngineError } from '../../cloudflare/realtime-signaling/src/roomTyp
 import { collectConnectedPlayerIds } from '../../cloudflare/realtime-signaling/src/roomPresence';
 
 describe('Cloudflare Durable Object Room Engines', () => {
+  it('AdedonhaEngine (#234): sala nova é neutra e quem entra recebe os pacotes do anfitrião', () => {
+    let room = createAdedonhaRoom('ABCD23', 'p1', 'Douglas');
+    expect(room.config.selectedPacks).toEqual(['Adedonha Clássica']);
+    expect(room.config.columns).toEqual(['Nome', 'CEP / Lugar', 'Animal']);
+
+    room = updateAdedonhaConfig(room, { selectedPacks: ['Bíblico'] });
+    room = updateAdedonhaColumns(room, ['Personagem Bíblico', 'Livro da Bíblia']);
+    const joined = joinAdedonhaRoom(room, 'p2', 'Rebeca').room;
+
+    expect(joined.phase).toBe('lobby');
+    expect(joined.config.selectedPacks).toEqual(['Bíblico']);
+    expect(joined.config.columns).toEqual(['Personagem Bíblico', 'Livro da Bíblia']);
+  });
+
   it('AdedonhaEngine: garante stop atômico e voto único em Levantar Dúvida', () => {
     let room = createAdedonhaRoom('ABCD23', 'p1', 'Douglas');
     room = joinAdedonhaRoom(room, 'p2', 'Rebeca').room;
     room = spinAlphabetRoulette(room, 'D');
     room = openRoundFilling(room, 'roulette', 0);
     room = submitPlayerAnswers(room, 'p1', {
-      'Personagem Bíblico': 'Davi',
-      'Livro da Bíblia': 'Daniel',
-      'Cidade, Monte ou Rio Bíblico': 'Damasco',
+      'Nome': 'Davi',
+      'CEP / Lugar': 'Diadema',
+      'Animal': 'Damasco',
     });
 
     const unlockMs =
@@ -278,24 +294,24 @@ describe('Cloudflare Durable Object Room Engines', () => {
     expect(room.stopTriggeredBy).toBe('Davi');
 
     room = submitPlayerAnswers(room, 'p1', {
-      'Personagem Bíblico': 'Davi',
-      'Livro da Bíblia': 'Daniel',
-      'Cidade, Monte ou Rio Bíblico': 'Damasco',
+      'Nome': 'Davi',
+      'CEP / Lugar': 'Diadema',
+      'Animal': 'Damasco',
     }, 1_100);
     room = submitPlayerAnswers(room, 'p2', {
-      'Personagem Bíblico': 'Davi',
-      'Livro da Bíblia': 'Deuteronômio',
-      'Cidade, Monte ou Rio Bíblico': 'Damasco',
+      'Nome': 'Davi',
+      'CEP / Lugar': 'Dinamarca',
+      'Animal': 'Damasco',
     }, 1_150);
     room = submitPlayerAnswers(room, 'p3', {
-      'Personagem Bíblico': 'Daniel',
-      'Livro da Bíblia': 'Daniel',
-      'Cidade, Monte ou Rio Bíblico': 'Dã',
+      'Nome': 'Daniel',
+      'CEP / Lugar': 'Diadema',
+      'Animal': 'Dã',
     }, 1_200);
     room = submitPlayerAnswers(room, 'p5', {
-      'Personagem Bíblico': 'Débora',
-      'Livro da Bíblia': 'Daniel',
-      'Cidade, Monte ou Rio Bíblico': 'Damasco',
+      'Nome': 'Débora',
+      'CEP / Lugar': 'Diadema',
+      'Animal': 'Damasco',
     }, 1_250);
 
     // Simula corrida onde startTally recebe snapshot vazio/parcial (sem Ana):
@@ -308,27 +324,27 @@ describe('Cloudflare Durable Object Room Engines', () => {
       )
     ).toHaveLength(3);
     const anaBook = tallied.submissions.find(
-      (s) => s.playerId === 'p2' && s.columnName === 'Livro da Bíblia'
+      (s) => s.playerId === 'p2' && s.columnName === 'CEP / Lugar'
     );
-    expect(anaBook?.answerText).toBe('Deuteronômio');
+    expect(anaBook?.answerText).toBe('Dinamarca');
     expect(anaBook?.status).toBe('unique');
     expect(anaBook?.points).toBe(10);
 
     // Carla envia atrasada 2s após abrir apuração (dentro da janela de 3s):
-    // responde "Deuteronômio" e rebaixa Ana e Carla para 'repeated' (+5).
+    // responde "Dinamarca" e rebaixa Ana e Carla para 'repeated' (+5).
     const afterLateCarla = submitPlayerAnswers(
       tallied,
       'p4',
       {
-        'Personagem Bíblico': 'Dalila',
-        'Livro da Bíblia': 'Deuteronômio',
-        'Cidade, Monte ou Rio Bíblico': 'Derbe',
+        'Nome': 'Dalila',
+        'CEP / Lugar': 'Dinamarca',
+        'Animal': 'Derbe',
       },
       2_000 + ADEDONHA_LATE_SUBMISSION_GRACE_MS - 500
     );
     expect(
       afterLateCarla.submissions.find(
-        (s) => s.playerId === 'p2' && s.columnName === 'Livro da Bíblia'
+        (s) => s.playerId === 'p2' && s.columnName === 'CEP / Lugar'
       )?.status
     ).toBe('repeated');
     expect(
@@ -340,7 +356,7 @@ describe('Cloudflare Durable Object Room Engines', () => {
       submitPlayerAnswers(
         afterLateCarla,
         'p4',
-        { 'Personagem Bíblico': 'Davi' },
+        { 'Nome': 'Davi' },
         2_000 + ADEDONHA_LATE_SUBMISSION_GRACE_MS + 1
       )
     ).toThrow(RoomEngineError);
@@ -353,7 +369,7 @@ describe('Cloudflare Durable Object Room Engines', () => {
     );
     expect(lockedByJudge.tallyLocked).toBe(true);
     expect(() =>
-      submitPlayerAnswers(lockedByJudge, 'p4', { 'Personagem Bíblico': 'Davi' }, 2_500)
+      submitPlayerAnswers(lockedByJudge, 'p4', { 'Nome': 'Davi' }, 2_500)
     ).toThrow(RoomEngineError);
 
     const lockedByAdvance = advanceTallyColumn(afterLateCarla);
@@ -526,9 +542,9 @@ describe('Cloudflare Durable Object Room Engines', () => {
     room = spinAlphabetRoulette(room, 'D');
     room = openRoundFilling(room, 'roulette', 0);
     room = submitPlayerAnswers(room, 'p2', {
-      'Personagem Bíblico': 'Davi',
-      'Livro da Bíblia': 'Daniel',
-      'Cidade, Monte ou Rio Bíblico': 'Damasco',
+      'Nome': 'Davi',
+      'CEP / Lugar': 'Diadema',
+      'Animal': 'Damasco',
     });
     room = startTallyPhase(room, undefined, 'filling', 1_000);
     const carlaScoreBefore =
