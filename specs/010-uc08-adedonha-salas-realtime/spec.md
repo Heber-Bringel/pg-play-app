@@ -1,5 +1,7 @@
 # 📋 Especificação de Funcionalidade (`spec.md`): UC08 — Salas Reais, Refatoração Visual e Supabase Realtime na Adedonha Bíblica
 
+> ⚠️ **Alterada em parte.** O jogo passou a se chamar **Adedonha** na Issue `#233` (`specs/084-uc02-catalogo-neutro/`), e o conteúdo bíblico virou um pacote opcional na Issue `#234` (`specs/085-uc08-adedonha-pacote-padrao/`). O texto abaixo permanece como histórico.
+
 - **Branch da Feature:** `feat/010-uc08-adedonha-salas-realtime`
 - **Criado em:** 2026-11-17
 - **Status:** Em Revisão

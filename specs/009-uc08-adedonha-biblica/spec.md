@@ -1,5 +1,7 @@
 # 📋 Especificação de Funcionalidade (`spec.md`): UC08 — Adedonha Bíblica em Sala Multiplayer
 
+> ⚠️ **Alterada em parte.** O jogo passou a se chamar **Adedonha** na Issue `#233` (`specs/084-uc02-catalogo-neutro/`), e o conteúdo bíblico virou um pacote opcional na Issue `#234` (`specs/085-uc08-adedonha-pacote-padrao/`). O texto abaixo permanece como histórico.
+
 - **Branch da Feature:** `feat/009-uc08-adedonha-biblica`
 - **Criado em:** 2026-11-11
 - **Status:** Aprovado
