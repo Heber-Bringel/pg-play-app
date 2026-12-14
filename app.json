@@ -21,7 +21,19 @@
       "expo-router",
       "expo-font",
       "expo-audio",
-      "@config-plugins/react-native-webrtc"
+      "@config-plugins/react-native-webrtc",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splash-emblem.png",
+          "imageWidth": 208,
+          "resizeMode": "contain",
+          "backgroundColor": "#5B21B6",
+          "dark": {
+            "backgroundColor": "#141218"
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false
