@@ -3,12 +3,14 @@ import { AsyncStorageMultiplayerEntryPreferenceDataSource } from '@/infra/dataso
 import { AsyncStorageSoundPreferenceDataSource } from '@/infra/datasources/asyncStorageSoundPreferenceDataSource';
 import { AsyncStorageTeamDataSource } from '@/infra/datasources/asyncStorageTeamDataSource';
 import { AsyncStorageThemePreferenceDataSource } from '@/infra/datasources/asyncStorageThemePreferenceDataSource';
-import { HelloAoVerseDataSource } from '@/infra/datasources/helloAoVerseDataSource';
+import { CompositePhraseDataSource } from '@/infra/datasources/compositePhraseDataSource';
+import { HelloAoBiblePhraseDataSource } from '@/infra/datasources/helloAoBiblePhraseDataSource';
 import { MemoryGameCatalogDataSource } from '@/infra/datasources/memoryGameCatalogDataSource';
 import { MemoryIbgeForcaDataSource } from '@/infra/datasources/memoryIbgeForcaDataSource';
 import { MemoryOpenContentDataSource } from '@/infra/datasources/memoryOpenContentDataSource';
 import { MemoryQuemSouEuDataSource } from '@/infra/datasources/memoryQuemSouEuDataSource';
-import { MemoryVerseDataSource } from '@/infra/datasources/memoryVerseDataSource';
+import { MemorySayingPhraseDataSource } from '@/infra/datasources/memorySayingPhraseDataSource';
+import { MemoryBiblePhraseDataSource } from '@/infra/datasources/memoryBiblePhraseDataSource';
 import { CloudflareMultiplayerRoomService } from '@/infra/services/cloudflareMultiplayerRoomService';
 import { ExpoAudioSoundService } from '@/infra/services/expoAudioSoundService';
 import { ExpoHapticService } from '@/infra/services/expoHapticService';
@@ -38,12 +40,13 @@ import type { IPgPlayUseCases } from '@/usecase/iPgPlayUseCases';
 import type { IQuemSouEuUseCases } from '@/usecase/iQuemSouEuUseCases';
 import type { ISoundPreferenceUseCases } from '@/usecase/iSoundPreferenceUseCases';
 import type { IThemePreferenceUseCases } from '@/usecase/iThemePreferenceUseCases';
-import type { IVersiculoUseCases } from '@/usecase/iVersiculoUseCases';
+import { BIBLE_PHRASE_PACKS } from '@/model/entities/phraseChallenge';
+import type { IFraseUseCases } from '@/usecase/iFraseUseCases';
 import { PgPlayUseCases } from '@/usecase/pgPlayUseCases';
 import { QuemSouEuUseCases } from '@/usecase/quemSouEuUseCases';
 import { SoundPreferenceUseCases } from '@/usecase/soundPreferenceUseCases';
 import { ThemePreferenceUseCases } from '@/usecase/themePreferenceUseCases';
-import { VersiculoUseCases } from '@/usecase/versiculoUseCases';
+import { FraseUseCases } from '@/usecase/fraseUseCases';
 
 // Equipes e placar persistem no aparelho (RF04–RF06); MemoryTeamDataSource segue para testes.
 const teamDataSource = new AsyncStorageTeamDataSource();
@@ -57,7 +60,16 @@ const gameCatalogDataSource = MemoryGameCatalogDataSource.withExternalContent({
   ibge: new MemoryIbgeForcaDataSource(),
   openContent: openContentDataSource,
 });
-const verseDataSource = new HelloAoVerseDataSource(new MemoryVerseDataSource());
+const phraseDataSource = new CompositePhraseDataSource([
+  {
+    packs: ['Ditados Populares'],
+    dataSource: new MemorySayingPhraseDataSource(),
+  },
+  {
+    packs: BIBLE_PHRASE_PACKS,
+    dataSource: new HelloAoBiblePhraseDataSource(new MemoryBiblePhraseDataSource()),
+  },
+]);
 const matchSettingsDataSource = new AsyncStorageMatchSettingsDataSource();
 const quemSouEuDataSource = new MemoryQuemSouEuDataSource(
   undefined,
@@ -101,8 +113,8 @@ export const adedonhaUseCases: IAdedonhaUseCases = new AdedonhaUseCases(
 export const cidadeDormeUseCases: ICidadeDormeUseCases =
   new CidadeDormeUseCases(multiplayerRoomService, narratorAudioService);
 
-export const versiculoUseCases: IVersiculoUseCases = new VersiculoUseCases(
-  verseDataSource,
+export const fraseUseCases: IFraseUseCases = new FraseUseCases(
+  phraseDataSource,
   teamDataSource
 );
 
