@@ -1,3 +1,2 @@
-import HubScreen from '@/view/index';
-
-export default HubScreen;
+import WelcomeScreen from "@/view/index";
+export default WelcomeScreen;
