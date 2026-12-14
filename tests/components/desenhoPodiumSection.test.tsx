@@ -64,8 +64,10 @@ describe('DesenhoPodiumSection — Pódio em degraus e prêmios (Issue #154)', (
     expect(screen.getByTestId('desenho-podium-slot-3')).toBeTruthy();
 
     expect(screen.getByText('Lucas (Você)')).toBeTruthy();
-    expect(screen.getByText('Campeão: Ana')).toBeTruthy();
-    expect(screen.getByText('50 pontos no placar geral')).toBeTruthy();
+    // #248: os Destaques da Sala não repetem o 1º do pódio.
+    expect(screen.queryByText(/^Campeão:/)).toBeNull();
+    expect(screen.queryByText('50 pontos no placar geral')).toBeNull();
+    expect(screen.getByText('Campeão Geral: Ana com 50 pts!')).toBeTruthy();
     expect(screen.getByText('Melhor Artista: Lucas (Você)')).toBeTruthy();
     expect(screen.getByText('25 pts desenhando')).toBeTruthy();
     expect(screen.getByText('Olho de Águia: Ana')).toBeTruthy();
@@ -76,6 +78,22 @@ describe('DesenhoPodiumSection — Pódio em degraus e prêmios (Issue #154)', (
 
     await fireEvent.press(screen.getByText('Voltar ao Início'));
     expect(onExitRoom).toHaveBeenCalledTimes(1);
+  });
+
+  it('oculta Destaques da Sala quando não há Melhor Artista nem Olho de Águia (#248)', async () => {
+    const screen = await render(
+      <DesenhoPodiumSection
+        rankedPlayers={PLAYERS}
+        awards={{ generalChampion: PLAYERS[0], bestArtist: null, eagleEye: null }}
+        currentPlayerId="p2"
+        isCurrentPlayerHost={false}
+        onRestartLobby={jest.fn()}
+        onExitRoom={jest.fn()}
+      />
+    );
+
+    expect(screen.queryByText('Destaques da Sala')).toBeNull();
+    expect(screen.getByText('Campeão Geral: Ana com 50 pts!')).toBeTruthy();
   });
 
   it('deve exibir estado Reiniciando... quando isRestartingLobby=true e aviso de espera para convidados', async () => {

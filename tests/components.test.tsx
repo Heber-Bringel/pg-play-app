@@ -703,8 +703,19 @@ describe('Componentes do Sistema de Design PG Play Expressive v1.1.0 (04-compone
       expect(leaderStyle.backgroundColor).toBe(tokens.component.card.bgHighlight);
       expect(leaderStyle.borderColor).toBe(tokens.component.card.borderLeader);
 
-      const crownIcon = leaderTree.root.findByType('MaterialCommunityIcons' as any);
-      expect(crownIcon.props.name).toBe('crown');
+      // #248: o 1º lugar mostra o número, sem coroa e sem a etiqueta "Líder".
+      const leaderTexts = leaderTree.root
+        .findAllByType('Text' as any)
+        .map((t) => t.props.children);
+      expect(leaderTexts).toContain('1º');
+      expect(leaderTexts).not.toContain('Líder');
+      expect(leaderTree.root.findAllByType('MaterialCommunityIcons' as any)).toHaveLength(0);
+      const leaderPosition = leaderTree.root
+        .findAllByType('Text' as any)
+        .find((t) => t.props.children === '1º');
+      expect(StyleSheet.flatten(leaderPosition!.props.style).color).toBe(
+        tokens.semantic.color.onHighlight
+      );
 
       const darkSummary = darkTree.root.findByProps({
         accessibilityRole: 'summary',

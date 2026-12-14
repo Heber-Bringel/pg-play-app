@@ -335,4 +335,42 @@ describe('ScoreboardScreen — Testes de Tela com Mocks de ViewModel (UC06)', ()
     expect(tree.root.findAllByType(GameCard)).toHaveLength(0);
     expect(tree.root.findAllByType(RankingTeamRow)).toHaveLength(6);
   });
+
+  it('resumo não repete o líder da lista e mantém o aviso de empate (#248)', () => {
+    const actions = createMockActions();
+    const spy = jest
+      .spyOn(scoreboardVmModule, 'useScoreboardViewModel')
+      .mockReturnValue([baseState, actions]);
+
+    let leaderTree!: renderer.ReactTestRenderer;
+    act(() => {
+      leaderTree = renderer.create(<ScoreboardScreen />);
+    });
+    const leaderTexts = leaderTree.root
+      .findAllByType('Text' as any)
+      .map((t) => String(t.props.children));
+    expect(leaderTexts).toContain('2 equipes · 60 pts no encontro');
+    expect(leaderTexts.some((text) => text.startsWith('Líder'))).toBe(false);
+    expect(leaderTexts).not.toContain('Empate na liderança');
+
+    spy.mockReturnValue([
+      {
+        ...baseState,
+        teams: [
+          { id: 't1', name: 'Tribo de Judá', score: 30 },
+          { id: 't2', name: 'Leões da Fé', score: 30 },
+        ],
+        leaderTeam: null,
+      },
+      actions,
+    ]);
+    let tieTree!: renderer.ReactTestRenderer;
+    act(() => {
+      tieTree = renderer.create(<ScoreboardScreen />);
+    });
+    const tieTexts = tieTree.root
+      .findAllByType('Text' as any)
+      .map((t) => String(t.props.children));
+    expect(tieTexts).toContain('Empate na liderança');
+  });
 });

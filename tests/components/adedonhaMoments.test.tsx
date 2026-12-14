@@ -60,9 +60,65 @@ function createBaseRoom(overrides: Partial<AdedonhaRoom> = {}): AdedonhaRoom {
   };
 }
 
+type JsonNode = {
+  type?: string;
+  props?: { name?: string };
+  children?: unknown[] | null;
+};
+
+const countMaterialIcon = (node: unknown, iconName: string): number => {
+  if (Array.isArray(node)) {
+    return node.reduce<number>(
+      (total, child) => total + countMaterialIcon(child, iconName),
+      0
+    );
+  }
+  if (!node || typeof node !== 'object') {
+    return 0;
+  }
+  const json = node as JsonNode;
+  const own =
+    json.type === 'MaterialCommunityIcons' && json.props?.name === iconName ? 1 : 0;
+  return own + (Array.isArray(json.children) ? countMaterialIcon(json.children, iconName) : 0);
+};
+
 describe('Adedonha — Momentos, celebração, grito e transições (#223)', () => {
   afterEach(() => {
     jest.useRealTimers();
+  });
+
+  it('Classificação Final mostra o número da posição em todas as linhas, sem coroa nem mão (#248)', async () => {
+    const room = createBaseRoom({ phase: 'finished' });
+    const screen = await render(
+      <AdedonhaSummarySection
+        room={room}
+        currentPlayerId="p3"
+        awards={{
+          generalChampion: room.players[0],
+          fastestHand: room.players[1],
+          rareVocabulary: room.players[0],
+        }}
+        rankedPlayers={room.players}
+        reduceMotion
+        isCurrentPlayerHost={false}
+        onAdvanceToNextRound={jest.fn(async () => {})}
+        onGoToScoreboard={jest.fn()}
+      />
+    );
+
+    expect(screen.getByText('Classificação Final')).toBeTruthy();
+    expect(screen.getByText('1º')).toBeTruthy();
+    expect(screen.getByText('2º')).toBeTruthy();
+    expect(screen.getByText('3º')).toBeTruthy();
+    expect(screen.getByText('Mod')).toBeTruthy();
+    expect(screen.getByText('Bruno (Você)')).toBeTruthy();
+    expect(screen.queryByText(/^\dº · /)).toBeNull();
+    expect(screen.getByText(/Mão Mais Rápida/)).toBeTruthy();
+
+    // Só a etiqueta "Campeão Geral" do banner de vitória mantém a coroa.
+    expect(screen.getByText('Campeão Geral')).toBeTruthy();
+    expect(countMaterialIcon(screen.toJSON(), 'crown')).toBe(1);
+    expect(countMaterialIcon(screen.toJSON(), 'hand-back-right')).toBe(0);
   });
 
   it('exibe confete, revelação escalonada, count-up, desempate e mensagem ao último colocado no pódio', async () => {
