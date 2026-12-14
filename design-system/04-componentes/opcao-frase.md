@@ -1,10 +1,10 @@
-# Opção de Lacuna do Versículo (`VersiculoOptionTile`)
+# Opção de Lacuna da Frase (`FraseOptionTile`)
 
-> Versão: 1.5.0 · Origem: **Adaptado** (Material 3 Selection Tile — `UC10` Complete o Versículo)
+> Versão: 1.5.0 · Origem: **Adaptado** (Material 3 Selection Tile — `UC10` Complete a Frase)
 
 ## 1. Quando usar
 
-- Exclusivamente para as alternativas A–D de preenchimento de lacunas no minigame **Complete o Versículo** (`versiculo.tsx`), substituindo `<Pressable>` solto na tela e eliminando o aviso `DS-COMPONENTE-PADRAO`.
+- Exclusivamente para as alternativas A–D de preenchimento de lacunas no minigame **Complete a Frase** (`frase.tsx`), substituindo `<Pressable>` solto na tela e eliminando o aviso `DS-COMPONENTE-PADRAO`.
 
 ---
 

@@ -42,7 +42,7 @@ O **PG PLAY** é um aplicativo móvel de minigames presenciais (Mímica, Quiz, F
 | [04-componentes/barra-de-navegacao.md](04-componentes/barra-de-navegacao.md) | `ShortNavigationBar` oficial do M3 Expressive (2025) para destinos globais |
 | [04-componentes/tela-de-desenho.md](04-componentes/tela-de-desenho.md) | `DrawingCanvas` expandido com pincel livre, 4 formas geométricas (contorno/preenchido), 10 cores, 4 espessuras, borracha, refazer e modo `readOnly` (`UC12`) |
 | [04-componentes/cabecalho-de-arena.md](04-componentes/cabecalho-de-arena.md) | `ArenaTopBar` (Padrão 5) com saída `>= 48 dp`, título truncado sem sobreposição e `rightSlot` flexível |
-| [04-componentes/opcao-versiculo.md](04-componentes/opcao-versiculo.md) | `VersiculoOptionTile` para alternativas A–D com dica 50/50 em Complete o Versículo (`UC10`) |
+| [04-componentes/opcao-frase.md](04-componentes/opcao-frase.md) | `FraseOptionTile` para alternativas A–D com dica 50/50 em Complete a Frase (`UC10`) |
 | [04-componentes/fundo-ludico.md](04-componentes/fundo-ludico.md) | `PlayfulBackground` com textura SVG sutil e decorativa em todas as telas (`#186`) |
 | [04-componentes/roleta-adedonha.md](04-componentes/roleta-adedonha.md) | `AdedonhaLetterReel` — Roleta Expressiva da Adedonha como rolo de caça-níquel deitado, com trava por mola (`UC08`, `#209`) |
 | [04-componentes/banner-de-feedback.md](04-componentes/banner-de-feedback.md) | `FeedbackBanner` para erros/avisos inline com ícone automático, `assertive`, `useReduceMotion` e ações `>= 48 dp` (`#187`) |
