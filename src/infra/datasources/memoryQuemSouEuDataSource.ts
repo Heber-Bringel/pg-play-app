@@ -443,7 +443,7 @@ export class MemoryQuemSouEuDataSource implements IQuemSouEuDataSource {
           merged.push(card);
         }
       }
-      const allowed = packs && packs.length > 0 ? new Set(packs) : null;
+      const allowed = packs ? new Set(packs) : null;
       return merged
         .filter((card) => allowed === null || allowed.has(card.pack))
         .map((card) => ({ ...card }));
