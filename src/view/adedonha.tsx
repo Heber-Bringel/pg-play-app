@@ -131,14 +131,14 @@ const AdedonhaScreen = () => {
                 },
               ]}
               accessibilityRole="progressbar"
-              accessibilityLabel="Conectando à Sala Multiplayer da Adedonha Bíblica"
+              accessibilityLabel="Conectando à Sala Multiplayer da Adedonha"
             >
               <Text
                 allowFontScaling
                 maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
                 style={styles.title}
               >
-                Conectando à Sala da Adedonha Bíblica...
+                Conectando à Sala da Adedonha...
               </Text>
             </View>
           </View>
@@ -167,7 +167,7 @@ const AdedonhaScreen = () => {
             automaticallyAdjustKeyboardInsets
           >
             <MultiplayerEntrySection
-              gameTitle="Adedonha Bíblica · Sala Multiplayer"
+              gameTitle="Adedonha · Sala Multiplayer"
               gameDescription="Informe seu apelido para criar uma nova sala como Moderador ou entrar em uma sala existente com código PIN."
               playersTag="2 a 16 jogadores"
               gameIcon="alphabetical-variant"

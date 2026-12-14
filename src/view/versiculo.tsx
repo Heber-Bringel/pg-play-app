@@ -144,7 +144,7 @@ const VersiculoScreen = () => {
           <ArenaTopBar
             exitLabel="Sair"
             onExit={actions.requestExit}
-            title="Complete o Versículo"
+            title="Complete a Frase"
             subtitle={subtitle ?? undefined}
             rightSlot={<ExpressiveTag label="1 Celular" tone="action" />}
           />
@@ -184,7 +184,7 @@ const VersiculoScreen = () => {
             <View
               style={styles.centerBox}
               accessible
-              accessibilityLabel="Carregando Complete o Versículo"
+              accessibilityLabel="Carregando Complete a Frase"
             >
               <MaterialCommunityIcons
                 name="book-open-variant"
@@ -205,7 +205,7 @@ const VersiculoScreen = () => {
             <View style={styles.sectionStack}>
               <EmptyStateCard
                 title="Equipes Insuficientes"
-                description="Cadastre pelo menos 2 equipes para jogar Complete o Versículo."
+                description="Cadastre pelo menos 2 equipes para jogar Complete a Frase."
                 badgeLabel="Mínimo 2 equipes"
                 tone="warning"
                 icon="account-multiple-plus"
@@ -634,7 +634,7 @@ const VersiculoScreen = () => {
 
         <ConfirmModal
           visible={state.exitConfirmVisible}
-          title="Sair de Complete o Versículo?"
+          title="Sair de Complete a Frase?"
           description="O cronômetro está pausado. Se sair agora, a partida atual será encerrada."
           confirmLabel="Sair para o Início"
           cancelLabel="Continuar Jogando"
