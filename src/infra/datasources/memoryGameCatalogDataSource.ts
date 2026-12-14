@@ -85,13 +85,13 @@ const DEFAULT_MINIGAMES: Minigame[] = [
     available: true,
   },
   {
-    id: 'versiculo',
+    id: 'frase',
     title: 'Complete a Frase',
     description:
       'Leia o texto com lacunas e complete as palavras-chave antes do tempo acabar.',
     modality: '1 Celular',
     playersTag: '1 Celular · 2+ equipes',
-    route: '/versiculo',
+    route: '/frase',
     icon: 'book-open-variant',
     themes: ['biblico', 'biblica', 'versiculo', 'frase', 'memoria', 'equipes', 'passa-celular'],
     available: true,

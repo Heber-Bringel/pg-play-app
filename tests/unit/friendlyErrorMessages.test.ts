@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AsyncStorageSoundPreferenceDataSource } from '@/infra/datasources/asyncStorageSoundPreferenceDataSource';
 import { AsyncStorageTeamDataSource } from '@/infra/datasources/asyncStorageTeamDataSource';
 import { AsyncStorageThemePreferenceDataSource } from '@/infra/datasources/asyncStorageThemePreferenceDataSource';
-import { HelloAoVerseDataSource } from '@/infra/datasources/helloAoVerseDataSource';
+import { HelloAoBiblePhraseDataSource } from '@/infra/datasources/helloAoBiblePhraseDataSource';
 import { MemoryGameCatalogDataSource } from '@/infra/datasources/memoryGameCatalogDataSource';
 import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayerRoomService';
 import { CloudflareMultiplayerRoomService } from '@/infra/services/cloudflareMultiplayerRoomService';
@@ -117,11 +117,11 @@ describe('Mensagens de erro amigáveis e sem jargões técnicos (Spec 060 / #153
     }
   });
 
-  it('HelloAoVerseDataSource, MemoryGameCatalogDataSource e MemoryMultiplayerRoomService usam linguagem natural', async () => {
+  it('HelloAoBiblePhraseDataSource, MemoryGameCatalogDataSource e MemoryMultiplayerRoomService usam linguagem natural', async () => {
     const fetchSpy = jest
       .spyOn(globalThis, 'fetch' as never)
       .mockResolvedValue({ ok: false, status: 503 } as never);
-    const verseDs = new HelloAoVerseDataSource();
+    const verseDs = new HelloAoBiblePhraseDataSource();
     const verseErr = await captureDomainError(() =>
       (
         verseDs as unknown as {
@@ -161,7 +161,7 @@ describe('Mensagens de erro amigáveis e sem jargões técnicos (Spec 060 / #153
     expectFriendlyMessage(catalogErr.message);
   });
 
-  it('TimeoutError em CloudflareMultiplayerRoomService e HelloAoVerseDataSource usa mensagem amigável', async () => {
+  it('TimeoutError em CloudflareMultiplayerRoomService e HelloAoBiblePhraseDataSource usa mensagem amigável', async () => {
     const abortError = new Error('Aborted');
     abortError.name = 'AbortError';
 
@@ -184,9 +184,9 @@ describe('Mensagens de erro amigáveis e sem jargões técnicos (Spec 060 / #153
     const fetchSpy = jest
       .spyOn(globalThis, 'fetch' as never)
       .mockRejectedValue(abortError as never);
-    const verseNoFallback = new HelloAoVerseDataSource();
+    const verseNoFallback = new HelloAoBiblePhraseDataSource();
     const verseTimeoutErr = await captureDomainError(() =>
-      verseNoFallback.listPassages(['Evangelhos'], 'por_onbv')
+      verseNoFallback.listPhrases(['Evangelhos'], 'por_onbv')
     );
     expect(verseTimeoutErr).toBeInstanceOf(TimeoutError);
     expect(verseTimeoutErr.code).toBe('TIMEOUT');

@@ -1,12 +1,12 @@
-import type { IVerseDataSource } from '@/model/datasources/iVerseDataSource';
+import type { IPhraseDataSource } from '@/model/datasources/iPhraseDataSource';
 import type {
-  VersePack,
-  VersePassage,
-  VerseTranslationId,
-} from '@/model/entities/versePassage';
+  PhrasePack,
+  PhraseChallenge,
+  BibleTranslationId,
+} from '@/model/entities/phraseChallenge';
 import { DataSourceError } from '@/model/errors';
 
-const DEFAULT_PASSAGES: VersePassage[] = [
+const DEFAULT_PASSAGES: PhraseChallenge[] = [
   // Evangelhos
   {
     id: 'verse-jhn-3-16',
@@ -531,10 +531,10 @@ const DEFAULT_PASSAGES: VersePassage[] = [
   },
 ];
 
-export class MemoryVerseDataSource implements IVerseDataSource {
-  private readonly passages: VersePassage[];
+export class MemoryBiblePhraseDataSource implements IPhraseDataSource {
+  private readonly passages: PhraseChallenge[];
 
-  constructor(initialPassages: VersePassage[] = DEFAULT_PASSAGES) {
+  constructor(initialPassages: PhraseChallenge[] = DEFAULT_PASSAGES) {
     this.passages = initialPassages.map((passage) => ({
       ...passage,
       blanks: passage.blanks.map((blank) => ({
@@ -544,10 +544,10 @@ export class MemoryVerseDataSource implements IVerseDataSource {
     }));
   }
 
-  async listPassages(
-    packs?: VersePack[],
-    _translationId?: VerseTranslationId
-  ): Promise<VersePassage[]> {
+  async listPhrases(
+    packs?: PhrasePack[],
+    _translationId?: BibleTranslationId
+  ): Promise<PhraseChallenge[]> {
     try {
       if (!packs) {
         return this.passages.map((passage) => ({
@@ -563,7 +563,7 @@ export class MemoryVerseDataSource implements IVerseDataSource {
         return [];
       }
 
-      const packSet = new Set<VersePack>(packs);
+      const packSet = new Set<PhrasePack>(packs);
       return this.passages
         .filter((passage) => packSet.has(passage.pack))
         .map((passage) => ({

@@ -48,7 +48,7 @@ Conforme definido em `harness.config.json`:
 | `barra-de-navegacao.md` | `src/view/components/shortNavigationBar.tsx` | `ShortNavigationBar` |
 | `tela-de-desenho.md` | `src/view/components/drawingCanvas.tsx` | `DrawingCanvas` |
 | `cabecalho-de-arena.md` | `src/view/components/arenaTopBar.tsx` | `ArenaTopBar` |
-| `opcao-versiculo.md` | `src/view/components/versiculoOptionTile.tsx` | `VersiculoOptionTile` |
+| `opcao-frase.md` | `src/view/components/fraseOptionTile.tsx` | `FraseOptionTile` |
 | `cidade-dorme-visual.md` | `src/view/components/cidadeDormePhaseTimeline.tsx`, `cidadeDormeCityPanel.tsx` | `CidadeDormePhaseTimeline`, `CidadeDormeCityPanel` |
 
 Regras para todos os componentes em `src/view/components/`:

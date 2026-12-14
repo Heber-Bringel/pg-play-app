@@ -1,52 +1,51 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import {
-  versiculoUseCases as defaultVersiculoUseCases,
+  fraseUseCases as defaultFraseUseCases,
   gameFeedbackUseCases,
 } from '@/di/container';
 import type { ErrorVisualKind } from '@/model/entities/errorFeedback';
 import type { PreGameCountdownStep } from '@/model/entities/preGameCountdown';
 import type { Team } from '@/model/entities/team';
 import type {
-  VerseBlankResult,
-  VerseDurationOption,
-  VerseHint,
-  VersePack,
-  VersePassage,
-  VerseTranslationId,
-} from '@/model/entities/versePassage';
+  PhraseBlankResult,
+  PhraseDurationOption,
+  PhraseHint,
+  PhrasePack,
+  PhraseChallenge,
+  BibleTranslationId,
+} from '@/model/entities/phraseChallenge';
+import { BIBLE_PHRASE_PACKS } from '@/model/entities/phraseChallenge';
 import { DomainError, toErrorVisualKind } from '@/model/errors';
-import type { IVersiculoUseCases } from '@/usecase/iVersiculoUseCases';
+import type { IFraseUseCases } from '@/usecase/iFraseUseCases';
 import type { IGameFeedbackUseCases } from '@/usecase/iGameFeedbackUseCases';
 import { useProgressiveRequestViewModel } from '@/viewmodel/useProgressiveRequestViewModel';
 
-export const ALL_VERSE_PACKS: VersePack[] = [
-  'Salmos e Provérbios',
-  'Evangelhos',
-  'Cartas de Paulo',
-  'Antigo Testamento',
+export const ALL_PHRASE_PACKS: PhrasePack[] = [
+  'Ditados Populares',
+  ...BIBLE_PHRASE_PACKS,
 ];
 
-export const VERSE_DURATION_OPTIONS: VerseDurationOption[] = [30, 45, 60];
+export const PHRASE_DURATION_OPTIONS: PhraseDurationOption[] = [30, 45, 60];
 
-export const VERSE_ROUNDS_OPTIONS: number[] = [1, 2, 3, 4, 5];
+export const PHRASE_ROUNDS_OPTIONS: number[] = [1, 2, 3, 4, 5];
 
-export const VERSE_TRANSLATION_OPTIONS: Array<{
-  id: VerseTranslationId;
+export const BIBLE_TRANSLATION_OPTIONS: Array<{
+  id: BibleTranslationId;
   label: string;
 }> = [
   { id: 'por_onbv', label: 'Nova Bíblia Viva (NBV)' },
   { id: 'por_blj', label: 'Bíblia Livre' },
 ];
 
-export type VersiculoPhase =
+export type FrasePhase =
   | 'setup'
   | 'handoff'
   | 'playing'
   | 'review'
   | 'finished';
 
-export type VersiculoState = {
+export type FraseState = {
   reduceMotion: boolean;
   preGameStep: PreGameCountdownStep | null;
   loading: boolean;
@@ -58,36 +57,37 @@ export type VersiculoState = {
   error: string | null;
   inlineErrorVisualKind: ErrorVisualKind | null;
   offlineNotice: string | null;
-  phase: VersiculoPhase;
+  phase: FrasePhase;
   teams: Team[];
-  selectedPacks: VersePack[];
-  translationId: VerseTranslationId;
-  durationSeconds: VerseDurationOption;
-  passagesPerTeam: number;
-  passages: VersePassage[];
-  currentPassageIndex: number;
-  currentPassage: VersePassage | null;
+  selectedPacks: PhrasePack[];
+  hasBiblePack: boolean;
+  translationId: BibleTranslationId;
+  durationSeconds: PhraseDurationOption;
+  phrasesPerTeam: number;
+  phrases: PhraseChallenge[];
+  currentPhraseIndex: number;
+  currentPhrase: PhraseChallenge | null;
   currentTeam: Team | null;
   secondsRemaining: number;
   activeBlankIndex: number;
   answersByIndex: Record<number, string>;
   usedHint: boolean;
-  hints: VerseHint[];
-  results: VerseBlankResult[];
+  hints: PhraseHint[];
+  results: PhraseBlankResult[];
   turnPoints: number;
   sessionScoresByTeamId: Record<string, number>;
   exitConfirmVisible: boolean;
 };
 
-export type VersiculoActions = {
+export type FraseActions = {
   setReduceMotion: (enabled: boolean) => void;
   reloadTeams: () => Promise<void>;
   dismissError: () => void;
   dismissOfflineNotice: () => void;
-  togglePack: (pack: VersePack) => void;
-  selectTranslation: (translationId: VerseTranslationId) => void;
-  selectDuration: (seconds: VerseDurationOption) => void;
-  selectPassagesPerTeam: (count: number) => void;
+  togglePack: (pack: PhrasePack) => void;
+  selectTranslation: (translationId: BibleTranslationId) => void;
+  selectDuration: (seconds: PhraseDurationOption) => void;
+  selectPhrasesPerTeam: (count: number) => void;
   startMatch: () => Promise<void>;
   startTurn: () => void;
   selectBlank: (blankIndex: number) => void;
@@ -105,14 +105,14 @@ export type VersiculoActions = {
   retryRequest: () => Promise<void>;
 };
 
-function sumResultPoints(results: VerseBlankResult[]): number {
+function sumResultPoints(results: PhraseBlankResult[]): number {
   return results.reduce((acc, item) => acc + item.pointsAwarded, 0);
 }
 
-export function useVersiculoViewModel(
-  useCase: IVersiculoUseCases = defaultVersiculoUseCases,
+export function useFraseViewModel(
+  useCase: IFraseUseCases = defaultFraseUseCases,
   gameFeedback: IGameFeedbackUseCases = gameFeedbackUseCases
-): [VersiculoState, VersiculoActions] {
+): [FraseState, FraseActions] {
   const router = useRouter();
 
   const [loadingTeams, setLoadingTeams] = useState<boolean>(true);
@@ -123,17 +123,17 @@ export function useVersiculoViewModel(
   const [inlineErrorVisualKind, setInlineErrorVisualKind] =
     useState<ErrorVisualKind | null>(null);
   const [offlineNotice, setOfflineNotice] = useState<string | null>(null);
-  const [phase, setPhase] = useState<VersiculoPhase>('setup');
+  const [phase, setPhase] = useState<FrasePhase>('setup');
   const [teams, setTeams] = useState<Team[]>([]);
   const [selectedPacks, setSelectedPacks] =
-    useState<VersePack[]>(ALL_VERSE_PACKS);
+    useState<PhrasePack[]>(ALL_PHRASE_PACKS);
   const [translationId, setTranslationId] =
-    useState<VerseTranslationId>('por_onbv');
+    useState<BibleTranslationId>('por_onbv');
   const [durationSeconds, setDurationSeconds] =
-    useState<VerseDurationOption>(45);
-  const [passagesPerTeam, setPassagesPerTeam] = useState<number>(3);
-  const [passages, setPassages] = useState<VersePassage[]>([]);
-  const [currentPassageIndex, setCurrentPassageIndex] = useState<number>(0);
+    useState<PhraseDurationOption>(45);
+  const [phrasesPerTeam, setPhrasesPerTeam] = useState<number>(3);
+  const [phrases, setPhrases] = useState<PhraseChallenge[]>([]);
+  const [currentPhraseIndex, setCurrentPhraseIndex] = useState<number>(0);
   const [secondsRemaining, setSecondsRemaining] = useState<number>(45);
 
   // Feedback tátil do cronômetro (issue #77): a regra de quando vibrar fica
@@ -160,8 +160,8 @@ export function useVersiculoViewModel(
     {}
   );
   const [usedHint, setUsedHint] = useState<boolean>(false);
-  const [hints, setHints] = useState<VerseHint[]>([]);
-  const [results, setResults] = useState<VerseBlankResult[]>([]);
+  const [hints, setHints] = useState<PhraseHint[]>([]);
+  const [results, setResults] = useState<PhraseBlankResult[]>([]);
   const [sessionScoresByTeamId, setSessionScoresByTeamId] = useState<
     Record<string, number>
   >({});
@@ -193,14 +193,14 @@ export function useVersiculoViewModel(
     void reloadTeams();
   }, [reloadTeams]);
 
-  const currentPassage = passages[currentPassageIndex] ?? null;
+  const currentPhrase = phrases[currentPhraseIndex] ?? null;
   const currentTeam =
-    teams.length > 0 ? teams[currentPassageIndex % teams.length] : null;
+    teams.length > 0 ? teams[currentPhraseIndex % teams.length] : null;
   const turnPoints = sumResultPoints(results);
 
   const evaluateCurrentTurn = useCallback(
-    (passage: VersePassage, answers: Record<number, string>, hintUsed: boolean) => {
-      const evaluated = useCase.evaluateAnswers(passage, answers, hintUsed);
+    (phrase: PhraseChallenge, answers: Record<number, string>, hintUsed: boolean) => {
+      const evaluated = useCase.evaluateAnswers(phrase, answers, hintUsed);
       setResults(evaluated);
       setPhase('review');
       return evaluated;
@@ -208,14 +208,14 @@ export function useVersiculoViewModel(
     [useCase]
   );
 
-  const hasCurrentPassage = currentPassage !== null;
+  const hasCurrentPhrase = currentPhrase !== null;
   const answersByIndexRef = useRef(answersByIndex);
   answersByIndexRef.current = answersByIndex;
   const usedHintRef = useRef(usedHint);
   usedHintRef.current = usedHint;
 
   useEffect(() => {
-    if (phase !== 'playing' || exitConfirmVisible || !hasCurrentPassage) {
+    if (phase !== 'playing' || exitConfirmVisible || !hasCurrentPhrase) {
       return undefined;
     }
 
@@ -224,32 +224,32 @@ export function useVersiculoViewModel(
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [exitConfirmVisible, hasCurrentPassage, phase]);
+  }, [exitConfirmVisible, hasCurrentPhrase, phase]);
 
   useEffect(() => {
     if (
       phase !== 'playing' ||
       exitConfirmVisible ||
-      !currentPassage ||
+      !currentPhrase ||
       secondsRemaining > 0
     ) {
       return;
     }
 
     evaluateCurrentTurn(
-      currentPassage,
+      currentPhrase,
       answersByIndexRef.current,
       usedHintRef.current
     );
   }, [
-    currentPassage,
+    currentPhrase,
     evaluateCurrentTurn,
     exitConfirmVisible,
     phase,
     secondsRemaining,
   ]);
 
-  const togglePack = useCallback((pack: VersePack) => {
+  const togglePack = useCallback((pack: PhrasePack) => {
     setError(null);
     setSelectedPacks((prev) =>
       prev.includes(pack)
@@ -258,20 +258,20 @@ export function useVersiculoViewModel(
     );
   }, []);
 
-  const selectTranslation = useCallback((nextTranslationId: VerseTranslationId) => {
+  const selectTranslation = useCallback((nextTranslationId: BibleTranslationId) => {
     setError(null);
     setTranslationId(nextTranslationId);
   }, []);
 
-  const selectDuration = useCallback((seconds: VerseDurationOption) => {
+  const selectDuration = useCallback((seconds: PhraseDurationOption) => {
     setError(null);
     setDurationSeconds(seconds);
     setSecondsRemaining(seconds);
   }, []);
 
-  const selectPassagesPerTeam = useCallback((count: number) => {
+  const selectPhrasesPerTeam = useCallback((count: number) => {
     setError(null);
-    setPassagesPerTeam(count);
+    setPhrasesPerTeam(count);
   }, []);
 
   const dismissError = useCallback(() => {
@@ -295,7 +295,7 @@ export function useVersiculoViewModel(
         useCase.prepareMatch({
           packs: selectedPacks,
           durationSeconds,
-          passagesPerTeam,
+          phrasesPerTeam,
           translationId,
         }),
       {
@@ -306,9 +306,9 @@ export function useVersiculoViewModel(
           });
 
           setTeams(prepared.teams);
-          setPassages(prepared.passages);
+          setPhrases(prepared.phrases);
           setOfflineNotice(prepared.offlineNotice ?? null);
-          setCurrentPassageIndex(0);
+          setCurrentPhraseIndex(0);
           setSecondsRemaining(durationSeconds);
           setAnswersByIndex({});
           setUsedHint(false);
@@ -330,7 +330,7 @@ export function useVersiculoViewModel(
     );
   }, [
     durationSeconds,
-    passagesPerTeam,
+    phrasesPerTeam,
     requestActions,
     requestState.isRunning,
     selectedPacks,
@@ -338,7 +338,7 @@ export function useVersiculoViewModel(
     useCase,
   ]);
 
-  // Contagem pré-jogo "3, 2, 1, VAI!" (issue #99): a passagem só abre no fim.
+  // Contagem pré-jogo "3, 2, 1, VAI!" (issue #99): a frase só abre no fim.
   const [preGameStep, setPreGameStep] = useState<PreGameCountdownStep | null>(null);
   const cancelPreGameRef = useRef<(() => void) | null>(null);
 
@@ -351,13 +351,13 @@ export function useVersiculoViewModel(
 
   const beginTurn = useCallback(() => {
     setAnswersByIndex({});
-    setActiveBlankIndex(currentPassage?.blanks[0]?.index ?? 1);
+    setActiveBlankIndex(currentPhrase?.blanks[0]?.index ?? 1);
     setUsedHint(false);
     setHints([]);
     setResults([]);
     setSecondsRemaining(durationSeconds);
     setPhase('playing');
-  }, [currentPassage, durationSeconds]);
+  }, [currentPhrase, durationSeconds]);
 
   const startTurn = useCallback(() => {
     if (preGameStep !== null) {
@@ -387,8 +387,8 @@ export function useVersiculoViewModel(
           [blankIndex]: text,
         };
 
-        if (currentPassage && currentPassage.blanks.length > 1) {
-          const nextUnanswered = currentPassage.blanks.find(
+        if (currentPhrase && currentPhrase.blanks.length > 1) {
+          const nextUnanswered = currentPhrase.blanks.find(
             (b) => b.index !== blankIndex && !(updated[b.index] ?? '').trim()
           );
           if (nextUnanswered) {
@@ -399,27 +399,27 @@ export function useVersiculoViewModel(
         return updated;
       });
     },
-    [currentPassage]
+    [currentPhrase]
   );
 
   const revealHint = useCallback(() => {
-    if (!currentPassage || usedHint) {
+    if (!currentPhrase || usedHint) {
       return;
     }
-    const generated = useCase.buildHints(currentPassage);
+    const generated = useCase.buildHints(currentPhrase);
     setHints(generated);
     setUsedHint(true);
-  }, [currentPassage, useCase, usedHint]);
+  }, [currentPhrase, useCase, usedHint]);
 
   const submitAnswers = useCallback(() => {
-    if (!currentPassage || phase !== 'playing') {
+    if (!currentPhrase || phase !== 'playing') {
       return;
     }
-    const evaluated = evaluateCurrentTurn(currentPassage, answersByIndex, usedHint);
+    const evaluated = evaluateCurrentTurn(currentPhrase, answersByIndex, usedHint);
     // Só o envio da equipe vibra acerto/erro; o tempo esgotado já tem a vibração própria.
     const allCorrect = evaluated.every((result) => result.isCorrect);
     void gameFeedback.notifyAnswer(allCorrect ? 'correct' : 'wrong').catch(() => {});
-  }, [answersByIndex, currentPassage, evaluateCurrentTurn, gameFeedback, phase, usedHint]);
+  }, [answersByIndex, currentPhrase, evaluateCurrentTurn, gameFeedback, phase, usedHint]);
 
   const nextTurn = useCallback(async () => {
     if (!currentTeam) {
@@ -446,13 +446,13 @@ export function useVersiculoViewModel(
         [currentTeam.id]: (prev[currentTeam.id] ?? 0) + pointsEarned,
       }));
 
-      const nextIndex = currentPassageIndex + 1;
-      if (nextIndex >= passages.length) {
+      const nextIndex = currentPhraseIndex + 1;
+      if (nextIndex >= phrases.length) {
         setPhase('finished');
         return;
       }
 
-      setCurrentPassageIndex(nextIndex);
+      setCurrentPhraseIndex(nextIndex);
       setAnswersByIndex({});
       setUsedHint(false);
       setHints([]);
@@ -469,10 +469,10 @@ export function useVersiculoViewModel(
       }
     }
   }, [
-    currentPassageIndex,
+    currentPhraseIndex,
     currentTeam,
     durationSeconds,
-    passages.length,
+    phrases.length,
     results,
     useCase,
   ]);
@@ -481,8 +481,8 @@ export function useVersiculoViewModel(
     setError(null);
     setInlineErrorVisualKind(null);
     setOfflineNotice(null);
-    setPassages([]);
-    setCurrentPassageIndex(0);
+    setPhrases([]);
+    setCurrentPhraseIndex(0);
     setAnswersByIndex({});
     setUsedHint(false);
     setHints([]);
@@ -539,12 +539,15 @@ export function useVersiculoViewModel(
       phase,
       teams,
       selectedPacks,
+      hasBiblePack: selectedPacks.some((pack) =>
+        BIBLE_PHRASE_PACKS.includes(pack)
+      ),
       translationId,
       durationSeconds,
-      passagesPerTeam,
-      passages,
-      currentPassageIndex,
-      currentPassage,
+      phrasesPerTeam,
+      phrases,
+      currentPhraseIndex,
+      currentPhrase,
       currentTeam,
       secondsRemaining,
       activeBlankIndex,
@@ -564,7 +567,7 @@ export function useVersiculoViewModel(
       togglePack,
       selectTranslation,
       selectDuration,
-      selectPassagesPerTeam,
+      selectPhrasesPerTeam,
       startMatch,
       startTurn,
       selectBlank,

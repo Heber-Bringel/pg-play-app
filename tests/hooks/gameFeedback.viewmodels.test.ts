@@ -4,7 +4,7 @@ import { MemoryGameCatalogDataSource } from '@/infra/datasources/memoryGameCatal
 import { MemoryMatchSettingsDataSource } from '@/infra/datasources/memoryMatchSettingsDataSource';
 import { MemoryQuemSouEuDataSource } from '@/infra/datasources/memoryQuemSouEuDataSource';
 import { MemoryTeamDataSource } from '@/infra/datasources/memoryTeamDataSource';
-import { MemoryVerseDataSource } from '@/infra/datasources/memoryVerseDataSource';
+import { MemoryBiblePhraseDataSource } from '@/infra/datasources/memoryBiblePhraseDataSource';
 import { MemorySoundPreferenceDataSource } from '@/infra/datasources/memorySoundPreferenceDataSource';
 import { MemoryHapticService } from '@/infra/services/memoryHapticService';
 import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayerRoomService';
@@ -15,13 +15,13 @@ import { DesenhoUseCases } from '@/usecase/desenhoUseCases';
 import { PgPlayUseCases } from '@/usecase/pgPlayUseCases';
 import { QuemSouEuUseCases } from '@/usecase/quemSouEuUseCases';
 import { GameFeedbackUseCases } from '@/usecase/gameFeedbackUseCases';
-import { VersiculoUseCases } from '@/usecase/versiculoUseCases';
+import { FraseUseCases } from '@/usecase/fraseUseCases';
 import { useDesenhoViewModel } from '@/viewmodel/useDesenhoViewModel';
 import { useForcaViewModel } from '@/viewmodel/useForcaViewModel';
 import { useMimicaViewModel } from '@/viewmodel/useMimicaViewModel';
 import { useQuemSouEuViewModel } from '@/viewmodel/useQuemSouEuViewModel';
 import { useQuizViewModel } from '@/viewmodel/useQuizViewModel';
-import { useVersiculoViewModel } from '@/viewmodel/useVersiculoViewModel';
+import { useFraseViewModel } from '@/viewmodel/useFraseViewModel';
 import { PRE_GAME_GO_MS, PRE_GAME_STEP_MS } from '@/model/entities/preGameCountdown';
 
 // Contagem "3, 2, 1, VAI!" (issue #99): a rodada só começa depois dela.
@@ -206,13 +206,13 @@ describe('Feedback tátil do cronômetro nas ViewModels (#77)', () => {
 
   it('Complete a Frase: 10 pulsos e 1 vibração forte; responder antes não vibra forte', async () => {
     const { haptic, feedback } = buildFeedback();
-    const useCase = new VersiculoUseCases(new MemoryVerseDataSource(), twoTeams());
-    const hook = renderHook(() => useVersiculoViewModel(useCase, feedback));
+    const useCase = new FraseUseCases(new MemoryBiblePhraseDataSource(), twoTeams());
+    const hook = renderHook(() => useFraseViewModel(useCase, feedback));
     await hook.mount();
 
     act(() => {
       hook.actions.selectDuration(30);
-      hook.actions.selectPassagesPerTeam(1);
+      hook.actions.selectPhrasesPerTeam(1);
     });
     await act(async () => {
       await hook.actions.startMatch();
@@ -419,13 +419,13 @@ describe('Vibração de acerto e erro nas ViewModels (#77)', () => {
 
   it('Complete a Frase: envio certo vibra sucesso, envio errado vibra erro e tempo esgotado só o esgotado', async () => {
     const { haptic, feedback } = buildFeedback();
-    const useCase = new VersiculoUseCases(new MemoryVerseDataSource(), twoTeams());
-    const hook = renderHook(() => useVersiculoViewModel(useCase, feedback));
+    const useCase = new FraseUseCases(new MemoryBiblePhraseDataSource(), twoTeams());
+    const hook = renderHook(() => useFraseViewModel(useCase, feedback));
     await hook.mount();
 
     act(() => {
       hook.actions.selectDuration(30);
-      hook.actions.selectPassagesPerTeam(2);
+      hook.actions.selectPhrasesPerTeam(2);
     });
     await act(async () => {
       await hook.actions.startMatch();
@@ -437,7 +437,7 @@ describe('Vibração de acerto e erro nas ViewModels (#77)', () => {
     });
     finishPreGameCountdown();
     act(() => {
-      for (const blank of hook.state.currentPassage!.blanks) {
+      for (const blank of hook.state.currentPhrase!.blanks) {
         hook.actions.setAnswer(blank.index, blank.answer);
       }
     });

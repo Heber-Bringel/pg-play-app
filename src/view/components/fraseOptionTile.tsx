@@ -6,7 +6,7 @@ import {
 } from '@/view/components/useKeyboardFocus';
 import { useTheme, type AppTokens, type ThemeMode } from '@/view/theme';
 
-export type VersiculoOptionTileProps = {
+export type FraseOptionTileProps = {
   letter: string;
   option: string;
   isSelected: boolean;
@@ -15,14 +15,14 @@ export type VersiculoOptionTileProps = {
   onPress: () => void;
 };
 
-export const VersiculoOptionTile = memo(({
+export const FraseOptionTile = memo(({
   letter,
   option,
   isSelected,
   isEliminated,
   themeMode,
   onPress,
-}: VersiculoOptionTileProps) => {
+}: FraseOptionTileProps) => {
   const activeTokens = useTheme(themeMode);
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
   const keyboardFocus = useKeyboardFocus();

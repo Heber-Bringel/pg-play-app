@@ -8,7 +8,7 @@ export type MinigameRoute =
   | '/forca'
   | '/adedonha'
   | '/cidade-dorme'
-  | '/versiculo'
+  | '/frase'
   | '/quem-sou-eu'
   | '/desenho';
 
