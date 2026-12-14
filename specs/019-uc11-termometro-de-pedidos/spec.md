@@ -1,5 +1,7 @@
 # 📋 Especificação de Funcionalidade (`spec.md`): Termômetro de Pedidos de Oração (`UC11`)
 
+> ⚠️ **Substituída.** O Termômetro de Pedidos foi removido do app pela Issue `#239` (`specs/083-uc11-remover-termometro/`). Esta spec permanece apenas como histórico.
+
 - **Branch da Feature:** `feat/019-uc11-termometro-de-pedidos`
 - **Criado em:** 2026-11-20
 - **Status:** Aprovado
