@@ -1,5 +1,7 @@
 # 📋 Especificação de Funcionalidade (`spec.md`): Adedonha — Pacotes Temáticos e Ampliação do Escopo da Partida
 
+> ⚠️ **Alterada em parte.** O pacote padrão passou de `Bíblico` para `Adedonha Clássica` na Issue `#234` (`specs/085-uc08-adedonha-pacote-padrao/`). O restante desta spec continua válido.
+
 - **Branch da Feature:** `feat/059-uc08-adedonha-pacotes-tematicos-escopo`
 - **Criado em:** 2026-12-05
 - **Status:** Aprovado

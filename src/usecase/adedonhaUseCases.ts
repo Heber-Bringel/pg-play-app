@@ -1,4 +1,5 @@
 import {
+  DEFAULT_ADEDONHA_PACKS,
   resolveAdedonhaStopUnlockMs,
   type AdedonhaAwards,
   type AdedonhaConfig,
@@ -25,21 +26,12 @@ export const ADEDONHA_TIE_BREAK_CRITERION =
   'Desempate: maior pontuação → mais respostas únicas → mais gritos ADEDONHA!';
 
 export const ALL_ADEDONHA_PACKS: AdedonhaPack[] = [
-  'Bíblico',
   'Adedonha Clássica',
   'Entretenimento & Cultura',
+  'Bíblico',
 ];
 
 export const ADEDONHA_COLUMNS_BY_PACK: Record<AdedonhaPack, string[]> = {
-  Bíblico: [
-    'Personagem Bíblico',
-    'Livro da Bíblia',
-    'Cidade, Monte ou Rio Bíblico',
-    'Rei, Profeta ou Apóstolo',
-    'Objeto, Alimento ou Animal na Bíblia',
-    'Milagre ou Parábola',
-    'Atributo de Deus / Palavra de Fé',
-  ],
   'Adedonha Clássica': [
     'Nome',
     'CEP / Lugar',
@@ -59,15 +51,21 @@ export const ADEDONHA_COLUMNS_BY_PACK: Record<AdedonhaPack, string[]> = {
     'Parte do Corpo',
     'Meio de Transporte',
   ],
+  Bíblico: [
+    'Personagem Bíblico',
+    'Livro da Bíblia',
+    'Cidade, Monte ou Rio Bíblico',
+    'Rei, Profeta ou Apóstolo',
+    'Objeto, Alimento ou Animal na Bíblia',
+    'Milagre ou Parábola',
+    'Atributo de Deus / Palavra de Fé',
+  ],
 };
-
-export const SUGGESTED_BIBLICAL_COLUMNS: string[] =
-  ADEDONHA_COLUMNS_BY_PACK['Bíblico'];
 
 const FULL_ALPHABET: string[] = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 const HARD_LETTERS: Set<string> = new Set(['K', 'W', 'Y']);
 
-export function normalizeBiblicalText(text: string): string {
+export function normalizeAdedonhaText(text: string): string {
   return text
     .trim()
     .normalize('NFD')
@@ -84,7 +82,7 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
 
   getSuggestedColumns(selectedPacks?: AdedonhaPack[]): string[] {
     const activePacks =
-      selectedPacks && selectedPacks.length > 0 ? selectedPacks : ['Bíblico'];
+      selectedPacks && selectedPacks.length > 0 ? selectedPacks : DEFAULT_ADEDONHA_PACKS;
     const seen = new Set<string>();
     const combined: string[] = [];
 
@@ -92,7 +90,7 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
       const packColumns = ADEDONHA_COLUMNS_BY_PACK[pack as AdedonhaPack];
       if (!packColumns) continue;
       for (const column of packColumns) {
-        const key = normalizeBiblicalText(column);
+        const key = normalizeAdedonhaText(column);
         if (!seen.has(key)) {
           seen.add(key);
           combined.push(column);
@@ -143,7 +141,7 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
     }
     if (initialColumns !== undefined && initialColumns.length === 0) {
       throw new ValidationError(
-        'A sala deve iniciar com pelo menos 1 coluna bíblica.'
+        'A sala deve iniciar com pelo menos 1 coluna.'
       );
     }
     return this.roomService.createAdedonhaRoom(cleanHost, initialColumns);
@@ -202,9 +200,9 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
       );
     }
 
-    const normalizedNew = normalizeBiblicalText(cleanColumn);
+    const normalizedNew = normalizeAdedonhaText(cleanColumn);
     const alreadyExists = room.config.columns.some(
-      (col) => normalizeBiblicalText(col) === normalizedNew
+      (col) => normalizeAdedonhaText(col) === normalizedNew
     );
     if (alreadyExists) {
       throw new ValidationError('Esta coluna já foi adicionada à partida.');
@@ -225,9 +223,9 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
       );
     }
 
-    const normalizedTarget = normalizeBiblicalText(columnName);
+    const normalizedTarget = normalizeAdedonhaText(columnName);
     const updatedColumns = room.config.columns.filter(
-      (col) => normalizeBiblicalText(col) !== normalizedTarget
+      (col) => normalizeAdedonhaText(col) !== normalizedTarget
     );
 
     if (updatedColumns.length === room.config.columns.length) {
@@ -242,7 +240,7 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
     const currentPacks: AdedonhaPack[] =
       room.config.selectedPacks && room.config.selectedPacks.length > 0
         ? [...room.config.selectedPacks]
-        : ['Bíblico'];
+        : [...DEFAULT_ADEDONHA_PACKS];
 
     const isActive = currentPacks.includes(pack);
     if (isActive && currentPacks.length <= 1) {
@@ -263,18 +261,18 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
     if (isActive) {
       const removedPackSet = new Set(
         (ADEDONHA_COLUMNS_BY_PACK[pack] ?? []).map((col) =>
-          normalizeBiblicalText(col)
+          normalizeAdedonhaText(col)
         )
       );
       const remainingPacksSet = new Set(
         nextPacks.flatMap((activePack) =>
           (ADEDONHA_COLUMNS_BY_PACK[activePack] ?? []).map((col) =>
-            normalizeBiblicalText(col)
+            normalizeAdedonhaText(col)
           )
         )
       );
       nextColumns = nextColumns.filter((col) => {
-        const key = normalizeBiblicalText(col);
+        const key = normalizeAdedonhaText(col);
         return !removedPackSet.has(key) || remainingPacksSet.has(key);
       });
       if (nextColumns.length === 0) {
@@ -284,7 +282,7 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
       }
     } else {
       const existingKeys = new Set(
-        nextColumns.map((col) => normalizeBiblicalText(col))
+        nextColumns.map((col) => normalizeAdedonhaText(col))
       );
       const packAdditions = (ADEDONHA_COLUMNS_BY_PACK[pack] ?? []).slice(
         0,
@@ -294,7 +292,7 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
         if (nextColumns.length >= ADEDONHA_MAX_COLUMNS) {
           break;
         }
-        const key = normalizeBiblicalText(candidate);
+        const key = normalizeAdedonhaText(candidate);
         if (!existingKeys.has(key)) {
           existingKeys.add(key);
           nextColumns.push(candidate);
@@ -347,7 +345,7 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
     const room = await this.roomService.getAdedonhaRoom(roomId);
     if (room.config.columns.length === 0) {
       throw new ValidationError(
-        'Configure pelo menos 1 coluna bíblica antes de girar a roleta.'
+        'Configure pelo menos 1 coluna antes de girar a roleta.'
       );
     }
 
@@ -360,7 +358,7 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
 
     let chosenLetter: string;
     if (preferredLetter !== undefined) {
-      const cleanPreferred = normalizeBiblicalText(preferredLetter);
+      const cleanPreferred = normalizeAdedonhaText(preferredLetter);
       if (!cleanPreferred || cleanPreferred.length !== 1) {
         throw new ValidationError('Letra informada para o sorteio é inválida.');
       }
@@ -432,8 +430,8 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
       return null;
     }
 
-    const normalizedAnswer = normalizeBiblicalText(trimmed);
-    const normalizedLetter = normalizeBiblicalText(roundLetter);
+    const normalizedAnswer = normalizeAdedonhaText(trimmed);
+    const normalizedLetter = normalizeAdedonhaText(roundLetter);
 
     if (!normalizedAnswer.startsWith(normalizedLetter)) {
       return `A resposta deve começar com a letra ${normalizedLetter}`;
@@ -673,25 +671,25 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
         : s
     );
 
-    const targetColumnKey = normalizeBiblicalText(target.columnName);
+    const targetColumnKey = normalizeAdedonhaText(target.columnName);
     const frequencyByWord = new Map<string, number>();
     for (const sub of withVerdict) {
       if (
         sub.roundNumber !== target.roundNumber ||
-        normalizeBiblicalText(sub.columnName) !== targetColumnKey ||
+        normalizeAdedonhaText(sub.columnName) !== targetColumnKey ||
         sub.status === 'invalid' ||
         sub.answerText.trim().length === 0
       ) {
         continue;
       }
-      const normWord = normalizeBiblicalText(sub.answerText);
+      const normWord = normalizeAdedonhaText(sub.answerText);
       frequencyByWord.set(normWord, (frequencyByWord.get(normWord) ?? 0) + 1);
     }
 
     const recalculatedSubmissions = withVerdict.map((sub) => {
       if (
         sub.roundNumber !== target.roundNumber ||
-        normalizeBiblicalText(sub.columnName) !== targetColumnKey
+        normalizeAdedonhaText(sub.columnName) !== targetColumnKey
       ) {
         return sub;
       }
@@ -702,7 +700,7 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
           points: ADEDONHA_INVALID_POINTS,
         };
       }
-      const normWord = normalizeBiblicalText(sub.answerText);
+      const normWord = normalizeAdedonhaText(sub.answerText);
       const count = frequencyByWord.get(normWord) ?? 0;
       if (count <= 1) {
         return {
@@ -902,21 +900,21 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
     roundLetter: string | null
   ): AdedonhaSubmission[] {
     const targetLetter = roundLetter
-      ? normalizeBiblicalText(roundLetter)
+      ? normalizeAdedonhaText(roundLetter)
       : '';
 
     const frequencyByColumnAndWord = new Map<string, number>();
 
     for (const sub of submissions) {
       if (sub.roundNumber !== roundNumber) continue;
-      const normWord = normalizeBiblicalText(sub.answerText);
+      const normWord = normalizeAdedonhaText(sub.answerText);
       const isValidInitial =
         normWord.length >= 2 &&
         targetLetter.length === 1 &&
         normWord.startsWith(targetLetter);
 
       if (isValidInitial) {
-        const key = `${normalizeBiblicalText(sub.columnName)}::${normWord}`;
+        const key = `${normalizeAdedonhaText(sub.columnName)}::${normWord}`;
         frequencyByColumnAndWord.set(
           key,
           (frequencyByColumnAndWord.get(key) ?? 0) + 1
@@ -929,7 +927,7 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
         return { ...sub };
       }
 
-      const normWord = normalizeBiblicalText(sub.answerText);
+      const normWord = normalizeAdedonhaText(sub.answerText);
       const isValidInitial =
         normWord.length >= 2 &&
         targetLetter.length === 1 &&
@@ -943,7 +941,7 @@ export class AdedonhaUseCases implements IAdedonhaUseCases {
         };
       }
 
-      const key = `${normalizeBiblicalText(sub.columnName)}::${normWord}`;
+      const key = `${normalizeAdedonhaText(sub.columnName)}::${normWord}`;
       const count = frequencyByColumnAndWord.get(key) ?? 0;
 
       if (count === 1) {

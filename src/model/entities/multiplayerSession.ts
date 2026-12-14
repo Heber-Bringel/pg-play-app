@@ -34,9 +34,12 @@ export type AdedonhaSubmissionStatus =
 export type AdedonhaTallyVerdict = 'valid' | 'invalid';
 
 export type AdedonhaPack =
-  | 'Bíblico'
   | 'Adedonha Clássica'
-  | 'Entretenimento & Cultura';
+  | 'Entretenimento & Cultura'
+  | 'Bíblico';
+
+/** Pacotes de uma sala nova e de salas antigas sem `selectedPacks` (#234). */
+export const DEFAULT_ADEDONHA_PACKS: AdedonhaPack[] = ['Adedonha Clássica'];
 
 export type AdedonhaRoundDuration = 45 | 60 | 90 | 120;
 
