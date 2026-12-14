@@ -395,7 +395,7 @@ export function useTermometroViewModel(
       setSetupError(null);
       setSetupErrorVisualKind(null);
       await useCases.endSession();
-      router.replace('/');
+      router.replace('/hub');
     } catch (err: unknown) {
       applySetupError(err, 'Não foi possível finalizar a sessão antes de voltar.');
     }
@@ -416,7 +416,7 @@ export function useTermometroViewModel(
       setSetupError(null);
       setSetupErrorVisualKind(null);
       await useCases.endSession();
-      router.replace('/');
+      router.replace('/hub');
     } catch (err: unknown) {
       applySetupError(err, 'Não foi possível encerrar a sessão antes de sair.');
     }

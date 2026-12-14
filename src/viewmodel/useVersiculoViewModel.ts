@@ -502,7 +502,7 @@ export function useVersiculoViewModel(
   const confirmExit = useCallback(() => {
     requestActions.cancel();
     setExitConfirmVisible(false);
-    router.replace('/');
+    router.replace('/hub');
   }, [requestActions, router]);
 
   const cancelRequest = useCallback(() => {

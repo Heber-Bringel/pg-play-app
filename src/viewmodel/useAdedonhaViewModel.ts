@@ -1631,7 +1631,7 @@ export function useAdedonhaViewModel(
     setLostStopRaceWinner(null);
     setStopLockSecondsRemaining(0);
     setAnswers({});
-    router.replace('/');
+    router.replace('/hub');
   }, [activePlayerId, clearError, requestActions, resetSubmissionSync, room?.id, router, setPending, useCase]);
 
   // Sons e vibração da Roleta Expressiva (issue #209); falhas de áudio nunca travam a partida.

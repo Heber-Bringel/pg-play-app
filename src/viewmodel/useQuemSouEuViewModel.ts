@@ -601,7 +601,7 @@ export function useQuemSouEuViewModel(
   const requestExit = useCallback(() => {
     if (phase === 'setup' || phase === 'finished') {
       void useCase.unlockOrientation();
-      router.dismissTo('/');
+      router.dismissTo('/hub');
       return;
     }
     setExitConfirmVisible(true);
@@ -615,7 +615,7 @@ export function useQuemSouEuViewModel(
     clearFeedbackTimer();
     setExitConfirmVisible(false);
     void useCase.unlockOrientation();
-    router.dismissTo('/');
+    router.dismissTo('/hub');
   }, [clearFeedbackTimer, router, useCase]);
 
   const goToTeams = useCallback(() => {

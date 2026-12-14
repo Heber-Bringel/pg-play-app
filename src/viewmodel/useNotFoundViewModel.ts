@@ -14,7 +14,7 @@ export function useNotFoundViewModel(): [NotFoundState, NotFoundActions] {
   const router = useRouter();
 
   const handleGoHome = useCallback(() => {
-    router.replace('/');
+    router.replace('/hub');
   }, [router]);
 
   const state: NotFoundState = {

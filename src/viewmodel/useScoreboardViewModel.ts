@@ -114,13 +114,13 @@ export function useScoreboardViewModel(
   }, []);
 
   const handleChooseAnotherGame = useCallback(() => {
-    router.replace('/');
+    router.replace('/hub');
   }, [router]);
 
   const handleSelectNav = useCallback(
     (key: ScoreboardNavKey) => {
       if (key === 'games') {
-        router.replace('/');
+        router.replace('/hub');
         return;
       }
       if (key === 'teams') {
