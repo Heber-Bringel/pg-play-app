@@ -32,7 +32,6 @@ export {
 
 export const DESENHO_MIN_PLAYERS = 2;
 export const DESENHO_MAX_PLAYERS = 16;
-export const DESENHO_THEME_REVEAL_SECONDS = 5;
 export const DESENHO_THEME_PEEK_SECONDS = 3;
 
 const VALID_DURATIONS = new Set<number>([60, 90, 120]);
