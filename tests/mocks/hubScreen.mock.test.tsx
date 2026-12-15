@@ -38,12 +38,9 @@ const SAMPLE_GAMES: Minigame[] = [
 ];
 
 const createMockActions = (): HubActions => ({
-  setSearchQuery: jest.fn(async () => {}),
   setSelectedModality: jest.fn(async () => {}),
   handleClearFilters: jest.fn(async () => {}),
   handleSelectGame: jest.fn(),
-  handleOpenTeams: jest.fn(),
-  handleOpenScoreboard: jest.fn(),
   handleSelectNav: jest.fn(),
   handleRetry: jest.fn(async () => {}),
   handleDismissFilterError: jest.fn(),
@@ -51,11 +48,7 @@ const createMockActions = (): HubActions => ({
 
 const baseState: HubState = {
   games: SAMPLE_GAMES,
-  allGamesCount: 5,
-  searchQuery: '',
   selectedModality: 'Todos',
-  leaderTeam: { id: 'team-1', name: 'Tribo de Judá', score: 60 },
-  totalTeams: 2,
   loading: false,
   error: null,
   errorVisualKind: null,

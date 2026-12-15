@@ -1,7 +1,7 @@
 export interface ISoundService {
-  // Acerto (Quiz, Forca palavra completa, Versículo, Mímica e Quem Sou Eu): som curto e alegre ("plim").
+  // Acerto (Quiz, Forca palavra completa, Complete a Frase, Mímica e Quem Sou Eu): som curto e alegre ("plim").
   playCorrect(): Promise<void>;
-  // Erro (Quiz, Forca palavra perdida, Versículo): som curto e grave.
+  // Erro (Quiz, Forca palavra perdida, Complete a Frase): som curto e grave.
   playWrong(): Promise<void>;
   // Letra errada na Forca: clique discreto.
   playLetterWrong(): Promise<void>;

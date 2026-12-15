@@ -1,0 +1,177 @@
+name: Android Play Store — Build AAB
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: 'Android versionCode (opcional; padrão: github.run_number)'
+        required: false
+        default: ''
+        type: string
+      version_name:
+        description: 'Versão semver (opcional; padrão: tag v* ou app.json)'
+        required: false
+        default: ''
+        type: string
+  push:
+    tags:
+      - 'v*'
+
+concurrency:
+  group: android-play-store-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validar Arquitetura, Design System e Testes
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Executar verificações obrigatórias (npm run check)
+        run: npm run check
+
+  build-aab:
+    name: Gerar AAB Assinado para Play Store
+    needs: validate
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: write
+
+    env:
+      CI: 'true'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_PUBLIC_CLOUDFLARE_MULTIPLAYER_URL: ${{ vars.EXPO_PUBLIC_CLOUDFLARE_MULTIPLAYER_URL || 'https://pg-play-realtime-signaling.douglasleone09.workers.dev' }}
+      EXPO_PUBLIC_CLOUDFLARE_SIGNALING_URL: ${{ vars.EXPO_PUBLIC_CLOUDFLARE_SIGNALING_URL || vars.EXPO_PUBLIC_CLOUDFLARE_MULTIPLAYER_URL || 'https://pg-play-realtime-signaling.douglasleone09.workers.dev' }}
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Configurar Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Configurar cache do Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Validar e decodificar keystore Android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for var_name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!var_name:-}" ]; then
+              echo "Erro: secret obrigatório $var_name não configurado no ambiente production."
+              exit 1
+            fi
+          done
+
+          KEYSTORE_PATH="$RUNNER_TEMP/pg-play-release.keystore"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+
+          keytool -list -keystore "$KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
+          echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+
+      - name: Definir versão e versionCode no app.json
+        id: version
+        env:
+          INPUT_VERSION_CODE: ${{ inputs.version_code }}
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+        run: node scripts/preparar-build-android-release.mjs --before-prebuild
+
+      - name: Gerar projeto nativo Android (Expo Prebuild)
+        run: npx expo prebuild --platform android --clean --no-install
+
+      - name: Configurar assinatura de release no Gradle
+        run: node scripts/preparar-build-android-release.mjs --after-prebuild
+
+      - name: Compilar Android App Bundle (.aab) assinado
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew bundleRelease --no-daemon
+
+      - name: Verificar assinatura e preparar artefato
+        run: |
+          set -euo pipefail
+          AAB_SOURCE="android/app/build/outputs/bundle/release/app-release.aab"
+          if [ ! -f "$AAB_SOURCE" ]; then
+            echo "Erro: arquivo AAB não encontrado em $AAB_SOURCE"
+            exit 1
+          fi
+
+          jarsigner -verify -strict "$AAB_SOURCE"
+          CERT_INFO="$(keytool -printcert -jarfile "$AAB_SOURCE")"
+          if echo "$CERT_INFO" | grep -q "CN=Android Debug"; then
+            echo "Erro: o AAB foi assinado com o certificado Android Debug em vez da keystore de produção."
+            exit 1
+          fi
+
+          AAB_DEST="$RUNNER_TEMP/pg-play-v${{ steps.version.outputs.version_name }}-vc${{ steps.version.outputs.version_code }}.aab"
+          cp "$AAB_SOURCE" "$AAB_DEST"
+          sha256sum "$AAB_DEST" > "${AAB_DEST}.sha256"
+
+          echo "AAB_FILE=$AAB_DEST" >> "$GITHUB_ENV"
+          echo "SHA_FILE=${AAB_DEST}.sha256" >> "$GITHUB_ENV"
+
+      - name: Publicar AAB como Artifact do GitHub Actions
+        uses: actions/upload-artifact@v4
+        with:
+          name: pg-play-android-v${{ steps.version.outputs.version_name }}-vc${{ steps.version.outputs.version_code }}
+          path: |
+            ${{ env.AAB_FILE }}
+            ${{ env.SHA_FILE }}
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Anexar AAB na GitHub Release (tags v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$AAB_FILE" "$SHA_FILE" --clobber
+          else
+            gh release create "$TAG" "$AAB_FILE" "$SHA_FILE" --title "PG PLAY $TAG" --generate-notes
+          fi
+
+      - name: Remover keystore temporária
+        if: always()
+        run: rm -f "${ANDROID_KEYSTORE_PATH:-$RUNNER_TEMP/pg-play-release.keystore}"
