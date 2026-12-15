@@ -8,6 +8,9 @@
 #
 # Uso: bash scripts/e2e-android-emulador.sh [pasta-do-apk]
 #      (padrão: apk-artifact, onde o workflow baixa o artefato)
+#
+# Com GRAVAR_VIDEOS=true, depois dos testes grava cada fluxo com
+# `maestro record --local` em maestro-videos/<fluxo>.mp4.
 
 set -euo pipefail
 
@@ -43,6 +46,7 @@ adb install -r "$APK_FILE"
 adb shell wm dismiss-keyguard || true
 adb shell input keyevent 82 || true
 
+STATUS_TESTES=0
 maestro test \
   --no-ansi \
   --format JUNIT \
@@ -50,4 +54,31 @@ maestro test \
   --debug-output maestro-android-debug \
   --flatten-debug-output \
   --include-tags=android \
-  e2e/
+  e2e/ || STATUS_TESTES=$?
+
+if [ "${GRAVAR_VIDEOS:-false}" != "true" ]; then
+  exit "$STATUS_TESTES"
+fi
+
+# Grava os 3 fluxos principais (os subfluxos de e2e/flows/ entram dentro deles).
+mkdir -p maestro-videos
+FALHAS_GRAVACAO=0
+for FLUXO in e2e/0*.yaml; do
+  NOME="$(basename "$FLUXO" .yaml)"
+  echo "Gravando $NOME..."
+  if ! maestro record --local --no-ansi \
+    --debug-output "maestro-videos/debug-$NOME" \
+    "$FLUXO" "maestro-videos/$NOME.mp4"; then
+    echo "Falha ao gravar $NOME." >&2
+    FALHAS_GRAVACAO=$((FALHAS_GRAVACAO + 1))
+  fi
+done
+ls -la maestro-videos
+
+if [ "$STATUS_TESTES" -ne 0 ]; then
+  exit "$STATUS_TESTES"
+fi
+if [ "$FALHAS_GRAVACAO" -ne 0 ]; then
+  echo "$FALHAS_GRAVACAO gravação(ões) falharam." >&2
+  exit 1
+fi

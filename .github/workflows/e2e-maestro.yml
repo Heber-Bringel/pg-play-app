@@ -12,6 +12,11 @@ on:
           - all
           - android
           - web
+      gravar:
+        description: "Gravar vídeos dos fluxos Android com maestro record"
+        required: false
+        default: false
+        type: boolean
   push:
     branches:
       - test/091-e2e-maestro-emulador-android
@@ -204,6 +209,9 @@ jobs:
           # O runner roda cada linha num shell separado (variáveis e "\" não
           # passam para a linha seguinte): todos os comandos ficam no script.
           script: bash scripts/e2e-android-emulador.sh apk-artifact
+        env:
+          # Grava nos pushes desta branch de teste e no disparo manual com "gravar".
+          GRAVAR_VIDEOS: ${{ github.event_name == 'push' || inputs.gravar }}
 
       - name: Publicar relatório e evidências Maestro Android
         if: always()
@@ -214,3 +222,12 @@ jobs:
             maestro-android-junit.xml
             maestro-android-debug/
           if-no-files-found: ignore
+
+      - name: Publicar vídeos dos fluxos Android
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: maestro-e2e-android-videos
+          path: maestro-videos/*.mp4
+          if-no-files-found: ignore
+          retention-days: 90
