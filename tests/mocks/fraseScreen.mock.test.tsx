@@ -357,8 +357,17 @@ describe('FraseScreen (Mocks)', () => {
     const finishedTexts = finishedTree.root
       .findAllByType('Text' as any)
       .map((n) => n.props.children);
-    expect(finishedTexts).toContain('1º · Beta Campeã');
-    expect(finishedTexts).toContain('2º · Alfa');
+    // #248: cada linha mostra posição, nome e pontos da partida separados.
+    const summaries = finishedTree.root
+      .findAllByProps({ accessibilityRole: 'summary' } as any)
+      .filter((n) => typeof n.type === 'string')
+      .map((n) => n.props.accessibilityLabel);
+    expect(summaries).toEqual([
+      '1º lugar, líder: Beta Campeã, 25 pontos',
+      '2º lugar: Alfa, 10 pontos',
+    ]);
+    expect(finishedTexts).toContain('+25');
+    expect(finishedTexts).toContain('+10');
   });
 
   it('renderiza estado padronizado de equipes insuficientes com Voltar aos Jogos', () => {

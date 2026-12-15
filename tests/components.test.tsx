@@ -728,6 +728,49 @@ describe('Componentes do Sistema de Design PG Play Expressive v1.1.0 (04-compone
       expect(darkStyle.borderColor).toBe(darkTokens.component.card.border);
     });
 
+    it('RankingTeamRow mostra forma, barra até o 1º, pontos em destaque e variante compacta (#248)', () => {
+      let fullTree!: renderer.ReactTestRenderer;
+      let compactTree!: renderer.ReactTestRenderer;
+
+      act(() => {
+        fullTree = renderer.create(
+          <RankingTeamRow position={2} teamName="Equipe Verde" score={60} maxScore={120} reduceMotion />
+        );
+        compactTree = renderer.create(
+          <RankingTeamRow
+            position={1}
+            teamName="Ana (Você)"
+            score={25}
+            scoreLabel="+25"
+            subtitle="3 únicas"
+            isLeader
+            size="compact"
+            reduceMotion
+          />
+        );
+      });
+
+      expect(fullTree.root.findByProps({ testID: 'rank-shape-badge-2' })).toBeTruthy();
+      const fill = fullTree.root.findByProps({ testID: 'rank-progress-bar-fill' });
+      expect(StyleSheet.flatten(fill.props.style).width).toBe('50%');
+      const fullTexts = fullTree.root.findAllByType('Text' as any).map((t) => t.props.children);
+      expect(fullTexts).toEqual(expect.arrayContaining(['2º', 'Equipe Verde', '60', 'pts']));
+
+      // Sem maxScore, a barra não aparece; scoreLabel e subtitle são exibidos.
+      expect(compactTree.root.findAllByProps({ testID: 'rank-progress-bar' })).toHaveLength(0);
+      const compactBadge = compactTree.root.findByProps({ testID: 'rank-shape-badge-1' });
+      expect(StyleSheet.flatten(compactBadge.props.style).width).toBe(
+        tokens.component.rankBadge.sizeCompact
+      );
+      const compactTexts = compactTree.root.findAllByType('Text' as any).map((t) => t.props.children);
+      expect(compactTexts).toEqual(expect.arrayContaining(['+25', '3 únicas']));
+      const compactRow = compactTree.root.findByProps({ accessibilityRole: 'summary' } as any);
+      expect(compactRow.props.accessibilityLabel).toBe('1º lugar, líder: Ana (Você), 25 pontos');
+      expect(StyleSheet.flatten(compactRow.props.style).borderRadius).toBe(
+        tokens.semantic.radius.xl
+      );
+    });
+
     it('EmptyStateCard renderiza variantes neutral/warning e mantém action acessível fora do container summary', () => {
       const onAction = jest.fn();
       let tree!: renderer.ReactTestRenderer;

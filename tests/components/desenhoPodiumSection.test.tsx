@@ -63,7 +63,11 @@ describe('DesenhoPodiumSection — Pódio em degraus e prêmios (Issue #154)', (
     expect(screen.getByTestId('desenho-podium-slot-2')).toBeTruthy();
     expect(screen.getByTestId('desenho-podium-slot-3')).toBeTruthy();
 
-    expect(screen.getByText('Lucas (Você)')).toBeTruthy();
+    // Pódio e Classificação Completa mostram o jogador local.
+    expect(screen.getAllByText('Lucas (Você)')).toHaveLength(2);
+    // #248: Classificação Completa com forma da posição e barra até o 1º.
+    expect(screen.getAllByTestId('rank-progress-bar', { includeHiddenElements: true })).toHaveLength(3);
+    expect(screen.getAllByTestId('rank-shape-badge-1')).toHaveLength(2);
     // #248: os Destaques da Sala não repetem o 1º do pódio.
     expect(screen.queryByText(/^Campeão:/)).toBeNull();
     expect(screen.queryByText('50 pontos no placar geral')).toBeNull();
