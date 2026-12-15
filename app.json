@@ -11,6 +11,7 @@
     },
     "android": {
       "package": "br.pgplay.app",
+      "versionCode": 6,
       "softwareKeyboardLayoutMode": "resize"
     },
     "web": {

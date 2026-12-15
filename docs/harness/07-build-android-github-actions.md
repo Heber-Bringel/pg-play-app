@@ -63,12 +63,15 @@ O Base64 já vai para a área de transferência em uma única linha, pronto para
 ### Opção A — Disparo manual no GitHub
 1. Acesse a aba **Actions** → **Android Play Store — Build AAB**.
 2. Clique em **Run workflow**.
-3. Opcionalmente informe `version_code` (padrão: `github.run_number`) e `version_name` (padrão: `version` do `app.json`).
+3. Opcionalmente informe `version_code` (padrão: `expo.android.versionCode` do `app.json`; sem ele, `github.run_number`) e `version_name` (padrão: `version` do `app.json`).
 4. Ao concluir, baixe o arquivo `.aab` na seção **Artifacts** da execução (`pg-play-android-v...-vc...`).
 
 ### Opção B — Disparo automático por tag de versão
 1. Crie e envie uma tag semver iniciada por `v` (ex.: `git tag v1.0.1 && git push origin v1.0.1`).
 2. O workflow usa `1.0.1` como `versionName` e anexa o `.aab` e o `.sha256` diretamente na **GitHub Release** `v1.0.1`.
+
+### versionCode: aumente no `app.json` antes de cada envio
+A Play Console recusa um `versionCode` já enviado. O workflow usa, nesta ordem: o `version_code` do disparo manual, o `expo.android.versionCode` do `app.json` e, por último, o `github.run_number`. Antes de criar a tag, aumente o `expo.android.versionCode` no `app.json` para um número maior que o último enviado à Play (veja em **Explorador de pacotes de apps**). O nome do artefato mostra o número usado: `pg-play-android-v<versão>-vc<versionCode>`.
 
 Depois, basta enviar o `.aab` baixado no **Google Play Console** (Teste interno, Teste fechado ou Produção).
 

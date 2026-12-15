@@ -141,6 +141,87 @@ describe('scripts/preparar-build-android-release.mjs', () => {
     expect(updated.expo.android.versionCode).toBe(108);
   });
 
+  describe('versionCode do app.json (issue #258)', () => {
+    const appJsonComVersionCode = (versionCode: unknown) =>
+      JSON.stringify(
+        {
+          expo: {
+            name: 'PG PLAY',
+            slug: 'pg-play-app',
+            version: '1.0.0',
+            android: { package: 'br.pgplay.app', versionCode },
+          },
+        },
+        null,
+        2
+      );
+
+    it('usa o versionCode do app.json em vez do run_number', () => {
+      const root = createTempProject({
+        'app.json': appJsonComVersionCode(6),
+        'github-output.txt': '',
+      });
+      const outputFile = path.join(root, 'github-output.txt');
+
+      const res = runScript(['--before-prebuild', '--root', root], {
+        GITHUB_RUN_NUMBER: '3',
+        GITHUB_REF: 'refs/tags/v1.0.2',
+        GITHUB_OUTPUT: outputFile,
+      });
+
+      expect(res.status).toBe(0);
+      const updated = JSON.parse(
+        fs.readFileSync(path.join(root, 'app.json'), 'utf8')
+      );
+      expect(updated.expo.android.versionCode).toBe(6);
+      expect(updated.expo.android.package).toBe('br.pgplay.app');
+      expect(fs.readFileSync(outputFile, 'utf8')).toBe(
+        'version_name=1.0.2\nversion_code=6\n'
+      );
+    });
+
+    it('o version_code do disparo manual vence o do app.json', () => {
+      const root = createTempProject({
+        'app.json': appJsonComVersionCode(6),
+      });
+
+      const res = runScript(['--before-prebuild', '--root', root], {
+        INPUT_VERSION_CODE: '9',
+        GITHUB_RUN_NUMBER: '3',
+      });
+
+      expect(res.status).toBe(0);
+      const updated = JSON.parse(
+        fs.readFileSync(path.join(root, 'app.json'), 'utf8')
+      );
+      expect(updated.expo.android.versionCode).toBe(9);
+    });
+
+    it.each([0, -1, 1.5, 'abc'])(
+      'rejeita versionCode inválido no app.json (%s)',
+      (badCode) => {
+        const root = createTempProject({
+          'app.json': appJsonComVersionCode(badCode),
+        });
+
+        const res = runScript(['--before-prebuild', '--root', root], {
+          GITHUB_RUN_NUMBER: '3',
+        });
+
+        expect(res.status).toBe(1);
+        expect(res.output).toContain('versionCode inválido');
+      }
+    );
+
+    it('o app.json do projeto já pede um versionCode acima dos enviados à Play (vc5)', () => {
+      const appJson = JSON.parse(
+        fs.readFileSync(path.join(__dirname, '..', '..', 'app.json'), 'utf8')
+      );
+      expect(appJson.expo.android.package).toBe('br.pgplay.app');
+      expect(appJson.expo.android.versionCode).toBeGreaterThanOrEqual(6);
+    });
+  });
+
   it('extrai versionName de tag refs/tags/v* quando não há INPUT_VERSION_NAME', () => {
     const root = createTempProject({
       'app.json': SAMPLE_APP_JSON,
