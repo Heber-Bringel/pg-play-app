@@ -1,0 +1,14 @@
+appId: br.pgplay.app
+tags:
+  - subflow
+---
+# No emulador do CI (lento, sem GPU) o Android pode abrir o aviso
+# "Pixel Launcher isn't responding" por cima do app. Com ele aberto, o Maestro
+# só enxerga o diálogo e as asserções falham. Se aparecer, toca em "Wait".
+- runFlow:
+    when:
+      visible: ".*(isn't responding|não está respondendo).*"
+    commands:
+      - tapOn: "(Wait|Aguardar)"
+      - waitForAnimationToEnd:
+          timeout: 2000

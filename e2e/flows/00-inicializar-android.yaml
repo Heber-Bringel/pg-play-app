@@ -10,6 +10,7 @@ env:
     stopApp: true
 - waitForAnimationToEnd:
     timeout: 3000
+- runFlow: 00-fechar-aviso-do-sistema.yaml
 - runFlow:
     when:
       visible: "(Development servers|Enter URL manually|Fetch development servers)"

@@ -21,8 +21,22 @@ if [ -z "$APK_FILE" ]; then
   exit 1
 fi
 
-echo "Instalando APK standalone: $APK_FILE"
 adb wait-for-device
+
+# Espera o Android terminar de iniciar (no máximo 2 minutos).
+for _ in $(seq 1 60); do
+  if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; then
+    break
+  fi
+  sleep 2
+done
+
+# O emulador do CI é lento e o Pixel Launcher chega a travar: o aviso
+# "isn't responding" cobria o app e derrubava os 3 fluxos. Esconde esses avisos.
+adb shell settings put global hide_error_dialogs 1 || true
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null || true
+
+echo "Instalando APK standalone: $APK_FILE"
 adb install -r "$APK_FILE"
 
 # Desbloqueia a tela do emulador antes dos fluxos.

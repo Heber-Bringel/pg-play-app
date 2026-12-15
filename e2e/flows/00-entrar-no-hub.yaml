@@ -5,6 +5,7 @@ tags:
 - extendedWaitUntil:
     notVisible: "Abrindo PG PLAY.*"
     timeout: 15000
+- runFlow: 00-fechar-aviso-do-sistema.yaml
 - extendedWaitUntil:
     visible: "Boas-vindas ao PG!"
     timeout: 15000
