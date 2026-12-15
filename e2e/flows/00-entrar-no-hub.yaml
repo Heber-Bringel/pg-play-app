@@ -6,9 +6,12 @@ tags:
     notVisible: "Abrindo PG PLAY.*"
     timeout: 15000
 - runFlow: 00-fechar-aviso-do-sistema.yaml
+# O primeiro carregamento no emulador do CI (sem GPU, com clearState) já
+# passou de 20 s na splash nativa: a espera vai até 60 s e segue assim que a
+# tela aparece.
 - extendedWaitUntil:
     visible: "Boas-vindas ao PG!"
-    timeout: 15000
+    timeout: 60000
 - runFlow:
     file: 00-rolar-ate-visivel.yaml
     env:
