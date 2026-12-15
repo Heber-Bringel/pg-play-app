@@ -24,6 +24,7 @@ import { ExpressiveTimer } from '@/view/components/expressiveTimer';
 import { FadeThroughView } from '@/view/components/fadeThroughView';
 import { FeedbackBanner } from '@/view/components/feedbackBanner';
 import { MultiplayerEntrySection } from '@/view/components/multiplayerEntrySection';
+import { RankingTeamRow } from '@/view/components/rankingTeamRow';
 import { RoomConnectionBanner } from '@/view/components/roomConnectionBanner';
 import { ServerWaitBanner } from '@/view/components/serverWaitBanner';
 import { StatusBannerCard } from '@/view/components/statusBannerCard';
@@ -554,15 +555,15 @@ export const DesenhoScreen = () => {
                     Placar da Sala
                   </Text>
                   {state.rankedPlayers.map((player, index) => (
-                    <View key={player.id} style={styles.rankRow}>
-                      <Text allowFontScaling style={styles.rankName}>
-                        {`${index + 1}º · ${player.nickname}`}
-                      </Text>
-                      <ExpressiveTag
-                        label={`${player.score} pts`}
-                        tone={index === 0 ? 'highlight' : 'neutral'}
-                      />
-                    </View>
+                    <RankingTeamRow
+                      key={player.id}
+                      position={index + 1}
+                      teamName={player.nickname}
+                      score={player.score}
+                      isLeader={index === 0 && player.score > 0}
+                      maxScore={state.rankedPlayers[0]?.score ?? 0}
+                      size="compact"
+                    />
                   ))}
                 </View>
 
@@ -874,20 +875,6 @@ const createStyles = (activeTokens: AppTokens) => {
     },
     guessForm: {
       gap: space.sm,
-    },
-    rankRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      gap: space.sm,
-      paddingVertical: space.xs,
-    },
-    rankName: {
-      fontFamily: font.subtitle.family,
-      fontSize: font.subtitle.size,
-      fontWeight: font.subtitle.weight,
-      lineHeight: font.subtitle.lineHeight,
-      color: color.onSurface,
     },
     infoBanner: {
       backgroundColor: banner.info.bg,

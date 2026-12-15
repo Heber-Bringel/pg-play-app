@@ -5,6 +5,7 @@ import type { Team } from '@/model/entities/team';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
 import { HangmanFigure } from '@/view/components/hangmanFigure';
+import { RankingTeamRow } from '@/view/components/rankingTeamRow';
 import { StatusBannerCard } from '@/view/components/statusBannerCard';
 import { useTheme, type AppTokens } from '@/view/theme';
 
@@ -253,48 +254,17 @@ export const ForcaResultSection = ({
             Placar Parcial
           </Text>
           <View style={styles.scoreList}>
-            {sortedTeams.map((team, index) => {
-              const isLeader = leaderScore > 0 && team.score === leaderScore;
-              return (
-                <View
-                  key={team.id}
-                  style={[
-                    styles.scoreRow,
-                    isLeader ? styles.scoreRowLeader : null,
-                  ]}
-                >
-                  <View style={styles.scoreRowLeft}>
-                    <Text
-                      allowFontScaling
-                      maxFontSizeMultiplier={maxScale}
-                      style={[
-                        styles.scorePosition,
-                        isLeader ? styles.scorePositionLeader : null,
-                      ]}
-                    >
-                      {`${index + 1}º`}
-                    </Text>
-                    <Text
-                      allowFontScaling
-                      maxFontSizeMultiplier={maxScale}
-                      numberOfLines={1}
-                      style={styles.scoreTeamName}
-                    >
-                      {team.name}
-                    </Text>
-                  </View>
-                  <View style={styles.scoreRowRight}>
-                    <Text
-                      allowFontScaling
-                      maxFontSizeMultiplier={maxScale}
-                      style={styles.scorePoints}
-                    >
-                      {`${team.score} pts`}
-                    </Text>
-                  </View>
-                </View>
-              );
-            })}
+            {sortedTeams.map((team, index) => (
+              <RankingTeamRow
+                key={team.id}
+                position={index + 1}
+                teamName={team.name}
+                score={team.score}
+                isLeader={leaderScore > 0 && team.score === leaderScore}
+                maxScore={leaderScore}
+                size="compact"
+              />
+            ))}
           </View>
         </View>
       </View>
@@ -434,58 +404,6 @@ const createStyles = (activeTokens: AppTokens) => {
     },
     scoreList: {
       gap: space.sm,
-    },
-    scoreRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      backgroundColor: color.surfaceVariant,
-      borderColor: card.border,
-      borderWidth: border.thin,
-      borderRadius: radius.md,
-      paddingHorizontal: space.md,
-      paddingVertical: space.sm,
-      gap: space.sm,
-    },
-    scoreRowLeader: {
-      backgroundColor: color.highlightContainer,
-      borderColor: card.borderLeader,
-    },
-    scoreRowLeft: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.sm,
-      flex: 1,
-    },
-    scoreRowRight: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.sm,
-    },
-    scorePosition: {
-      fontFamily: font.label.family,
-      fontSize: font.label.size,
-      fontWeight: font.label.weight,
-      lineHeight: font.label.lineHeight,
-      color: color.onSurfaceMuted,
-    },
-    scorePositionLeader: {
-      color: color.onHighlightContainer,
-    },
-    scoreTeamName: {
-      fontFamily: font.label.family,
-      fontSize: font.label.size,
-      fontWeight: font.label.weight,
-      lineHeight: font.label.lineHeight,
-      color: color.onSurface,
-      flexShrink: 1,
-    },
-    scorePoints: {
-      fontFamily: font.label.family,
-      fontSize: font.label.size,
-      fontWeight: font.label.weight,
-      lineHeight: font.label.lineHeight,
-      color: color.onSurface,
     },
     bottomAction: {
       gap: space.sm,

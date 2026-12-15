@@ -18,6 +18,7 @@ import { useHardwareBackGuard } from '@/view/components/useHardwareBackGuard';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
 import { useSafeAreaInsetsSafe } from '@/view/components/useSafeAreaInsetsSafe';
 import { FraseOptionTile } from '@/view/components/fraseOptionTile';
+import { RankingTeamRow } from '@/view/components/rankingTeamRow';
 import { useTheme, type AppTokens } from '@/view/theme';
 import {
   useFraseViewModel,
@@ -76,6 +77,9 @@ const FraseScreen = () => {
       ),
     [state.sessionScoresByTeamId, state.teams]
   );
+  const sessionLeaderPoints = rankedTeams[0]
+    ? (state.sessionScoresByTeamId[rankedTeams[0].id] ?? 0)
+    : 0;
 
   const renderPhraseBody = (textWithBlanks: string) => {
     if (!hasAnyFilledBlank) {
@@ -620,24 +624,19 @@ const FraseScreen = () => {
 
                 <View style={styles.summaryList}>
                   {rankedTeams.map((team, idx) => {
-                    const isLeader = idx === 0;
                     const points = state.sessionScoresByTeamId[team.id] ?? 0;
                     return (
-                      <View
+                      <RankingTeamRow
                         key={team.id}
-                        style={[
-                          styles.summaryRow,
-                          isLeader && styles.summaryRowLeader,
-                        ]}
-                      >
-                        <Text allowFontScaling style={styles.summaryTeamName}>
-                          {`${idx + 1}º · ${team.name}`}
-                        </Text>
-                        <ExpressiveTag
-                          label={`+${points} pts`}
-                          tone={isLeader ? 'highlight' : 'action'}
-                        />
-                      </View>
+                        position={idx + 1}
+                        teamName={team.name}
+                        score={points}
+                        scoreLabel={`+${points}`}
+                        isLeader={idx === 0}
+                        maxScore={sessionLeaderPoints}
+                        size="compact"
+                        reduceMotion={state.reduceMotion}
+                      />
                     );
                   })}
                 </View>
@@ -859,32 +858,6 @@ const createStyles = (activeTokens: AppTokens) => {
     },
     summaryList: {
       gap: space.sm,
-    },
-    summaryRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      flexWrap: 'wrap',
-      gap: space.sm,
-      backgroundColor: color.surface,
-      borderColor: card.border,
-      borderWidth: border.thin,
-      borderRadius: radius.md,
-      paddingHorizontal: space.md,
-      paddingVertical: space.sm,
-    },
-    summaryRowLeader: {
-      backgroundColor: color.highlightContainer,
-      borderColor: card.borderLeader,
-    },
-    summaryTeamName: {
-      flex: 1,
-      flexShrink: 1,
-      fontFamily: font.subtitle.family,
-      fontSize: font.subtitle.size,
-      lineHeight: font.subtitle.lineHeight,
-      fontWeight: font.subtitle.weight,
-      color: color.onSurface,
     },
   });
 };

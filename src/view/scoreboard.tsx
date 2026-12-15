@@ -181,6 +181,7 @@ export const ScoreboardScreen = () => {
                     teamName={team.name}
                     score={team.score}
                     isLeader={isLeader}
+                    maxScore={state.teams[0]?.score ?? 0}
                   />
                 );
               })}
