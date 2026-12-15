@@ -110,31 +110,27 @@ const QuemSouEuScreen = () => {
             <ArenaTopBar
               exitLabel="Sair"
               onExit={actions.requestExit}
+              centerAccessory={
+                isLandscape ? (
+                  <View testID="quem-sou-eu-landscape-meta" style={styles.playingMetaRow}>
+                    <ExpressiveTag
+                      label={state.currentTeam?.name ?? 'Equipe'}
+                      icon="account-group"
+                      tone="secondary"
+                    />
+                    <ExpressiveTag
+                      label={state.currentCard.pack}
+                      icon="tag-outline"
+                      tone="action"
+                    />
+                  </View>
+                ) : undefined
+              }
               rightSlot={
-                <View style={styles.playingRightGroup}>
-                  {isLandscape ? (
-                    <View style={styles.playingMetaRow}>
-                      <View style={styles.tagSlot}>
-                        <ExpressiveTag
-                          label={state.currentTeam?.name ?? 'Equipe'}
-                          icon="account-group"
-                          tone="secondary"
-                        />
-                      </View>
-                      <View style={styles.tagSlot}>
-                        <ExpressiveTag
-                          label={state.currentCard.pack}
-                          icon="tag-outline"
-                          tone="action"
-                        />
-                      </View>
-                    </View>
-                  ) : null}
-                  <ExpressiveTimer
-                    secondsRemaining={state.secondsRemaining}
-                    reduceMotion={state.reduceMotion}
-                  />
-                </View>
+                <ExpressiveTimer
+                  secondsRemaining={state.secondsRemaining}
+                  reduceMotion={state.reduceMotion}
+                />
               }
             />
 
@@ -178,27 +174,7 @@ const QuemSouEuScreen = () => {
               accessible
               accessibilityLabel={`Carta atual: ${state.currentCard.name}. Tema: ${state.currentCard.pack}`}
             >
-              {state.sensorError ? (
-              <FeedbackBanner
-                testID="quem-sou-eu-sensor-error"
-                message={state.sensorError}
-                kind="generic"
-                primaryActionLabel="Usar Modo Botões"
-                onPrimaryAction={actions.switchToButtonsMode}
-                onDismiss={actions.dismissSensorError}
-              />
-            ) : null}
-
-            {state.error ? (
-              <FeedbackBanner
-                testID="quem-sou-eu-playing-error"
-                message={state.error}
-                kind={state.inlineErrorVisualKind ?? 'generic'}
-                onDismiss={actions.dismissError}
-              />
-            ) : null}
-
-            {!isLandscape ? (
+              {!isLandscape ? (
                 <View
                   style={[
                     styles.centeredTagWrap,
@@ -358,7 +334,9 @@ const QuemSouEuScreen = () => {
                   </View>
                 ) : null}
 
-                {state.phase === 'countdown' && state.preGameStep !== null ? (
+                {state.phase === 'countdown' &&
+                state.preGameStep !== null &&
+                !state.exitConfirmVisible ? (
                   <TurnCountdownOverlay
                     step={state.preGameStep}
                     title={`Vez da equipe ${state.currentTeam?.name ?? 'Equipe'}, vamos lá!`}
@@ -381,7 +359,9 @@ const QuemSouEuScreen = () => {
                 showsVerticalScrollIndicator={false}
               >
                 {defaultTopBar}
-                {state.error ? (
+                {state.error &&
+                state.phase !== 'setup' &&
+                state.phase !== 'summary' ? (
                   <FeedbackBanner
                     testID="quem-sou-eu-error-banner"
                     message={state.error}
@@ -623,7 +603,8 @@ const QuemSouEuScreen = () => {
 
                 {!state.loading &&
                 state.phase === 'countdown' &&
-                state.preGameStep !== null ? (
+                state.preGameStep !== null &&
+                !state.exitConfirmVisible ? (
                   <View style={styles.sectionStack}>
                     <TurnCountdownOverlay
                       step={state.preGameStep}
@@ -847,19 +828,15 @@ const createStyles = (activeTokens: AppTokens) =>
       paddingBottom: activeTokens.semantic.space.md,
       gap: activeTokens.semantic.space.md,
     },
-    playingRightGroup: {
-      flexShrink: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: activeTokens.semantic.space.sm,
-    },
     playingMetaRow: {
       flexShrink: 1,
       minWidth: 0,
+      maxWidth: '100%',
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'flex-end',
-      flexWrap: 'wrap',
+      justifyContent: 'center',
+      flexWrap: 'nowrap',
+      overflow: 'hidden',
       gap: activeTokens.semantic.space.sm,
     },
     playingTeamRow: {
@@ -994,6 +971,8 @@ const createStyles = (activeTokens: AppTokens) =>
     },
     foreheadCard: {
       flex: 1,
+      position: 'relative',
+      overflow: 'hidden',
       backgroundColor: activeTokens.component.card.bg,
       borderRadius: activeTokens.semantic.radius.xl,
       borderWidth: activeTokens.semantic.border.focus,

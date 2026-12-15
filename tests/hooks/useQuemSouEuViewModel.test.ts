@@ -226,7 +226,7 @@ describe('useQuemSouEuViewModel', () => {
     const teamsFinal = await teamDs.listTeams();
     expect(teamsFinal.find((t) => t.id === 't2')?.score).toBe(20);
 
-    act(() => {
+    await act(async () => {
       hook.actions.goToScoreboard();
     });
     expect(mockReplace).toHaveBeenCalledWith('/scoreboard');
@@ -349,11 +349,47 @@ describe('useQuemSouEuViewModel', () => {
     act(() => {
       hook.actions.requestExit();
     });
-    act(() => {
+    await act(async () => {
       hook.actions.confirmExit();
     });
-    expect(mockDismissTo).toHaveBeenCalledWith('/hub');
+    expect(mockDismissTo).not.toHaveBeenCalled();
+    expect(mockReplace).toHaveBeenCalledWith('/hub');
+    expect(hook.state.exitConfirmVisible).toBe(false);
 
+    hook.unmount();
+  });
+
+  it('trava paisagem só em handoff/countdown/playing e libera em summary (#230)', async () => {
+    const { useCase, orientationService } = buildUseCase();
+    const hook = renderQuemSouEuHook(useCase);
+    await hook.mount();
+    act(() => hook.actions.selectDuration(45));
+    await act(async () => {
+      await hook.actions.startMatch();
+    });
+    expect(orientationService.getCurrentMode()).toBe('landscape');
+    act(() => hook.actions.startTurn());
+    act(() => {
+      jest.advanceTimersByTime(3000);
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(45000);
+    });
+    expect(hook.state.phase).toBe('summary');
+    expect(orientationService.getCurrentMode()).toBe('unlocked');
+    hook.unmount();
+  });
+
+  it('sai direto ao Hub com replace no setup, sem modal (#230)', async () => {
+    const { useCase } = buildUseCase();
+    const hook = renderQuemSouEuHook(useCase);
+    await hook.mount();
+    await act(async () => {
+      hook.actions.requestExit();
+    });
+    expect(hook.state.exitConfirmVisible).toBe(false);
+    expect(mockReplace).toHaveBeenCalledWith('/hub');
+    expect(mockDismissTo).not.toHaveBeenCalled();
     hook.unmount();
   });
 

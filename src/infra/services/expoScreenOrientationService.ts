@@ -14,9 +14,15 @@ export class ExpoScreenOrientationService implements IScreenOrientationService {
 
   async unlock(): Promise<void> {
     try {
-      await ScreenOrientation.unlockAsync();
+      await ScreenOrientation.lockAsync(
+        ScreenOrientation.OrientationLock.PORTRAIT_UP
+      );
     } catch {
-      // Ignora falha em ambientes sem controle nativo de orientação.
+      try {
+        await ScreenOrientation.unlockAsync();
+      } catch {
+        // Ignora falha em ambientes sem controle nativo de orientação.
+      }
     }
   }
 }
