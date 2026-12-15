@@ -180,6 +180,9 @@ describe('Política de Privacidade (Google Play Console e LGPD)', () => {
     expect(html).toContain('AsyncStorage');
     expect(html).toContain('código de sessão aleatório');
     expect(html).toContain('bible.helloao.org');
+    // #246: a API bíblica só é consultada com pacote bíblico marcado.
+    expect(html).toContain('pacote bíblico');
+    expect(html).toContain('Ditados Populares');
     expect(html).toContain('Acelerômetro');
     // O servidor das salas é a Cloudflare e as salas são apagadas por inatividade (alarm de 6 h).
     expect(html).toContain('Cloudflare');
@@ -250,9 +253,9 @@ describe('Landing Page', () => {
       'Quiz Relâmpago',
       'Jogo da Forca',
       'Quem Sou Eu?',
-      'Complete o Versículo',
+      'Complete a Frase',
       'Cidade Dorme',
-      'Adedonha Bíblica',
+      'Adedonha',
       'Desenho Relâmpago',
     ]) {
       expect(html).toContain(`">${game}</h3>`);
@@ -264,6 +267,24 @@ describe('Landing Page', () => {
     expect(html).toContain('https://play.google.com/store/apps/details?id=br.pgplay.app');
     expect(html).toContain('href="privacidade.html"');
     expect(html).toContain('href="termos.html"');
+  });
+});
+
+describe('Nomes atuais dos jogos (#246)', () => {
+  it.each(PAGES)('%s não usa os nomes antigos', (page) => {
+    const html = readSite(page);
+    expect(html).not.toMatch(/Adedonha Bíblica/i);
+    expect(html).not.toMatch(/Complete o Versículo/i);
+    expect(html).not.toContain('versiculo');
+  });
+
+  it('a página inicial descreve os pacotes da Adedonha e do Complete a Frase', () => {
+    const html = readSite('index.html');
+    expect(html).toContain('id="jogo-frase"');
+    expect(html).toContain('href="#jogo-frase"');
+    expect(html).toContain('assets/screens/frase.webp');
+    expect(html).toContain('Adedonha Clássica');
+    expect(html).toContain('Ditados Populares');
   });
 });
 

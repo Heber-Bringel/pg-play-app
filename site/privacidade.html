@@ -52,7 +52,7 @@
   <main id="conteudo" class="doc">
     <span class="tag">Documento oficial</span>
     <h1>Política de Privacidade do PG PLAY</h1>
-    <p class="doc-meta">Versão 1.4 · Última atualização: 14 de dezembro de 2026</p>
+    <p class="doc-meta">Versão 1.5 · Última atualização: 14 de dezembro de 2026</p>
 
     <p>Esta política explica quais dados o aplicativo <strong>PG PLAY</strong> (pacote Android <code>br.pgplay.app</code>) usa, onde eles ficam, por quanto tempo e como você pode pedir para apagá-los. Ela vale para o aplicativo e para este site.</p>
 
@@ -94,7 +94,7 @@
 
     <section aria-labelledby="armazenamento-local">
       <h2 id="armazenamento-local">2. Armazenamento Local</h2>
-      <p>Nos jogos de <strong>1 celular</strong> (Mímica Expressiva, Quiz Relâmpago, Jogo da Forca, Quem Sou Eu? e Complete o Versículo), o app guarda no armazenamento interno do aparelho (<code>AsyncStorage</code>):</p>
+      <p>Nos jogos de <strong>1 celular</strong> (Mímica Expressiva, Quiz Relâmpago, Jogo da Forca, Quem Sou Eu? e Complete a Frase), o app guarda no armazenamento interno do aparelho (<code>AsyncStorage</code>):</p>
       <ul>
         <li>os nomes das equipes que você cria e a pontuação do placar geral;</li>
         <li>os parâmetros de partida (tempo de turno, número de rodadas, pacotes de conteúdo);</li>
@@ -106,7 +106,7 @@
 
     <section aria-labelledby="multiplayer">
       <h2 id="multiplayer">3. Modo Multiplayer e Cloudflare</h2>
-      <p>Os jogos em <strong>sala multiplayer</strong> (Cidade Dorme, Adedonha Bíblica e Desenho Relâmpago) usam vários celulares ao mesmo tempo. Para sincronizar a partida, o app usa um servidor na <strong>Cloudflare</strong>, um serviço de nuvem, em que cada sala existe de forma isolada.</p>
+      <p>Os jogos em <strong>sala multiplayer</strong> (Cidade Dorme, Adedonha e Desenho Relâmpago) usam vários celulares ao mesmo tempo. Para sincronizar a partida, o app usa um servidor na <strong>Cloudflare</strong>, um serviço de nuvem, em que cada sala existe de forma isolada.</p>
       <p>Não há login. Ao criar ou entrar em uma sala, o servidor gera um <strong>código de sessão aleatório</strong>, sem nome, e-mail ou telefone. Ele fica salvo no aparelho para que você continue sendo o mesmo jogador se a conexão cair ou o app for reaberto, e é apagado do aparelho quando você sai da sala.</p>
       <div class="table-wrap">
         <table>
@@ -131,7 +131,7 @@
               <td>Mostrar quem está na sala. Use um apelido ou o primeiro nome; não é preciso usar o nome completo.</td>
             </tr>
             <tr>
-              <td>Respostas da Adedonha Bíblica</td>
+              <td>Respostas da Adedonha</td>
               <td>Mostrar e pontuar as respostas da rodada.</td>
             </tr>
             <tr>
@@ -151,7 +151,8 @@
 
     <section aria-labelledby="conteudo-biblico">
       <h2 id="conteudo-biblico">4. Textos bíblicos (serviço externo)</h2>
-      <p>O jogo <strong>Complete o Versículo</strong> pode buscar passagens na API pública e gratuita <strong>Free Use Bible API</strong> (<code>bible.helloao.org</code>). O app só pede o trecho bíblico; nenhum dado seu é enviado. Como em qualquer acesso à internet, o servidor da API recebe o endereço IP do aparelho. Sem conexão, o jogo usa passagens que já vêm no app.</p>
+      <p>O jogo <strong>Complete a Frase</strong> só busca passagens na API pública e gratuita <strong>Free Use Bible API</strong> (<code>bible.helloao.org</code>) quando a partida tem um <strong>pacote bíblico</strong> marcado (Salmos e Provérbios, Evangelhos, Cartas de Paulo ou Antigo Testamento). Com o pacote <strong>Ditados Populares</strong>, que já vem no app, nada é consultado.</p>
+      <p>O app só pede o trecho bíblico; nenhum dado seu é enviado. Como em qualquer acesso à internet, o servidor da API recebe o endereço IP do aparelho. Sem conexão, o jogo usa passagens que já vêm no app.</p>
     </section>
 
     <section aria-labelledby="permissoes">
@@ -163,7 +164,7 @@
         <li><strong>Orientação da tela:</strong> o <strong>Quem Sou Eu?</strong> trava a tela na horizontal durante a partida e a libera ao sair.</li>
         <li><strong>Sons de jogo:</strong> efeitos curtos de acerto, erro, passe, cronômetro e da contagem antes das rodadas nos jogos de 1 celular. Os sons já vêm dentro do app e tocam no próprio aparelho; nada é baixado nem gravado.</li>
         <li><strong>Síntese de voz:</strong> o <strong>Cidade Dorme</strong> usa a voz do próprio aparelho para narrar a partida. O áudio é gerado no celular; o app <strong>não usa o microfone</strong>.</li>
-        <li><strong>Internet:</strong> necessária apenas para as salas multiplayer e para buscar textos bíblicos.</li>
+        <li><strong>Internet:</strong> necessária apenas para as salas multiplayer e para buscar textos bíblicos quando há pacote bíblico marcado no Complete a Frase.</li>
       </ul>
       <p>O app <strong>não acessa</strong> câmera, microfone, localização, contatos, fotos, arquivos nem identificadores de publicidade.</p>
     </section>
@@ -194,10 +195,10 @@
       <h3 id="exclusao">Como pedir a exclusão dos seus dados do PG PLAY</h3>
       <ol>
         <li>Envie um e-mail para <a href="mailto:pgplayoficial@gmail.com?subject=PG%20PLAY%20-%20Exclus%C3%A3o%20de%20dados">pgplayoficial@gmail.com</a> com o assunto <strong>“PG PLAY - Exclusão de dados”</strong>.</li>
-        <li>Informe o <strong>apelido</strong> que você usou e o <strong>PIN da sala</strong>. Se não lembrar o PIN, diga a data aproximada da partida e o jogo (Cidade Dorme, Adedonha Bíblica ou Desenho Relâmpago).</li>
+        <li>Informe o <strong>apelido</strong> que você usou e o <strong>PIN da sala</strong>. Se não lembrar o PIN, diga a data aproximada da partida e o jogo (Cidade Dorme, Adedonha ou Desenho Relâmpago).</li>
         <li>Em até <strong>15 dias</strong>, apagamos do servidor o que ainda existir e respondemos confirmando a exclusão. Na maioria dos casos, a sala já terá sido apagada automaticamente.</li>
       </ol>
-      <p><strong>O que é apagado:</strong> o código de sessão, o apelido, as respostas da Adedonha Bíblica, os papéis e as ações do Cidade Dorme, os desenhos e os palpites do Desenho Relâmpago e, se você foi quem criou a sala, a sala inteira com os dados dos outros jogadores dela. Nenhum desses dados é guardado por nós depois da exclusão.</p>
+      <p><strong>O que é apagado:</strong> o código de sessão, o apelido, as respostas da Adedonha, os papéis e as ações do Cidade Dorme, os desenhos e os palpites do Desenho Relâmpago e, se você foi quem criou a sala, a sala inteira com os dados dos outros jogadores dela. Nenhum desses dados é guardado por nós depois da exclusão.</p>
       <p><strong>Dados que ficam só no seu celular</strong> (equipes, placar e preferências) não chegam até nós: para apagá-los, exclua as equipes no app, limpe os dados do PG PLAY nas configurações do Android ou desinstale o app.</p>
     </section>
 
