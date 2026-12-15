@@ -21,8 +21,6 @@ export type ContentPackCategoryByGame = {
 
 export type ContentPackGameId = keyof ContentPackCategoryByGame;
 
-export type ContentPackCategory = ContentPackCategoryByGame[ContentPackGameId];
-
 export type ContentPack = {
   [GameId in ContentPackGameId]: {
     id: string;
