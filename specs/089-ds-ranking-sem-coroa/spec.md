@@ -46,6 +46,25 @@ Como **jogador do Desenho Relâmpago**, quero que os Destaques da Sala tragam s�
 1. **Dado** que a partida terminou com Melhor Artista ou Olho de Águia, **Quando** o jogador vê os Destaques da Sala, **Então** não há a linha "Campeão: [nome]".
 2. **Dado** que não há Melhor Artista nem Olho de Águia, **Quando** a partida termina, **Então** o card Destaques da Sala não aparece.
 
+### História de Usuário 4 — Ranking lúdico em todas as telas com placar (Prioridade: P2)
+
+Pedido do usuário na revisão do PR `#249` (2026-12-14): *"Deixa melhor, mais lúdico, seguindo o M3 Expressive"*, aplicado a **todas as telas que têm placar**, mantendo a barra de distância até o 1º.
+
+Como **jogador ou Líder do PG**, quero que o ranking tenha formas, cores e movimento do M3 Expressive, para a classificação parecer parte do jogo e não uma tabela.
+
+**Como testar independentemente:** pontuar quatro equipes, abrir o Placar e cada tela de resultado listada abaixo, com e sem "Reduzir movimento".
+
+**Cenários de Aceitação:**
+
+1. **Dado** um ranking com quatro ou mais posições, **Quando** a lista aparece, **Então** o número do 1º fica numa forma de sol dourada, o do 2º num biscoito (`action`), o do 3º num trevo (`secondary`) e os demais num círculo neutro, sempre com o número visível.
+2. **Dado** uma lista de ranking, **Quando** aparece, **Então** cada linha tem uma barra fina com a proporção dos pontos em relação ao 1º; o 1º tem a barra cheia.
+3. **Dado** que ninguém pontuou, **Quando** a lista aparece, **Então** todas as barras ficam vazias, sem divisão por zero.
+4. **Dado** que "Reduzir movimento" está desligado, **Quando** a lista aparece, **Então** as formas entram com escala e giro curtos com mola (`spring.spatial`), de cima para baixo, e as barras crescem com `spring.effects`.
+5. **Dado** que "Reduzir movimento" está ligado, **Quando** a lista aparece, **Então** formas e barras já aparecem no estado final.
+6. **Dado** o leitor de tela, **Quando** foca uma linha, **Então** ouve posição, nome e pontos; a forma e a barra não são anunciadas separadamente.
+
+**Telas:** Placar (`RankingTeamRow`), Adedonha (Classificação Parcial e Final), Forca (Placar Parcial), Complete a Frase (Resultado da Partida), Desenho (Placar da Sala e Classificação Completa) e as formas nos pódios da tela inicial e do Desenho.
+
 ### Casos de Borda
 
 - **Empate:** o Placar já não marca líder quando há empate (`leaderTeam` nulo); nenhum card recebe o destaque amarelo.
@@ -63,6 +82,10 @@ Como **jogador do Desenho Relâmpago**, quero que os Destaques da Sala tragam s�
 - **`RF-05`**: A Classificação Final da Adedonha usa o mesmo círculo de posição da Classificação Parcial.
 - **`RF-06`**: Os Destaques da Sala do Desenho perdem a linha "Campeão"; o card só aparece com Melhor Artista ou Olho de Águia.
 - **`RF-07`**: O Design System registra a regra: ranking nunca troca o número da posição por ícone.
+- **`RF-08`**: Novo componente `RankShapeBadge`: número da posição dentro de uma forma da *Shape Library* do M3 Expressive, com cor e forma por posição (tokens `rankBadge.*` + `podium.*BadgeBg`).
+- **`RF-09`**: Novo componente `RankProgressBar`: barra decorativa de `8 dp` com a razão `pontos / pontos do 1º`, limitada a `0–1`.
+- **`RF-10`**: `RankingTeamRow` passa a usar os dois componentes, com pontos em destaque, e ganha variante `compact`, `subtitle` e `scoreLabel` para servir às listas dos jogos.
+- **`RF-11`**: Entrada com mola respeitando `useReduceMotion` (memória do projeto: componentes novos ou alterados usam `motion.spring`).
 
 ### Fora de escopo
 

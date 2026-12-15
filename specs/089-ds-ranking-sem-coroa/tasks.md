@@ -34,4 +34,34 @@
 ## Fase 5: Verificação e entrega
 
 - [x] **T013** Conferir temas claro e escuro e rodar `npm run check` com 0 violações
-- [ ] **T014** Commits convencionais por camada e PR para `develop` via `/commit-e-pr` (`Closes #248`)
+- [x] **T014** Commits convencionais por camada e PR para `develop` via `/commit-e-pr` (`Closes #248`) — PR `#249`
+
+---
+
+## Parte 2 — Ranking lúdico (História 4)
+
+**Aprovação humana:** ✅ escopo "todas as telas com placar" e barra de distância aprovados pelo usuário em 2026-12-14.
+
+### Fase 6: Protótipo
+
+- [x] **T015** Figma: proposta do Placar e variante compacta na página `24 · Issue #248`
+
+### Fase 7: Tokens e testes
+
+- [x] **T016** `design-system/02-tokens.md` e `src/view/theme.ts`: `rankBadge.*` e `rankBar.*`; caso em `tests/tokens.test.ts`
+- [x] **T017** Testes de `RankShapeBadge` e `RankProgressBar` (devem falhar antes da Fase 8)
+
+### Fase 8: View
+
+- [x] **T018** `rankShapeBadge.tsx` e `rankProgressBar.tsx`
+- [x] **T019** `rankingTeamRow.tsx`: forma, barra, pontos em destaque, `compact`, `subtitle`, `scoreLabel`, `maxScore`; Placar passa `maxScore`
+- [x] **T020** Adedonha: Parcial e Final com forma e barra
+- [x] **T021** Forca, Complete a Frase e Desenho (Placar da Sala e Classificação Completa) com `RankingTeamRow compact`
+- [x] **T022** Pódios da tela inicial e do Desenho com `RankShapeBadge`
+- [x] **T023** Ajustar testes de tela afetados
+
+### Fase 9: Design System e entrega
+
+- [x] **T024** `04-componentes/linha-de-ranking.md`, Padrão 6, README e CHANGELOG 1.7.0
+- [x] **T025** `npm run check` com 0 violações
+- [ ] **T026** Commits por camada e push no PR `#249`

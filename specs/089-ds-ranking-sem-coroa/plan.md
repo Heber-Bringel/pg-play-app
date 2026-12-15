@@ -76,7 +76,59 @@ A linha deixa de crescer (sem a tag), então a animação existente do `Animated
 
 ---
 
-## 6. Riscos
+## 6. Parte 2 — Ranking lúdico (História 4)
+
+### Novos arquivos e alterações
+
+```text
+src/view/
+├─ theme.ts                                # component.rankBadge (tamanhos, formas, entrada) e component.rankBar
+├─ components/
+│  ├─ rankShapeBadge.tsx                   # NOVO: forma SVG + número, mola de entrada
+│  ├─ rankProgressBar.tsx                  # NOVO: barra de distância até o 1º, mola na largura
+│  ├─ rankingTeamRow.tsx                   # usa os dois; variante compact, subtitle, scoreLabel, maxScore
+│  ├─ adedonhaSummarySection.tsx           # Parcial e Final com RankShapeBadge + RankProgressBar
+│  ├─ forcaResultSection.tsx               # Placar Parcial com RankingTeamRow compact
+│  ├─ desenhoPodiumSection.tsx             # Classificação Completa com RankingTeamRow compact; forma no pódio
+│  └─ encounterPodium.tsx                  # forma no lugar do círculo do pódio
+├─ frase.tsx                               # Resultado da Partida com RankingTeamRow compact
+└─ desenho.tsx                             # Placar da Sala com RankingTeamRow compact
+
+tests/
+├─ components/rankShapeBadge.test.tsx      # NOVO: forma e cor por posição, mola e reduce motion
+├─ components/rankProgressBar.test.tsx     # NOVO: razão, limites, maxScore 0, reduce motion
+├─ tokens.test.ts                          # rankBadge e rankBar
+└─ testes de tela afetados                 # textos "1º · Nome" viram linhas separadas
+
+design-system/
+├─ 02-tokens.md                            # rankBadge.*, rankBar.*
+├─ 04-componentes/linha-de-ranking.md      # NOVO: RankingTeamRow, RankShapeBadge e RankProgressBar
+├─ 05-padroes.md                           # Padrão 6 com formas, barra e movimento
+├─ README.md e CHANGELOG.md                # 1.7.0
+```
+
+### Formas
+
+`r(θ) = R · (1 + k · cos(nθ))`, desenhada como `Path` do `react-native-svg` (já instalado). `n` lobos e amplitude `k` vêm do tema: 1º Sunny (`n = 8`, `k = 0,1`), 2º Cookie (`n = 6`, `k = 0,07`), 3º Clover (`n = 4`, `k = 0,12`), 4º+ círculo.
+
+### Cores
+
+| Posição | Forma | Texto | Barra |
+| :--- | :--- | :--- | :--- |
+| 1º | `podium.firstBadgeBg` (`color.highlight`) | `podium.firstBadgeText` | `color.highlight-border` (contraste sobre `card.bgHighlight`) |
+| 2º | `podium.secondBadgeBg` (`color.action`) | `podium.secondBadgeText` | `color.action` |
+| 3º | `podium.thirdBadgeBg` (`color.secondary`) | `podium.thirdBadgeText` | `color.secondary` |
+| 4º+ | `color.surface-variant` | `color.on-surface` | `color.outline` |
+
+Trilha da barra: `color.surface-variant`. A barra é decorativa (`importantForAccessibility="no-hide-descendants"`); os pontos continuam no rótulo da linha.
+
+### Movimento
+
+- Forma: escala `rankBadge.entryScale` (`0,6`) → `1` e giro `rankBadge.entryRotation` (`-45°`) → `0` com `spring.spatial`, atraso `(posição − 1) × motion.duration.short / 2`.
+- Barra: largura `0 → razão` com `spring.effects`.
+- `useReduceMotion` (ou prop `reduceMotion`): valores finais sem animação.
+
+## 7. Riscos
 
 1. **Figma desatualizado:** as páginas do Placar, Adedonha e Desenho no arquivo `pg-play-app` mostram a coroa. Atualizar junto (T001).
 2. **Testes que procuram "Campeão Geral" por texto:** a busca precisa distinguir o banner (mantido) das linhas (removidas).
