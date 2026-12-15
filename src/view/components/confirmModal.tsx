@@ -59,6 +59,7 @@ export const ConfirmModal = ({
       visible={visible}
       transparent
       statusBarTranslucent
+      supportedOrientations={['portrait', 'landscape']}
       animationType="fade"
       onRequestClose={canDismiss ? onCancel : onConfirm}
     >
@@ -143,6 +144,7 @@ const createStyles = (activeTokens: AppTokens) =>
     },
     dialogCard: {
       width: '100%',
+      maxHeight: '100%',
       maxWidth: activeTokens.semantic.layout.modalMaxWidth,
       backgroundColor: activeTokens.component.card.bg,
       borderRadius: activeTokens.component.card.radius,
