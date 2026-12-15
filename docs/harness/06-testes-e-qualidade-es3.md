@@ -18,7 +18,7 @@ Todos os testes devem validar **comportamentos reais do PG PLAY** (proibido cria
 | **4** | **Testes de Hooks** | `tests/hooks/use*ViewModel.test.ts` | Nossas **ViewModels (`src/viewmodel/use*ViewModel.ts`)** testadas com `renderHook` e `act`, verificando: **estado inicial**, **atualização de estado** após ação e **tratamento de erro (`DomainError`)** ou retorno alternativo. |
 | **5** | **Cobertura de Código** | `npm run test:coverage` | Meta mínima obrigatória de **80% em `statements`, `branches`, `functions` e `lines`** configurada em `coverageThreshold` no Jest. |
 | **6** | **Testes de Integração** | `tests/integration/*.integration.test.tsx` | Integração real entre `View + ViewModel + UseCase + MemoryDataSource` (sem mockar o UseCase nem o DataSource em memória), comprovando o ciclo **formulário → validação → atualização de estado → exibição na tela**. |
-| **7** | **Pelo menos 3 Fluxos E2E** | `e2e/*.yaml` (Maestro) | Execução automatizada em emulador/dispositivo cobrindo 3 jornadas completas do usuário (`01-hub-e-cadastro-equipes.yaml`, `02-partida-quiz-ate-placar.yaml`, `03-partida-forca-e-reinicio.yaml`). |
+| **7** | **Pelo menos 3 Fluxos E2E** | `e2e/*.yaml` (Emulador Android) e `e2e/web/*.yaml` (Web Metro) | Execução automatizada via Maestro separada em duas trilhas isoladas por `config.yaml`: **Emulador do Android Studio** (`npm run e2e:android` / `maestro test e2e/`, `appId: br.pgplay.app`) e **Web com Metro** (`npm run e2e:web` / `maestro test e2e/web/`, `http://localhost:8081/`), cobrindo as 3 jornadas (`01-hub-e-cadastro-equipes.yaml`, `02-partida-quiz-ate-placar.yaml`, `03-partida-forca-e-reinicio.yaml`). |
 
 ---
 

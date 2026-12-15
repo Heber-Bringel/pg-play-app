@@ -95,17 +95,23 @@ npm test -- --coverage
 # ou:
 npm run test:coverage
 
-# 6. Executar os 3 fluxos E2E automatizados em emulador/dispositivo com Maestro
+# 6. Executar os 3 fluxos E2E no Emulador do Android Studio (br.pgplay.app)
+npm run e2e:android
+# Ou individualmente / via pasta raiz (isolada por e2e/config.yaml):
 maestro test e2e/01-hub-e-cadastro-equipes.yaml
 maestro test e2e/02-partida-quiz-ate-placar.yaml
 maestro test e2e/03-partida-forca-e-reinicio.yaml
-# Ou rodar toda a pasta E2E de uma vez:
 maestro test e2e/
 
-# 7. Criar um novo workspace de especificação no GitHub Spec Kit (specs/NNN-slug/)
+# 7. Executar os 3 fluxos E2E na Web com Metro (com `npm run web` ativo em http://localhost:8081/)
+npm run e2e:web
+# Ou via pasta Web isolada (e2e/web/config.yaml):
+maestro test e2e/web/
+
+# 8. Criar um novo workspace de especificação no GitHub Spec Kit (specs/NNN-slug/)
 npm run spec:new -- uc01-hub-jogos
 
-# 8. Pré-visualizar ou cadastrar Labels, Milestones e Issues no GitHub via gh CLI
+# 9. Pré-visualizar ou cadastrar Labels, Milestones e Issues no GitHub via gh CLI
 npm run github:setup -- --dry-run
 ```
 
