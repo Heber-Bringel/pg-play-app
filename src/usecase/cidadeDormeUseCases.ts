@@ -1,7 +1,6 @@
 import {
   CIDADE_DORME_EARLY_DEBATE_END_CAPTION,
   CIDADE_DORME_VOTING_SECONDS,
-  type CidadeDormeAlignment,
   type CidadeDormeConfig,
   type CidadeDormePhase,
   type CidadeDormePlayer,
@@ -63,24 +62,6 @@ const ROLE_METADATA_MAP: Record<CidadeDormeRole, CidadeDormeRoleMetadata> = {
     icon: 'magnify',
   },
 };
-
-export function evaluateCidadeDormeWinner(
-  players: CidadeDormePlayer[]
-): CidadeDormeAlignment | null {
-  const alivePlayers = players.filter((p) => p.isAlive);
-  const aliveAssassins = alivePlayers.filter(
-    (p) => p.role === 'assassino'
-  ).length;
-  const aliveInnocents = alivePlayers.length - aliveAssassins;
-
-  if (aliveAssassins === 0) {
-    return 'cidade';
-  }
-  if (aliveAssassins >= aliveInnocents) {
-    return 'infiltrados';
-  }
-  return null;
-}
 
 export function shuffleRoles(
   roles: readonly CidadeDormeRole[],

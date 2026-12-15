@@ -32,7 +32,7 @@ function finishPreGameCountdown() {
 }
 
 // Feedback tátil nas ViewModels (issue #77, spec 026): cronômetro dos 4 jogos
-// de 1 celular e acerto/erro no Quiz, na Forca e no Versículo.
+// de 1 celular e acerto/erro no Quiz, na Forca e no Complete a Frase.
 // Usa o GameFeedbackUseCases real com MemoryHapticService.
 
 jest.mock('expo-router', () => ({
