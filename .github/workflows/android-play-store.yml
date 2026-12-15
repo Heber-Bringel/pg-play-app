@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version_code:
-        description: 'Android versionCode (opcional; padrão: github.run_number)'
+        description: 'Android versionCode (opcional; padrão: expo.android.versionCode do app.json ou github.run_number)'
         required: false
         default: ''
         type: string

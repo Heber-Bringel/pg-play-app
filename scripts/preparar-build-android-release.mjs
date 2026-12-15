@@ -107,9 +107,16 @@ function runBeforePrebuild(args) {
     throw new Error('Estrutura inválida em app.json: campo "expo" ausente.');
   }
 
+  // Ordem: informado no disparo manual -> app.json -> número da execução.
+  // O app.json vem antes do run_number porque a Play já recebeu versionCodes
+  // que o contador do workflow ainda não alcançou (issue #258).
+  const appJsonVersionCode = appJson.expo.android?.versionCode;
   const rawVersionCode =
     nonEmpty(args.versionCode) ??
     nonEmpty(process.env.INPUT_VERSION_CODE) ??
+    (appJsonVersionCode === undefined || appJsonVersionCode === null
+      ? undefined
+      : nonEmpty(String(appJsonVersionCode))) ??
     nonEmpty(args.runNumber) ??
     nonEmpty(process.env.GITHUB_RUN_NUMBER);
 
