@@ -47,10 +47,12 @@ describe('useHubViewModel — Hook do Hub de Jogos (UC01)', () => {
     mockReplace.mockClear();
   });
 
-  it('deve carregar os 8 minigames e a equipe líder ordenada ao montar (RF01, RF02)', async () => {
-    const teamDs = new MemoryTeamDataSource();
-    await teamDs.addScore('team-2', 40);
-    const useCases = new PgPlayUseCases(teamDs, new MemoryGameCatalogDataSource(), new MemoryMatchSettingsDataSource());
+  it('deve carregar os 8 minigames ao montar (RF01)', async () => {
+    const useCases = new PgPlayUseCases(
+      new MemoryTeamDataSource(),
+      new MemoryGameCatalogDataSource(),
+      new MemoryMatchSettingsDataSource()
+    );
 
     const harness = createHookHarness(useCases);
     await harness.mount();
@@ -59,16 +61,12 @@ describe('useHubViewModel — Hook do Hub de Jogos (UC01)', () => {
     expect(state.loading).toBe(false);
     expect(state.error).toBeNull();
     expect(state.games).toHaveLength(8);
-    expect(state.allGamesCount).toBe(8);
-    expect(state.totalTeams).toBe(2);
-    expect(state.leaderTeam?.id).toBe('team-2');
-    expect(state.leaderTeam?.score).toBe(40);
     expect(state.selectedModality).toBe('Todos');
 
     harness.unmount();
   });
 
-  it('deve filtrar jogos em tempo real por busca e modalidade e limpar filtros (RF03, RF04)', async () => {
+  it('deve filtrar jogos por modalidade e limpar filtros (RF03, RF04)', async () => {
     const useCases = new PgPlayUseCases(
       new MemoryTeamDataSource(),
       new MemoryGameCatalogDataSource(),
@@ -85,22 +83,23 @@ describe('useHubViewModel — Hook do Hub de Jogos (UC01)', () => {
     expect(harness.getState().games).toHaveLength(5);
 
     await act(async () => {
-      await harness.getActions().setSearchQuery('quiz');
+      await harness.getActions().setSelectedModality('Multi-Celular');
     });
-    expect(harness.getState().searchQuery).toBe('quiz');
-    expect(harness.getState().games.map((g) => g.id)).toEqual(['quiz']);
+    expect(harness.getState().games.map((g) => g.id)).toEqual(
+      expect.arrayContaining(['cidade-dorme', 'adedonha', 'desenho'])
+    );
+    expect(harness.getState().games).toHaveLength(3);
 
     await act(async () => {
       await harness.getActions().handleClearFilters();
     });
-    expect(harness.getState().searchQuery).toBe('');
     expect(harness.getState().selectedModality).toBe('Todos');
     expect(harness.getState().games).toHaveLength(8);
 
     harness.unmount();
   });
 
-  it('deve navegar para minigames disponíveis, equipes e placar, ignorando jogos indisponíveis', async () => {
+  it('deve navegar para minigames disponíveis e pela barra inferior, ignorando jogos indisponíveis', async () => {
     const useCases = new PgPlayUseCases(
       new MemoryTeamDataSource(),
       new MemoryGameCatalogDataSource(),
@@ -132,15 +131,11 @@ describe('useHubViewModel — Hook do Hub de Jogos (UC01)', () => {
     expect(mockPush).toHaveBeenCalledWith('/mimica');
 
     act(() => {
-      harness.getActions().handleOpenTeams();
-      harness.getActions().handleOpenScoreboard();
       harness.getActions().handleSelectNav('games');
       harness.getActions().handleSelectNav('teams');
       harness.getActions().handleSelectNav('scoreboard');
     });
-    expect(mockPush).toHaveBeenCalledWith('/teams');
-    expect(mockPush).toHaveBeenCalledWith('/scoreboard');
-    expect(mockPush).not.toHaveBeenCalledWith('/welcome');
+    expect(mockPush).toHaveBeenCalledTimes(2);
     expect(mockReplace).toHaveBeenNthCalledWith(1, '/teams');
     expect(mockReplace).toHaveBeenNthCalledWith(2, '/scoreboard');
     expect(mockReplace).toHaveBeenCalledTimes(2);
@@ -207,7 +202,7 @@ describe('useHubViewModel — Hook do Hub de Jogos (UC01)', () => {
     harness.unmount();
   });
 
-  it('mantém catálogo visível se getScoreboard falhar e isola erros de filtro em filterError (#187)', async () => {
+  it('isola erros de filtro em filterError mantendo o catálogo visível (#187)', async () => {
     const baseUseCases = new PgPlayUseCases(
       new MemoryTeamDataSource(),
       new MemoryGameCatalogDataSource(),
@@ -238,9 +233,7 @@ describe('useHubViewModel — Hook do Hub de Jogos (UC01)', () => {
       listDesenhoCards: (c) => baseUseCases.listDesenhoCards(c),
       scoreDesenhoHit: (id, p) => baseUseCases.scoreDesenhoHit(id, p),
       scoreDesenhoSkip: (id, p) => baseUseCases.scoreDesenhoSkip(id, p),
-      getScoreboard: async () => {
-        throw new DataSourceError('Erro no placar.');
-      },
+      getScoreboard: () => baseUseCases.getScoreboard(),
       resetScoreboard: () => baseUseCases.resetScoreboard(),
       getMatchSettings: () => baseUseCases.getMatchSettings(),
       updateMimicaSettings: (s) => baseUseCases.updateMimicaSettings(s),
@@ -259,9 +252,10 @@ describe('useHubViewModel — Hook do Hub de Jogos (UC01)', () => {
     expect(harness.getState().games).toHaveLength(8);
 
     await act(async () => {
-      await harness.getActions().setSearchQuery('quiz');
+      await harness.getActions().setSelectedModality('1 Celular');
     });
     expect(harness.getState().error).toBeNull();
+    expect(harness.getState().games).toHaveLength(8);
     expect(harness.getState().filterError).toBe('Erro ao filtrar catálogo.');
 
     act(() => {

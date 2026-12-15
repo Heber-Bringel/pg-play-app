@@ -6,7 +6,7 @@ appId: br.edu.ifpi.pgplay
     visible: "Estou Pronto!"
     timeout: 10000
 - assertVisible: "Passe o celular para:"
-- assertVisible: "Parâmetros da Partida"
+- assertVisible: "Regras da Partida"
 - swipe:
     start: "50%, 70%"
     end: "50%, 15%"
