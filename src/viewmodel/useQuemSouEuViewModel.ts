@@ -167,7 +167,11 @@ export function useQuemSouEuViewModel(
     Record<string, number>
   >({});
   const [exitConfirmVisible, setExitConfirmVisible] = useState<boolean>(false);
+  const [isExiting, setIsExiting] = useState<boolean>(false);
 
+  const isMountedRef = useRef<boolean>(true);
+  const isOrientationLockedRef = useRef<boolean>(false);
+  const isNavigatingAwayRef = useRef<boolean>(false);
   const feedbackSeqRef = useRef<number>(0);
   const feedbackTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -186,20 +190,34 @@ export function useQuemSouEuViewModel(
   }, []);
 
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
       clearFeedbackTimer();
-      void useCase.unlockOrientation().catch(() => {});
+      if (isOrientationLockedRef.current) {
+        isOrientationLockedRef.current = false;
+        void useCase.unlockOrientation().catch(() => {});
+      }
     };
   }, [clearFeedbackTimer, useCase]);
 
-  // Trava em modo paisagem assim que a partida inicia (handoff em diante) e destrava no setup
+  const isLandscapePhase =
+    phase === 'handoff' || phase === 'countdown' || phase === 'playing';
+
+  // Trava em modo paisagem apenas nas fases na testa (handoff, countdown e playing)
+  // e restaura a orientação vertical nas fases de leitura na mão (setup, summary e finished).
   useEffect(() => {
-    if (phase === 'setup') {
-      void useCase.unlockOrientation().catch(() => {});
-    } else {
-      void useCase.lockLandscape().catch(() => {});
+    if (isExiting) {
+      return;
     }
-  }, [phase, useCase]);
+    if (isLandscapePhase) {
+      isOrientationLockedRef.current = true;
+      void useCase.lockLandscape().catch(() => {});
+    } else {
+      isOrientationLockedRef.current = false;
+      void useCase.unlockOrientation().catch(() => {});
+    }
+  }, [isExiting, isLandscapePhase, useCase]);
 
   const reloadTeams = useCallback(async () => {
     setLoading(true);
@@ -245,7 +263,7 @@ export function useQuemSouEuViewModel(
 
   const registerOutcome = useCallback(
     (outcome: QuemSouEuTurnOutcome) => {
-      if (phase !== 'playing' || exitConfirmVisible) {
+      if (phase !== 'playing' || exitConfirmVisible || isExiting) {
         return;
       }
 
@@ -277,6 +295,9 @@ export function useQuemSouEuViewModel(
       const totalCards = cards.length;
       feedbackTimeoutRef.current = setTimeout(() => {
         feedbackTimeoutRef.current = null;
+        if (!isMountedRef.current || isNavigatingAwayRef.current) {
+          return;
+        }
         setLastFeedback(null);
         const nextCardIdx = cardIdx + 1;
         updateCardIndex(nextCardIdx);
@@ -286,7 +307,15 @@ export function useQuemSouEuViewModel(
         }
       }, QUEM_SOU_EU_FEEDBACK_DURATION_MS);
     },
-    [cards, exitConfirmVisible, gameFeedback, phase, updateCardIndex, useCase]
+    [
+      cards,
+      exitConfirmVisible,
+      gameFeedback,
+      isExiting,
+      phase,
+      updateCardIndex,
+      useCase,
+    ]
   );
 
   // Mantém sempre a versão mais recente de registerOutcome acessível ao
@@ -298,7 +327,7 @@ export function useQuemSouEuViewModel(
 
   // Contagem regressiva de 3 segundos antes do turno começar (RF32)
   useEffect(() => {
-    if (phase !== 'countdown' || exitConfirmVisible) {
+    if (phase !== 'countdown' || exitConfirmVisible || isExiting) {
       return;
     }
 
@@ -315,19 +344,26 @@ export function useQuemSouEuViewModel(
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [countdownSeconds, durationSeconds, exitConfirmVisible, gameFeedback, phase]);
+  }, [
+    countdownSeconds,
+    durationSeconds,
+    exitConfirmVisible,
+    gameFeedback,
+    isExiting,
+    phase,
+  ]);
 
   // Bipe e pulso em "3", "2" e "1" (issue #99). Só depende do número, para
   // abrir/fechar a confirmação de saída não repetir o aviso.
   const reduceMotionRef = useRef(reduceMotion);
   reduceMotionRef.current = reduceMotion;
   useEffect(() => {
-    if (phase === 'countdown' && countdownSeconds > 0) {
+    if (phase === 'countdown' && countdownSeconds > 0 && !isExiting) {
       void gameFeedback.notifyCountdownStep({
         reduceMotion: reduceMotionRef.current,
       });
     }
-  }, [phase, countdownSeconds, gameFeedback]);
+  }, [phase, countdownSeconds, gameFeedback, isExiting]);
 
   const preGameStep: PreGameCountdownStep | null =
     phase === 'countdown'
@@ -341,7 +377,7 @@ export function useQuemSouEuViewModel(
   // Cronômetro principal do turno (RF10). O intervalo não depende da carta
   // atual, para que responder cartas não reinicie a contagem do segundo.
   useEffect(() => {
-    if (phase !== 'playing' || exitConfirmVisible) {
+    if (phase !== 'playing' || exitConfirmVisible || isExiting) {
       return;
     }
 
@@ -350,12 +386,17 @@ export function useQuemSouEuViewModel(
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [exitConfirmVisible, phase]);
+  }, [exitConfirmVisible, isExiting, phase]);
 
   // Fim do tempo: a carta atual é descartada sem pontuar (RF34). Se o tempo
   // acabar durante o feedback, a carta já respondida é apenas finalizada.
   useEffect(() => {
-    if (phase !== 'playing' || exitConfirmVisible || secondsRemaining > 0) {
+    if (
+      phase !== 'playing' ||
+      exitConfirmVisible ||
+      isExiting ||
+      secondsRemaining > 0
+    ) {
       return;
     }
 
@@ -374,6 +415,7 @@ export function useQuemSouEuViewModel(
     cards.length,
     clearFeedbackTimer,
     exitConfirmVisible,
+    isExiting,
     phase,
     secondsRemaining,
     updateCardIndex,
@@ -383,7 +425,12 @@ export function useQuemSouEuViewModel(
   // (RF33). Recriar a inscrição a cada carta zerava o cooldown e a exigência
   // de voltar à posição neutra, fazendo um único gesto pular várias cartas.
   useEffect(() => {
-    if (phase !== 'playing' || !tiltEnabled || exitConfirmVisible) {
+    if (
+      phase !== 'playing' ||
+      !tiltEnabled ||
+      exitConfirmVisible ||
+      isExiting
+    ) {
       return;
     }
 
@@ -403,7 +450,7 @@ export function useQuemSouEuViewModel(
     return () => {
       unsubscribe();
     };
-  }, [exitConfirmVisible, phase, tiltEnabled, useCase]);
+  }, [exitConfirmVisible, isExiting, phase, tiltEnabled, useCase]);
 
   const togglePack = useCallback((pack: QuemSouEuPack) => {
     setError(null);
@@ -612,35 +659,61 @@ export function useQuemSouEuViewModel(
     setPhase('setup');
   }, [clearFeedbackTimer, updateCardIndex]);
 
+  const exitWithReplace = useCallback(
+    async (targetRoute: '/hub' | '/scoreboard') => {
+      if (isNavigatingAwayRef.current) {
+        return;
+      }
+      isNavigatingAwayRef.current = true;
+      clearFeedbackTimer();
+      setIsExiting(true);
+      setExitConfirmVisible(false);
+      try {
+        await useCase.unlockOrientation();
+        isOrientationLockedRef.current = false;
+      } catch {
+        // Falha de orientação nativa nunca deve impedir o retorno ao Hub/Placar.
+      } finally {
+        isNavigatingAwayRef.current = false;
+      }
+      if (isMountedRef.current) {
+        router.replace(targetRoute);
+      }
+    },
+    [clearFeedbackTimer, router, useCase]
+  );
+
   const requestExit = useCallback(() => {
     if (phase === 'setup' || phase === 'finished') {
-      void useCase.unlockOrientation();
-      router.dismissTo('/hub');
+      void exitWithReplace('/hub');
       return;
     }
     setExitConfirmVisible(true);
-  }, [phase, router, useCase]);
+  }, [exitWithReplace, phase]);
 
   const cancelExit = useCallback(() => {
     setExitConfirmVisible(false);
   }, []);
 
   const confirmExit = useCallback(() => {
-    clearFeedbackTimer();
-    setExitConfirmVisible(false);
-    void useCase.unlockOrientation();
-    router.dismissTo('/hub');
-  }, [clearFeedbackTimer, router, useCase]);
+    void exitWithReplace('/hub');
+  }, [exitWithReplace]);
 
   const goToTeams = useCallback(() => {
-    void useCase.unlockOrientation();
-    router.push('/teams');
+    void useCase
+      .unlockOrientation()
+      .catch(() => {})
+      .finally(() => {
+        isOrientationLockedRef.current = false;
+        if (isMountedRef.current) {
+          router.push('/teams');
+        }
+      });
   }, [router, useCase]);
 
   const goToScoreboard = useCallback(() => {
-    void useCase.unlockOrientation();
-    router.replace('/scoreboard');
-  }, [router, useCase]);
+    void exitWithReplace('/scoreboard');
+  }, [exitWithReplace]);
 
   return [
     {

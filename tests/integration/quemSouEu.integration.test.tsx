@@ -119,4 +119,29 @@ describe('Integração Quem Sou Eu? (UC09)', () => {
     );
     expect(mediumImpacts).toHaveLength(1);
   });
+
+  it('não duplica banners e sai ao Hub com replace no meio do turno (#230)', async () => {
+    const screen = await render(<QuemSouEuScreen />);
+    await waitFor(() => {
+      expect(screen.getByText('Preparar Partida')).toBeTruthy();
+    });
+    await fireEvent.press(screen.getByText('Botões'));
+    await fireEvent.press(screen.getByText('Iniciar Partida'));
+    await waitFor(() => expect(screen.getByText('Estou Pronto!')).toBeTruthy());
+    await fireEvent.press(screen.getByText('Estou Pronto!'));
+    await act(async () => {
+      jest.advanceTimersByTime(3000);
+    });
+    expect(screen.queryAllByTestId('quem-sou-eu-playing-error')).toHaveLength(0);
+
+    await fireEvent.press(screen.getAllByLabelText('Sair')[0]);
+    await waitFor(() =>
+      expect(screen.getByText('Sair para o Início')).toBeTruthy()
+    );
+    await act(async () => {
+      await fireEvent.press(screen.getByText('Sair para o Início'));
+    });
+    expect(mockDismissTo).not.toHaveBeenCalled();
+    expect(mockReplace).toHaveBeenCalledWith('/hub');
+  });
 });
