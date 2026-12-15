@@ -18,6 +18,7 @@ on:
     paths:
       - ".github/workflows/e2e-maestro.yml"
       - "e2e/**"
+      - "scripts/e2e-android-emulador.sh"
 
 concurrency:
   group: e2e-maestro-${{ github.ref }}
@@ -200,22 +201,9 @@ jobs:
           heap-size: 512M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          script: |
-            export PATH="$HOME/.maestro/bin:$PATH"
-            APK_FILE=$(find apk-artifact -name "*.apk" | head -n 1)
-            echo "Instalando APK standalone: $APK_FILE"
-            adb wait-for-device
-            adb install -r "$APK_FILE"
-            adb shell wm dismiss-keyguard || true
-            adb shell input keyevent 82 || true
-            maestro test \
-              --no-ansi \
-              --format JUNIT \
-              --output maestro-android-junit.xml \
-              --debug-output maestro-android-debug \
-              --flatten-debug-output \
-              --include-tags=android \
-              e2e/
+          # O runner roda cada linha num shell separado (variáveis e "\" não
+          # passam para a linha seguinte): todos os comandos ficam no script.
+          script: bash scripts/e2e-android-emulador.sh apk-artifact
 
       - name: Publicar relatório e evidências Maestro Android
         if: always()
