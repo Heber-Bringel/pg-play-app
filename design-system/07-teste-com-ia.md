@@ -168,6 +168,8 @@ const styles = StyleSheet.create({
 });
 ```
 
+> **Nota (`v1.7.0`, Issue `#248`):** o código acima é o registro da Rodada 2 e não foi reescrito. Pela regra atual do [Padrão 6](05-padroes.md), o emblema do 1º lugar não usa `crown`: todas as equipes usam o mesmo ícone (`account-group`), e a posição fica no título (`1º · Equipe`).
+
 ### Resultado da Rodada 2
 
 | Verificação | Passou? | Observação |

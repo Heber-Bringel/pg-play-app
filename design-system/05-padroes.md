@@ -117,3 +117,19 @@ Este documento descreve os fluxos completos de interação do **PG PLAY**, conec
   - `rightSlot`: `flexShrink: 0` quando há conteúdo central (preservando botões/chips compactos) e `flexShrink: 1, minWidth: 0` quando não há conteúdo central (evitando overflow horizontal de tags longas).
 - **Faça:** use `ArenaTopBar` em todas as arenas e pré-salas multiplayer, com `exitSize="compact"` nas barras densas (`Cidade Dorme`) e `allowFontScaling` + `maxFontSizeMultiplier={typography.maxScale}`.
 - **Evite:** posicionar o título central com `position: 'absolute'`, usar `flex: 1` nas laterais quando os rótulos centrais variam, ou permitir quebra em 2 linhas dentro de tags/chips/botões da barra superior.
+
+---
+
+## Padrão 6: Ranking e Pódio (Placar, Adedonha e Desenho Relâmpago)
+
+- **Objetivo do usuário:** ler a classificação de relance, do mesmo jeito em todas as telas.
+- **Componentes usados:** [Linha de Ranking](04-componentes/linha-de-ranking.md) (`RankingTeamRow`, `RankShapeBadge`, `RankProgressBar`) no Placar, na Forca, no Complete a Frase e no Desenho; `RankShapeBadge` + `RankProgressBar` nas linhas da Adedonha; `RankShapeBadge` nos pódios da tela inicial e do Desenho; [Tag](04-componentes/tag.md) (`tone="highlight"`) na pontuação do 1º da Adedonha.
+- **Regra do 1º lugar (`v1.7.0`, Issue `#248`):**
+  - Toda linha de ranking mostra a posição em número (`1º`, `2º`, `3º`…) dentro de uma forma da *Shape Library* do M3 Expressive: Sunny dourado (1º), Cookie `action` (2º), Clover `secondary` (3º) e círculo neutro (4º em diante). Nenhuma posição troca o número por ícone.
+  - O 1º lugar também tem fundo `card.bgHighlight`, borda `card.borderLeader` e cantos `radius.xl`. O número garante que o destaque não dependa só da cor (WCAG 1.4.1).
+  - Cada linha mostra a distância até o 1º numa barra de `8 dp` (`RankProgressBar`), e os pontos ficam em destaque à direita (`font.title`).
+  - Movimento: as formas entram com escala e giro curtos em `spring.spatial`, de cima para baixo, e as barras crescem com `spring.effects`. Com "Reduzir movimento", tudo aparece parado.
+  - Sem etiqueta "Líder" e sem linha "Líder: [equipe]" ou "Campeão: [nome]" que repita o 1º da lista. As linhas do ranking têm a mesma altura.
+  - O leitor de tela anuncia posição, nome e pontos (ex.: *"1º lugar, líder: Equipe A, 120 pontos"*).
+- **Faça:** manter a comemoração nos banners de vitória (etiqueta *"Campeão Geral"* com coroa na Adedonha, frase *"Campeão Geral: …"* no cabeçalho do pódio do Desenho) e os prêmios que o pódio não mostra (*Melhor Artista*, *Olho de Águia*, *Mão Mais Rápida* no texto da linha).
+- **Evite:** coroa, mão ou pessoa no lugar da posição. A coroa fica reservada ao **Moderador** (Padrão 4).

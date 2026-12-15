@@ -331,6 +331,13 @@ Todas as escalas utilizam a família **Plus Jakarta Sans** mapeada por peso expl
 | `podium.firstBg` | `color.highlight-container` | Novo (Destaque do 1º colocado no Pódio sem borda) |
 | `podium.secondBg` | `color.action-container` | Novo (Coluna do 2º colocado no Pódio) |
 | `podium.thirdBg` | `color.secondary-container` | Novo (Coluna do 3º colocado no Pódio) |
+| `rankBadge.size`, `rankBadge.sizeCompact` | `48 dp` (`space.xl + space.md`) / `40 dp` (`space.xl + space.sm`) | Novo (v1.7.0 — forma da posição no Placar e nas listas dos jogos) |
+| `rankBadge.shapes.first`, `.second`, `.third` | Sunny (`8` lobos, `0,1`), Cookie (`6`, `0,07`), Clover (`4`, `0,12`) | Novo (v1.7.0 — *Shape Library* M3 Expressive: `r(θ) = R · (1 + amplitude · cos(lobos · θ))`) |
+| `rankBadge.otherBg`, `rankBadge.otherText` | `color.surface-variant` / `color.on-surface` | Novo (v1.7.0 — círculo do 4º lugar em diante; 1º–3º usam `podium.*BadgeBg`/`*BadgeText`) |
+| `rankBadge.entryScale`, `rankBadge.entryRotationDeg`, `rankBadge.staggerStep` | `0,6`, `-45°`, `75 ms` (`motion.duration.short / 2`) | Novo (v1.7.0 — entrada com `spring.spatial`, de cima para baixo) |
+| `rankBar.height`, `rankBar.radius` | `space.sm` (`8 dp`) / `radius.full` | Novo (v1.7.0 — barra de distância até o 1º) |
+| `rankBar.track` | `color.surface-variant` | Novo (v1.7.0 — trilha da barra) |
+| `rankBar.firstFill`, `.secondFill`, `.thirdFill`, `.otherFill` | `color.highlight-border`, `color.action`, `color.secondary`, `color.outline` | Novo (v1.7.0 — preenchimento por posição; o 1º usa a borda de destaque para contrastar com `card.bgHighlight`) |
 | `splash.bg` | `color.action` (claro) / `color.surface` (escuro) | Novo (Fundo da tela de abertura animada) |
 | `splash.ambientTop*`, `splash.ambientBottom*`, `splash.haloSize` | Formas orgânicas (`260`/`280 dp`) + halo (`210 dp`) | Novo (v1.2.0 — composição ambiente do storyboard Figma) |
 | `splash.stageWidth`, `splash.stageHeight`, `splash.orbital*`, `splash.titleSize` | Palco (`260×192 dp`), orbitais (`52`/`48`/`34 dp`) e título (`40 dp`) | Novo (v1.2.0 — orbitais com rotação e escala M3 Spring) |

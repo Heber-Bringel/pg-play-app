@@ -6,7 +6,8 @@ import type {
   DesenhoPlayer,
 } from '@/model/entities/multiplayerSession';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
-import { ExpressiveTag } from '@/view/components/expressiveTag';
+import { RankingTeamRow } from '@/view/components/rankingTeamRow';
+import { RankShapeBadge } from '@/view/components/rankShapeBadge';
 import { useTheme, type AppTokens } from '@/view/theme';
 
 export type DesenhoPodiumSectionProps = {
@@ -97,16 +98,6 @@ export const DesenhoPodiumSection = ({
               : isSecond
                 ? styles.secondColumn
                 : styles.thirdColumn;
-            const badgeStyle = isFirst
-              ? styles.firstBadge
-              : isSecond
-                ? styles.secondBadge
-                : styles.thirdBadge;
-            const badgeTextStyle = isFirst
-              ? styles.firstBadgeText
-              : isSecond
-                ? styles.secondBadgeText
-                : styles.thirdBadgeText;
             const nameColorStyle = isFirst
               ? styles.firstText
               : isSecond
@@ -124,11 +115,14 @@ export const DesenhoPodiumSection = ({
                 accessible
                 accessibilityLabel={`${rank}º lugar: ${displayName}, ${player.score} pontos`}
               >
-                <View style={[styles.rankCircleBase, badgeStyle]}>
-                  <Text allowFontScaling style={badgeTextStyle}>
-                    {`${rank}º`}
-                  </Text>
-                </View>
+                <RankShapeBadge
+                  position={rank}
+                  diameter={
+                    isFirst
+                      ? activeTokens.component.podium.firstBadgeSize
+                      : activeTokens.component.podium.badgeSize
+                  }
+                />
 
                 <Text
                   allowFontScaling
@@ -155,34 +149,12 @@ export const DesenhoPodiumSection = ({
         </View>
       )}
 
-      {(awards.generalChampion || awards.bestArtist || awards.eagleEye) && (
+      {(awards.bestArtist || awards.eagleEye) && (
         <View style={styles.sectionCard}>
           <Text allowFontScaling style={styles.sectionTitle}>
             Destaques da Sala
           </Text>
           <View style={styles.awardsList}>
-            {awards.generalChampion && (
-              <View style={styles.awardRow}>
-                <MaterialCommunityIcons
-                  name="crown"
-                  size={activeTokens.semantic.icon.md}
-                  color={activeTokens.component.podium.firstBadgeBg}
-                />
-                <View style={styles.awardInfo}>
-                  <Text allowFontScaling style={styles.awardTitle}>
-                    {`Campeão: ${awards.generalChampion.nickname}${
-                      awards.generalChampion.id === currentPlayerId
-                        ? ' (Você)'
-                        : ''
-                    }`}
-                  </Text>
-                  <Text allowFontScaling style={styles.awardMetric}>
-                    {`${awards.generalChampion.score} pontos no placar geral`}
-                  </Text>
-                </View>
-              </View>
-            )}
-
             {awards.bestArtist && (
               <View style={styles.awardRow}>
                 <MaterialCommunityIcons
@@ -233,15 +205,15 @@ export const DesenhoPodiumSection = ({
         {rankedPlayers.map((player, index) => {
           const isMe = player.id === currentPlayerId;
           return (
-            <View key={player.id} style={styles.rankRow}>
-              <Text allowFontScaling style={styles.rankName}>
-                {`${index + 1}º · ${player.nickname}${isMe ? ' (Você)' : ''}`}
-              </Text>
-              <ExpressiveTag
-                label={`${player.score} pts`}
-                tone={index === 0 ? 'highlight' : 'neutral'}
-              />
-            </View>
+            <RankingTeamRow
+              key={player.id}
+              position={index + 1}
+              teamName={`${player.nickname}${isMe ? ' (Você)' : ''}`}
+              score={player.score}
+              isLeader={index === 0 && player.score > 0}
+              maxScore={rankedPlayers[0]?.score ?? 0}
+              size="compact"
+            />
           );
         })}
       </View>
@@ -349,47 +321,6 @@ const createStyles = (activeTokens: AppTokens) => {
       backgroundColor: podium.thirdBg,
       borderRadius: podium.radiusOther,
     },
-    rankCircleBase: {
-      borderRadius: radius.full,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    firstBadge: {
-      width: podium.firstBadgeSize,
-      height: podium.firstBadgeSize,
-      backgroundColor: podium.firstBadgeBg,
-    },
-    secondBadge: {
-      width: podium.badgeSize,
-      height: podium.badgeSize,
-      backgroundColor: podium.secondBadgeBg,
-    },
-    thirdBadge: {
-      width: podium.badgeSize,
-      height: podium.badgeSize,
-      backgroundColor: podium.thirdBadgeBg,
-    },
-    firstBadgeText: {
-      fontFamily: font.label.family,
-      fontSize: font.label.size,
-      fontWeight: font.label.weight,
-      lineHeight: font.label.lineHeight,
-      color: podium.firstBadgeText,
-    },
-    secondBadgeText: {
-      fontFamily: font.tag.family,
-      fontSize: font.tag.size,
-      fontWeight: font.tag.weight,
-      lineHeight: font.tag.lineHeight,
-      color: podium.secondBadgeText,
-    },
-    thirdBadgeText: {
-      fontFamily: font.tag.family,
-      fontSize: font.tag.size,
-      fontWeight: font.tag.weight,
-      lineHeight: font.tag.lineHeight,
-      color: podium.thirdBadgeText,
-    },
     firstPlayerName: {
       fontFamily: font.tag.family,
       fontSize: font.tag.size,
@@ -476,21 +407,6 @@ const createStyles = (activeTokens: AppTokens) => {
       fontWeight: font.caption.weight,
       lineHeight: font.caption.lineHeight,
       color: color.onSurfaceMuted,
-    },
-    rankRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      gap: space.sm,
-      paddingVertical: space.xs,
-    },
-    rankName: {
-      fontFamily: font.subtitle.family,
-      fontSize: font.subtitle.size,
-      fontWeight: font.subtitle.weight,
-      lineHeight: font.subtitle.lineHeight,
-      color: color.onSurface,
-      flexShrink: 1,
     },
     waitingBanner: {
       flexDirection: 'row',

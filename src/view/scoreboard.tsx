@@ -106,7 +106,7 @@ export const ScoreboardScreen = () => {
   const teamsCountLabel =
     state.teams.length === 1 ? '1 equipe' : `${state.teams.length} equipes`;
   const summaryStatus = state.leaderTeam
-    ? `Líder: ${state.leaderTeam.name}`
+    ? null
     : state.totalPoints > 0
       ? 'Empate na liderança'
       : 'Jogue uma dinâmica para começar a pontuar';
@@ -164,9 +164,11 @@ export const ScoreboardScreen = () => {
               <Text allowFontScaling style={styles.summaryMetric}>
                 {`${teamsCountLabel} · ${state.totalPoints} pts no encontro`}
               </Text>
-              <Text allowFontScaling style={styles.summaryStatus}>
-                {summaryStatus}
-              </Text>
+              {summaryStatus ? (
+                <Text allowFontScaling style={styles.summaryStatus}>
+                  {summaryStatus}
+                </Text>
+              ) : null}
             </View>
 
             <View style={styles.list}>
@@ -179,6 +181,7 @@ export const ScoreboardScreen = () => {
                     teamName={team.name}
                     score={team.score}
                     isLeader={isLeader}
+                    maxScore={state.teams[0]?.score ?? 0}
                   />
                 );
               })}

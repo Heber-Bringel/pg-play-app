@@ -10,6 +10,8 @@ import type {
 import { AdedonhaPodiumCelebration } from '@/view/components/adedonhaPodiumCelebration';
 import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveTag } from '@/view/components/expressiveTag';
+import { RankProgressBar } from '@/view/components/rankProgressBar';
+import { RankShapeBadge } from '@/view/components/rankShapeBadge';
 import { useTheme, type AppTokens } from '@/view/theme';
 
 const COUNT_UP_STEPS = 12;
@@ -200,6 +202,7 @@ export const AdedonhaSummarySection = ({
 
   const isFinished = room.phase === 'finished';
   const champion = awards.generalChampion ?? rankedPlayers[0] ?? null;
+  const leaderScore = rankedPlayers[0]?.score ?? 0;
   const lastPlayer =
     rankedPlayers.length >= 2 ? rankedPlayers[rankedPlayers.length - 1] : null;
   const isAdvancingRound = pendingAction === 'next_round';
@@ -311,7 +314,6 @@ export const AdedonhaSummarySection = ({
             {rankedPlayers.map((player, index) => {
               const isLeader = index === 0;
               const isMe = player.id === currentPlayerId;
-              const isFastest = awards.fastestHand?.id === player.id;
               return (
                 <AnimatedRankRow
                   key={player.id}
@@ -324,20 +326,10 @@ export const AdedonhaSummarySection = ({
                     style={[styles.rankRow, isLeader && styles.rankRowLeader]}
                   >
                     <View style={styles.rankLeft}>
-                      <MaterialCommunityIcons
-                        name={
-                          isLeader
-                            ? 'crown'
-                            : isFastest
-                              ? 'hand-back-right'
-                              : 'account'
-                        }
-                        size={activeTokens.semantic.icon.md}
-                        color={
-                          isLeader
-                            ? activeTokens.component.card.borderLeader
-                            : activeTokens.semantic.color.action
-                        }
+                      <RankShapeBadge
+                        position={index + 1}
+                        size="compact"
+                        reduceMotion={reduceMotion}
                       />
                       <View style={styles.rankInfo}>
                         <Text
@@ -345,7 +337,7 @@ export const AdedonhaSummarySection = ({
                           numberOfLines={1}
                           style={styles.rankName}
                         >
-                          {`${index + 1}º · ${player.nickname}${isMe ? ' (Você)' : ''}`}
+                          {`${player.nickname}${isMe ? ' (Você)' : ''}`}
                         </Text>
                         <Text
                           allowFontScaling
@@ -354,6 +346,12 @@ export const AdedonhaSummarySection = ({
                         >
                           {buildPlayerHighlight(player)}
                         </Text>
+                        <RankProgressBar
+                          position={index + 1}
+                          score={player.score}
+                          maxScore={leaderScore}
+                          reduceMotion={reduceMotion}
+                        />
                         {renderPlayerDeltaRow(player)}
                       </View>
                     </View>
@@ -495,22 +493,11 @@ export const AdedonhaSummarySection = ({
                   style={[styles.rankRow, isLeader && styles.rankRowLeader]}
                 >
                   <View style={styles.rankLeft}>
-                    <View
-                      style={[
-                        styles.rankPosBadge,
-                        isLeader && styles.rankPosBadgeLeader,
-                      ]}
-                    >
-                      <Text
-                        allowFontScaling
-                        style={[
-                          styles.rankPosText,
-                          isLeader && styles.rankPosTextLeader,
-                        ]}
-                      >
-                        {`${index + 1}º`}
-                      </Text>
-                    </View>
+                    <RankShapeBadge
+                      position={index + 1}
+                      size="compact"
+                      reduceMotion={reduceMotion}
+                    />
                     <View style={styles.rankInfo}>
                       <Text
                         allowFontScaling
@@ -526,6 +513,12 @@ export const AdedonhaSummarySection = ({
                       >
                         {`Respostas únicas: ${player.uniqueAnswersCount} · Gritos: ${player.stopCount}`}
                       </Text>
+                      <RankProgressBar
+                        position={index + 1}
+                        score={player.score}
+                        maxScore={leaderScore}
+                        reduceMotion={reduceMotion}
+                      />
                       {renderPlayerDeltaRow(player)}
                     </View>
                   </View>
@@ -702,27 +695,6 @@ const createStyles = (activeTokens: AppTokens) => {
       alignItems: 'center',
       gap: space.sm,
       flex: 1,
-    },
-    rankPosBadge: {
-      width: space.xl,
-      height: space.xl,
-      borderRadius: radius.full,
-      backgroundColor: color.surfaceVariant,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    rankPosBadgeLeader: {
-      backgroundColor: color.highlight,
-    },
-    rankPosText: {
-      fontFamily: font.tag.family,
-      fontSize: font.tag.size,
-      lineHeight: font.tag.lineHeight,
-      fontWeight: font.tag.weight,
-      color: color.onSurface,
-    },
-    rankPosTextLeader: {
-      color: color.onHighlight,
     },
     rankInfo: {
       flex: 1,

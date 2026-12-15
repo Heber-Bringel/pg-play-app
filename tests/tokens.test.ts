@@ -26,6 +26,8 @@ import {
   guessFeed,
   navBar,
   podium,
+  rankBadge,
+  rankBar,
   splash,
   backgroundPattern,
 } from '@/view/theme';
@@ -268,6 +270,19 @@ describe('Sistema de Design PG Play Expressive v1.1.0 - Tokens (02-tokens.md)', 
     expect(podium.firstMinHeight).toBe(192);
     expect(podium.secondMinHeight).toBe(152);
     expect(podium.thirdMinHeight).toBe(128);
+    expect(rankBadge.size).toBe(48);
+    expect(rankBadge.sizeCompact).toBe(40);
+    expect(rankBadge.shapes.first).toEqual({ lobes: 8, amplitude: 0.1 });
+    expect(rankBadge.shapes.second).toEqual({ lobes: 6, amplitude: 0.07 });
+    expect(rankBadge.shapes.third).toEqual({ lobes: 4, amplitude: 0.12 });
+    expect(rankBadge.otherBg).toBe(color.surfaceVariant);
+    expect(rankBadge.staggerStep).toBe(75);
+    expect(rankBar.height).toBe(8);
+    expect(rankBar.track).toBe(color.surfaceVariant);
+    expect(rankBar.firstFill).toBe(color.highlightBorder);
+    expect(rankBar.secondFill).toBe(color.action);
+    expect(rankBar.thirdFill).toBe(color.secondary);
+    expect(rankBar.otherFill).toBe(color.outline);
     expect(splash.bg).toBe('#5B21B6');
     expect(darkTokens.component.splash.bg).toBe('#141218');
     expect(splash.ambientTopSize).toBe(260);

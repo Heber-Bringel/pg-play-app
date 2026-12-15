@@ -25,7 +25,7 @@ Origem no sistema base: Material 3 Assist / Status Badge. Situação: **Novo** (
 | `secondary` | Categoria de jogo, modo especial, palavra repetida | `secondary-container` | `secondary` (**5,18:1** / **10,12:1**) | `on-secondary-container` (**13,66:1** / **6,38:1**) |
 | `success` | Acerto, palavra única, alinhamento Cidade, sigilo confirmado | `success-container` | `success` (**5,02:1** / **12,16:1**) | `on-success-container` (**13,57:1**) |
 | `error` | Tentativas críticas, erro/alerta, alinhamento Assassino | `error-container` | `error` (**6,47:1** / **9,00:1**) | `on-error-container` (**13,22:1** / **8,51:1**) |
-| `highlight` | Líder do ranking, pontuação destacada | `highlight-container` | `highlight-border` (**4,92:1** / **11,15:1**) | `on-highlight-container` (**15,90:1** / **13,57:1**) |
+| `highlight` | Pontuação do 1º lugar no ranking, pontuação destacada | `highlight-container` | `highlight-border` (**4,92:1** / **11,15:1**) | `on-highlight-container` (**15,90:1** / **13,57:1**) |
 
 ## Acessibilidade
 

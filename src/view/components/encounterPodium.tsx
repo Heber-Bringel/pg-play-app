@@ -6,6 +6,7 @@ import {
   getFocusRingStyle,
   useKeyboardFocus,
 } from '@/view/components/useKeyboardFocus';
+import { RankShapeBadge } from '@/view/components/rankShapeBadge';
 import { useTheme, type AppTokens, type ThemeMode } from '@/view/theme';
 
 export type EncounterPodiumProps = {
@@ -75,16 +76,6 @@ export const EncounterPodium = ({
             : isSecond
               ? styles.secondColumn
               : styles.thirdColumn;
-          const badgeStyle = isFirst
-            ? styles.firstBadge
-            : isSecond
-              ? styles.secondBadge
-              : styles.thirdBadge;
-          const badgeTextStyle = isFirst
-            ? styles.firstBadgeText
-            : isSecond
-              ? styles.secondBadgeText
-              : styles.thirdBadgeText;
           const nameColorStyle = isFirst
             ? styles.firstText
             : isSecond
@@ -101,11 +92,14 @@ export const EncounterPodium = ({
               accessible
               accessibilityLabel={`${rank}º lugar: ${team.name}, ${team.score} pontos`}
             >
-              <View style={[styles.rankCircleBase, badgeStyle]}>
-                <Text allowFontScaling style={badgeTextStyle}>
-                  {`${rank}º`}
-                </Text>
-              </View>
+              <RankShapeBadge
+                position={rank}
+                diameter={
+                  isFirst
+                    ? activeTokens.component.podium.firstBadgeSize
+                    : activeTokens.component.podium.badgeSize
+                }
+              />
 
               <Text
                 allowFontScaling
@@ -237,47 +231,6 @@ const createStyles = (activeTokens: AppTokens) => {
       minHeight: podium.thirdMinHeight,
       backgroundColor: podium.thirdBg,
       borderRadius: podium.radiusOther,
-    },
-    rankCircleBase: {
-      borderRadius: radius.full,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    firstBadge: {
-      width: podium.firstBadgeSize,
-      height: podium.firstBadgeSize,
-      backgroundColor: podium.firstBadgeBg,
-    },
-    secondBadge: {
-      width: podium.badgeSize,
-      height: podium.badgeSize,
-      backgroundColor: podium.secondBadgeBg,
-    },
-    thirdBadge: {
-      width: podium.badgeSize,
-      height: podium.badgeSize,
-      backgroundColor: podium.thirdBadgeBg,
-    },
-    firstBadgeText: {
-      fontFamily: font.label.family,
-      fontSize: font.label.size,
-      fontWeight: font.label.weight,
-      lineHeight: font.label.lineHeight,
-      color: podium.firstBadgeText,
-    },
-    secondBadgeText: {
-      fontFamily: font.tag.family,
-      fontSize: font.tag.size,
-      fontWeight: font.tag.weight,
-      lineHeight: font.tag.lineHeight,
-      color: podium.secondBadgeText,
-    },
-    thirdBadgeText: {
-      fontFamily: font.tag.family,
-      fontSize: font.tag.size,
-      fontWeight: font.tag.weight,
-      lineHeight: font.tag.lineHeight,
-      color: podium.thirdBadgeText,
     },
     firstTeamName: {
       fontFamily: font.tag.family,

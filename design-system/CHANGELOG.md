@@ -4,6 +4,21 @@ Versões no formato `MAIOR.MENOR.CORREÇÃO` (Semantic Versioning). Mudanças qu
 
 ---
 
+## 1.7.0 · 14/12/2026
+
+- 1º lugar só com o número no ranking (`Issue #248` / `specs/089-ds-ranking-sem-coroa/`):
+  - **Novo [Padrão 6: Ranking e Pódio](05-padroes.md):** toda linha de ranking mostra a posição em número; nenhuma troca o número por ícone. O 1º se destaca pelo círculo `color.highlight` + `color.on-highlight`, fundo `card.bgHighlight` e borda `card.borderLeader`.
+  - **`RankingTeamRow` (Placar):** `1º` no lugar da coroa e sem a etiqueta "Líder"; o card do 1º fica com a mesma altura dos demais. O resumo do Placar deixa de repetir "Líder: [equipe]".
+  - **Adedonha:** Classificação Final com o mesmo círculo de posição da Classificação Parcial. A etiqueta "Campeão Geral" do banner de vitória continua.
+  - **Desenho Relâmpago:** Destaques da Sala sem "Campeão", que repetia o 1º do pódio.
+  - **Documentação:** [Card de Minigame](04-componentes/card-de-jogo.md) (linha "Pódio Líder"), [Tag](04-componentes/tag.md) (tom `highlight`) e nota em [07-teste-com-ia.md](07-teste-com-ia.md).
+- Ranking lúdico em todas as telas com placar (`Issue #248`, revisão do PR `#249`):
+  - **Novo componente [Linha de Ranking](04-componentes/linha-de-ranking.md):** `RankShapeBadge` (posição em forma Sunny, Cookie, Clover ou círculo, com mola `spring.spatial`), `RankProgressBar` (distância até o 1º, mola `spring.effects`) e `RankingTeamRow` com pontos em destaque e variante `compact`.
+  - **Novos tokens [02-tokens.md](02-tokens.md):** `rankBadge.*` (tamanhos, formas, entrada) e `rankBar.*` (altura, trilha e preenchimento por posição).
+  - **Telas:** Placar, Adedonha (Parcial e Final), Forca (Placar Parcial), Complete a Frase (Resultado), Desenho (Placar da Sala e Classificação Completa) e pódios da tela inicial e do Desenho.
+
+---
+
 ## 1.6.0 · 08/12/2026
 
 - Padronização de feedback visual, acessível e textual de erros (`Issue #187` e `#198` / `specs/068-ds-feedback-erros/`):

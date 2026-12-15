@@ -348,7 +348,7 @@ describe('DesenhoScreen — Testes de Tela com Mock (UC12 Multiplayer)', () => {
 
     const finishedScreen = await render(<DesenhoScreen />);
     expect(finishedScreen.getByText('Pódio Final — Desenho Relâmpago')).toBeTruthy();
-    expect(finishedScreen.getByText('Campeão: Ana')).toBeTruthy();
+    expect(finishedScreen.queryByText(/^Campeão:/)).toBeNull();
     expect(finishedScreen.getByText('Melhor Artista: Roger (Você)')).toBeTruthy();
   });
 
