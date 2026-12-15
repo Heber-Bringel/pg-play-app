@@ -3,7 +3,6 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { pgPlayUseCases } from '@/di/container';
 import type { ErrorVisualKind } from '@/model/entities/errorFeedback';
 import type { GameModalityFilter, Minigame } from '@/model/entities/minigame';
-import type { Team } from '@/model/entities/team';
 import { DomainError, toErrorVisualKind } from '@/model/errors';
 import type { IPgPlayUseCases } from '@/usecase/iPgPlayUseCases';
 
@@ -11,11 +10,7 @@ export type HubNavKey = 'games' | 'teams' | 'scoreboard';
 
 export type HubState = {
   games: Minigame[];
-  allGamesCount: number;
-  searchQuery: string;
   selectedModality: GameModalityFilter;
-  leaderTeam: Team | null;
-  totalTeams: number;
   loading: boolean;
   error: string | null;
   errorVisualKind: ErrorVisualKind | null;
@@ -23,12 +18,9 @@ export type HubState = {
 };
 
 export type HubActions = {
-  setSearchQuery: (query: string) => Promise<void>;
   setSelectedModality: (modality: GameModalityFilter) => Promise<void>;
   handleClearFilters: () => Promise<void>;
   handleSelectGame: (game: Minigame) => void;
-  handleOpenTeams: () => void;
-  handleOpenScoreboard: () => void;
   handleSelectNav: (key: HubNavKey) => void;
   handleDismissFilterError: () => void;
   handleRetry: () => Promise<void>;
@@ -45,12 +37,8 @@ export function useHubViewModel(
       : 'Todos';
 
   const [games, setGames] = useState<Minigame[]>([]);
-  const [allGamesCount, setAllGamesCount] = useState<number>(0);
-  const [searchQuery, setSearchQueryState] = useState<string>('');
   const [selectedModality, setSelectedModalityState] =
     useState<GameModalityFilter>(initialModality);
-  const [leaderTeam, setLeaderTeam] = useState<Team | null>(null);
-  const [totalTeams, setTotalTeams] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [errorVisualKind, setErrorVisualKind] =
@@ -59,8 +47,6 @@ export function useHubViewModel(
 
   const filterRequestRef = useRef<number>(0);
   const hasLoadedRef = useRef<boolean>(false);
-  const activeQueryRef = useRef<string>(searchQuery);
-  activeQueryRef.current = searchQuery;
   const activeModalityRef = useRef<GameModalityFilter>(selectedModality);
   activeModalityRef.current = selectedModality;
 
@@ -73,25 +59,10 @@ export function useHubViewModel(
       setErrorVisualKind(null);
       setFilterError(null);
       const targetModality = modalityOverride ?? initialModality;
-      const targetQuery = modalityOverride ? activeQueryRef.current : '';
       try {
-        const [allCatalog, filteredCatalog] = await Promise.all([
-          useCase.listMinigames('', 'Todos'),
-          targetModality === 'Todos' && targetQuery === ''
-            ? Promise.resolve(null)
-            : useCase.listMinigames(targetQuery, targetModality),
-        ]);
+        const catalog = await useCase.listMinigames('', targetModality);
         hasLoadedRef.current = true;
-        setGames(filteredCatalog ?? allCatalog);
-        setAllGamesCount(allCatalog.length);
-
-        try {
-          const scoreboard = await useCase.getScoreboard();
-          setTotalTeams(scoreboard.length);
-          setLeaderTeam(scoreboard.length > 0 ? scoreboard[0] : null);
-        } catch {
-          // Falha ao ler equipes/placar não bloqueia o catálogo de minigames.
-        }
+        setGames(catalog);
       } catch (err: unknown) {
         if (err instanceof DomainError) {
           setError(err.message);
@@ -119,10 +90,10 @@ export function useHubViewModel(
   );
 
   const applyFilters = useCallback(
-    async (query: string, modality: GameModalityFilter) => {
+    async (modality: GameModalityFilter) => {
       const requestId = ++filterRequestRef.current;
       try {
-        const filtered = await useCase.listMinigames(query, modality);
+        const filtered = await useCase.listMinigames('', modality);
         if (requestId === filterRequestRef.current) {
           setGames(filtered);
           setFilterError(null);
@@ -142,26 +113,17 @@ export function useHubViewModel(
     [useCase]
   );
 
-  const setSearchQuery = useCallback(
-    async (query: string) => {
-      setSearchQueryState(query);
-      await applyFilters(query, selectedModality);
-    },
-    [applyFilters, selectedModality]
-  );
-
   const setSelectedModality = useCallback(
     async (modality: GameModalityFilter) => {
       setSelectedModalityState(modality);
-      await applyFilters(searchQuery, modality);
+      await applyFilters(modality);
     },
-    [applyFilters, searchQuery]
+    [applyFilters]
   );
 
   const handleClearFilters = useCallback(async () => {
-    setSearchQueryState('');
     setSelectedModalityState('Todos');
-    await applyFilters('', 'Todos');
+    await applyFilters('Todos');
   }, [applyFilters]);
 
   const handleSelectGame = useCallback(
@@ -173,14 +135,6 @@ export function useHubViewModel(
     },
     [router]
   );
-
-  const handleOpenTeams = useCallback(() => {
-    router.push('/teams');
-  }, [router]);
-
-  const handleOpenScoreboard = useCallback(() => {
-    router.push('/scoreboard');
-  }, [router]);
 
   const handleSelectNav = useCallback(
     (key: HubNavKey) => {
@@ -208,11 +162,7 @@ export function useHubViewModel(
 
   const state: HubState = {
     games,
-    allGamesCount,
-    searchQuery,
     selectedModality,
-    leaderTeam,
-    totalTeams,
     loading,
     error,
     errorVisualKind,
@@ -220,12 +170,9 @@ export function useHubViewModel(
   };
 
   const actions: HubActions = {
-    setSearchQuery,
     setSelectedModality,
     handleClearFilters,
     handleSelectGame,
-    handleOpenTeams,
-    handleOpenScoreboard,
     handleSelectNav,
     handleDismissFilterError,
     handleRetry,
