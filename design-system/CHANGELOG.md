@@ -12,6 +12,10 @@ Versões no formato `MAIOR.MENOR.CORREÇÃO` (Semantic Versioning). Mudanças qu
   - **Adedonha:** Classificação Final com o mesmo círculo de posição da Classificação Parcial. A etiqueta "Campeão Geral" do banner de vitória continua.
   - **Desenho Relâmpago:** Destaques da Sala sem "Campeão", que repetia o 1º do pódio.
   - **Documentação:** [Card de Minigame](04-componentes/card-de-jogo.md) (linha "Pódio Líder"), [Tag](04-componentes/tag.md) (tom `highlight`) e nota em [07-teste-com-ia.md](07-teste-com-ia.md).
+- Ranking lúdico em todas as telas com placar (`Issue #248`, revisão do PR `#249`):
+  - **Novo componente [Linha de Ranking](04-componentes/linha-de-ranking.md):** `RankShapeBadge` (posição em forma Sunny, Cookie, Clover ou círculo, com mola `spring.spatial`), `RankProgressBar` (distância até o 1º, mola `spring.effects`) e `RankingTeamRow` com pontos em destaque e variante `compact`.
+  - **Novos tokens [02-tokens.md](02-tokens.md):** `rankBadge.*` (tamanhos, formas, entrada) e `rankBar.*` (altura, trilha e preenchimento por posição).
+  - **Telas:** Placar, Adedonha (Parcial e Final), Forca (Placar Parcial), Complete a Frase (Resultado), Desenho (Placar da Sala e Classificação Completa) e pódios da tela inicial e do Desenho.
 
 ---
 
