@@ -232,8 +232,43 @@ describe('Workflow .github/workflows/android-play-store.yml', () => {
     expect(yaml).toContain('npm run check');
     expect(yaml).toContain('npx expo prebuild --platform android --clean --no-install');
     expect(yaml).toContain('./gradlew bundleRelease --no-daemon');
-    expect(yaml).toContain('jarsigner -verify -strict');
+    expect(yaml).toContain('jarsigner -verify "$AAB_SOURCE"');
     expect(yaml).toContain('if: always()');
     expect(yaml).toContain('pg-play-release.keystore');
+  });
+
+  it('mostra a causa da falha da keystore em vez de descartar a saída do keytool', () => {
+    const yaml = fs.readFileSync(WORKFLOW, 'utf8');
+
+    // O keytool escreve os erros no stdout: descartá-lo escondeu a causa no run 49555180039.
+    expect(yaml).not.toMatch(/keytool[^\n]*>\s*\/dev\/null/);
+    expect(yaml).toContain('mostrar_saida_keytool');
+    expect(yaml).toContain('2> "$LOG_PATH"');
+    expect(yaml).toContain('if [ "$TAMANHO" -eq 0 ]');
+    expect(yaml).toContain('keytool -certreq');
+    expect(yaml).toContain('ANDROID_KEYSTORE_PASSWORD está incorreta');
+    expect(yaml).toContain('ANDROID_KEY_ALIAS não existe nesta keystore');
+    expect(yaml).toContain('ANDROID_KEY_PASSWORD não abre a chave');
+    expect(yaml).toContain('trap \'rm -f "$LOG_PATH" "$CSR_PATH"\' EXIT');
+  });
+
+  it('confere o certificado do AAB pela impressão digital, aceitando chave autoassinada', () => {
+    const yaml = fs.readFileSync(WORKFLOW, 'utf8');
+
+    // jarsigner -strict sai com código 4 para certificado autoassinado (chave de upload da Play Store).
+    expect(yaml).not.toContain('jarsigner -verify -strict');
+    expect(yaml).toContain('ANDROID_UPLOAD_CERT_SHA256=');
+    expect(yaml).toContain('"$SHA256_AAB" != "$ANDROID_UPLOAD_CERT_SHA256"');
+  });
+
+  it('usa versões das actions que rodam em Node.js 24', () => {
+    const yaml = fs.readFileSync(WORKFLOW, 'utf8');
+
+    expect(yaml).not.toMatch(/uses: [\w/-]+@v4\b/);
+    expect(yaml).toContain('actions/checkout@v7');
+    expect(yaml).toContain('actions/setup-node@v7');
+    expect(yaml).toContain('actions/setup-java@v6');
+    expect(yaml).toContain('gradle/actions/setup-gradle@v5');
+    expect(yaml).toContain('actions/upload-artifact@v7');
   });
 });
