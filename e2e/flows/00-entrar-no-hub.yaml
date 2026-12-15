@@ -1,12 +1,20 @@
-appId: br.edu.ifpi.pgplay
+appId: br.pgplay.app
+tags:
+  - subflow
 ---
 - extendedWaitUntil:
     notVisible: "Abrindo PG PLAY.*"
-    timeout: 10000
+    timeout: 15000
 - extendedWaitUntil:
-    visible: "Iniciar Jogos"
-    timeout: 10000
+    visible: "Boas-vindas ao PG!"
+    timeout: 15000
+- runFlow:
+    file: 00-rolar-ate-visivel.yaml
+    env:
+      ELEMENTO_ALVO: "Iniciar Jogos"
 - tapOn: "Iniciar Jogos"
 - extendedWaitUntil:
     visible: "Jogos do Encontro"
     timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 2000
