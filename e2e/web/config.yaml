@@ -1,0 +1,15 @@
+flows:
+  - "01-hub-e-cadastro-equipes.yaml"
+  - "02-partida-quiz-ate-placar.yaml"
+  - "03-partida-forca-e-reinicio.yaml"
+includeTags:
+  - web
+excludeTags:
+  - android
+  - subflow
+executionOrder:
+  continueOnFailure: true
+  flowsOrder:
+    - "01 - Hub e Cadastro de Equipes (Web Metro)"
+    - "02 - Partida Quiz ate Placar (Web Metro)"
+    - "03 - Partida Forca e Reinicio (Web Metro)"

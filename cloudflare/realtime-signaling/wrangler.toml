@@ -1,0 +1,27 @@
+name = "pg-play-realtime-signaling"
+main = "src/index.ts"
+compatibility_date = "2025-04-01"
+
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true
+
+[durable_objects]
+bindings = [
+  { name = "MULTIPLAYER_ROOM", class_name = "MultiplayerRoomDO" }
+]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RoomSignalingRegistry"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["MultiplayerRoomDO"]
+
+# Remove a antiga sinalização WebRTC (RoomSignalingRegistry), substituída pelas salas com WebSocket.
+[[migrations]]
+tag = "v3"
+deleted_classes = ["RoomSignalingRegistry"]

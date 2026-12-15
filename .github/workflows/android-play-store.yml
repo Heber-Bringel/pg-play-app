@@ -1,0 +1,273 @@
+name: Android Play Store — Build AAB
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: 'Android versionCode (opcional; padrão: expo.android.versionCode do app.json ou github.run_number)'
+        required: false
+        default: ''
+        type: string
+      version_name:
+        description: 'Versão semver (opcional; padrão: tag v* ou app.json)'
+        required: false
+        default: ''
+        type: string
+  push:
+    tags:
+      - 'v*'
+
+concurrency:
+  group: android-play-store-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validar Arquitetura, Design System e Testes
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v7
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Executar verificações obrigatórias (npm run check)
+        run: npm run check
+
+  build-aab:
+    name: Gerar AAB Assinado para Play Store
+    needs: validate
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: write
+
+    env:
+      CI: 'true'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_PUBLIC_CLOUDFLARE_MULTIPLAYER_URL: ${{ vars.EXPO_PUBLIC_CLOUDFLARE_MULTIPLAYER_URL || 'https://pg-play-realtime-signaling.douglasleone09.workers.dev' }}
+      EXPO_PUBLIC_CLOUDFLARE_SIGNALING_URL: ${{ vars.EXPO_PUBLIC_CLOUDFLARE_SIGNALING_URL || vars.EXPO_PUBLIC_CLOUDFLARE_MULTIPLAYER_URL || 'https://pg-play-realtime-signaling.douglasleone09.workers.dev' }}
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v7
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Configurar Java 17 (Temurin)
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Configurar cache do Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Validar e decodificar keystore Android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          KEYSTORE_PATH="$RUNNER_TEMP/pg-play-release.keystore"
+          LOG_PATH="$RUNNER_TEMP/keystore-check.log"
+          CSR_PATH="$RUNNER_TEMP/keystore-check.csr"
+          # A saída bruta do keytool pode conter o alias: nunca fica no runner.
+          trap 'rm -f "$LOG_PATH" "$CSR_PATH"' EXIT
+
+          falhar() {
+            echo "::error title=Keystore Android::$1"
+            exit 1
+          }
+
+          # O keytool escreve os erros no stdout. Mostra as primeiras linhas
+          # trocando os valores dos secrets por *** (o GitHub também mascara).
+          mostrar_saida_keytool() {
+            local texto valor
+            texto="$(head -c 2000 "$LOG_PATH")"
+            for valor in "$ANDROID_KEYSTORE_PASSWORD" "$ANDROID_KEY_ALIAS" "$ANDROID_KEY_PASSWORD"; do
+              texto="${texto//"$valor"/***}"
+              texto="${texto//"${valor,,}"/***}"
+            done
+            printf '%s\n' "$texto" | grep -v '^[[:space:]]*$' | head -n 5 | sed 's/^/  keytool: /' || true
+          }
+
+          ausentes=""
+          for var_name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!var_name:-}" ]; then
+              ausentes="$ausentes $var_name"
+            fi
+          done
+          if [ -n "$ausentes" ]; then
+            falhar "Secrets obrigatórios vazios ou ausentes no ambiente production:$ausentes"
+          fi
+
+          # Avisa sobre erros comuns de cópia sem exibir os valores.
+          re_aspas="^[\"'].*[\"']$"
+          for var_name in ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            valor="${!var_name}"
+            if [[ "$valor" =~ ^[[:space:]] || "$valor" =~ [[:space:]]$ ]]; then
+              echo "::warning title=Keystore Android::$var_name começa ou termina com espaço ou quebra de linha."
+            fi
+            if [[ "$valor" =~ $re_aspas ]]; then
+              echo "::warning title=Keystore Android::$var_name está entre aspas. Cadastre o valor sem as aspas do credentials.json."
+            fi
+          done
+
+          if ! printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n\t ' | base64 -d > "$KEYSTORE_PATH" 2> "$LOG_PATH"; then
+            echo "  base64: $(head -c 300 "$LOG_PATH")"
+            falhar "ANDROID_KEYSTORE_BASE64 não é um Base64 válido. Gere de novo a partir do arquivo .jks."
+          fi
+          chmod 600 "$KEYSTORE_PATH"
+
+          TAMANHO="$(wc -c < "$KEYSTORE_PATH" | tr -d ' ')"
+          if [ "$TAMANHO" -eq 0 ]; then
+            falhar "A keystore decodificada está vazia (0 bytes). Confira o secret ANDROID_KEYSTORE_BASE64."
+          fi
+          ASSINATURA="$(head -c 4 "$KEYSTORE_PATH" | od -An -tx1 | tr -d ' \n')"
+          case "$ASSINATURA" in
+            feedfeed) FORMATO="JKS" ;;
+            cececece) FORMATO="JCEKS" ;;
+            30*) FORMATO="PKCS12" ;;
+            *) falhar "O arquivo decodificado ($TAMANHO bytes) não é uma keystore JKS nem PKCS12. Confira se ANDROID_KEYSTORE_BASE64 veio do arquivo .jks certo." ;;
+          esac
+          echo "Keystore decodificada: $TAMANHO bytes, formato $FORMATO."
+
+          if ! keytool -list -keystore "$KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" > "$LOG_PATH" 2>&1; then
+            mostrar_saida_keytool
+            falhar "Não foi possível abrir a keystore: ANDROID_KEYSTORE_PASSWORD está incorreta (campo keystorePassword do credentials.json) ou o arquivo não é a keystore esperada."
+          fi
+          CHAVES="$(grep -c 'PrivateKeyEntry' "$LOG_PATH" || true)"
+          echo "Senha da keystore conferida: $CHAVES chave(s) privada(s) na keystore."
+
+          if ! keytool -list -keystore "$KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" > "$LOG_PATH" 2>&1; then
+            mostrar_saida_keytool
+            falhar "ANDROID_KEY_ALIAS não existe nesta keystore (campo keyAlias do credentials.json)."
+          fi
+          echo "Alias conferido."
+
+          # -certreq só funciona se a senha da chave abrir a chave privada.
+          if ! keytool -certreq -keystore "$KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" -keypass "$ANDROID_KEY_PASSWORD" -file "$CSR_PATH" > "$LOG_PATH" 2>&1; then
+            mostrar_saida_keytool
+            falhar "ANDROID_KEY_PASSWORD não abre a chave do alias informado (campo keyPassword do credentials.json)."
+          fi
+          echo "Senha da chave conferida."
+
+          keytool -list -v -keystore "$KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" > "$LOG_PATH" 2>&1
+          SHA256_CERT="$(grep -m1 -E '^[[:space:]]*SHA256:' "$LOG_PATH" | sed -E 's/^[[:space:]]*SHA256:[[:space:]]*//' || true)"
+          if [ -z "$SHA256_CERT" ]; then
+            falhar "Não foi possível ler a impressão digital SHA-256 do certificado da keystore."
+          fi
+          echo "Certificado de upload (SHA-256): $SHA256_CERT"
+
+          echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          echo "ANDROID_UPLOAD_CERT_SHA256=$SHA256_CERT" >> "$GITHUB_ENV"
+
+      - name: Definir versão e versionCode no app.json
+        id: version
+        env:
+          INPUT_VERSION_CODE: ${{ inputs.version_code }}
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+        run: node scripts/preparar-build-android-release.mjs --before-prebuild
+
+      - name: Gerar projeto nativo Android (Expo Prebuild)
+        run: npx expo prebuild --platform android --clean --no-install
+
+      - name: Configurar assinatura de release no Gradle
+        run: node scripts/preparar-build-android-release.mjs --after-prebuild
+
+      - name: Compilar Android App Bundle (.aab) assinado
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew bundleRelease --no-daemon
+
+      - name: Verificar assinatura e preparar artefato
+        run: |
+          set -euo pipefail
+          AAB_SOURCE="android/app/build/outputs/bundle/release/app-release.aab"
+          if [ ! -f "$AAB_SOURCE" ]; then
+            echo "Erro: arquivo AAB não encontrado em $AAB_SOURCE"
+            exit 1
+          fi
+
+          # Sem -strict: com -strict o jarsigner sai com código 4 para certificado
+          # autoassinado, que é o caso normal de uma chave de upload da Play Store.
+          if ! SAIDA_JARSIGNER="$(jarsigner -verify "$AAB_SOURCE" 2>&1)"; then
+            echo "$SAIDA_JARSIGNER"
+            echo "::error title=Assinatura do AAB::jarsigner não conseguiu verificar o AAB."
+            exit 1
+          fi
+          if ! grep -q 'jar verified' <<< "$SAIDA_JARSIGNER" || grep -qi 'unsigned' <<< "$SAIDA_JARSIGNER"; then
+            echo "$SAIDA_JARSIGNER"
+            echo "::error title=Assinatura do AAB::O AAB não está assinado por completo."
+            exit 1
+          fi
+
+          # O certificado do AAB precisa ser exatamente o da keystore de produção
+          # (isso também barra o certificado Android Debug).
+          SHA256_AAB="$(keytool -printcert -jarfile "$AAB_SOURCE" | grep -m1 -E '^[[:space:]]*SHA256:' | sed -E 's/^[[:space:]]*SHA256:[[:space:]]*//' || true)"
+          if [ -z "$SHA256_AAB" ] || [ "$SHA256_AAB" != "$ANDROID_UPLOAD_CERT_SHA256" ]; then
+            echo "::error title=Assinatura do AAB::O AAB foi assinado com outro certificado (SHA-256 ${SHA256_AAB:-desconhecido}) e não com a keystore de produção ($ANDROID_UPLOAD_CERT_SHA256)."
+            exit 1
+          fi
+          echo "AAB assinado com a keystore de produção (SHA-256 $SHA256_AAB)."
+
+          AAB_DEST="$RUNNER_TEMP/pg-play-v${{ steps.version.outputs.version_name }}-vc${{ steps.version.outputs.version_code }}.aab"
+          cp "$AAB_SOURCE" "$AAB_DEST"
+          sha256sum "$AAB_DEST" > "${AAB_DEST}.sha256"
+
+          echo "AAB_FILE=$AAB_DEST" >> "$GITHUB_ENV"
+          echo "SHA_FILE=${AAB_DEST}.sha256" >> "$GITHUB_ENV"
+
+      - name: Publicar AAB como Artifact do GitHub Actions
+        uses: actions/upload-artifact@v7
+        with:
+          name: pg-play-android-v${{ steps.version.outputs.version_name }}-vc${{ steps.version.outputs.version_code }}
+          path: |
+            ${{ env.AAB_FILE }}
+            ${{ env.SHA_FILE }}
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Anexar AAB na GitHub Release (tags v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$AAB_FILE" "$SHA_FILE" --clobber
+          else
+            gh release create "$TAG" "$AAB_FILE" "$SHA_FILE" --title "PG PLAY $TAG" --generate-notes
+          fi
+
+      - name: Remover keystore temporária
+        if: always()
+        run: rm -f "${ANDROID_KEYSTORE_PATH:-$RUNNER_TEMP/pg-play-release.keystore}"

@@ -1,0 +1,8 @@
+appId: br.pgplay.app
+name: "01 - Hub e Cadastro de Equipes (Android Emulator)"
+tags:
+  - android
+  - emulator
+---
+- runFlow: flows/00-inicializar-android.yaml
+- runFlow: flows/01-hub-e-cadastro-equipes-steps.yaml

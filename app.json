@@ -1,0 +1,43 @@
+{
+  "expo": {
+    "name": "PG PLAY",
+    "slug": "pg-play-app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "pgplay",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "br.pgplay.app",
+      "versionCode": 6,
+      "softwareKeyboardLayoutMode": "resize"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-audio",
+      "@config-plugins/react-native-webrtc",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splash-emblem.png",
+          "imageWidth": 208,
+          "resizeMode": "contain",
+          "backgroundColor": "#5B21B6",
+          "dark": {
+            "backgroundColor": "#141218"
+          }
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

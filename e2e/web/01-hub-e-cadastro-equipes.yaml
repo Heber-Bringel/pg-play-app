@@ -1,0 +1,12 @@
+url: http://localhost:8081/
+name: "01 - Hub e Cadastro de Equipes (Web Metro)"
+tags:
+  - web
+  - metro
+env:
+  METRO_WEB_URL: "http://localhost:8081/"
+---
+- openLink: ${METRO_WEB_URL}
+- clearState
+- openLink: ${METRO_WEB_URL}
+- runFlow: ../flows/01-hub-e-cadastro-equipes-steps.yaml

@@ -3,8 +3,33 @@ Thumbs.db
 node_modules/
 coverage/
 .expo/
+.env
+.env.local
+.env.*.local
 IHC – Unidade 5 Sistemas de Design.pdf
 atividade-sistema-de-design.md
 mvp-pg-play.html
 Tutoriais-de-PDM (1).pdf
 Montando um Harness MVVM Sofisticado.pptx
+
+# Expo
+expo-env.d.ts
+dist/
+web-build/
+
+# Firebase Hosting (cache local do deploy)
+.firebase/
+
+# Cloudflare Worker (segredos locais e dependências)
+.dev.vars
+cloudflare/**/node_modules/
+cloudflare/**/.wrangler/
+
+# Assinatura Android / EAS (keystores, credenciais e pacotes gerados — nunca versionar)
+*.jks
+*.keystore
+credentials.json
+credentials-*.json
+credentials/
+*.aab
+*.apk

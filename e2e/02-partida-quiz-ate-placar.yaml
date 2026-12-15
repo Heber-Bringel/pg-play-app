@@ -1,0 +1,8 @@
+appId: br.pgplay.app
+name: "02 - Partida Quiz ate Placar (Android Emulator)"
+tags:
+  - android
+  - emulator
+---
+- runFlow: flows/00-inicializar-android.yaml
+- runFlow: flows/02-partida-quiz-ate-placar-steps.yaml

@@ -1,0 +1,12 @@
+url: http://localhost:8081/
+name: "02 - Partida Quiz ate Placar (Web Metro)"
+tags:
+  - web
+  - metro
+env:
+  METRO_WEB_URL: "http://localhost:8081/"
+---
+- openLink: ${METRO_WEB_URL}
+- clearState
+- openLink: ${METRO_WEB_URL}
+- runFlow: ../flows/02-partida-quiz-ate-placar-steps.yaml

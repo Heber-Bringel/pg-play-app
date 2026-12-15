@@ -1,0 +1,95 @@
+appId: br.pgplay.app
+tags:
+  - subflow
+---
+- runFlow: 00-entrar-no-hub.yaml
+- runFlow:
+    file: 00-rolar-ate-visivel.yaml
+    env:
+      ELEMENTO_ALVO: "Quiz Relâmpago.*"
+- tapOn: "Quiz Relâmpago.*"
+- extendedWaitUntil:
+    visible: "Passe o celular para:"
+    timeout: 10000
+- runFlow:
+    file: 00-rolar-ate-visivel.yaml
+    env:
+      ELEMENTO_ALVO: "Regras da Partida"
+- assertVisible: "Regras da Partida"
+- runFlow:
+    file: 00-rolar-ate-visivel.yaml
+    env:
+      ELEMENTO_ALVO: "Quantidade de perguntas"
+- runFlow:
+    when:
+      platform: Web
+    commands:
+      - swipe:
+          start: "50%, 70%"
+          end: "50%, 20%"
+          duration: 400
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - scrollUntilVisible:
+          element: "Estou Pronto!"
+          direction: DOWN
+          timeout: 10000
+          visibilityPercentage: 90
+- tapOn:
+    text: "5( perguntas)?"
+    below: "Quantidade de perguntas"
+- assertVisible: ".*4 perguntas.*"
+- runFlow:
+    when:
+      platform: Web
+    commands:
+      - swipe:
+          start: "50%, 70%"
+          end: "50%, 25%"
+          duration: 400
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - scrollUntilVisible:
+          element: "Estou Pronto!"
+          direction: DOWN
+          timeout: 10000
+          visibilityPercentage: 90
+- evalScript: ${output.quizStep = 0}
+- repeat:
+    while:
+      notVisible: "Quiz Relâmpago Concluído!"
+      true: ${output.quizStep < 6}
+    commands:
+      - evalScript: ${output.quizStep = output.quizStep + 1}
+      - runFlow:
+          when:
+            true: ${output.quizStep > 1}
+          commands:
+            - extendedWaitUntil:
+                visible: "Estou Pronto!"
+                timeout: 10000
+      - tapOn: "Estou Pronto!"
+      - extendedWaitUntil:
+          visible:
+            id: "(.*quiz-option-A|Alternativa A:.*)"
+          timeout: 15000
+      - assertVisible: "(?s)Pergunta .*/4.*"
+      - tapOn:
+          id: "(.*quiz-option-A|Alternativa A:.*)"
+      - extendedWaitUntil:
+          visible: "(Resposta Correta!.*|Não foi dessa vez.*|Tempo Esgotado!.*)"
+          timeout: 10000
+      - waitForAnimationToEnd:
+          timeout: 2000
+      - tapOn: "(Próxima Pergunta|Ver Resultado)"
+- extendedWaitUntil:
+    visible: "Quiz Relâmpago Concluído!"
+    timeout: 10000
+- tapOn: "Ir para o Placar Final"
+- extendedWaitUntil:
+    visible: "Ranking do Encontro"
+    timeout: 10000

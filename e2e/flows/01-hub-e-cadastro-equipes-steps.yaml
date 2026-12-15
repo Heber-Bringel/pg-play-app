@@ -1,0 +1,60 @@
+appId: br.pgplay.app
+tags:
+  - subflow
+---
+- runFlow: 00-entrar-no-hub.yaml
+- assertVisible: "Mímica Expressiva.*"
+- assertVisible: "Quiz Relâmpago.*"
+- tapOn: "(Filtrar por )?1 Celular"
+- assertVisible: "Quiz Relâmpago.*"
+- tapOn: "(Filtrar por )?Multi-Celular"
+- assertVisible: "Adedonha.*"
+- tapOn: "(Filtrar por )?Todos"
+- assertVisible: "Mímica Expressiva.*"
+- runFlow:
+    file: 00-rolar-ate-visivel.yaml
+    env:
+      ELEMENTO_ALVO: "Jogo da Forca.*"
+- assertVisible: "Jogo da Forca.*"
+- tapOn: "(Ir para )?Equipes"
+- extendedWaitUntil:
+    visible: "Equipes do Encontro"
+    timeout: 10000
+- tapOn:
+    id: "(.*team-name-input|Nome da Equipe)"
+- inputText: "A"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
+      - waitForAnimationToEnd:
+          timeout: 2000
+- tapOn: "Adicionar Equipe"
+- assertVisible: "Digite um nome com pelo menos 2 letras para a equipe."
+- tapOn:
+    id: "(.*team-name-input|Nome da Equipe)"
+- eraseText: 10
+- inputText: "Equipe Relampago"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
+      - waitForAnimationToEnd:
+          timeout: 2000
+- tapOn: "Adicionar Equipe"
+- runFlow:
+    file: 00-rolar-ate-visivel.yaml
+    env:
+      ELEMENTO_ALVO: "Equipe Relampago"
+- assertVisible: "Equipes Cadastradas"
+- assertVisible: "Equipe Relampago"
+- runFlow:
+    file: 00-rolar-ate-visivel.yaml
+    env:
+      ELEMENTO_ALVO: "Escolher Jogo"
+- tapOn: "Escolher Jogo"
+- extendedWaitUntil:
+    visible: "Jogos do Encontro"
+    timeout: 10000
