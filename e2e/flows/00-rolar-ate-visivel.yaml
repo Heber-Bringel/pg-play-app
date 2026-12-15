@@ -1,0 +1,30 @@
+appId: br.pgplay.app
+tags:
+  - subflow
+---
+- runFlow:
+    when:
+      platform: Android
+      notVisible: ${ELEMENTO_ALVO}
+    commands:
+      - scrollUntilVisible:
+          element: ${ELEMENTO_ALVO}
+          direction: DOWN
+          timeout: 10000
+          visibilityPercentage: 75
+- runFlow:
+    when:
+      platform: Web
+      notVisible: ${ELEMENTO_ALVO}
+    commands:
+      - evalScript: ${output.scrollDownCount = 0}
+      - repeat:
+          while:
+            notVisible: ${ELEMENTO_ALVO}
+            true: ${output.scrollDownCount < 5}
+          commands:
+            - evalScript: ${output.scrollDownCount = output.scrollDownCount + 1}
+            - swipe:
+                start: "50%, 70%"
+                end: "50%, 20%"
+                duration: 400

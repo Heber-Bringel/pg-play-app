@@ -10,7 +10,7 @@
       "supportsTablet": true
     },
     "android": {
-      "package": "br.edu.ifpi.pgplay",
+      "package": "br.pgplay.app",
       "softwareKeyboardLayoutMode": "resize"
     },
     "web": {

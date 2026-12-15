@@ -1,0 +1,28 @@
+appId: br.pgplay.app
+tags:
+  - subflow
+env:
+  EXPO_DEV_CLIENT_DEEP_LINK: "exp+pg-play-app://expo-development-client/?url=http%3A%2F%2F10.0.2.2%3A8081"
+---
+- launchApp:
+    appId: br.pgplay.app
+    clearState: true
+    stopApp: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- runFlow: 00-fechar-aviso-do-sistema.yaml
+- runFlow:
+    when:
+      visible: "(Development servers|Enter URL manually|Fetch development servers)"
+    commands:
+      - openLink: ${EXPO_DEV_CLIENT_DEEP_LINK}
+      - waitForAnimationToEnd:
+          timeout: 5000
+- runFlow:
+    when:
+      visible: "(Continue|Got it)"
+      notVisible: "Iniciar Jogos"
+    commands:
+      - tapOn: "(Continue|Got it)"
+      - waitForAnimationToEnd:
+          timeout: 2000

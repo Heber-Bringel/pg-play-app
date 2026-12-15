@@ -9,7 +9,7 @@
 
 ## 1. Resumo Técnico
 
-A solução reescreve e valida os 3 fluxos E2E obrigatórios da **Issue #17** (`e2e/01-hub-e-cadastro-equipes.yaml`, `e2e/02-partida-quiz-ate-placar.yaml` e `e2e/03-partida-forca-e-reinicio.yaml`) utilizando o **MCP do Maestro** (`list_devices` → `inspect_screen` / `take_screenshot` → `run`). Para eliminar duplicação entre a execução **Mobile** (`appId: br.edu.ifpi.pgplay`, exigida no edital de ES3) e a execução **Web no Chromium** (dispositivo local disponível no MCP do Maestro contra Expo Web em `http://localhost:8081`), a lógica de interação de cada jornada será organizada em **subfluxos compartilhados** (`e2e/flows/`), invocados tanto pelos 3 entrypoints mobile em `e2e/` quanto pelos 3 entrypoints web em `e2e/web/`.
+A solução reescreve e valida os 3 fluxos E2E obrigatórios da **Issue #17** (`e2e/01-hub-e-cadastro-equipes.yaml`, `e2e/02-partida-quiz-ate-placar.yaml` e `e2e/03-partida-forca-e-reinicio.yaml`) utilizando o **MCP do Maestro** (`list_devices` → `inspect_screen` / `take_screenshot` → `run`). Para eliminar duplicação entre a execução **Mobile** (`appId: br.pgplay.app`, exigida no edital de ES3) e a execução **Web no Chromium** (dispositivo local disponível no MCP do Maestro contra Expo Web em `http://localhost:8081`), a lógica de interação de cada jornada será organizada em **subfluxos compartilhados** (`e2e/flows/`), invocados tanto pelos 3 entrypoints mobile em `e2e/` quanto pelos 3 entrypoints web em `e2e/web/`.
 
 ---
 
@@ -31,9 +31,9 @@ A solução reescreve e valida os 3 fluxos E2E obrigatórios da **Issue #17** (`
 
 ```text
 e2e/
-├─ 01-hub-e-cadastro-equipes.yaml           # Entrypoint Mobile (appId: br.edu.ifpi.pgplay) -> runFlow flows/01-hub-e-cadastro-equipes-steps.yaml
-├─ 02-partida-quiz-ate-placar.yaml          # Entrypoint Mobile (appId: br.edu.ifpi.pgplay) -> runFlow flows/02-partida-quiz-ate-placar-steps.yaml
-├─ 03-partida-forca-e-reinicio.yaml         # Entrypoint Mobile (appId: br.edu.ifpi.pgplay) -> runFlow flows/03-partida-forca-e-reinicio-steps.yaml
+├─ 01-hub-e-cadastro-equipes.yaml           # Entrypoint Mobile (appId: br.pgplay.app) -> runFlow flows/01-hub-e-cadastro-equipes-steps.yaml
+├─ 02-partida-quiz-ate-placar.yaml          # Entrypoint Mobile (appId: br.pgplay.app) -> runFlow flows/02-partida-quiz-ate-placar-steps.yaml
+├─ 03-partida-forca-e-reinicio.yaml         # Entrypoint Mobile (appId: br.pgplay.app) -> runFlow flows/03-partida-forca-e-reinicio-steps.yaml
 ├─ flows/
 │  ├─ 00-entrar-no-hub.yaml                 # Subfluxo comum: aguarda splash + toca em "Iniciar Jogos" + valida "Jogos do Encontro"
 │  ├─ 01-hub-e-cadastro-equipes-steps.yaml  # Passos reais do Fluxo 01 (filtros, validação de erro, cadastro, retorno ao Hub)
@@ -57,7 +57,7 @@ e2e/
 3. **Consulta de comandos (`cheat_sheet`)**: validar sintaxe de `extendedWaitUntil`, `repeat`, `runFlow` com `when`, `scrollUntilVisible` e `inputText` antes de finalizar os YAMLs.
 4. **Inspeção real das telas (`inspect_screen` + `take_screenshot`)**: navegar tela a tela (`welcome` → `index` → `teams` → `quiz` → `forca` → `scoreboard`) e capturar os rótulos/IDs exatos renderizados na árvore de acessibilidade.
 5. **Execução e depuração (`run`)**: rodar cada fluxo em `e2e/web/` com `device_id: "chromium"`, corrigindo qualquer seletor ou rolagem (`scrollUntilVisible`) até obter 3/3 fluxos verdes.
-6. **Validação dos entrypoints Mobile (`e2e/*.yaml`)**: conferir que os 3 arquivos na raiz de `e2e/` referenciam corretamente `appId: br.edu.ifpi.pgplay`, `launchApp: { clearState: true }` e os mesmos subfluxos em `e2e/flows/`.
+6. **Validação dos entrypoints Mobile (`e2e/*.yaml`)**: conferir que os 3 arquivos na raiz de `e2e/` referenciam corretamente `appId: br.pgplay.app`, `launchApp: { clearState: true }` e os mesmos subfluxos em `e2e/flows/`.
 
 ---
 

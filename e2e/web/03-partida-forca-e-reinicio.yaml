@@ -1,6 +1,12 @@
-url: http://localhost:8081/welcome
+url: http://localhost:8081/
+name: "03 - Partida Forca e Reinicio (Web Metro)"
+tags:
+  - web
+  - metro
+env:
+  METRO_WEB_URL: "http://localhost:8081/"
 ---
-- openLink: http://localhost:8081/welcome
+- openLink: ${METRO_WEB_URL}
 - clearState
-- openLink: http://localhost:8081/welcome
+- openLink: ${METRO_WEB_URL}
 - runFlow: ../flows/03-partida-forca-e-reinicio-steps.yaml

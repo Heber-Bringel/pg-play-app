@@ -19,7 +19,7 @@ Os 3 arquivos atuais em `e2e/` (`01-hub-e-cadastro-equipes.yaml`, `02-partida-qu
    - O Hub (`src/view/index.tsx`) exibe `"Jogos do Encontro"`, chips de filtro (`"Todos"`, `"1 Celular"`, `"Multi-Celular"`) e a barra inferior `ShortNavigationBar` (`"Início"`, `"Equipes"`, `"Placar"`). Os textos antigos `"Configurar Equipes"` e `"Voltar"` não existem mais nessas telas.
    - A tela de Equipes (`src/view/teams.tsx`) exibe `"Equipes do Encontro"`, campo `"Nome da Equipe"`, botão `"Adicionar Equipe"` e botão principal `"Escolher Jogo"` (não `"Configuração de Equipes"` nem `"Começar Rodada!"`).
 3. **Asserções mascaradas por `optional: true`:** os fluxos `02` e `03` usam `optional: true` em passos críticos (`"Placar Geral"`, `"Nova Rodada"`, `"PG PLAY"`), permitindo falsos positivos mesmo quando a jornada não chega ao fim. Além disso, o título real do placar (`src/view/scoreboard.tsx`) é `"Ranking do Encontro"`.
-4. **Validação real com MCP do Maestro (`maestro`):** o ambiente dispõe do servidor MCP do Maestro com `device_id: "chromium"` (`Chromium Web Browser`, `platform: "web"`) e visualizador em `http://127.0.0.1:9999/`, além de suporte a emuladores Android/iOS (`appId: br.edu.ifpi.pgplay`) e Maestro Cloud. Os fluxos precisam ser inspecionados (`inspect_screen` / `take_screenshot`) e executados de ponta a ponta (`run`) sem falhas nem `optional: true` em asserções obrigatórias.
+4. **Validação real com MCP do Maestro (`maestro`):** o ambiente dispõe do servidor MCP do Maestro com `device_id: "chromium"` (`Chromium Web Browser`, `platform: "web"`) e visualizador em `http://127.0.0.1:9999/`, além de suporte a emuladores Android/iOS (`appId: br.pgplay.app`) e Maestro Cloud. Os fluxos precisam ser inspecionados (`inspect_screen` / `take_screenshot`) e executados de ponta a ponta (`run`) sem falhas nem `optional: true` em asserções obrigatórias.
 
 ---
 
@@ -50,7 +50,7 @@ Como **Líder do Pequeno Grupo / Avaliador(a) de ES3**, quero executar um fluxo 
 
 **Cenários de Aceitação (Dado / Quando / Então):**
 
-1. **Dado** que o usuário está no Hub com as 2 equipes padrão carregadas (`Tribo de Judá` e `Leões da Fé`), **Quando** toca em `"Quiz Relâmpago"`, **Então** a arena abre na fase `pass-turn` exibindo `"Passe o celular para:"`, `"Parâmetros da Partida"` e o botão `"Estou Pronto!"`.
+1. **Dado** que o usuário está no Hub com as 2 equipes padrão carregadas (`Tribo de Judá` e `Leões da Fé`), **Quando** toca em `"Quiz Relâmpago"`, **Então** a arena abre na fase `pass-turn` exibindo `"Passe o celular para:"`, `"Regras da Partida"` e o botão `"Estou Pronto!"`.
 2. **Dado** que o usuário seleciona `5` perguntas (ajustado por `planQuizMatch` para `4` perguntas no total, `2` por equipe) e toca em `"Estou Pronto!"`, **Quando** a pergunta `1/4` é exibida e o usuário seleciona uma alternativa (`A–D`), **Então** o banner de feedback imediato (`"Resposta Correta! (+10 pts)"` ou `"Resposta Incorreta! (0 pts)"`) e o botão `"Próxima Pergunta"` (voltando a `"Estou Pronto!"` para a equipe seguinte) ou `"Ver Resultado"` (na última pergunta) ficam visíveis.
 3. **Dado** que todas as perguntas da partida foram respondidas e o usuário toca em `"Ver Resultado"`, **Quando** a tela exibe `"Quiz Relâmpago Concluído!"` e o usuário toca em `"Ir para o Placar Final"`, **Então** a tela `"Ranking do Encontro"` é exibida com a classificação das equipes.
 
@@ -66,7 +66,7 @@ Como **Líder do Pequeno Grupo / Avaliador(a) de ES3**, quero executar um fluxo 
 
 **Cenários de Aceitação (Dado / Quando / Então):**
 
-1. **Dado** que o usuário acessa `"Jogo da Forca"` a partir do Hub, **Quando** seleciona `5` tentativas por palavra e `1` palavra por equipe nos chips de `"Parâmetros da Partida"` e toca em `"Estou Pronto!"`, **Então** a arena entra na fase `playing` exibindo `"DICA:"`, as lacunas da palavra secreta e o teclado alfabético `A–Z`.
+1. **Dado** que o usuário acessa `"Jogo da Forca"` a partir do Hub, **Quando** seleciona `5` tentativas por palavra e `1` palavra por equipe nos chips de `"Regras da Partida"` e toca em `"Estou Pronto!"`, **Então** a arena entra na fase `playing` exibindo `"DICA:"`, as lacunas da palavra secreta e o teclado alfabético `A–Z`.
 2. **Dado** que a equipe toca em letras do teclado alfabético até descobrir a palavra ou esgotar as tentativas, **Quando** surge `"Palavra Descoberta!"` ou `"Tentativas Esgotadas!"` e o usuário toca em `"Próxima Palavra"`, **Então** o jogo passa para a próxima equipe ou conclui a partida exibindo `"Fim da Partida da Forca!"`.
 3. **Dado** que a partida da Forca finalizou e o usuário toca em `"Ir para o Placar Final"`, **Quando** a tela `"Ranking do Encontro"` é exibida com pontuação acumulada (`> 0 pts`) e o usuário toca em `"Zerar Placar do PG"` e confirma em `"Confirmar e Zerar"` no modal `"Zerar o placar do PG?"`, **Então** o placar retorna a `0 pts` e o botão `"Zerar Placar do PG"` fica desabilitado; ao tocar em `"Escolher Outro Jogo"`, o app retorna ao Hub (`"Jogos do Encontro"`).
 
@@ -74,12 +74,12 @@ Como **Líder do Pequeno Grupo / Avaliador(a) de ES3**, quero executar um fluxo 
 
 ### História de Usuário 4 — Execução Determinística via MCP do Maestro (Web Chromium e Mobile Android/iOS) (Prioridade: P2)
 
-Como **Desenvolvedor(a) e Avaliador(a)**, quero validar os 3 fluxos E2E ao vivo utilizando as ferramentas do **MCP do Maestro** (`list_devices`, `inspect_screen`, `take_screenshot`, `run`), mantendo compatibilidade tanto com a execução local em **Chromium Web** (Expo Web) quanto com a execução **Mobile** (`appId: br.edu.ifpi.pgplay` em emulador Android/iOS ou Maestro Cloud).
+Como **Desenvolvedor(a) e Avaliador(a)**, quero validar os 3 fluxos E2E ao vivo utilizando as ferramentas do **MCP do Maestro** (`list_devices`, `inspect_screen`, `take_screenshot`, `run`), mantendo compatibilidade tanto com a execução local em **Chromium Web** (Expo Web) quanto com a execução **Mobile** (`appId: br.pgplay.app` em emulador Android/iOS ou Maestro Cloud).
 
 **Cenários de Aceitação (Dado / Quando / Então):**
 
 1. **Dado** que o servidor Expo Web (`npm run web` em `http://localhost:8081`) está ativo e o MCP do Maestro lista o dispositivo `chromium`, **Quando** executamos os fluxos via ferramenta `run` do MCP do Maestro, **Então** os 3 fluxos completam com status **PASSED** e evidências visuais (`take_screenshot`) capturadas.
-2. **Dado** que os fluxos oficiais da Issue `#17` em `e2e/` (`01-hub-e-cadastro-equipes.yaml`, `02-partida-quiz-ate-placar.yaml`, `03-partida-forca-e-reinicio.yaml`) declaram `appId: br.edu.ifpi.pgplay` e `launchApp: { clearState: true }`, **Quando** o avaliador executa `maestro test e2e/` em emulador Android/iOS (ou via `e2e/web/` no Chromium pelo MCP do Maestro), **Então** a mesma sequência de passos, seletores semânticos e asserções funciona sem flakiness nem `sleep` fixo.
+2. **Dado** que os fluxos oficiais da Issue `#17` em `e2e/` (`01-hub-e-cadastro-equipes.yaml`, `02-partida-quiz-ate-placar.yaml`, `03-partida-forca-e-reinicio.yaml`) declaram `appId: br.pgplay.app` e `launchApp: { clearState: true }`, **Quando** o avaliador executa `maestro test e2e/` em emulador Android/iOS (ou via `e2e/web/` no Chromium pelo MCP do Maestro), **Então** a mesma sequência de passos, seletores semânticos e asserções funciona sem flakiness nem `sleep` fixo.
 
 ---
 
@@ -105,7 +105,7 @@ Como **Desenvolvedor(a) e Avaliador(a)**, quero validar os 3 fluxos E2E ao vivo 
 - **`RF-E2E-03` (Fluxo 03 — Forca e Reinício do Placar):** Validar `WelcomeScreen` → `HubScreen` → `ForcaScreen` (`1` palavra, `5` tentativas, teclado `A–Z`, `word-result` → `finished`) → `ScoreboardScreen` (modal `"Zerar o placar do PG?"` → `"Confirmar e Zerar"` → retorno ao Hub).
 - **`RF-E2E-04` (Validação Real com MCP do Maestro):** Inspecionar a hierarquia real de telas com `inspect_screen`, executar os fluxos com `run` no dispositivo disponível (`chromium`) e registrar evidências com `take_screenshot`.
 - **`RF-E2E-05` (Determinismo e Anti-Flakiness):** Proibido usar `sleep` fixo ou `optional: true` em asserções finais de sucesso; usar `extendedWaitUntil`, `assertVisible`, `clearState: true` (mobile) / sessão limpa (web) e seletores semânticos estáveis.
-- **`RF-E2E-06` (Compartilhamento de Subfluxos Maestro):** Estruturar subfluxos reutilizáveis (ex.: passar pela tela `WelcomeScreen` e executar o corpo comum de cada jornada) para evitar duplicação entre os entrypoints Mobile (`e2e/*.yaml` com `appId: br.edu.ifpi.pgplay`) e Web (`e2e/web/*.yaml` com `url: http://localhost:8081`), mantendo os 3 nomes de arquivo exigidos pela Issue `#17` na raiz de `e2e/`.
+- **`RF-E2E-06` (Compartilhamento de Subfluxos Maestro):** Estruturar subfluxos reutilizáveis (ex.: passar pela tela `WelcomeScreen` e executar o corpo comum de cada jornada) para evitar duplicação entre os entrypoints Mobile (`e2e/*.yaml` com `appId: br.pgplay.app`) e Web (`e2e/web/*.yaml` com `url: http://localhost:8081`), mantendo os 3 nomes de arquivo exigidos pela Issue `#17` na raiz de `e2e/`.
 
 ### Entidades de Domínio Envolvidas (`src/model/entities/`)
 
@@ -116,6 +116,6 @@ Como **Desenvolvedor(a) e Avaliador(a)**, quero validar os 3 fluxos E2E ao vivo 
 ## 3. Critérios de Sucesso e Acessibilidade *(Obrigatório)*
 
 - **`CS-01` (Execução Real via MCP do Maestro):** Os 3 fluxos E2E executam do início ao fim via ferramenta `run` do MCP do Maestro em `chromium` (Expo Web) com **100% de aprovação** e capturas de tela validadas.
-- **`CS-02` (Conformidade com a Issue #17 / ES3):** Os 3 arquivos obrigatórios (`e2e/01-hub-e-cadastro-equipes.yaml`, `e2e/02-partida-quiz-ate-placar.yaml`, `e2e/03-partida-forca-e-reinicio.yaml`) existem, possuem sintaxe YAML válida no Maestro, declaram `appId: br.edu.ifpi.pgplay` e `launchApp: { clearState: true }`, e não possuem `optional: true` mascarando asserções finais.
+- **`CS-02` (Conformidade com a Issue #17 / ES3):** Os 3 arquivos obrigatórios (`e2e/01-hub-e-cadastro-equipes.yaml`, `e2e/02-partida-quiz-ate-placar.yaml`, `e2e/03-partida-forca-e-reinicio.yaml`) existem, possuem sintaxe YAML válida no Maestro, declaram `appId: br.pgplay.app` e `launchApp: { clearState: true }`, e não possuem `optional: true` mascarando asserções finais.
 - **`CS-03` (IHC / Acessibilidade):** Seletores priorizam rótulos semânticos visíveis e acessíveis (`accessibilityLabel` / texto do botão), reforçando a conformidade com `RNF07` e `RNF08`.
 - **`CS-04` (Arquitetura MVVM):** `npm run check` (`check-arquitetura.mjs && check-design-system.mjs && tsc --noEmit && jest`) passa com **0 violações e 0 erros**.

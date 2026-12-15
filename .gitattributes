@@ -1,2 +1,5 @@
 # Git Hooks são scripts sh: precisam de quebra de linha LF em qualquer sistema (issue #75).
 .githooks/* text eol=lf
+
+# Scripts shell rodam no Linux do GitHub Actions: precisam de LF.
+*.sh text eol=lf

@@ -5,8 +5,8 @@
   "description": "PG PLAY - Minigames para Pequenos Grupos (IHC + PDM)",
   "scripts": {
     "start": "expo start",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
     "web": "expo start --web",
     "build:web": "expo export -p web",
     "site:check": "node scripts/check-site-publicacao.mjs",
@@ -19,7 +19,9 @@
     "spec:new": "node .specify/scripts/create-new-feature.mjs",
     "github:setup": "node scripts/setup-github-project.mjs",
     "test": "jest --passWithNoTests",
-    "test:coverage": "jest --coverage --passWithNoTests"
+    "test:coverage": "jest --coverage --passWithNoTests",
+    "e2e:android": "maestro test --include-tags=android e2e/",
+    "e2e:web": "maestro test --include-tags=web e2e/web/"
   },
   "dependencies": {
     "@config-plugins/react-native-webrtc": "^15.0.2",

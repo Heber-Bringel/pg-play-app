@@ -29,7 +29,7 @@
 - [x] **T006** Implementar `e2e/flows/01-hub-e-cadastro-equipes-steps.yaml` cobrindo filtros de modalidade no Hub, erro de validação em nome curto na tela de Equipes, cadastro de `"Atletas de Cristo"` e retorno ao Hub
 - [x] **T007** Implementar `e2e/flows/02-partida-quiz-ate-placar-steps.yaml` cobrindo partida completa do Quiz Relâmpago (chip `5` / `4` perguntas efetivas via `planQuizMatch` com 2 equipes) até `"Quiz Relâmpago Concluído!"` e `"Ranking do Encontro"`
 - [x] **T008** Implementar `e2e/flows/03-partida-forca-e-reinicio-steps.yaml` cobrindo partida do Jogo da Forca (`1` palavra, `5` tentativas), chegada ao `"Ranking do Encontro"`, confirmação do modal `"Zerar o placar do PG?"` e retorno ao Hub
-- [x] **T009** Atualizar os 3 entrypoints Mobile oficiais (`e2e/01-hub-e-cadastro-equipes.yaml`, `e2e/02-partida-quiz-ate-placar.yaml`, `e2e/03-partida-forca-e-reinicio.yaml`) com `appId: br.edu.ifpi.pgplay` e `launchApp: { clearState: true }` apontando para `e2e/flows/`
+- [x] **T009** Atualizar os 3 entrypoints Mobile oficiais (`e2e/01-hub-e-cadastro-equipes.yaml`, `e2e/02-partida-quiz-ate-placar.yaml`, `e2e/03-partida-forca-e-reinicio.yaml`) com `appId: br.pgplay.app` e `launchApp: { clearState: true }` apontando para `e2e/flows/`
 - [x] **T010** Criar os 3 entrypoints Web (`e2e/web/01-hub-e-cadastro-equipes.yaml`, `e2e/web/02-partida-quiz-ate-placar.yaml`, `e2e/web/03-partida-forca-e-reinicio.yaml`) com `url: http://localhost:8081` apontando para `e2e/flows/`
 
 ---
