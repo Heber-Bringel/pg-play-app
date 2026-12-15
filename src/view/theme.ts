@@ -542,6 +542,30 @@ export function createTokens(
       radiusFirst: semantic.radius.xl,
       radiusOther: semantic.radius.lg,
     },
+    rankBadge: {
+      size: semantic.space.xl + semantic.space.md, // 48 dp — linhas do Placar
+      sizeCompact: semantic.space.xl + semantic.space.sm, // 40 dp — listas dos jogos
+      otherBg: semantic.color.surfaceVariant,
+      otherText: semantic.color.onSurface,
+      // Shape Library M3 Expressive: r(θ) = R · (1 + amplitude · cos(lobes · θ))
+      shapes: {
+        first: { lobes: 8, amplitude: 0.1 }, // Sunny
+        second: { lobes: 6, amplitude: 0.07 }, // Cookie
+        third: { lobes: 4, amplitude: 0.12 }, // Clover
+      },
+      entryScale: 0.6,
+      entryRotationDeg: -45,
+      staggerStep: semantic.motion.duration.short / 2, // 75 ms entre posições
+    },
+    rankBar: {
+      height: semantic.space.sm, // 8 dp
+      radius: semantic.radius.full,
+      track: semantic.color.surfaceVariant,
+      firstFill: semantic.color.highlightBorder,
+      secondFill: semantic.color.action,
+      thirdFill: semantic.color.secondary,
+      otherFill: semantic.color.outline,
+    },
     splash: {
       bg: isDark ? semantic.color.surface : semantic.color.action,
       accentShapeTop: isDark
@@ -831,6 +855,8 @@ export const {
   guessFeed,
   navBar,
   podium,
+  rankBadge,
+  rankBar,
   splash,
   backgroundPattern,
 } = tokens.component;
