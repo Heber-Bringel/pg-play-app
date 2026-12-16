@@ -304,7 +304,7 @@ describe('scripts/preparar-build-android-release.mjs', () => {
 describe('Workflow .github/workflows/android-play-store.yml', () => {
   it('configura gatilhos seguros, validação, prebuild, bundleRelease, jarsigner e limpeza', () => {
     expect(fs.existsSync(WORKFLOW)).toBe(true);
-    const yaml = fs.readFileSync(WORKFLOW, 'utf8');
+    const yaml = fs.readFileSync(WORKFLOW, 'utf8').replace(/\r\n/g, '\n');
 
     expect(yaml).toContain('workflow_dispatch:');
     expect(yaml).toContain("tags:\n      - 'v*'");
