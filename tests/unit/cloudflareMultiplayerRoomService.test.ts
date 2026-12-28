@@ -384,6 +384,90 @@ describe('CloudflareMultiplayerRoomService — sessão persistida, RNF11 e encer
     expect(await afterRestart.getLocalPlayerId('CD5555')).toBeNull();
   });
 
+  it('deve aguardar a persistência da sessão ao criar e reenviar X-Player-Token no join', async () => {
+    const sampleCd = createSampleCidadeDormeRoom('CD8888');
+    const data = new Map<string, string>();
+    const saveGate = { release: (): void => {} };
+    let firstSaveStarted = false;
+    const store = {
+      getItem: async (key: string) => data.get(key) ?? null,
+      setItem: async (key: string, value: string) => {
+        if (
+          !firstSaveStarted &&
+          key === '@pgplay:multiplayer-session:v1:CD8888'
+        ) {
+          firstSaveStarted = true;
+          await new Promise<void>((resolve) => {
+            saveGate.release = resolve;
+          });
+        }
+        data.set(key, value);
+      },
+      removeItem: async (key: string) => {
+        data.delete(key);
+      },
+    };
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const fetchMock = (async (url: string, init?: RequestInit) => {
+      calls.push({ url, init });
+      if (url.endsWith('/create')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            room: sampleCd,
+            playerId: 'p1',
+            playerToken: 'tok-create',
+          }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          room: { ...sampleCd, version: 2 },
+          playerId: 'p1',
+          playerToken: 'tok-create',
+          resumed: true,
+        }),
+      };
+    }) as unknown as typeof fetch;
+
+    const service = new CloudflareMultiplayerRoomService(
+      { baseUrl: BASE_URL },
+      fetchMock,
+      undefined,
+      undefined,
+      store
+    );
+
+    let createResolved = false;
+    const createPromise = service.createCidadeDormeRoom('Douglas').then((room) => {
+      createResolved = true;
+      return room;
+    });
+    for (let i = 0; i < 8; i += 1) {
+      await Promise.resolve();
+    }
+    expect(firstSaveStarted).toBe(true);
+    expect(createResolved).toBe(false);
+
+    saveGate.release();
+    await createPromise;
+    expect(createResolved).toBe(true);
+    expect(data.get('@pgplay:multiplayer-session:v1:CD8888')).toBe(
+      JSON.stringify({ playerId: 'p1', token: 'tok-create' })
+    );
+
+    const resumed = await service.joinCidadeDormeRoom('cd8888', 'Douglas');
+    expect(resumed.version).toBe(2);
+    const joinCall = calls.find((call) => call.url.endsWith('/join'));
+    expect(joinCall).toBeTruthy();
+    expect(
+      (joinCall?.init?.headers as Record<string, string>)['X-Player-Token']
+    ).toBe('tok-create');
+  });
+
   it('deve abrir o WebSocket só com o token da sessão, sem viewerPlayerId', async () => {
     const sampleCd = createSampleCidadeDormeRoom('CD6666');
     const { urls, factory } = createSocketFactory();

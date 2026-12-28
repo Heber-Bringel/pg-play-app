@@ -34,6 +34,34 @@ describe('MultiplayerEntryPreference (Issue #191)', () => {
     });
   });
 
+  it('remove apenas o PIN do jogo informado preservando apelido e os demais PINs', async () => {
+    const dataSource = new MemoryMultiplayerEntryPreferenceDataSource({
+      lastNickname: 'Davi',
+      lastPinByGame: {
+        desenho: 'NB7J38',
+        adedonha: 'AD1234',
+        'cidade-dorme': 'CD9988',
+      },
+    });
+    const useCases = new MultiplayerEntryPreferenceUseCases(dataSource);
+
+    const afterClear = await useCases.clearRoomPin('desenho');
+    expect(afterClear).toEqual({
+      lastNickname: 'Davi',
+      lastPinByGame: {
+        adedonha: 'AD1234',
+        'cidade-dorme': 'CD9988',
+      },
+    });
+    expect(await useCases.getEntryPreference()).toEqual(afterClear);
+
+    await useCases.clearRoomPin('adedonha');
+    expect(await useCases.getEntryPreference()).toEqual({
+      lastNickname: 'Davi',
+      lastPinByGame: { 'cidade-dorme': 'CD9988' },
+    });
+  });
+
   it('persiste e lê via AsyncStorage com fallback resiliente para JSON inválido', async () => {
     const dataSource = new AsyncStorageMultiplayerEntryPreferenceDataSource();
     const useCases = new MultiplayerEntryPreferenceUseCases(dataSource);
