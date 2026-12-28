@@ -1473,4 +1473,116 @@ describe('useAdedonhaViewModel — Hook da Adedonha em Sala Multiplayer (UC08)',
     harness.unmount();
     jest.useRealTimers();
   });
+
+  it('deve restaurar automaticamente a sala após remontar a tela (reload) sem novo join', async () => {
+    const service = new MemoryMultiplayerRoomService();
+    const useCases = new AdedonhaUseCases(service);
+    const prefUseCases = new MultiplayerEntryPreferenceUseCases(
+      new MemoryMultiplayerEntryPreferenceDataSource()
+    );
+    const first = createHookHarness(useCases, prefUseCases);
+    await first.mount();
+    await act(async () => {
+      await first.getActions().handleCreateRoom('Moderador');
+    });
+    const createdCode = first.getState().room!.code;
+    const hostId = first.getState().room!.hostId;
+    first.unmount();
+
+    const second = createHookHarness(useCases, prefUseCases);
+    await second.mount();
+    await act(async () => {
+      for (let i = 0; i < 8; i += 1) await Promise.resolve();
+    });
+    expect(second.getState().isRestoringSession).toBe(false);
+    expect(second.getState().room?.code).toBe(createdCode);
+    expect(second.getState().currentPlayerId).toBe(hostId);
+    expect(second.getState().isCurrentPlayerHost).toBe(true);
+    second.unmount();
+  });
+
+  it('deve limpar o PIN salvo e avisar quando a sala anterior não existe mais (404)', async () => {
+    const useCases = new AdedonhaUseCases(new MemoryMultiplayerRoomService());
+    const prefUseCases = new MultiplayerEntryPreferenceUseCases(
+      new MemoryMultiplayerEntryPreferenceDataSource({
+        lastNickname: 'Ana',
+        lastPinByGame: { adedonha: 'ZZ9999' },
+      })
+    );
+    jest
+      .spyOn(useCases, 'getLocalPlayerId')
+      .mockResolvedValue('player-anterior');
+    jest
+      .spyOn(useCases, 'getRoom')
+      .mockRejectedValue(
+        new DataSourceError('Sala não encontrada.', { code: 'NOT_FOUND' })
+      );
+    const harness = createHookHarness(useCases, prefUseCases);
+    await harness.mount();
+    await act(async () => {
+      for (let i = 0; i < 8; i += 1) await Promise.resolve();
+    });
+    expect(harness.getState().isRestoringSession).toBe(false);
+    expect(harness.getState().room).toBeNull();
+    expect(harness.getState().savedRoomCode).toBe('');
+    expect(harness.getState().error).toContain('encerrada');
+    expect(
+      (await prefUseCases.getEntryPreference()).lastPinByGame.adedonha
+    ).toBeUndefined();
+    harness.unmount();
+  });
+
+  it('deve manter o PIN salvo e explicar a falha quando a reconexão não alcança o servidor', async () => {
+    const useCases = new AdedonhaUseCases(new MemoryMultiplayerRoomService());
+    const prefUseCases = new MultiplayerEntryPreferenceUseCases(
+      new MemoryMultiplayerEntryPreferenceDataSource({
+        lastNickname: 'Ana',
+        lastPinByGame: { adedonha: 'PG7777' },
+      })
+    );
+    jest.spyOn(useCases, 'getLocalPlayerId').mockResolvedValue('player-1');
+    jest
+      .spyOn(useCases, 'getRoom')
+      .mockRejectedValue(
+        new DataSourceError('Sem conexão.', { code: 'CONNECTION' })
+      );
+    const harness = createHookHarness(useCases, prefUseCases);
+    await harness.mount();
+    await act(async () => {
+      for (let i = 0; i < 8; i += 1) await Promise.resolve();
+    });
+    expect(harness.getState().isRestoringSession).toBe(false);
+    expect(harness.getState().savedRoomCode).toBe('PG7777');
+    expect(harness.getState().errorVisualKind).toBe('connection');
+    expect(harness.getState().error).toContain('reconectar');
+    expect(
+      (await prefUseCases.getEntryPreference()).lastPinByGame.adedonha
+    ).toBe('PG7777');
+    harness.unmount();
+  });
+
+  it('não deve sobrescrever snapshot mais novo ao reverter atualização otimista que falhou', async () => {
+    const service = new MemoryMultiplayerRoomService();
+    const useCases = new AdedonhaUseCases(service);
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+    await act(async () => {
+      await harness.getActions().handleJoinDemoRoom();
+    });
+    const roomId = harness.getState().room!.id;
+    expect(harness.getState().room?.config.roundDurationSeconds).toBe(90);
+
+    jest.spyOn(useCases, 'updateConfig').mockImplementation(async () => {
+      await service.updateAdedonhaConfig(roomId, { roundDurationSeconds: 45 });
+      throw new DataSourceError('Falha simulada', { code: 'CONNECTION' });
+    });
+
+    await act(async () => {
+      await harness.getActions().handleUpdateConfig({ roundDurationSeconds: 60 });
+    });
+
+    expect(harness.getState().room?.config.roundDurationSeconds).toBe(45);
+    expect(harness.getState().errorVisualKind).toBe('connection');
+    harness.unmount();
+  });
 });

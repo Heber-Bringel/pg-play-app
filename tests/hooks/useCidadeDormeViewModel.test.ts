@@ -3,7 +3,7 @@ import renderer, { act } from 'react-test-renderer';
 import { MemoryMultiplayerEntryPreferenceDataSource } from '@/infra/datasources/memoryMultiplayerEntryPreferenceDataSource';
 import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayerRoomService';
 import { MemoryNarratorAudioService } from '@/infra/services/memoryNarratorAudioService';
-import { ValidationError } from '@/model/errors';
+import { DataSourceError, ValidationError } from '@/model/errors';
 import { CidadeDormeUseCases } from '@/usecase/cidadeDormeUseCases';
 import type { ICidadeDormeUseCases } from '@/usecase/iCidadeDormeUseCases';
 import type { IMultiplayerEntryPreferenceUseCases } from '@/usecase/iMultiplayerEntryPreferenceUseCases';
@@ -1458,6 +1458,84 @@ describe('useCidadeDormeViewModel — Hook do Cidade Dorme em Sala Multiplayer (
     expect(harness.getState().eliminatedCount).toBe(0);
     expect(harness.getState().savedRoomCode).toBe(hostRoom.code);
 
+    harness.unmount();
+  });
+
+  it('deve restaurar automaticamente a sala após remontar a tela (reload) sem novo join', async () => {
+    const service = new MemoryMultiplayerRoomService();
+    const useCases = new CidadeDormeUseCases(
+      service,
+      new MemoryNarratorAudioService()
+    );
+    const prefUseCases = new MultiplayerEntryPreferenceUseCases(
+      new MemoryMultiplayerEntryPreferenceDataSource()
+    );
+    const first = createHookHarness(useCases, prefUseCases);
+    await first.mount();
+    await act(async () => {
+      await first.getActions().handleCreateRoom('Moderador');
+    });
+    const createdCode = first.getState().room!.code;
+    const hostId = first.getState().currentPlayerId;
+    first.unmount();
+
+    const second = createHookHarness(useCases, prefUseCases);
+    await second.mount();
+    await act(async () => {
+      for (let i = 0; i < 8; i += 1) await Promise.resolve();
+    });
+    expect(second.getState().isRestoringSession).toBe(false);
+    expect(second.getState().room?.code).toBe(createdCode);
+    expect(second.getState().currentPlayerId).toBe(hostId);
+    expect(second.getState().isCurrentPlayerHost).toBe(true);
+    second.unmount();
+  });
+
+  it('deve remover jogador de forma otimista e preservar snapshot mais novo quando o servidor rejeita', async () => {
+    const service = new MemoryMultiplayerRoomService();
+    const useCases = new CidadeDormeUseCases(
+      service,
+      new MemoryNarratorAudioService()
+    );
+    const harness = createHookHarness(useCases);
+    await harness.mount();
+    await act(async () => {
+      await harness.getActions().handleCreateRoom('Moderador');
+    });
+    const room = harness.getState().room!;
+    const target = room.players.find((p) => p.id !== harness.getState().currentPlayerId)!;
+    expect(target).toBeTruthy();
+
+    let rejectRemove!: (reason?: unknown) => void;
+    jest.spyOn(useCases, 'removePlayer').mockImplementation(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectRemove = reject;
+        })
+    );
+
+    let removePromise: Promise<void> | null = null;
+    await act(async () => {
+      removePromise = harness.getActions().handleRemovePlayer(target.id);
+      await Promise.resolve();
+    });
+    expect(
+      harness.getState().room?.players.some((p) => p.id === target.id)
+    ).toBe(false);
+
+    await act(async () => {
+      await service.updateCidadeDormeConfig(room.id, {
+        narratorVoice: 'feminina',
+      });
+      rejectRemove(new DataSourceError('Sem conexão.', { code: 'CONNECTION' }));
+      await removePromise;
+    });
+
+    expect(harness.getState().room?.config.narratorVoice).toBe('feminina');
+    expect(
+      harness.getState().room?.players.some((p) => p.id === target.id)
+    ).toBe(true);
+    expect(harness.getState().errorVisualKind).toBe('connection');
     harness.unmount();
   });
 });
