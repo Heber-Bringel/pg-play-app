@@ -155,6 +155,7 @@ const baseState: CidadeDormeState = {
   isRealtimeEnabled: false,
   savedNickname: '',
   savedRoomCode: '',
+  isRestoringSession: false,
   isNightPhase: false,
   isRoleVisible: false,
   isNightCardRevealed: false,
