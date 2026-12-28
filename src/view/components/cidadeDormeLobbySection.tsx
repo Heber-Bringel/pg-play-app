@@ -77,6 +77,9 @@ export const CidadeDormeLobbySection = ({
 
   const canStart = room.players.length >= 5 && room.players.length <= 16;
   const isStarting = pendingAction === 'start_match';
+  // Snapshot HTTP inicial ainda não traz sockets: evita marcar todos como
+  // desconectados antes da primeira atualização do WebSocket.
+  const hasPresenceData = room.players.some((p) => p.isConnected === true);
   const citizensCount = Math.max(
     0,
     room.players.length - room.config.assassinCount - 2
@@ -308,24 +311,34 @@ export const CidadeDormeLobbySection = ({
                   </Text>
                 </View>
 
-                {player.isHost ? (
-                  <ExpressiveTag
-                    label="Moderador"
-                    icon="crown"
-                    tone="action"
-                  />
-                ) : isCurrentPlayerHost ? (
-                  <ExpressiveButton
-                    variant="icon"
-                    tone="danger"
-                    icon="trash-can-outline"
-                    disabled={pendingAction === 'remove_player'}
-                    accessibilityLabel={`Remover participante ${player.nickname}`}
-                    onPress={() => {
-                      void onRemovePlayer(player.id);
-                    }}
-                  />
-                ) : null}
+                <View style={styles.playerActions}>
+                  {hasPresenceData && player.isConnected === false ? (
+                    <ExpressiveTag
+                      label="Desconectado"
+                      icon="wifi-off"
+                      tone="neutral"
+                      accessibilityLabel={`${player.nickname} desconectado`}
+                    />
+                  ) : null}
+                  {player.isHost ? (
+                    <ExpressiveTag
+                      label="Moderador"
+                      icon="crown"
+                      tone="action"
+                    />
+                  ) : isCurrentPlayerHost ? (
+                    <ExpressiveButton
+                      variant="icon"
+                      tone="danger"
+                      icon="trash-can-outline"
+                      disabled={pendingAction === 'remove_player'}
+                      accessibilityLabel={`Remover participante ${player.nickname}`}
+                      onPress={() => {
+                        void onRemovePlayer(player.id);
+                      }}
+                    />
+                  ) : null}
+                </View>
               </View>
             );
           })}
@@ -447,6 +460,14 @@ const createStyles = (activeTokens: AppTokens) => {
     },
     playerList: {
       gap: space.sm,
+    },
+    playerActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'flex-end',
+      flexWrap: 'wrap',
+      gap: space.xs,
+      flexShrink: 1,
     },
     playerRow: {
       flexDirection: 'row',

@@ -105,6 +105,45 @@ export const DesenhoScreen = () => {
     );
   }
 
+  if (!state.room && state.isRestoringSession) {
+    return (
+      <FadeThroughView
+        ready={false}
+        fallback={
+          <View style={styles.scroll}>
+            <View style={styles.screen}>
+              <ArenaTopBar
+                exitLabel="Voltar"
+                onExit={() => {
+                  void actions.handleConfirmExit();
+                }}
+              />
+            </View>
+            <View
+              style={[
+                styles.centerScreen,
+                {
+                  paddingBottom:
+                    activeTokens.semantic.space.lg + insets.bottom,
+                },
+              ]}
+              accessibilityRole="progressbar"
+              accessibilityLabel="Reconectando à sua sala do Desenho Relâmpago"
+            >
+              <Text
+                allowFontScaling
+                maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
+                style={styles.titleText}
+              >
+                Reconectando à sua sala...
+              </Text>
+            </View>
+          </View>
+        }
+      />
+    );
+  }
+
   if (!state.room) {
     return (
       <FadeThroughView>
@@ -149,6 +188,7 @@ export const DesenhoScreen = () => {
               onJoinRoom={actions.handleJoinRoom}
               onJoinDemoRoom={actions.handleJoinDemoRoom}
               onClearError={actions.handleDismissError}
+              onCancelRequest={actions.handleCancelRequest}
             />
           </ScrollView>
         </KeyboardAvoidingView>

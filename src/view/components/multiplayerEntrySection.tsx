@@ -41,6 +41,8 @@ export type MultiplayerEntrySectionProps = {
   onJoinRoom: (code: string, nickname: string) => Promise<boolean>;
   onJoinDemoRoom?: () => Promise<boolean>;
   onClearError?: () => void;
+  /** Cancela a criação/entrada em andamento quando a espera fica lenta. */
+  onCancelRequest?: () => void;
 };
 
 export const MultiplayerEntrySection = ({
@@ -66,14 +68,18 @@ export const MultiplayerEntrySection = ({
   onJoinRoom,
   onJoinDemoRoom,
   onClearError,
+  onCancelRequest,
 }: MultiplayerEntrySectionProps) => {
   const activeTokens = useTheme();
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
-  const [entryMode, setEntryMode] = useState<EntryMode>('create');
+  const [entryMode, setEntryMode] = useState<EntryMode>(
+    initialRoomCode ? 'join' : 'create'
+  );
   const [nicknameInput, setNicknameInput] = useState<string>(initialNickname);
   const [roomCodeInput, setRoomCodeInput] = useState<string>(initialRoomCode);
   const hasEditedNicknameRef = useRef<boolean>(false);
   const hasEditedPinRef = useRef<boolean>(false);
+  const hasEditedModeRef = useRef<boolean>(false);
   const showConnectingLabel = isLoadingVisible ?? loading;
   const maxScale = activeTokens.semantic.typography.maxScale;
   // O aviso de espera/erro aparece logo abaixo do botão que foi tocado.
@@ -88,6 +94,9 @@ export const MultiplayerEntrySection = ({
   useEffect(() => {
     if (initialRoomCode && !hasEditedPinRef.current) {
       setRoomCodeInput(initialRoomCode);
+    }
+    if (initialRoomCode && !hasEditedModeRef.current) {
+      setEntryMode('join');
     }
   }, [initialRoomCode]);
 
@@ -108,6 +117,7 @@ export const MultiplayerEntrySection = ({
   };
 
   const handleSelectMode = (mode: EntryMode) => {
+    hasEditedModeRef.current = true;
     setEntryMode(mode);
     if (error) onClearError?.();
   };
@@ -136,8 +146,21 @@ export const MultiplayerEntrySection = ({
     void onJoinRoom(roomCodeInput, nicknameInput);
   };
 
+  const slowMessage =
+    lastAction === 'demo'
+      ? 'Estamos preparando a partida de exemplo. Se demorar, você pode cancelar e tentar de novo.'
+      : entryMode === 'create'
+        ? 'Estamos criando sua sala. Se demorar, você pode cancelar e tentar de novo.'
+        : 'Estamos conectando você à sala. Se demorar, você pode cancelar e tentar de novo.';
+  const cancelSlowRequest = loading ? onCancelRequest : undefined;
+
   const waitBanner = isSlow ? (
-    <ServerWaitBanner isSlow error={null} />
+    <ServerWaitBanner
+      isSlow
+      slowMessage={cancelSlowRequest ? slowMessage : undefined}
+      error={null}
+      onCancel={cancelSlowRequest}
+    />
   ) : error ? (
     <FeedbackBanner
       testID="multiplayer-entry-error-banner"
