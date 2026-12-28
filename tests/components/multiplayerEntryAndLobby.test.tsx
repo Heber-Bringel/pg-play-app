@@ -447,6 +447,111 @@ describe('Padronização de Inscrição e Lobby Multiplayer (Spec 048)', () => {
     expect(onRemovePlayer).toHaveBeenCalledWith('p2');
   });
 
+  it('CidadeDormeLobbySection e DesenhoLobbySection indicam jogadores desconectados com ícone e texto', async () => {
+    const disconnectedCidade = {
+      ...sampleCidadeDormeRoom,
+      players: sampleCidadeDormeRoom.players.map((player) =>
+        player.id === 'p2'
+          ? { ...player, isConnected: false }
+          : player.id === 'p1'
+            ? { ...player, isConnected: true }
+            : player
+      ),
+    };
+    const cdScreen = await render(
+      <CidadeDormeLobbySection
+        room={disconnectedCidade}
+        currentPlayerId="p1"
+        isCurrentPlayerHost
+        onStartMatch={jest.fn()}
+        onRemovePlayer={jest.fn()}
+        onUpdateConfig={jest.fn()}
+      />
+    );
+    expect(cdScreen.getByLabelText('Ana desconectado')).toBeTruthy();
+
+    const disconnectedDesenho = {
+      ...sampleDesenhoRoom,
+      players: sampleDesenhoRoom.players.map((player) =>
+        player.id === 'p2'
+          ? { ...player, isConnected: false }
+          : player.id === 'p1'
+            ? { ...player, isConnected: true }
+            : player
+      ),
+    };
+    const desenhoScreen = await render(
+      <DesenhoLobbySection
+        room={disconnectedDesenho}
+        currentPlayerId="p1"
+        isCurrentPlayerHost={false}
+        isSettingsOpen={false}
+        availableCategories={ALL_CATEGORIES}
+        categoryWarning={null}
+        onStartMatch={jest.fn()}
+        onToggleCategory={jest.fn()}
+        onSelectDuration={jest.fn()}
+        onSelectRounds={jest.fn()}
+      />
+    );
+    expect(desenhoScreen.getByLabelText('Ana desconectado')).toBeTruthy();
+  });
+
+  it('MultiplayerEntrySection oferece Cancelar e mensagem por etapa na espera lenta e abre Entrar com PIN quando há PIN salvo', async () => {
+    const onCancelRequest = jest.fn();
+    const screen = await render(
+      <MultiplayerEntrySection
+        gameTitle="Desenho Relâmpago · Sala Multiplayer"
+        gameDescription="Descrição"
+        playersTag="2 a 16 jogadores"
+        gameIcon="palette"
+        isRealtimeEnabled
+        loading
+        isLoadingVisible
+        isSlow
+        error={null}
+        initialRoomCode="DR2026"
+        onExitArena={jest.fn()}
+        onCreateRoom={jest.fn().mockResolvedValue(true)}
+        onJoinRoom={jest.fn().mockResolvedValue(true)}
+        onCancelRequest={onCancelRequest}
+      />
+    );
+
+    expect(screen.getByText('Código PIN da Sala')).toBeTruthy();
+    expect(screen.getByLabelText('Entrando...')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Estamos conectando você à sala. Se demorar, você pode cancelar e tentar de novo.'
+      )
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Cancelar'));
+    expect(onCancelRequest).toHaveBeenCalledTimes(1);
+
+    const createScreen = await render(
+      <MultiplayerEntrySection
+        gameTitle="Adedonha · Sala Multiplayer"
+        gameDescription="Descrição"
+        playersTag="2 a 16 jogadores"
+        gameIcon="alphabetical-variant"
+        isRealtimeEnabled
+        loading
+        isLoadingVisible
+        isSlow
+        error={null}
+        onExitArena={jest.fn()}
+        onCreateRoom={jest.fn().mockResolvedValue(true)}
+        onJoinRoom={jest.fn().mockResolvedValue(true)}
+        onCancelRequest={onCancelRequest}
+      />
+    );
+    expect(
+      createScreen.getByText(
+        'Estamos criando sua sala. Se demorar, você pode cancelar e tentar de novo.'
+      )
+    ).toBeTruthy();
+  });
+
   it('MultiplayerEntrySection evita flash antes de 300ms, exibe aviso tonal de lentidão com barra de progresso e erro sem botões extras', async () => {
     const screen = await render(
       <MultiplayerEntrySection
