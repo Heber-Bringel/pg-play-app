@@ -57,6 +57,15 @@ const AUTO_SUBMIT_RETRY_DELAY_MS = 600;
 const DEFAULT_TIE_BREAK_CRITERION =
   'Desempate: maior pontuação → mais respostas únicas → mais gritos ADEDONHA!';
 
+function rollbackAdedonhaRoom(
+  current: AdedonhaRoom | null,
+  previous: AdedonhaRoom
+): AdedonhaRoom | null {
+  if (!current || current.id !== previous.id) return current;
+  if ((current.version ?? 0) > (previous.version ?? 0)) return current;
+  return previous;
+}
+
 function formatAdedonhaError(err: unknown, fallback: string): string {
   if (!(err instanceof DomainError)) {
     return fallback;
@@ -118,6 +127,7 @@ export type AdedonhaState = {
   isRealtimeEnabled: boolean;
   savedNickname: string;
   savedRoomCode: string;
+  isRestoringSession: boolean;
   loading: boolean;
   isLoadingVisible: boolean;
   isSlow: boolean;
@@ -299,28 +309,17 @@ export function useAdedonhaViewModel(
   >([]);
   const [savedNickname, setSavedNickname] = useState<string>('');
   const [savedRoomCode, setSavedRoomCode] = useState<string>('');
+  const [isRestoringSession, setIsRestoringSession] = useState<boolean>(
+    Boolean(entryPreferenceUseCase)
+  );
+  const hasAttemptedRestoreRef = useRef<boolean>(false);
 
-  useEffect(() => {
-    if (!entryPreferenceUseCase) return undefined;
-    let active = true;
-    void entryPreferenceUseCase
-      .getEntryPreference()
-      .then((pref) => {
-        if (!active) return;
-        if (pref.lastNickname) {
-          setSavedNickname(pref.lastNickname);
-        }
-        const savedPin = pref.lastPinByGame.adedonha;
-        if (savedPin) {
-          setSavedRoomCode(savedPin);
-        }
-      })
-      .catch(() => {
-        // Preferência local opcional; falha de leitura não bloqueia a entrada.
-      });
-    return () => {
-      active = false;
-    };
+  const clearSavedRoomPin = useCallback((): void => {
+    setSavedRoomCode('');
+    if (!entryPreferenceUseCase) return;
+    void entryPreferenceUseCase.clearRoomPin('adedonha').catch(() => {
+      // Limpeza best-effort: sessão em memória já foi invalidada.
+    });
   }, [entryPreferenceUseCase]);
 
   const pendingActionRef = useRef<AdedonhaPendingAction>(null);
@@ -369,6 +368,7 @@ export function useAdedonhaViewModel(
         setRoom(null);
         setCurrentPlayerId(null);
         setIsLobbySettingsOpen(false);
+        clearSavedRoomPin();
         setError('Você foi removido da sala pelo Moderador.');
         setErrorVisualKind('auth');
         setErrorFieldTarget('general');
@@ -389,7 +389,7 @@ export function useAdedonhaViewModel(
         overrideFieldTarget ?? toMultiplayerFieldTarget(err)
       );
     },
-    [clearError]
+    [clearError, clearSavedRoomPin]
   );
 
   const setPending = useCallback((next: AdedonhaPendingAction) => {
@@ -453,6 +453,102 @@ export function useAdedonhaViewModel(
     },
     [resetSubmissionSync, useCase]
   );
+
+  // Recarregar a página/tela não pode "deslogar" da sala: com o PIN salvo e a
+  // sessão persistida (token), recupera o snapshot e reassina o tempo real.
+  useEffect(() => {
+    if (!entryPreferenceUseCase) {
+      setIsRestoringSession(false);
+      return undefined;
+    }
+    if (hasAttemptedRestoreRef.current) return undefined;
+    hasAttemptedRestoreRef.current = true;
+    let active = true;
+
+    const bootstrap = async (): Promise<void> => {
+      try {
+        let pref: Awaited<
+          ReturnType<typeof entryPreferenceUseCase.getEntryPreference>
+        >;
+        try {
+          pref = await entryPreferenceUseCase.getEntryPreference();
+        } catch {
+          if (active) setIsRestoringSession(false);
+          return;
+        }
+        if (!active) return;
+        if (pref.lastNickname) setSavedNickname(pref.lastNickname);
+        const savedPin = pref.lastPinByGame.adedonha ?? '';
+        if (!savedPin) {
+          if (active) setIsRestoringSession(false);
+          return;
+        }
+        setSavedRoomCode(savedPin);
+
+        let localId: string | null = null;
+        try {
+          localId = await useCase.getLocalPlayerId(savedPin);
+        } catch {
+          localId = null;
+        }
+        if (!active) return;
+        if (!localId) {
+          if (active) setIsRestoringSession(false);
+          return;
+        }
+
+        try {
+          const restored = await useCase.getRoom(savedPin);
+          if (!active) return;
+          const belongs =
+            restored.hostId === localId ||
+            restored.players.some((player) => player.id === localId);
+          if (!belongs) {
+            await entryPreferenceUseCase.clearRoomPin('adedonha').catch(() => {});
+            if (!active) return;
+            setSavedRoomCode('');
+            setError(
+              'Sua sessão anterior não está mais ativa nesta sala. Entre novamente com o PIN ou crie outra sala.'
+            );
+            setErrorVisualKind('generic');
+            setErrorFieldTarget('general');
+            return;
+          }
+          await applyRoomState(restored);
+        } catch (err: unknown) {
+          if (!active) return;
+          if (
+            err instanceof DomainError &&
+            (err.code === 'NOT_FOUND' || err.code === 'PLAYER_KICKED')
+          ) {
+            await entryPreferenceUseCase.clearRoomPin('adedonha').catch(() => {});
+            if (!active) return;
+            setSavedRoomCode('');
+            setError(
+              err.code === 'PLAYER_KICKED'
+                ? err.message
+                : 'Sua sala anterior foi encerrada. Crie uma nova ou entre com outro PIN.'
+            );
+            setErrorVisualKind(toErrorVisualKind(err));
+            setErrorFieldTarget('general');
+          } else {
+            setError(
+              'Não foi possível reconectar à sua sala anterior. Verifique sua internet e toque em "Entrar na Sala" para tentar novamente.'
+            );
+            setErrorVisualKind('connection');
+            setErrorFieldTarget('general');
+          }
+        }
+      } finally {
+        if (active) setIsRestoringSession(false);
+      }
+    };
+
+    void bootstrap();
+    return () => {
+      active = false;
+    };
+  }, [applyRoomState, entryPreferenceUseCase, useCase]);
 
   // Desfaz no servidor uma criação/entrada que a tela abandonou (Cancelar ou
   // timeout), evitando jogador "fantasma" e apelido bloqueado ao tentar de novo.
@@ -637,6 +733,7 @@ export function useAdedonhaViewModel(
           setRoomClosedMessage(null);
           setIsLobbySettingsOpen(false);
           setPending(null);
+          clearSavedRoomPin();
           setError(event.reason ?? 'Você foi removido da sala pelo Moderador.');
           setErrorVisualKind('auth');
           setErrorFieldTarget('general');
@@ -646,7 +743,7 @@ export function useAdedonhaViewModel(
       }
     );
     return () => unsubscribe();
-  }, [clearError, resetSubmissionSync, room?.id, setPending, useCase]);
+  }, [clearError, clearSavedRoomPin, resetSubmissionSync, room?.id, setPending, useCase]);
 
   const activePlayerId = currentPlayerId ?? room?.hostId ?? '';
   const activePlayerIdRef = useRef<string>(activePlayerId);
@@ -1108,7 +1205,7 @@ export function useAdedonhaViewModel(
         );
         setRoom(updated);
       } catch (err: unknown) {
-        setRoom(prevRoom);
+        setRoom((prev) => rollbackAdedonhaRoom(prev, prevRoom));
         applyError(
           err,
           'Não foi possível remover o participante da sala. Tente novamente.'
@@ -1146,7 +1243,7 @@ export function useAdedonhaViewModel(
         setRoom(updated);
         return true;
       } catch (err: unknown) {
-        setRoom(prevRoom);
+        setRoom((prev) => rollbackAdedonhaRoom(prev, prevRoom));
         applyError(
           err,
           'Não foi possível adicionar a coluna. Tente novamente.',
@@ -1184,7 +1281,7 @@ export function useAdedonhaViewModel(
         );
         setRoom(updated);
       } catch (err: unknown) {
-        setRoom(prevRoom);
+        setRoom((prev) => rollbackAdedonhaRoom(prev, prevRoom));
         applyError(err, 'Não foi possível remover a coluna. Tente novamente.');
       } finally {
         setPending(null);
@@ -1224,7 +1321,7 @@ export function useAdedonhaViewModel(
         );
         setRoom(updated);
       } catch (err: unknown) {
-        setRoom(prevRoom);
+        setRoom((prev) => rollbackAdedonhaRoom(prev, prevRoom));
         applyError(
           err,
           'Não foi possível atualizar os pacotes da sala. Tente novamente.'
@@ -1269,8 +1366,17 @@ export function useAdedonhaViewModel(
           setSecondsRemaining(partialConfig.roundDurationSeconds);
         }
       } catch (err: unknown) {
-        setRoom(prevRoom);
-        setSecondsRemaining(computeSecondsRemaining(prevRoom));
+        const latestRoom = roomRef.current;
+        if (
+          latestRoom &&
+          latestRoom.id === prevRoom.id &&
+          (latestRoom.version ?? 0) > (prevRoom.version ?? 0)
+        ) {
+          setSecondsRemaining(computeSecondsRemaining(latestRoom));
+        } else {
+          setRoom((prev) => rollbackAdedonhaRoom(prev, prevRoom));
+          setSecondsRemaining(computeSecondsRemaining(prevRoom));
+        }
         applyError(
           err,
           'Não foi possível atualizar as configurações da sala. Tente novamente.'
@@ -1446,7 +1552,7 @@ export function useAdedonhaViewModel(
         );
         setRoom(updated);
       } catch (err: unknown) {
-        setRoom(prevRoom);
+        setRoom((prev) => rollbackAdedonhaRoom(prev, prevRoom));
         applyError(
           err,
           'Não foi possível levantar dúvida sobre a resposta. Tente novamente.'
@@ -1490,7 +1596,7 @@ export function useAdedonhaViewModel(
         );
         setRoom(updated);
       } catch (err: unknown) {
-        setRoom(prevRoom);
+        setRoom((prev) => rollbackAdedonhaRoom(prev, prevRoom));
         applyError(
           err,
           'Não foi possível registrar o veredito do Moderador. Tente novamente.'
@@ -1594,6 +1700,7 @@ export function useAdedonhaViewModel(
     requestActions.cancel();
     setConfirmingExit(false);
     hasLeftRoomRef.current = true;
+    clearSavedRoomPin();
     setRoom(null);
     setCurrentPlayerId(null);
     currentPlayerIdRef.current = null;
@@ -1606,7 +1713,7 @@ export function useAdedonhaViewModel(
     setLostStopRaceWinner(null);
     setStopLockSecondsRemaining(0);
     setAnswers({});
-  }, [clearError, requestActions, resetSubmissionSync, setPending]);
+  }, [clearError, clearSavedRoomPin, requestActions, resetSubmissionSync, setPending]);
 
   const handleReconnect = useCallback((): void => {
     if (!room?.id) return;
@@ -1617,6 +1724,7 @@ export function useAdedonhaViewModel(
     requestActions.cancel();
     setConfirmingExit(false);
     hasLeftRoomRef.current = true;
+    clearSavedRoomPin();
     if (room?.id && activePlayerId) {
       void useCase.leaveRoom(room.id, activePlayerId).catch(() => {
         // Falha transitória na saída não impede retorno ao Hub.
@@ -1635,7 +1743,7 @@ export function useAdedonhaViewModel(
     setStopLockSecondsRemaining(0);
     setAnswers({});
     router.replace('/hub');
-  }, [activePlayerId, clearError, requestActions, resetSubmissionSync, room?.id, router, setPending, useCase]);
+  }, [activePlayerId, clearError, clearSavedRoomPin, requestActions, resetSubmissionSync, room?.id, router, setPending, useCase]);
 
   // Sons e vibração da Roleta Expressiva (issue #209); falhas de áudio nunca travam a partida.
   const handleRouletteSpin = useCallback((): void => {
@@ -1913,6 +2021,7 @@ export function useAdedonhaViewModel(
     isRealtimeEnabled: isOnlineMultiplayerEnabled,
     savedNickname,
     savedRoomCode,
+    isRestoringSession,
     loading: requestState.isRunning,
     isLoadingVisible: requestState.isLoadingVisible,
     isSlow: requestState.isSlow,

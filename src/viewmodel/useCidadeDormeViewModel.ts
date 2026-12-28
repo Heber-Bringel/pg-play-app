@@ -15,6 +15,7 @@ import type {
   CidadeDormeVotingProgress,
   RoomConnectionStatus,
 } from '@/model/entities/multiplayerSession';
+import { DomainError } from '@/model/errors';
 import type {
   CidadeDormeRoleMetadata,
   ICidadeDormeUseCases,
@@ -44,6 +45,15 @@ export type {
   CidadeDormeTimelineStepId,
 };
 
+function rollbackCidadeDormeRoom(
+  current: CidadeDormeRoom | null,
+  previous: CidadeDormeRoom
+): CidadeDormeRoom | null {
+  if (!current || current.id !== previous.id) return current;
+  if ((current.version ?? 0) > (previous.version ?? 0)) return current;
+  return previous;
+}
+
 export type CidadeDormeState = {
   room: CidadeDormeRoom | null;
   currentPlayerId: string | null;
@@ -58,6 +68,7 @@ export type CidadeDormeState = {
   isRealtimeEnabled: boolean;
   savedNickname: string;
   savedRoomCode: string;
+  isRestoringSession: boolean;
   isNightPhase: boolean;
   isRoleVisible: boolean;
   isNightCardRevealed: boolean;
@@ -160,29 +171,19 @@ export function useCidadeDormeViewModel(
 ): [CidadeDormeState, CidadeDormeActions] {
   const [savedNickname, setSavedNickname] = useState<string>('');
   const [savedRoomCode, setSavedRoomCode] = useState<string>('');
+  const [isRestoringSession, setIsRestoringSession] = useState<boolean>(
+    Boolean(entryPreferenceUseCase)
+  );
+  const hasAttemptedRestoreRef = useRef<boolean>(false);
 
-  useEffect(() => {
-    if (!entryPreferenceUseCase) return undefined;
-    let active = true;
-    void entryPreferenceUseCase
-      .getEntryPreference()
-      .then((pref) => {
-        if (!active) return;
-        if (pref.lastNickname) {
-          setSavedNickname(pref.lastNickname);
-        }
-        const savedPin = pref.lastPinByGame['cidade-dorme'];
-        if (savedPin) {
-          setSavedRoomCode(savedPin);
-        }
-      })
-      .catch(() => {
-        // Preferência local opcional; falha de leitura não bloqueia a entrada.
-      });
-    return () => {
-      active = false;
-    };
+  const clearSavedRoomPin = useCallback((): void => {
+    setSavedRoomCode('');
+    if (!entryPreferenceUseCase) return;
+    void entryPreferenceUseCase.clearRoomPin('cidade-dorme').catch(() => {
+      // Limpeza best-effort: sessão em memória já foi invalidada.
+    });
   }, [entryPreferenceUseCase]);
+
   const onRoomSnapshotAcceptedRef = useRef<(nextRoom: CidadeDormeRoom) => void>(
     () => {}
   );
@@ -199,7 +200,10 @@ export function useCidadeDormeViewModel(
     useCase,
     onRoomSnapshotAccepted: (nextRoom) =>
       onRoomSnapshotAcceptedRef.current(nextRoom),
-    onSessionCleared: () => onSessionClearedRef.current(),
+    onSessionCleared: () => {
+      onSessionClearedRef.current();
+      clearSavedRoomPin();
+    },
   });
 
   const {
@@ -228,6 +232,7 @@ export function useCidadeDormeViewModel(
     isMountedRef,
     activeTimeoutsRef,
     acceptRoomSnapshot,
+    applyRoomState: applySyncRoomState,
   } = syncActions;
 
   const activePlayerId = currentPlayerId ?? room?.hostId ?? '';
@@ -306,6 +311,116 @@ export function useCidadeDormeViewModel(
     scheduleNightVerdictAutoHide,
   } = phaseActions;
 
+  // Recarregar a página/tela não pode "deslogar" da sala: com o PIN salvo e a
+  // sessão persistida (token), recupera o snapshot e reassina o tempo real.
+  useEffect(() => {
+    if (!entryPreferenceUseCase) {
+      setIsRestoringSession(false);
+      return undefined;
+    }
+    if (hasAttemptedRestoreRef.current) return undefined;
+    hasAttemptedRestoreRef.current = true;
+    let active = true;
+
+    const bootstrap = async (): Promise<void> => {
+      try {
+        let pref: Awaited<
+          ReturnType<typeof entryPreferenceUseCase.getEntryPreference>
+        >;
+        try {
+          pref = await entryPreferenceUseCase.getEntryPreference();
+        } catch {
+          if (active) setIsRestoringSession(false);
+          return;
+        }
+        if (!active) return;
+        if (pref.lastNickname) setSavedNickname(pref.lastNickname);
+        const savedPin = pref.lastPinByGame['cidade-dorme'] ?? '';
+        if (!savedPin) {
+          if (active) setIsRestoringSession(false);
+          return;
+        }
+        setSavedRoomCode(savedPin);
+
+        let localId: string | null = null;
+        try {
+          localId = await useCase.getLocalPlayerId(savedPin);
+        } catch {
+          localId = null;
+        }
+        if (!active) return;
+        if (!localId) {
+          if (active) setIsRestoringSession(false);
+          return;
+        }
+
+        try {
+          const restored = await useCase.getRoom(savedPin);
+          if (!active) return;
+          const belongs =
+            restored.hostId === localId ||
+            restored.players.some((player) => player.id === localId);
+          if (!belongs) {
+            await entryPreferenceUseCase
+              .clearRoomPin('cidade-dorme')
+              .catch(() => {});
+            if (!active) return;
+            setSavedRoomCode('');
+            applyError(
+              new DomainError(
+                'Sua sessão anterior não está mais ativa nesta sala. Entre novamente com o PIN ou crie outra sala.',
+                { code: 'NOT_FOUND' }
+              ),
+              'Sua sessão anterior não está mais ativa nesta sala.'
+            );
+            return;
+          }
+          await applySyncRoomState(restored);
+        } catch (err: unknown) {
+          if (!active) return;
+          if (
+            err instanceof DomainError &&
+            (err.code === 'NOT_FOUND' || err.code === 'PLAYER_KICKED')
+          ) {
+            await entryPreferenceUseCase
+              .clearRoomPin('cidade-dorme')
+              .catch(() => {});
+            if (!active) return;
+            setSavedRoomCode('');
+            if (err.code === 'PLAYER_KICKED') {
+              applyError(err, 'Você foi removido da sala pelo Moderador.');
+            } else {
+              applyError(
+                new DomainError(
+                  'Sua sala anterior foi encerrada. Crie uma nova ou entre com outro PIN.',
+                  { code: 'NOT_FOUND' }
+                ),
+                'Sua sala anterior foi encerrada.'
+              );
+            }
+          } else {
+            applyError(
+              err,
+              'Não foi possível reconectar à sua sala anterior. Verifique sua internet e toque em "Entrar na Sala" para tentar novamente.'
+            );
+          }
+        }
+      } finally {
+        if (active) setIsRestoringSession(false);
+      }
+    };
+
+    void bootstrap();
+    return () => {
+      active = false;
+    };
+  }, [
+    applyError,
+    applySyncRoomState,
+    entryPreferenceUseCase,
+    useCase,
+  ]);
+
   const handleConfirmRoleReady = useCallback(
     async (markAllReady = false): Promise<void> => {
       if (!room || pendingActionRef.current) return;
@@ -330,7 +445,7 @@ export function useCidadeDormeViewModel(
         acceptRoomSnapshot(updated);
       } catch (err: unknown) {
         if (isMountedRef.current) {
-          setRoom(previousRoom);
+          setRoom((prev) => rollbackCidadeDormeRoom(prev, previousRoom));
         }
         applyError(
           err,
@@ -621,7 +736,7 @@ export function useCidadeDormeViewModel(
         acceptRoomSnapshot(updated);
       } catch (err: unknown) {
         if (isMountedRef.current) {
-          setRoom(previousRoom);
+          setRoom((prev) => rollbackCidadeDormeRoom(prev, previousRoom));
         }
         applyError(
           err,
@@ -816,6 +931,7 @@ export function useCidadeDormeViewModel(
     isRealtimeEnabled: isOnlineMultiplayerEnabled,
     savedNickname,
     savedRoomCode,
+    isRestoringSession,
     isNightPhase: phaseState.isNightPhase,
     isRoleVisible: phaseState.isRoleVisible,
     isNightCardRevealed: phaseState.isNightCardRevealed,

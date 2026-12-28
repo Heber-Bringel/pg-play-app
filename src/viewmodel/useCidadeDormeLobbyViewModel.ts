@@ -19,6 +19,15 @@ import type { ProgressiveRequestActions } from '@/viewmodel/useProgressiveReques
 
 const PIN_COPIED_FEEDBACK_MS = 2_000;
 
+function rollbackCidadeDormeRoom(
+  current: CidadeDormeRoom | null,
+  previous: CidadeDormeRoom
+): CidadeDormeRoom | null {
+  if (!current || current.id !== previous.id) return current;
+  if ((current.version ?? 0) > (previous.version ?? 0)) return current;
+  return previous;
+}
+
 export type CidadeDormeLobbyOptions = {
   useCase: ICidadeDormeUseCases;
   room: CidadeDormeRoom | null;
@@ -267,13 +276,25 @@ export function useCidadeDormeLobbyViewModel(
   const handleRemovePlayer = useCallback(
     async (playerId: string): Promise<void> => {
       if (!room || pendingActionRef.current) return;
+      const previousRoom = room;
       pendingActionRef.current = 'remove_player';
       setPendingAction('remove_player');
+      setError(null);
+      setRoom((prev) =>
+        prev && prev.id === previousRoom.id
+          ? {
+              ...prev,
+              players: prev.players.filter((p) => p.id !== playerId),
+            }
+          : prev
+      );
       try {
-        setError(null);
         const updated = await useCase.removePlayer(room.id, playerId);
         acceptRoomSnapshot(updated);
       } catch (err: unknown) {
+        if (isMountedRef.current) {
+          setRoom((prev) => rollbackCidadeDormeRoom(prev, previousRoom));
+        }
         const fallback =
           'Não foi possível remover o participante. Tente novamente.';
         if (applyError) {
@@ -298,6 +319,7 @@ export function useCidadeDormeLobbyViewModel(
       room,
       setError,
       setPendingAction,
+      setRoom,
       useCase,
     ]
   );
@@ -322,7 +344,7 @@ export function useCidadeDormeLobbyViewModel(
         acceptRoomSnapshot(updated);
       } catch (err: unknown) {
         if (isMountedRef.current) {
-          setRoom(previousRoom);
+          setRoom((prev) => rollbackCidadeDormeRoom(prev, previousRoom));
         }
         if (applyError) {
           applyError(

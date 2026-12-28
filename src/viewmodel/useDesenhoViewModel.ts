@@ -22,6 +22,7 @@ import type {
 } from '@/model/entities/errorFeedback';
 import type {
   DesenhoAwards,
+  DesenhoGuess,
   DesenhoPlayer,
   DesenhoRoom,
   DesenhoTurnDuration,
@@ -56,6 +57,15 @@ export const DESENHO_THEME_PEEK_SECONDS = 3;
 export const DESENHO_NUDGE_COOLDOWN_MS = 5000;
 const PIN_COPIED_FEEDBACK_MS = 2_000;
 
+function rollbackDesenhoRoom(
+  current: DesenhoRoom | null,
+  previous: DesenhoRoom
+): DesenhoRoom | null {
+  if (!current || current.id !== previous.id) return current;
+  if ((current.version ?? 0) > (previous.version ?? 0)) return current;
+  return previous;
+}
+
 export type DesenhoGuessFeedbackTone = 'success' | 'warning' | 'info' | 'error';
 
 export type DesenhoPendingAction =
@@ -80,6 +90,7 @@ export type DesenhoState = {
   isRealtimeEnabled: boolean;
   savedNickname: string;
   savedRoomCode: string;
+  isRestoringSession: boolean;
   reduceMotion: boolean;
   secondsRemaining: number;
   isTurnTimeExpired: boolean;
@@ -315,28 +326,17 @@ export function useDesenhoViewModel(
   const [categoryWarning, setCategoryWarning] = useState<string | null>(null);
   const [savedNickname, setSavedNickname] = useState<string>('');
   const [savedRoomCode, setSavedRoomCode] = useState<string>('');
+  const [isRestoringSession, setIsRestoringSession] = useState<boolean>(
+    Boolean(entryPreferenceUseCase)
+  );
+  const hasAttemptedRestoreRef = useRef<boolean>(false);
 
-  useEffect(() => {
-    if (!entryPreferenceUseCase) return undefined;
-    let active = true;
-    void entryPreferenceUseCase
-      .getEntryPreference()
-      .then((pref) => {
-        if (!active) return;
-        if (pref.lastNickname) {
-          setSavedNickname(pref.lastNickname);
-        }
-        const savedPin = pref.lastPinByGame.desenho;
-        if (savedPin) {
-          setSavedRoomCode(savedPin);
-        }
-      })
-      .catch(() => {
-        // Preferência local opcional; falha de leitura não bloqueia a entrada.
-      });
-    return () => {
-      active = false;
-    };
+  const clearSavedRoomPin = useCallback((): void => {
+    setSavedRoomCode('');
+    if (!entryPreferenceUseCase) return;
+    void entryPreferenceUseCase.clearRoomPin('desenho').catch(() => {
+      // Limpeza best-effort: sessão em memória já foi invalidada.
+    });
   }, [entryPreferenceUseCase]);
 
   const [nudgeNotice, setNudgeNotice] = useState<string | null>(null);
@@ -365,6 +365,7 @@ export function useDesenhoViewModel(
   const pendingActionRef = useRef<DesenhoPendingAction>(null);
   const hasLeftRoomRef = useRef<boolean>(false);
   const pendingElementsRef = useRef<DrawingElement[]>([]);
+  const pendingGuessesRef = useRef<DesenhoGuess[]>([]);
   const optimisticCounterRef = useRef<number>(0);
   const clockOffsetMsRef = useRef<number>(0);
 
@@ -384,22 +385,26 @@ export function useDesenhoViewModel(
     setErrorFieldTarget(null);
   }, []);
 
-  const applyError = useCallback((err: unknown, fallback: string) => {
-    if (err instanceof DomainError && err.code === 'PLAYER_KICKED') {
-      hasLeftRoomRef.current = true;
-      currentPlayerIdRef.current = null;
-      setRoom(null);
-      setCurrentPlayerId(null);
-      setError('Você foi removido da sala pelo Moderador.');
-      setErrorVisualKind('auth');
-      setErrorFieldTarget('general');
-      return;
-    }
-    const message = err instanceof DomainError ? err.message : fallback;
-    setError(message);
-    setErrorVisualKind(toErrorVisualKind(err));
-    setErrorFieldTarget(toMultiplayerFieldTarget(err));
-  }, []);
+  const applyError = useCallback(
+    (err: unknown, fallback: string) => {
+      if (err instanceof DomainError && err.code === 'PLAYER_KICKED') {
+        hasLeftRoomRef.current = true;
+        currentPlayerIdRef.current = null;
+        setRoom(null);
+        setCurrentPlayerId(null);
+        clearSavedRoomPin();
+        setError('Você foi removido da sala pelo Moderador.');
+        setErrorVisualKind('auth');
+        setErrorFieldTarget('general');
+        return;
+      }
+      const message = err instanceof DomainError ? err.message : fallback;
+      setError(message);
+      setErrorVisualKind(toErrorVisualKind(err));
+      setErrorFieldTarget(toMultiplayerFieldTarget(err));
+    },
+    [clearSavedRoomPin]
+  );
 
   const startPendingAction = useCallback(
     (action: Exclude<DesenhoPendingAction, null>): boolean => {
@@ -441,6 +446,22 @@ export function useDesenhoViewModel(
       return {
         ...incoming,
         elements: [...incoming.elements, ...stillPending],
+      };
+    },
+    []
+  );
+
+  const mergePendingGuesses = useCallback(
+    (incoming: DesenhoRoom): DesenhoRoom => {
+      if (pendingGuessesRef.current.length === 0) return incoming;
+      const existingIds = new Set(incoming.guesses.map((guess) => guess.id));
+      const stillPending = pendingGuessesRef.current.filter(
+        (guess) => !existingIds.has(guess.id)
+      );
+      if (stillPending.length === 0) return incoming;
+      return {
+        ...incoming,
+        guesses: [...incoming.guesses, ...stillPending],
       };
     },
     []
@@ -525,6 +546,7 @@ export function useDesenhoViewModel(
       inactivitySkippedTurnKeyRef.current = null;
       lastSeenNudgeCountRef.current = 0;
       pendingElementsRef.current = [];
+      pendingGuessesRef.current = [];
       if (nudgeCooldownTimeoutRef.current) {
         clearTimeout(nudgeCooldownTimeoutRef.current);
         nudgeCooldownTimeoutRef.current = null;
@@ -549,6 +571,7 @@ export function useDesenhoViewModel(
       inactivitySkippedTurnKeyRef.current = null;
       lastSeenNudgeCountRef.current = roomRef.current?.nudgeCount ?? 0;
       pendingElementsRef.current = [];
+      pendingGuessesRef.current = [];
       if (nudgeCooldownTimeoutRef.current) {
         clearTimeout(nudgeCooldownTimeoutRef.current);
         nudgeCooldownTimeoutRef.current = null;
@@ -679,7 +702,7 @@ export function useDesenhoViewModel(
         }
         syncClockOffset(updatedRoom);
         lastVersionRef.current = updatedRoom.version;
-        setRoom(mergePendingElements(updatedRoom));
+        setRoom(mergePendingGuesses(mergePendingElements(updatedRoom)));
       },
       (event: RoomConnectionEvent) => {
         if (event.status === 'closed') {
@@ -693,12 +716,14 @@ export function useDesenhoViewModel(
           hasLeftRoomRef.current = true;
           currentPlayerIdRef.current = null;
           pendingElementsRef.current = [];
+          pendingGuessesRef.current = [];
           setRoom(null);
           setCurrentPlayerId(null);
           setConnectionStatus('connected');
           setRoomClosedMessage(null);
           setPendingAction(null);
           pendingActionRef.current = null;
+          clearSavedRoomPin();
           setError(event.reason ?? 'Você foi removido da sala pelo Moderador.');
           setErrorVisualKind('auth');
           setErrorFieldTarget('general');
@@ -708,7 +733,7 @@ export function useDesenhoViewModel(
       }
     );
     return unsubscribe;
-  }, [roomId, useCase, mergePendingElements, syncClockOffset]);
+  }, [clearSavedRoomPin, roomId, useCase, mergePendingElements, mergePendingGuesses, syncClockOffset]);
 
   const applyRoomState = useCallback(
     async (loadedRoom: DesenhoRoom) => {
@@ -734,6 +759,102 @@ export function useDesenhoViewModel(
     },
     [syncClockOffset, useCase]
   );
+
+  // Recarregar a página/tela não pode "deslogar" da sala: com o PIN salvo e a
+  // sessão persistida (token), recupera o snapshot e reassina o tempo real.
+  useEffect(() => {
+    if (!entryPreferenceUseCase) {
+      setIsRestoringSession(false);
+      return undefined;
+    }
+    if (hasAttemptedRestoreRef.current) return undefined;
+    hasAttemptedRestoreRef.current = true;
+    let active = true;
+
+    const bootstrap = async (): Promise<void> => {
+      try {
+        let pref: Awaited<
+          ReturnType<typeof entryPreferenceUseCase.getEntryPreference>
+        >;
+        try {
+          pref = await entryPreferenceUseCase.getEntryPreference();
+        } catch {
+          if (active) setIsRestoringSession(false);
+          return;
+        }
+        if (!active) return;
+        if (pref.lastNickname) setSavedNickname(pref.lastNickname);
+        const savedPin = pref.lastPinByGame.desenho ?? '';
+        if (!savedPin) {
+          if (active) setIsRestoringSession(false);
+          return;
+        }
+        setSavedRoomCode(savedPin);
+
+        let localId: string | null = null;
+        try {
+          localId = await useCase.getLocalPlayerId(savedPin);
+        } catch {
+          localId = null;
+        }
+        if (!active) return;
+        if (!localId) {
+          if (active) setIsRestoringSession(false);
+          return;
+        }
+
+        try {
+          const restored = await useCase.getRoom(savedPin);
+          if (!active) return;
+          const belongs =
+            restored.hostId === localId ||
+            restored.players.some((player) => player.id === localId);
+          if (!belongs) {
+            await entryPreferenceUseCase.clearRoomPin('desenho').catch(() => {});
+            if (!active) return;
+            setSavedRoomCode('');
+            setError(
+              'Sua sessão anterior não está mais ativa nesta sala. Entre novamente com o PIN ou crie outra sala.'
+            );
+            setErrorVisualKind('generic');
+            setErrorFieldTarget('general');
+            return;
+          }
+          await applyRoomState(restored);
+        } catch (err: unknown) {
+          if (!active) return;
+          if (
+            err instanceof DomainError &&
+            (err.code === 'NOT_FOUND' || err.code === 'PLAYER_KICKED')
+          ) {
+            await entryPreferenceUseCase.clearRoomPin('desenho').catch(() => {});
+            if (!active) return;
+            setSavedRoomCode('');
+            setError(
+              err.code === 'PLAYER_KICKED'
+                ? err.message
+                : 'Sua sala anterior foi encerrada. Crie uma nova ou entre com outro PIN.'
+            );
+            setErrorVisualKind(toErrorVisualKind(err));
+            setErrorFieldTarget('general');
+          } else {
+            setError(
+              'Não foi possível reconectar à sua sala anterior. Verifique sua internet e toque em "Entrar na Sala" para tentar novamente.'
+            );
+            setErrorVisualKind('connection');
+            setErrorFieldTarget('general');
+          }
+        }
+      } finally {
+        if (active) setIsRestoringSession(false);
+      }
+    };
+
+    void bootstrap();
+    return () => {
+      active = false;
+    };
+  }, [applyRoomState, entryPreferenceUseCase, useCase]);
 
   useEffect(() => {
     return () => {
@@ -876,8 +997,17 @@ export function useDesenhoViewModel(
         setRoom(updated);
         setSecondsRemaining(updated.config.turnDurationSeconds);
       } catch (err: unknown) {
-        setRoom(previousRoom);
-        setSecondsRemaining(previousRoom.config.turnDurationSeconds);
+        const latestRoom = roomRef.current;
+        if (
+          latestRoom &&
+          latestRoom.id === previousRoom.id &&
+          (latestRoom.version ?? 0) > (previousRoom.version ?? 0)
+        ) {
+          setSecondsRemaining(latestRoom.config.turnDurationSeconds);
+        } else {
+          setRoom((prev) => rollbackDesenhoRoom(prev, previousRoom));
+          setSecondsRemaining(previousRoom.config.turnDurationSeconds);
+        }
         applyError(
           err,
           'Não foi possível atualizar o tempo por turno. Tente novamente.'
@@ -907,7 +1037,7 @@ export function useDesenhoViewModel(
         lastVersionRef.current = updated.version;
         setRoom(updated);
       } catch (err: unknown) {
-        setRoom(previousRoom);
+        setRoom((prev) => rollbackDesenhoRoom(prev, previousRoom));
         applyError(
           err,
           'Não foi possível atualizar a quantidade de rodadas. Tente novamente.'
@@ -943,7 +1073,7 @@ export function useDesenhoViewModel(
         lastVersionRef.current = updated.version;
         setRoom(updated);
       } catch (err: unknown) {
-        setRoom(previousRoom);
+        setRoom((prev) => rollbackDesenhoRoom(prev, previousRoom));
         if (err instanceof ValidationError) {
           setCategoryWarning(err.message);
         } else if (err instanceof DomainError) {
@@ -1280,6 +1410,32 @@ export function useDesenhoViewModel(
     }
     if (!startPendingAction('submitting_guess')) return;
     const draftToSend = guessDraft;
+    const activeRoomId = room.id;
+    let optimisticGuessId: string | null = null;
+    if (draftToSend.trim().length > 0) {
+      optimisticCounterRef.current += 1;
+      optimisticGuessId = `optimistic-guess-${Date.now()}-${optimisticCounterRef.current}`;
+      const sender = room.players.find((p) => p.id === currentPlayerId);
+      const optimisticGuess: DesenhoGuess = {
+        id: optimisticGuessId,
+        playerId: currentPlayerId,
+        playerNickname: sender?.nickname ?? 'Você',
+        text: draftToSend.trim(),
+        isCorrect: false,
+        isClose: false,
+        pointsAwarded: 0,
+        createdAt: new Date().toISOString(),
+      };
+      pendingGuessesRef.current = [
+        ...pendingGuessesRef.current,
+        optimisticGuess,
+      ];
+      setRoom((prev) =>
+        prev && prev.id === activeRoomId
+          ? { ...prev, guesses: [...prev.guesses, optimisticGuess] }
+          : prev
+      );
+    }
     setError(null);
     setGuessFeedback(null);
     setGuessFeedbackTone(null);
@@ -1288,12 +1444,18 @@ export function useDesenhoViewModel(
     }
     try {
       const result = await useCase.submitGuess(
-        room.id,
+        activeRoomId,
         currentPlayerId,
         draftToSend
       );
+      if (optimisticGuessId) {
+        const confirmedId = optimisticGuessId;
+        pendingGuessesRef.current = pendingGuessesRef.current.filter(
+          (guess) => guess.id !== confirmedId
+        );
+      }
       lastVersionRef.current = result.room.version;
-      setRoom(result.room);
+      setRoom(mergePendingGuesses(result.room));
       setGuessDraft('');
       // Vibração do palpite (#200): sucesso no acerto, toque curto no "quase" e erro no resto.
       if (result.isCorrect) {
@@ -1310,6 +1472,22 @@ export function useDesenhoViewModel(
         void gameFeedback.notifyAnswer('wrong');
       }
     } catch (err: unknown) {
+      if (optimisticGuessId) {
+        const rollbackId = optimisticGuessId;
+        pendingGuessesRef.current = pendingGuessesRef.current.filter(
+          (guess) => guess.id !== rollbackId
+        );
+        setRoom((prev) =>
+          prev
+            ? {
+                ...prev,
+                guesses: prev.guesses.filter(
+                  (guess) => guess.id !== rollbackId
+                ),
+              }
+            : prev
+        );
+      }
       if (err instanceof DomainError && err.code === 'PLAYER_KICKED') {
         applyError(err, 'Você foi removido da sala pelo Moderador.');
         return;
@@ -1335,6 +1513,7 @@ export function useDesenhoViewModel(
     gameFeedback,
     secondsRemaining,
     guessDraft,
+    mergePendingGuesses,
     room,
     startPendingAction,
     useCase,
@@ -1555,6 +1734,8 @@ export function useDesenhoViewModel(
     currentPlayerIdRef.current = null;
     lastVersionRef.current = -1;
     pendingElementsRef.current = [];
+    pendingGuessesRef.current = [];
+    clearSavedRoomPin();
     setRoom(null);
     setCurrentPlayerId(null);
     setConnectionStatus('connected');
@@ -1562,7 +1743,7 @@ export function useDesenhoViewModel(
     setPendingAction(null);
     pendingActionRef.current = null;
     clearError();
-  }, [clearError, requestActions]);
+  }, [clearError, clearSavedRoomPin, requestActions]);
 
   const handleReconnect = useCallback(() => {
     if (!roomId) return;
@@ -1573,6 +1754,9 @@ export function useDesenhoViewModel(
     requestActions.cancel();
     setConfirmingExit(false);
     setIsLobbySettingsOpen(false);
+    clearSavedRoomPin();
+    pendingElementsRef.current = [];
+    pendingGuessesRef.current = [];
     if (room && currentPlayerId && !hasLeftRoomRef.current) {
       hasLeftRoomRef.current = true;
       void useCase.leaveRoom(room.id, currentPlayerId).catch(() => {
@@ -1580,7 +1764,7 @@ export function useDesenhoViewModel(
       });
     }
     router.replace('/hub');
-  }, [room, currentPlayerId, requestActions, useCase, router]);
+  }, [clearSavedRoomPin, room, currentPlayerId, requestActions, useCase, router]);
 
   const handleCancelRequest = useCallback(() => {
     requestActions.cancel();
@@ -1662,6 +1846,7 @@ export function useDesenhoViewModel(
     isRealtimeEnabled: isOnlineMultiplayerEnabled,
     savedNickname,
     savedRoomCode,
+    isRestoringSession,
     reduceMotion,
     secondsRemaining: effectiveSecondsRemaining,
     isTurnTimeExpired,
