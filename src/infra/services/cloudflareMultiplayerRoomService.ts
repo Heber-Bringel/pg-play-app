@@ -253,17 +253,21 @@ export class CloudflareMultiplayerRoomService
     }
   }
 
-  private saveSession(roomId: string, playerId: string, token: string): void {
+  private async saveSession(
+    roomId: string,
+    playerId: string,
+    token: string
+  ): Promise<void> {
     const entry: SessionEntry = { playerId, token };
     this.sessionsByRoom.set(roomId, entry);
     this.lastRoomId = roomId;
-    void this.persistSession(roomId, entry);
+    await this.persistSession(roomId, entry);
   }
 
-  private clearSession(roomId: string): void {
+  private async clearSession(roomId: string): Promise<void> {
     this.sessionsByRoom.delete(roomId);
     if (this.lastRoomId === roomId) this.lastRoomId = null;
-    void this.persistSession(roomId, null);
+    await this.persistSession(roomId, null);
   }
 
   /**
@@ -365,7 +369,7 @@ export class CloudflareMultiplayerRoomService
     } catch (err: unknown) {
       if (err instanceof DomainError) {
         if (err.code === 'PLAYER_KICKED' && options.roomId) {
-          this.clearSession(options.roomId);
+          void this.clearSession(options.roomId);
         }
         throw err;
       }
@@ -471,7 +475,7 @@ export class CloudflareMultiplayerRoomService
           if (parsed.type === 'room_update' && parsed.room) {
             onRoomUpdated(parsed.room);
           } else if (parsed.type === 'player_kicked') {
-            this.clearSession(targetRoomId);
+            void this.clearSession(targetRoomId);
             emitConnection({
               status: 'kicked',
               reason: toFriendlyErrorMessage(
@@ -483,7 +487,7 @@ export class CloudflareMultiplayerRoomService
             stop();
           } else if (parsed.type === 'room_closed') {
             // Sala encerrada no servidor: não há para onde reconectar
-            this.clearSession(targetRoomId);
+            void this.clearSession(targetRoomId);
             emitConnection({
               status: 'closed',
               reason: toFriendlyRoomClosedReason(parsed.reason),
@@ -511,7 +515,7 @@ export class CloudflareMultiplayerRoomService
       ws.onclose = (event) => {
         if (closed) return;
         if (event?.code === PLAYER_KICKED_WS_CODE) {
-          this.clearSession(targetRoomId);
+          void this.clearSession(targetRoomId);
           emitConnection({
             status: 'kicked',
             reason: DEFAULT_PLAYER_KICKED_MESSAGE,
@@ -520,7 +524,7 @@ export class CloudflareMultiplayerRoomService
           return;
         }
         if (event?.code === ROOM_CLOSED_WS_CODE) {
-          this.clearSession(targetRoomId);
+          void this.clearSession(targetRoomId);
           emitConnection({
             status: 'closed',
             reason: DEFAULT_ROOM_CLOSED_MESSAGE,
@@ -580,7 +584,7 @@ export class CloudflareMultiplayerRoomService
         onRoomUpdated(res.room);
       } catch (err: unknown) {
         if (err instanceof DomainError && err.code === 'NOT_FOUND') {
-          this.clearSession(targetRoomId);
+          void this.clearSession(targetRoomId);
           emitConnection({
             status: 'closed',
             reason: DEFAULT_ROOM_CLOSED_MESSAGE,
@@ -589,7 +593,7 @@ export class CloudflareMultiplayerRoomService
           return;
         }
         if (err instanceof DomainError && err.code === 'PLAYER_KICKED') {
-          this.clearSession(targetRoomId);
+          void this.clearSession(targetRoomId);
           emitConnection({
             status: 'kicked',
             reason: err.message,
@@ -683,7 +687,9 @@ export class CloudflareMultiplayerRoomService
       method: 'POST',
       body: { hostNickname, initialColumns },
     });
-    this.saveSession(res.room.id, res.playerId, res.playerToken);
+    // A sessão precisa estar persistida antes de a criação resolver: um reload
+    // imediato depois de criar a sala ainda precisa reconhecer o jogador.
+    await this.saveSession(res.room.id, res.playerId, res.playerToken);
     return res.room;
   }
 
@@ -701,9 +707,10 @@ export class CloudflareMultiplayerRoomService
       playerToken: string;
     }>(`/api/rooms/adedonha/${encodeURIComponent(normalizedCode)}/join`, {
       method: 'POST',
+      roomId: normalizedCode,
       body: { nickname },
     });
-    this.saveSession(res.room.id, res.playerId, res.playerToken);
+    await this.saveSession(res.room.id, res.playerId, res.playerToken);
     return res.room;
   }
 
@@ -716,7 +723,7 @@ export class CloudflareMultiplayerRoomService
         body: { playerId },
       }
     );
-    this.clearSession(roomId);
+    await this.clearSession(roomId);
   }
 
   async removeAdedonhaPlayer(
@@ -916,7 +923,7 @@ export class CloudflareMultiplayerRoomService
       method: 'POST',
       body: { hostNickname },
     });
-    this.saveSession(res.room.id, res.playerId, res.playerToken);
+    await this.saveSession(res.room.id, res.playerId, res.playerToken);
     return res.room;
   }
 
@@ -934,9 +941,10 @@ export class CloudflareMultiplayerRoomService
       playerToken: string;
     }>(`/api/rooms/cidade_dorme/${encodeURIComponent(normalizedCode)}/join`, {
       method: 'POST',
+      roomId: normalizedCode,
       body: { nickname },
     });
-    this.saveSession(res.room.id, res.playerId, res.playerToken);
+    await this.saveSession(res.room.id, res.playerId, res.playerToken);
     return res.room;
   }
 
@@ -945,7 +953,7 @@ export class CloudflareMultiplayerRoomService
       `/api/rooms/cidade_dorme/${encodeURIComponent(roomId)}/actions/leave`,
       { method: 'POST', roomId, body: { playerId } }
     );
-    this.clearSession(roomId);
+    await this.clearSession(roomId);
   }
 
   async updateCidadeDormeConfig(
@@ -1113,7 +1121,7 @@ export class CloudflareMultiplayerRoomService
       method: 'POST',
       body: { hostNickname, initialCategories },
     });
-    this.saveSession(res.room.id, res.playerId, res.playerToken);
+    await this.saveSession(res.room.id, res.playerId, res.playerToken);
     return res.room;
   }
 
@@ -1131,9 +1139,10 @@ export class CloudflareMultiplayerRoomService
       playerToken: string;
     }>(`/api/rooms/desenho/${encodeURIComponent(normalizedCode)}/join`, {
       method: 'POST',
+      roomId: normalizedCode,
       body: { nickname },
     });
-    this.saveSession(res.room.id, res.playerId, res.playerToken);
+    await this.saveSession(res.room.id, res.playerId, res.playerToken);
     return res.room;
   }
 
@@ -1142,7 +1151,7 @@ export class CloudflareMultiplayerRoomService
       `/api/rooms/desenho/${encodeURIComponent(roomId)}/actions/leave`,
       { method: 'POST', roomId, body: { playerId } }
     );
-    this.clearSession(roomId);
+    await this.clearSession(roomId);
   }
 
   async updateDesenhoConfig(

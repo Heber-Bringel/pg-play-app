@@ -10,4 +10,6 @@ export interface IMultiplayerEntryPreferenceUseCases {
     nickname: string,
     roomCode?: string
   ): Promise<MultiplayerEntryPreference>;
+  /** Remove o PIN salvo do jogo, preservando apelido e os PINs dos demais jogos. */
+  clearRoomPin(gameKey: MultiplayerGameKey): Promise<MultiplayerEntryPreference>;
 }

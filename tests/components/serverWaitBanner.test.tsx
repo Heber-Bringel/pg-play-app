@@ -1,6 +1,6 @@
 import React from 'react';
 import { Animated, StyleSheet } from 'react-native';
-import { render } from '@testing-library/react-native';
+import { fireEvent, render } from '@testing-library/react-native';
 import { tokens } from '@/view/theme';
 import { ServerWaitBanner } from '@/view/components/serverWaitBanner';
 
@@ -33,6 +33,17 @@ describe('ServerWaitBanner (Issue #185)', () => {
 
     expect(screen.queryByLabelText('Cancelar')).toBeNull();
     expect(screen.queryByLabelText('Tentar novamente')).toBeNull();
+  });
+
+  it('exibe botão opcional Cancelar no card de lentidão quando há handler', async () => {
+    const onCancel = jest.fn();
+    const screen = await render(
+      <ServerWaitBanner isSlow error={null} onCancel={onCancel} />
+    );
+    const cancelButton = screen.getByLabelText('Cancelar');
+    expect(cancelButton).toBeTruthy();
+    await fireEvent.press(cancelButton);
+    expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
   it('renderiza card tonal de erro com título Não deu certo e sem botão Tentar novamente', async () => {

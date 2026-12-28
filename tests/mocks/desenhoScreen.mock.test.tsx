@@ -113,6 +113,7 @@ const createMockState = (overrides: Partial<DesenhoState> = {}): DesenhoState =>
   isRealtimeEnabled: false,
   savedNickname: '',
   savedRoomCode: '',
+  isRestoringSession: false,
   reduceMotion: false,
   secondsRemaining: 90,
   isTurnTimeExpired: false,

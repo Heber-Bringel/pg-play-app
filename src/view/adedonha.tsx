@@ -147,6 +147,43 @@ const AdedonhaScreen = () => {
     );
   }
 
+  if (!state.room && state.isRestoringSession) {
+    return (
+      <FadeThroughView
+        ready={false}
+        fallback={
+          <View style={styles.scroll}>
+            <View style={styles.screenContent}>
+              <ArenaTopBar
+                exitLabel="Voltar"
+                onExit={actions.handleExitArena}
+              />
+            </View>
+            <View
+              style={[
+                styles.centerScreen,
+                {
+                  paddingBottom:
+                    activeTokens.semantic.space.lg + insets.bottom,
+                },
+              ]}
+              accessibilityRole="progressbar"
+              accessibilityLabel="Reconectando à sua sala da Adedonha"
+            >
+              <Text
+                allowFontScaling
+                maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
+                style={styles.title}
+              >
+                Reconectando à sua sala...
+              </Text>
+            </View>
+          </View>
+        }
+      />
+    );
+  }
+
   if (!state.room) {
     return (
       <FadeThroughView>
@@ -189,6 +226,7 @@ const AdedonhaScreen = () => {
               onJoinRoom={actions.handleJoinRoom}
               onJoinDemoRoom={actions.handleJoinDemoRoom}
               onClearError={actions.handleDismissError}
+              onCancelRequest={actions.handleCancelRequest}
             />
           </ScrollView>
         </KeyboardAvoidingView>

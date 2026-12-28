@@ -58,4 +58,20 @@ export class MultiplayerEntryPreferenceUseCases
     await this.entryPreferenceDataSource.setEntryPreference(next);
     return next;
   }
+
+  async clearRoomPin(
+    gameKey: MultiplayerGameKey
+  ): Promise<MultiplayerEntryPreference> {
+    const current = await this.getEntryPreference();
+    const nextPinByGame: Partial<Record<MultiplayerGameKey, string>> = {
+      ...current.lastPinByGame,
+    };
+    delete nextPinByGame[gameKey];
+    const next: MultiplayerEntryPreference = {
+      lastNickname: current.lastNickname,
+      lastPinByGame: nextPinByGame,
+    };
+    await this.entryPreferenceDataSource.setEntryPreference(next);
+    return next;
+  }
 }

@@ -59,6 +59,9 @@ export const DesenhoLobbySection = ({
   const styles = useMemo(() => createStyles(activeTokens), [activeTokens]);
 
   const canStart = room.players.length >= 2 && room.players.length <= 16;
+  // Snapshot HTTP inicial ainda não traz sockets: evita marcar todos como
+  // desconectados antes da primeira atualização do WebSocket.
+  const hasPresenceData = room.players.some((p) => p.isConnected === true);
   const roundsLabel =
     room.config.totalRounds === 1 ? 'rodada' : 'rodadas';
 
@@ -274,13 +277,23 @@ export const DesenhoLobbySection = ({
                   </Text>
                 </View>
 
-                {player.isHost ? (
-                  <ExpressiveTag
-                    label="Moderador"
-                    icon="crown"
-                    tone="action"
-                  />
-                ) : null}
+                <View style={styles.playerActions}>
+                  {hasPresenceData && player.isConnected === false ? (
+                    <ExpressiveTag
+                      label="Desconectado"
+                      icon="wifi-off"
+                      tone="neutral"
+                      accessibilityLabel={`${player.nickname} desconectado`}
+                    />
+                  ) : null}
+                  {player.isHost ? (
+                    <ExpressiveTag
+                      label="Moderador"
+                      icon="crown"
+                      tone="action"
+                    />
+                  ) : null}
+                </View>
               </View>
             );
           })}
@@ -416,6 +429,14 @@ const createStyles = (activeTokens: AppTokens) => {
     },
     playerList: {
       gap: space.sm,
+    },
+    playerActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'flex-end',
+      flexWrap: 'wrap',
+      gap: space.xs,
+      flexShrink: 1,
     },
     playerRow: {
       flexDirection: 'row',

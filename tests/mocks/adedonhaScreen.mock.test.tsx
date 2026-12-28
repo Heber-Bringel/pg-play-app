@@ -130,6 +130,7 @@ const baseState: AdedonhaState = {
   isRealtimeEnabled: false,
   savedNickname: '',
   savedRoomCode: '',
+  isRestoringSession: false,
   loading: false,
   isLoadingVisible: false,
   isSlow: false,

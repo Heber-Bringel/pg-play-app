@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { ExpressiveButton } from '@/view/components/expressiveButton';
 import { ExpressiveLinearProgress } from '@/view/components/expressiveLinearProgress';
 import { ExpressiveLoadingIndicator } from '@/view/components/expressiveLoadingIndicator';
 import { useReduceMotion } from '@/view/components/useReduceMotion';
@@ -19,6 +20,9 @@ export type ServerWaitBannerProps = {
    * atenção dos campos.
    */
   variant?: ServerWaitBannerVariant;
+  /** Ação opcional de cancelar a espera (apenas no card de lentidão). */
+  onCancel?: () => void;
+  cancelLabel?: string;
   themeMode?: ThemeMode;
   /** Força o "Reduzir movimento" (testes); por padrão segue o sistema. */
   reduceMotion?: boolean;
@@ -104,6 +108,8 @@ export const ServerWaitBanner = ({
   slowMessage,
   error,
   variant = 'card',
+  onCancel,
+  cancelLabel = 'Cancelar',
   themeMode,
   reduceMotion,
 }: ServerWaitBannerProps) => {
@@ -155,10 +161,12 @@ export const ServerWaitBanner = ({
         <View
           testID="server-wait-banner-slow"
           style={[styles.card, { backgroundColor: banner.warning.bg }]}
-          accessible
-          accessibilityRole="alert"
+          accessible={!onCancel}
+          accessibilityRole={onCancel ? undefined : 'alert'}
           accessibilityLiveRegion="polite"
-          accessibilityLabel={`${SLOW_TITLE} ${message}`}
+          accessibilityLabel={
+            onCancel ? undefined : `${SLOW_TITLE} ${message}`
+          }
         >
           <View style={styles.header}>
             <ExpressiveLoadingIndicator
@@ -187,6 +195,18 @@ export const ServerWaitBanner = ({
             reduceMotion={shouldReduceMotion}
             themeMode={themeMode}
           />
+          {onCancel ? (
+            <ExpressiveButton
+              label={cancelLabel}
+              variant="outlined"
+              icon="close"
+              size="compact"
+              accessibilityLabel={cancelLabel}
+              reduceMotion={shouldReduceMotion}
+              themeMode={themeMode}
+              onPress={onCancel}
+            />
+          ) : null}
         </View>
       </BannerEntrance>
     );

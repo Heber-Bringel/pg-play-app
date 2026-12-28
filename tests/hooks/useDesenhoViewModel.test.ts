@@ -3,7 +3,10 @@ import renderer, { act } from 'react-test-renderer';
 import { MemoryGameCatalogDataSource } from '@/infra/datasources/memoryGameCatalogDataSource';
 import { MemoryHapticService } from '@/infra/services/memoryHapticService';
 import { MemoryMultiplayerRoomService } from '@/infra/services/memoryMultiplayerRoomService';
-import type { RoomConnectionEvent } from '@/model/entities/multiplayerSession';
+import type {
+  DesenhoRoom,
+  RoomConnectionEvent,
+} from '@/model/entities/multiplayerSession';
 import { ConflictError, DataSourceError, ValidationError } from '@/model/errors';
 import {
   DesenhoUseCases,
@@ -1308,6 +1311,149 @@ describe('useDesenhoViewModel — Sala Multiplayer, Tema 5s, Espiar 3s e Formas 
     });
     expect(harness.getState().isRoomClosed).toBe(true);
 
+    harness.unmount();
+  });
+
+  it('deve restaurar automaticamente a sala após remontar a tela (reload) sem novo join', async () => {
+    const service = new MemoryMultiplayerRoomService();
+    const useCases = new DesenhoUseCases(
+      service,
+      new MemoryGameCatalogDataSource(),
+      () => 0
+    );
+    const prefUseCases = new MultiplayerEntryPreferenceUseCases(
+      new MemoryMultiplayerEntryPreferenceDataSource()
+    );
+    const first = createHookHarness(useCases, undefined, prefUseCases);
+    await first.mount();
+    await act(async () => {
+      await first.getActions().handleCreateRoom('Desenhista');
+    });
+    const createdCode = first.getState().room!.code;
+    const hostId = first.getState().currentPlayerId;
+
+    // Mantém a primeira montagem ativa para simular o contexto antigo descartado após reload
+    const second = createHookHarness(useCases, undefined, prefUseCases);
+    await second.mount();
+    await act(async () => {
+      for (let i = 0; i < 8; i += 1) await Promise.resolve();
+    });
+    expect(second.getState().isRestoringSession).toBe(false);
+    expect(second.getState().room?.code).toBe(createdCode);
+    expect(second.getState().currentPlayerId).toBe(hostId);
+    expect(second.getState().isCurrentPlayerHost).toBe(true);
+    second.unmount();
+    first.unmount();
+  });
+
+  it('deve enviar palpite de forma otimista, confirmar no servidor e reverter em erro', async () => {
+    const service = new MemoryMultiplayerRoomService();
+    const useCases = new DesenhoUseCases(
+      service,
+      new MemoryGameCatalogDataSource(),
+      () => 0
+    );
+    const created = await service.createDesenhoRoom('Desenhista');
+    const joined = await service.joinDesenhoRoom(created.code, 'Adivinhador');
+    await useCases.startMatch(joined.id);
+    const prefUseCases = new MultiplayerEntryPreferenceUseCases(
+      new MemoryMultiplayerEntryPreferenceDataSource({
+        lastNickname: 'Adivinhador',
+        lastPinByGame: { desenho: created.code },
+      })
+    );
+    const harness = createHookHarness(useCases, undefined, prefUseCases);
+    await harness.mount();
+    await act(async () => {
+      for (let i = 0; i < 8; i += 1) await Promise.resolve();
+    });
+    expect(harness.getState().room?.phase).toBe('drawing');
+    const localPlayerId = harness.getState().currentPlayerId!;
+    const currentRoom = harness.getState().room!;
+    expect(currentRoom.currentDrawerId).not.toBe(localPlayerId);
+
+    let resolveGuess!: (value: {
+      room: DesenhoRoom;
+      isCorrect: boolean;
+      isClose: boolean;
+      pointsAwarded: number;
+    }) => void;
+    jest.spyOn(useCases, 'submitGuess').mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveGuess = resolve;
+        })
+    );
+    act(() => {
+      harness.getActions().handleChangeGuessDraft('sol');
+    });
+    let submitPromise!: Promise<void>;
+    await act(async () => {
+      submitPromise = harness.getActions().handleSubmitGuess();
+      await Promise.resolve();
+    });
+    expect(
+      harness.getState().room?.guesses.some((guess) => guess.text === 'sol')
+    ).toBe(true);
+    expect(harness.getState().guessDraft).toBe('');
+
+    const confirmedRoom: DesenhoRoom = {
+      ...currentRoom,
+      version: currentRoom.version + 1,
+      guesses: [
+        {
+          id: 'guess-real-1',
+          playerId: localPlayerId,
+          playerNickname: 'Adivinhador',
+          text: 'sol',
+          isCorrect: true,
+          isClose: false,
+          pointsAwarded: 10,
+          createdAt: new Date().toISOString(),
+        },
+      ],
+    };
+    await act(async () => {
+      resolveGuess({
+        room: confirmedRoom,
+        isCorrect: true,
+        isClose: false,
+        pointsAwarded: 10,
+      });
+      await submitPromise;
+    });
+    expect(harness.getState().room?.guesses).toHaveLength(1);
+    expect(harness.getState().room?.guesses[0].isCorrect).toBe(true);
+    expect(harness.getState().guessFeedback).toContain('Acertou');
+
+    // Falha no servidor: o palpite otimista some e o texto volta ao rascunho
+    let rejectGuess!: (reason?: unknown) => void;
+    jest.spyOn(useCases, 'submitGuess').mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectGuess = reject;
+        })
+    );
+    act(() => {
+      harness.getActions().handleChangeGuessDraft('lua');
+    });
+    let failedPromise!: Promise<void>;
+    await act(async () => {
+      failedPromise = harness.getActions().handleSubmitGuess();
+      await Promise.resolve();
+    });
+    expect(
+      harness.getState().room?.guesses.some((guess) => guess.text === 'lua')
+    ).toBe(true);
+    await act(async () => {
+      rejectGuess(new DataSourceError('Sem conexão.', { code: 'CONNECTION' }));
+      await failedPromise;
+    });
+    expect(
+      harness.getState().room?.guesses.some((guess) => guess.text === 'lua')
+    ).toBe(false);
+    expect(harness.getState().guessDraft).toBe('lua');
+    expect(harness.getState().guessFeedbackTone).toBe('error');
     harness.unmount();
   });
 });

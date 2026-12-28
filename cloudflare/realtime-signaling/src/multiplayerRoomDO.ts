@@ -230,10 +230,10 @@ export class MultiplayerRoomDO extends DurableObject {
     viewerId?: string,
     connectedIds?: Set<string>
   ): unknown {
+    const activeIds = connectedIds ?? this.getConnectedPlayerIds();
     if (record.gameType === 'adedonha') {
       const { departedPlayersByNickname: _departed, ...publicRoom } =
         record.state as AdedonhaRoom;
-      const activeIds = connectedIds ?? this.getConnectedPlayerIds();
       return {
         ...publicRoom,
         players: publicRoom.players.map((p) => ({
@@ -243,15 +243,29 @@ export class MultiplayerRoomDO extends DurableObject {
       };
     }
     if (record.gameType === 'cidade_dorme') {
-      return projectCidadeDormeForViewer(
+      const projected = projectCidadeDormeForViewer(
         record.state as CidadeDormeInternalState,
         viewerId
       );
+      return {
+        ...projected,
+        players: projected.players.map((p) => ({
+          ...p,
+          isConnected: activeIds.has(p.id),
+        })),
+      };
     }
-    return projectDesenhoForViewer(
+    const projected = projectDesenhoForViewer(
       record.state as DesenhoInternalState,
       viewerId
     );
+    return {
+      ...projected,
+      players: projected.players.map((p) => ({
+        ...p,
+        isConnected: activeIds.has(p.id),
+      })),
+    };
   }
 
   private broadcastRoom(
@@ -262,10 +276,9 @@ export class MultiplayerRoomDO extends DurableObject {
     }
   ): void {
     const sockets = this.ctx.getWebSockets();
-    const connectedIds =
-      record.gameType === 'adedonha'
-        ? this.getConnectedPlayerIds(options?.excludeFromPresenceWs)
-        : undefined;
+    const connectedIds = this.getConnectedPlayerIds(
+      options?.excludeFromPresenceWs
+    );
     for (const ws of sockets) {
       if (options?.skipRecipientWs && ws === options.skipRecipientWs) continue;
       if (
@@ -417,6 +430,26 @@ export class MultiplayerRoomDO extends DurableObject {
           );
         }
 
+        // Sessão já existente (reload/reentrada com o mesmo aparelho): o token
+        // identifica o jogador e retoma a participação sem criar duplicata.
+        const existingToken = request.headers.get('X-Player-Token')?.trim();
+        const existingPlayerId =
+          existingToken && !this.isKickedToken(existingToken, record)
+            ? this.authenticatePlayer(request, record)
+            : undefined;
+        if (
+          existingToken &&
+          existingPlayerId &&
+          this.roomOf(record).players.some((p) => p.id === existingPlayerId)
+        ) {
+          return jsonRes({
+            room: this.projectForViewer(record, existingPlayerId),
+            playerId: existingPlayerId,
+            playerToken: existingToken,
+            resumed: true,
+          });
+        }
+
         const playerId = `player-${crypto.randomUUID()}`;
         const playerToken = crypto.randomUUID();
 
@@ -518,7 +551,7 @@ export class MultiplayerRoomDO extends DurableObject {
             room: this.projectForViewer(record, viewerId, connectedIds),
           })
         );
-        if (record.gameType === 'adedonha' && viewerId !== GUEST_VIEWER_TAG) {
+        if (viewerId !== GUEST_VIEWER_TAG) {
           this.broadcastRoom(record, { skipRecipientWs: server });
         }
         return new Response(null, { status: 101, webSocket: client });
@@ -873,7 +906,7 @@ export class MultiplayerRoomDO extends DurableObject {
       .some((other) => other !== ws);
     if (stillConnected) return;
     const record = this.loadRecord();
-    if (!record || record.gameType !== 'adedonha') return;
+    if (!record) return;
     this.broadcastRoom(record, { excludeFromPresenceWs: ws });
   }
 

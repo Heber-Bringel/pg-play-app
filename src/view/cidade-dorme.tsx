@@ -499,6 +499,43 @@ export const CidadeDormeScreen = () => {
     );
   }
 
+  if (!state.room && state.isRestoringSession) {
+    return (
+      <FadeThroughView
+        ready={false}
+        fallback={
+          <View style={styles.scroll}>
+            <View style={styles.screenContent}>
+              <ArenaTopBar
+                exitLabel="Voltar"
+                onExit={actions.handleExitArena}
+              />
+            </View>
+            <View
+              style={[
+                styles.centerScreen,
+                {
+                  paddingBottom:
+                    activeTokens.semantic.space.lg + insets.bottom,
+                },
+              ]}
+              accessibilityRole="progressbar"
+              accessibilityLabel="Reconectando à sua sala do Cidade Dorme"
+            >
+              <Text
+                allowFontScaling
+                maxFontSizeMultiplier={activeTokens.semantic.typography.maxScale}
+                style={styles.title}
+              >
+                Reconectando à sua sala...
+              </Text>
+            </View>
+          </View>
+        }
+      />
+    );
+  }
+
   if (!state.room) {
     return (
       <FadeThroughView>
@@ -539,6 +576,7 @@ export const CidadeDormeScreen = () => {
               onCreateRoom={actions.handleCreateRoom}
               onJoinRoom={actions.handleJoinRoom}
               onClearError={actions.handleDismissError}
+              onCancelRequest={actions.handleCancelRequest}
             />
           </ScrollView>
         </KeyboardAvoidingView>
