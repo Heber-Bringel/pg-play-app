@@ -166,6 +166,7 @@ export type CidadeDormePlayer = {
   id: string;
   nickname: string;
   isHost: boolean;
+  isConnected?: boolean;
   isAlive: boolean;
   role: CidadeDormeRole | null;
   hasVoted: boolean;
@@ -292,6 +293,7 @@ export type DesenhoPlayer = {
   id: string;
   nickname: string;
   isHost: boolean;
+  isConnected?: boolean;
   score: number;
   drawingScore: number;
   firstGuessCount: number;

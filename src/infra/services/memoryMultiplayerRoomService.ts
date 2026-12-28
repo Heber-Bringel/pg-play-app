@@ -717,9 +717,19 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
     );
   }
 
+  private findRoomByCodeOrId(targetId: string): AdedonhaRoom | undefined {
+    const direct = this.rooms.get(targetId);
+    if (direct) return direct;
+    const normalized = targetId.trim().toUpperCase();
+    if (!normalized) return undefined;
+    return Array.from(this.rooms.values()).find(
+      (room) => room.code.toUpperCase() === normalized
+    );
+  }
+
   private resolveRoom(roomId?: string): AdedonhaRoom {
     const targetId = roomId ?? this.activeRoomId;
-    const room = this.rooms.get(targetId);
+    const room = this.findRoomByCodeOrId(targetId);
     if (!room) {
       throw new DataSourceError('Sala multiplayer não encontrada.');
     }
@@ -739,7 +749,21 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
 
   async getLocalPlayerId(roomId?: string): Promise<string | null> {
     const targetId = roomId ?? this.activeRoomId;
-    return this.localPlayerIdByRoom.get(targetId) ?? null;
+    const direct = this.localPlayerIdByRoom.get(targetId);
+    if (direct) return direct;
+    const normalized = targetId.trim().toUpperCase();
+    if (!normalized) return null;
+    const room =
+      Array.from(this.cidadeDormeRooms.values()).find(
+        (candidate) => candidate.code.toUpperCase() === normalized
+      ) ??
+      Array.from(this.desenhoRooms.values()).find(
+        (candidate) => candidate.code.toUpperCase() === normalized
+      ) ??
+      Array.from(this.rooms.values()).find(
+        (candidate) => candidate.code.toUpperCase() === normalized
+      );
+    return room ? this.localPlayerIdByRoom.get(room.id) ?? null : null;
   }
 
   reconnectRoom(_roomId: string): void {
@@ -1576,11 +1600,18 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
 
   private resolveCidadeDormeRoom(roomId?: string): CidadeDormeRoom {
     const targetId = roomId ?? this.activeCidadeDormeRoomId;
-    const room = this.cidadeDormeRooms.get(targetId);
-    if (!room) {
+    const direct = this.cidadeDormeRooms.get(targetId);
+    if (direct) return direct;
+    const normalized = targetId.trim().toUpperCase();
+    const byCode = normalized
+      ? Array.from(this.cidadeDormeRooms.values()).find(
+          (room) => room.code.toUpperCase() === normalized
+        )
+      : undefined;
+    if (!byCode) {
       throw new DataSourceError('Sala de Cidade Dorme não encontrada.');
     }
-    return room;
+    return byCode;
   }
 
   private getSecretRoleMap(room: CidadeDormeRoom): Map<string, CidadeDormeRole> {
@@ -2510,11 +2541,18 @@ export class MemoryMultiplayerRoomService implements IMultiplayerRoomService {
 
   private resolveDesenhoRoom(roomId?: string): DesenhoRoom {
     const id = roomId ?? this.activeDesenhoRoomId;
-    const room = this.desenhoRooms.get(id);
-    if (!room) {
+    const direct = this.desenhoRooms.get(id);
+    if (direct) return direct;
+    const normalized = id.trim().toUpperCase();
+    const byCode = normalized
+      ? Array.from(this.desenhoRooms.values()).find(
+          (room) => room.code.toUpperCase() === normalized
+        )
+      : undefined;
+    if (!byCode) {
       throw new DataSourceError('Sala de Desenho Relâmpago não encontrada.');
     }
-    return room;
+    return byCode;
   }
 
   private projectDesenhoRoomForViewer(
