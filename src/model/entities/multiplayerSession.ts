@@ -226,6 +226,8 @@ export type CidadeDormePlayer = {
   id: string;
   nickname: string;
   isHost: boolean;
+  /** Presença em tempo real projetada pelo servidor; ausente = conectado. */
+  isConnected?: boolean;
   isAlive: boolean;
   isReady: boolean;
   role: CidadeDormeRole | null;
@@ -275,6 +277,8 @@ export type DesenhoPlayer = {
   id: string;
   nickname: string;
   isHost: boolean;
+  /** Presença em tempo real projetada pelo servidor; ausente = conectado. */
+  isConnected?: boolean;
   score: number;
   drawingScore: number;
   firstGuessCount: number;
